@@ -42,6 +42,7 @@ MAIL/
 ├── TESTER/{IN,OUT}/
 └── REVIEWER/{IN,OUT}/
 DOCS/
+└── watchdog/  (разборы WATCHDOG)
 PLANS/
 ROADMAP/  (необязательно)
 ARCHIVE/
