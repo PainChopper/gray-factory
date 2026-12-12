@@ -1,9 +1,9 @@
-# Индекс тикетов
+# Ticket index
 
-## Текущее исполнение
+## Active
 
-- `<Task>` · `<TicketId>` · `<Role>` · `<TicketState>` — `<краткая цель тикета>`.
+- `<Task>` · `<TicketId>` · `<Role>` · `<TicketState>` — `<brief ticket goal>`.
 
-## История
+## History
 
-- `<Task>` · `<TicketId>` · `<Role>` · `<TicketState>` — `<краткий фактический итог>`.
+- `<Task>` · `<TicketId>` · `<Role>` · `<TicketState>` — `<brief actual outcome>`.

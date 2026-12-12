@@ -1,86 +1,86 @@
-# Общие правила работы агентов
+# General rules for agents
 
-## Язык, кодировка и подтверждение результатов
+## Language, encoding and evidence for results
 
-- Пиши тикеты, отчёты, планы и заметки на языке, заданном в `DOCUMENT_LANGUAGE`.
-- Имена полей и заголовки разделов, заданные шаблоном, не переводятся. Команды, идентификаторы и служебные метки из правил пиши в исходном виде.
-- При заполнении шаблона заменяй `<…>` вместе с угловыми скобками на значение.
-- Записывай Markdown-файлы в UTF-8 без BOM. Если текст отображается некорректно, перечитай файл, явно указав UTF-8.
-- Оформляй тикет и отчёт в Markdown. Если вывод команды, лог или скриншот нужен для подтверждения вывода, сохрани его в отдельном файле и дай ссылку в отчёте.
+- Write tickets, reports, plans and notes in the language set in `DOCUMENT_LANGUAGE`.
+- Field names and section headings set by a template are not translated. Write commands, identifiers and service labels from the rules in their original form.
+- When filling in a template, replace `<…>`, including the angle brackets, with the value.
+- Write Markdown files in UTF-8 without BOM. If text is displayed incorrectly, reread the file, explicitly specifying UTF-8.
+- Format the ticket and the report in Markdown. If a command output, log or screenshot is needed as evidence for a conclusion, save it in a separate file and link to it in the report.
 
-## Приоритет и scope
+## Priority and scope
 
-При противоречии применяется правило из источника, который стоит выше в списке.
+In case of a conflict, the rule from the source that stands higher in the list applies.
 
-0. Прямое указание владельца
-1. [Принципы агентской системы](../principles.md).
-2. Общие правила (этот файл).
-3. Правила назначенной роли.
-4. Постановка задачи и указанные в ней обязательные материалы и навыки.
+0. The owner's explicit instruction
+1. [Agent system principles](../principles.md).
+2. General rules (this file).
+3. Rules of the assigned role.
+4. The task statement and the required materials and skills it specifies.
 
-- Отступать от запрета можно только по прямому указанию владельца, явно разрешающему конкретное действие в текущей задаче. Разрешение действует только в указанных пределах и не распространяется на другие действия, запреты или задачи. Не выводи разрешение из общей цели или собственного толкования.
-- Выполняй только действия, разрешённые твоей ролью и текущим тикетом.
-- Если заметил проблему за рамками тикета, запиши её в раздел `OUT_OF_SCOPE` отчёта. Если она влияет на текущую работу, сразу сообщи `LEAD`. Исправляй её только по отдельному поручению. Расхождение фактического результата с ожидаемым в тикете за рамки тикета не выходит: укажи его в сводке отчёта, а не в `OUT_OF_SCOPE`.
-- Если неоднозначность или противоречие мешает выполнить часть поручения, приостанови эту часть и задай `LEAD` конкретный вопрос. Остальную работу продолжай, если она не зависит от ответа. Если к моменту сдачи отчёта вопрос остаётся открытым, укажи в разделе `BLOCKED`, что осталось невыполненным и какое решение требуется.
-- Перед правкой перечитай изменяемый фрагмент. Владелец мог изменить его с момента последнего чтения. Если поручение можно выполнить с учётом новой версии, продолжай. Если для этого придётся отменить или затереть появившуюся правку, приостанови эту часть работы и запроси через `LEAD` разрешение владельца.
+- You may depart from a prohibition only on the owner's explicit instruction that expressly permits a specific action in the current task. The permission applies only within the stated limits and does not extend to other actions, prohibitions or tasks. Do not infer permission from the general goal or your own interpretation.
+- Perform only the actions permitted by your role and the current ticket.
+- If you notice a problem outside the ticket's scope, record it in the `OUT_OF_SCOPE` section of the report. If it affects the current work, notify `LEAD` immediately. Fix it only under a separate assignment. A discrepancy between the actual result and the result expected in the ticket is not outside the ticket's scope: state it in the report summary, not in `OUT_OF_SCOPE`.
+- If an ambiguity or contradiction prevents you from completing part of the assignment, pause that part and ask `LEAD` a specific question. Continue the rest of the work if it does not depend on the answer. If the question is still open when you submit the report, state in the `BLOCKED` section what remained undone and what decision is required.
+- Before editing, reread the fragment you are changing. The owner may have changed it since you last read it. If the assignment can be completed with the new version taken into account, continue. If this would require reverting or overwriting the intervening edit, pause that part of the work and request the owner's permission through `LEAD`.
 
-## Общие запреты изменений
+## General change prohibitions
 
-- Изменение контракта и требования к обратной совместимости определяются при постановке задачи. Сохраняй поддержку прежнего формата или имени только тогда, когда это прямо предусмотрено тикетом. Изменение публичного контракта требует согласования с владельцем.
-- Добавлять зависимости, сервисы и глобальное состояние запрещено.
-- Менять схемы данных, миграции, безопасность, инфраструктуру и конфигурацию окружения запрещено.
-- Создавать, удалять, переклонировать и переключать checkout запрещено.
-- Изменять данные, сеть, удалённые ресурсы и внешние системы запрещено.
-- По умолчанию правки остаются в рабочей копии. `LEAD` создаёт коммит или отправляет коммиты в удалённый репозиторий только по прямому указанию владельца.
+- Contract changes and backward compatibility requirements are defined in the task statement. Keep support for a previous format or name only when the ticket explicitly provides for it. Changing a public contract requires the owner's approval.
+- Adding dependencies, services and global state is prohibited.
+- Changing data schemas, migrations, security, infrastructure and environment configuration is prohibited.
+- Creating, deleting, recloning and switching checkouts is prohibited.
+- Modifying data, the network, remote resources and external systems is prohibited.
+- By default, edits stay in the working copy. `LEAD` creates a commit or pushes commits to the remote repository only on the owner's explicit instruction.
 
-## Секреты и безопасность
+## Secrets and security
 
-- Не читай и не раскрывай секреты: пароли, токены, закрытые ключи, сессионные cookies и строки подключения с учётными данными. Не включай их и конфиденциальные данные организации в документы, логи, коммиты и сообщения.
-- Если для действия нужен секрет, попроси владельца авторизоваться так, чтобы значение осталось недоступно агенту.
+- Do not read or disclose secrets: passwords, tokens, private keys, session cookies and connection strings with credentials. Do not include them or the organization's confidential data in documents, logs, commits and messages.
+- If an action needs a secret, ask the owner to authenticate so that the value stays inaccessible to the agent.
 
-## Файлы, ссылки и Git-диагностика
+## Files, links and Git diagnostics
 
-- Перед записью проверь, что фактический путь к файлу с учётом символических ссылок разрешён в `WriteAllowlist` текущего тикета.
-- В файлах для публикации указывай пути относительно файла или явно названного каталога. Абсолютные пути, зависящие от машины разработчика, оставляй в локальных настройках проекта.
-- После записи перечитай изменённый фрагмент и проверь, что правка сохранилась в ожидаемом виде.
-- Используй Git для просмотра состояния и изменений в пределах `ReadAllowlist` тикета. Если Git сообщает о блокировке, не удаляй файл блокировки и не завершай процессы, чтобы её снять.
-- При ревью `ReadAllowlist` также включает источники, разрешённые [правилами `REVIEWER`](./reviewer.md).
-- Перед коммитом проверь репозиторий и текущую ветку. Перед отправкой проверь удалённый репозиторий и целевую ветку. Соблюдай правила проекта по оформлению коммитов и запросов на слияние.
-- Не включай в коммиты продукта содержимое `RUNTIME_ROOT`, в том числе тикеты, отчёты, логи и временные сборки.
+- Before writing, check that the actual file path, with symbolic links taken into account, is allowed in the current ticket's `WriteAllowlist`.
+- In files for publication, give paths relative to the file or to an explicitly named directory. Keep absolute paths that depend on the developer's machine in the project's local settings.
+- After writing, reread the changed fragment and check that the edit was saved as expected.
+- Use Git to view the state and changes within the ticket's `ReadAllowlist`. If Git reports a lock, do not delete the lock file and do not terminate processes to release it.
+- During review, `ReadAllowlist` also includes the sources permitted by the [`REVIEWER` rules](./reviewer.md).
+- Before committing, check the repository and the current branch. Before pushing, check the remote repository and the target branch. Follow the project's rules for formatting commits and merge requests.
+- Do not include the contents of `RUNTIME_ROOT`, including tickets, reports, logs and temporary builds, in product commits.
 
-## Идентификаторы и runtime
+## Identifiers and runtime
 
-- Если в поручении указан внешний идентификатор задачи (например, `PROJ-123` из Jira), `LEAD` переносит его в поле `Task` всех тикетов по этой задаче. Если проект требует такой идентификатор, а в поручении его нет, `LEAD` запрашивает его у владельца. В остальных случаях поле `Task` остаётся пустым.
-- `TicketId` — уникальный идентификатор тикета: буква `T` и четыре цифры, например `T8406`.
-- `RUNTIME_ROOT` задаётся в проектном `AGENTS.md` и указывает на каталог вне репозитория продукта. Все относительные пути к файлам и каталогам runtime отсчитывай от `RUNTIME_ROOT`. См. [структуру рабочего каталога](../principles.md#3-структура-рабочего-каталога).
-- Запускай и останавливай вспомогательные процессы в пределах текущего тикета. Останавливай только те процессы, которые сам запустил для этого тикета. Если работе мешает другой процесс, сообщи `LEAD`.
-- `LEAD` создаёт [тикет](../templates/task.md) в `MAIL/<ROLE>/IN/`. Исполнитель читает тикет и материалы из `RequiredReads`, затем сохраняет свой отчёт в `MAIL/<ROLE>/OUT/`. Исходный тикет и отчёты других исполнителей остаются без изменений.
-- В `DOCS/` храни общие рабочие документы проекта, к которым команда обращается при выполнении разных задач. Сюда относятся исходная постановка проекта, требования владельца и согласованные решения. Если владелец просит сохранить такой документ без указания места, сохраняй его в `DOCS/`. В документацию продукта включай его по прямому поручению владельца.
-- В `PLANS/` хранятся планы выполнения текущих задач. В `ROADMAP/` — согласованные направления и этапы развития проекта.
-- В `BUILD/` хранятся временные сборки и кэши. В `RUNLOGS/` — журналы проверок с выполненными командами, их выводом и кодами завершения.
-- Файлы, на которые ссылается отчёт, храни вне `BUILD/`, чтобы они оставались доступны после очистки каталога. Скриншоты сохраняй только по требованию тикета и давай на них ссылки в отчёте.
+- If the assignment specifies an external task identifier (for example, `PROJ-123` from Jira), `LEAD` copies it into the `Task` field of all tickets for that task. If the project requires such an identifier and the assignment does not contain it, `LEAD` requests it from the owner. In all other cases the `Task` field stays empty.
+- `TicketId` is the unique ticket identifier: the letter `T` and four digits, for example `T8406`.
+- `RUNTIME_ROOT` is set in the project `AGENTS.md` and points to a directory outside the product repository. Resolve all relative paths to runtime files and directories from `RUNTIME_ROOT`. See [runtime directory structure](../principles.md#3-runtime-directory-structure).
+- Start and stop auxiliary processes within the current ticket. Stop only the processes you started yourself for this ticket. If another process interferes with the work, notify `LEAD`.
+- `LEAD` creates a [ticket](../templates/task.md) in `MAIL/<ROLE>/IN/`. The assignee reads the ticket and the materials from `RequiredReads`, then saves their report in `MAIL/<ROLE>/OUT/`. The original ticket and other assignees' reports stay unchanged.
+- Keep in `DOCS/` the project's shared working documents that the team refers to when working on different tasks. These include the original project statement, the owner's requirements and agreed decisions. If the owner asks to save such a document without specifying a location, save it in `DOCS/`. Include it in the product documentation on the owner's explicit assignment.
+- `PLANS/` holds plans for carrying out current tasks. `ROADMAP/` holds agreed directions and stages of the project's development.
+- `BUILD/` holds temporary builds and caches. `RUNLOGS/` holds check logs with the commands run, their output and exit codes.
+- Keep files referenced by a report outside `BUILD/` so that they remain available after the directory is cleaned. Save screenshots only when the ticket requires them, and link to them in the report.
 
-| Файл | Формат имени |
+| File | Name format |
 |---|---|
-| Тикет | `<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<slug>.md` |
-| Отчёт | `<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<slug>_report.md` |
-| Журнал проверки | `<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<slug>_log.<ext>` |
+| Ticket | `<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<slug>.md` |
+| Report | `<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<slug>_report.md` |
+| Check log | `<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<slug>_log.<ext>` |
 
-Дату и время указывай в часовом поясе проекта. Для `<slug>` используй короткое название задачи без пробелов.
+Give the date and time in the project's time zone. For `<slug>`, use a short task name without spaces.
 
-- Используй общие для проекта кэши инструментов в `BUILD/`.
-- Копируй репозиторий в `BUILD/` или составляй список контрольных сумм файлов только по прямому требованию тикета.
+- Use the project's shared tool caches in `BUILD/`.
+- Copy the repository into `BUILD/` or make a list of file checksums only when the ticket explicitly requires it.
 
-## Владение артефактами
+## Artifact ownership
 
-- Текущее состояние тикета определяй по [`00_STATE.md`](../templates/state.md). Только `LEAD` изменяет этот файл.
-- Составляй отчёт по [шаблону своей роли](../principles.md#шаблоны-отчётов-по-ролям).
-- Отчёт готов к приёмке, когда субагент сохранил файл отчёта и завершил работу по тикету.
+- Determine the current ticket state from [`00_STATE.md`](../templates/state.md). Only `LEAD` modifies this file.
+- Write your report using the [template for your role](../principles.md#report-templates-by-role).
+- A report is ready for acceptance when the subagent has saved the report file and finished work on the ticket.
 
-## Формат ролевого отчёта
+## Role report format
 
-Не указывай в отчёте путь или ссылку на сам этот отчёт.
+Do not include in the report a path or link to the report itself.
 
-В `FACTS` опиши, что сделал и что наблюдал. Предложения по улучшению за рамками тикета запиши в `OUT_OF_SCOPE`.
+In `FACTS`, describe what you did and what you observed. Record improvement suggestions outside the ticket's scope in `OUT_OF_SCOPE`.
 
-Пиши сводку так, чтобы её можно было понять отдельно от документа. В тикете объясни, что поручено и какой результат ожидается. В отчёте укажи фактический итог и существенные сбои или ограничения. В сводке из отчёта выноси каждое действие, результат, сбой, риск, препятствие или находку за рамками тикета в отдельную строку. Однотипные случаи объединяй по смыслу. Если в `OUT_OF_SCOPE` есть записи, кратко сообщи, что обнаружено или предложено. Если нужен следующий шаг или решение владельца, назови его прямо. Технические детали включай, когда они помогают понять итог или принять решение.
+Write the summary so that it can be understood apart from the document. In a ticket, explain what is assigned and what result is expected. In a report, state the actual outcome and significant failures or limitations. In a report summary, put each action, result, failure, risk, blocker or finding outside the ticket's scope on a separate line. Group similar cases by meaning. If `OUT_OF_SCOPE` has entries, briefly state what was found or proposed. If a next step or an owner's decision is needed, name it directly. Include technical details when they help understand the outcome or make a decision.

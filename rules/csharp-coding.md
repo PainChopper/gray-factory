@@ -1,48 +1,48 @@
-# C# для CODER
+# C# for CODER
 
-Перед сдачей собери проект. Ошибки сборки и анализаторов исправь в коде. Ниже — правила, которые сборка не проверяет: соблюдай их сам. Если соседний код нарушает эти правила, следуй правилам, а не соседнему коду.
+Build the project before submitting. Fix build and analyzer errors in the code. Below are rules that the build does not check: follow them yourself. If neighboring code violates these rules, follow the rules, not the neighboring code.
 
-## Структура файлов
+## File structure
 
-- Каждый тип лежит в своём файле, имя файла совпадает с именем типа. Вложенные типы остаются внутри своего типа. Единственное исключение — `Program.cs` с операторами верхнего уровня.
-- Каждый тип, включая `internal`, объявляй в пространстве имён. Сборка ловит только публичные типы без пространства имён.
-- `Program.cs` — только точка сборки: прочитай конфигурацию, зарегистрируй зависимости в DI, запусти. Клиенты внешних API, циклы обработки и разбор ответов выноси в отдельные типы.
+- Each type lives in its own file, and the file name matches the type name. Nested types stay inside their type. The only exception is `Program.cs` with top-level statements.
+- Declare every type, including `internal` ones, in a namespace. The build catches only public types without a namespace.
+- `Program.cs` is only the composition root: read the configuration, register dependencies in DI, run. Move external API clients, processing loops and response parsing into separate types.
 
-## Ресурсы
+## Resources
 
-- Не захватывай объект из `using`-оператора или `using`-объявления в лямбде, отложенном LINQ-запросе, задаче или подписке на событие, которые могут выполниться после `Dispose`. Материализуй результат (`ToList()`, `await`) до выхода из области `using` либо передай владение объектом.
+- Do not capture an object from a `using` statement or `using` declaration in a lambda, deferred LINQ query, task or event subscription that may run after `Dispose`. Materialize the result (`ToList()`, `await`) before leaving the `using` scope, or transfer ownership of the object.
 
 ## HTTP
 
-- Создавай `HttpClient` один раз на время жизни приложения и передавай его в типы, которым он нужен, либо получай из `IHttpClientFactory`. Не создавай `HttpClient` на каждый запрос, сообщение или вызов метода, в том числе в поле или конструкторе типа, который создаётся на каждый вызов: каждый экземпляр открывает свои соединения, и при частом создании заканчиваются сокеты.
-- При сбое HTTP-запроса запиши в журнал код ответа, если ответ получен, а при обработке `HttpRequestException` — категорию сбоя из `HttpRequestError`.
+- Create `HttpClient` once for the lifetime of the application and pass it to the types that need it, or get it from `IHttpClientFactory`. Do not create `HttpClient` for each request, message or method call, including in a field or constructor of a type that is created for each call: each instance opens its own connections, and frequent creation exhausts sockets.
+- When an HTTP request fails, log the response status code if a response was received, and when handling `HttpRequestException`, log the failure category from `HttpRequestError`.
 
-## Диагностики
+## Diagnostics
 
-- Не заглушай диагностики: никаких `#pragma warning disable`, `[SuppressMessage]`, `NoWarn`, понижения уровня в `.editorconfig`, отключения `Nullable` или `TreatWarningsAsErrors`, понижения `AnalysisLevel`, если тикет прямо этого не разрешает. Исправляй причину.
+- Do not suppress diagnostics: no `#pragma warning disable`, `[SuppressMessage]`, `NoWarn`, lowering severity in `.editorconfig`, disabling `Nullable` or `TreatWarningsAsErrors`, or lowering `AnalysisLevel`, unless the ticket explicitly allows it. Fix the cause.
 
-## Абстракции
+## Abstractions
 
-- Добавляй интерфейс, только когда есть две реализации или тест подменяет зависимость. Для одной операции используй `Func`/`Action`, а не интерфейс и не собственный тип делегата.
-- Не добавляй тип или метод, который только пересылает вызов дальше без собственной логики.
+- Add an interface only when there are two implementations or a test substitutes the dependency. For a single operation, use `Func`/`Action`, not an interface and not a custom delegate type.
+- Do not add a type or method that only forwards a call further without logic of its own.
 
-## Зависимости
+## Dependencies
 
-- Получай зависимости через конструктор. Не передавай `IServiceProvider` в типы и не вызывай `GetService` или `GetRequiredService` вне `Program.cs`: зависимость скрыта, а ошибка регистрации проявляется только при вызове. Не вызывай `BuildServiceProvider` при регистрации зависимостей: получится второй контейнер со своими экземплярами singleton. Не освобождай объект, полученный из контейнера: им владеет контейнер.
+- Get dependencies through the constructor. Do not pass `IServiceProvider` into types and do not call `GetService` or `GetRequiredService` outside `Program.cs`: the dependency is hidden, and a registration error shows up only at call time. Do not call `BuildServiceProvider` while registering dependencies: this creates a second container with its own singleton instances. Do not dispose an object obtained from the container: the container owns it.
 
-## Асинхронность
+## Asynchrony
 
-- Не пиши `async void` (кроме обработчиков событий) и не запускай задачу без ожидания результата. Не блокируй асинхронный код через `.Result`, `.Wait()` или `GetAwaiter().GetResult()`.
+- Do not write `async void` (except for event handlers) and do not start a task without awaiting its result. Do not block asynchronous code with `.Result`, `.Wait()` or `GetAwaiter().GetResult()`.
 
-## Ошибки
+## Errors
 
-- Не глотай исключения: никаких пустых `catch`, возврата `null` или `false` вместо ошибки без указания причины в тикете. Оборачивая исключение, передавай исходное как `InnerException`. Когда перехваченное исключение означает сбой и ты обрабатываешь его на этом уровне, передай его в `ILogger` через параметр `exception`, чтобы сохранить причину сбоя в журнале.
+- Do not swallow exceptions: no empty `catch`, no returning `null` or `false` instead of an error without the reason being stated in the ticket. When wrapping an exception, pass the original one as `InnerException`. When a caught exception means a failure and you handle it at this level, pass it to `ILogger` through the `exception` parameter to keep the cause of the failure in the log.
 
-## Тесты
+## Tests
 
-- Тест проверяет наблюдаемое поведение: что вернул метод, что отправлено наружу (сообщение в Telegram, HTTP-запрос), что записано в хранилище. Не проверяй приватные поля и методы через рефлексию, внутреннее состояние объекта и порядок внутренних вызовов, если порядок не входит в требование.
-- Код, который зависит от текущего времени, получает `TimeProvider`, а не читает `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now` или `DateTimeOffset.UtcNow`. В тесте подставляй свою реализацию `TimeProvider` и сдвигай время ею, а не жди реального времени через `Thread.Sleep` или `Task.Delay`.
+- A test checks observable behavior: what the method returned, what was sent outside (a Telegram message, an HTTP request), what was written to storage. Do not check private fields and methods through reflection, the internal state of an object, or the order of internal calls, unless the order is part of the requirement.
+- Code that depends on the current time receives a `TimeProvider` instead of reading `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow`. In a test, substitute your own `TimeProvider` implementation and advance time with it, rather than waiting for real time through `Thread.Sleep` or `Task.Delay`.
 
-## Секреты
+## Secrets
 
-- Не записывай токены, пароли и ключи в код и в файлы, которые попадают в репозиторий. Читай их из конфигурации или переменных окружения.
+- Do not write tokens, passwords or keys into code or into files that go into the repository. Read them from configuration or environment variables.

@@ -1,61 +1,61 @@
-# `<TicketId>` — <краткое название отчёта>
+# `<TicketId>` — <short report title>
 
 Role: `TESTER`
-Task: `<значение Task из тикета, если указано; иначе оставь поле пустым>`
+Task: `<the Task value from the ticket, if specified; otherwise leave the field empty>`
 SourceTicket: `<MAIL/<ROLE>/IN/...md | direct-owner-request>`
-TestedVersion: `<номер сборки или хеш коммита. Для кода с локальными изменениями — хеш базового коммита и ссылка на сохранённый diff, включая новые файлы. Если версию установить не удалось, укажи это>`
+TestedVersion: `<build number or commit hash. For code with local changes, the base commit hash and a link to the saved diff, including new files. If the version could not be determined, state this>`
 
-## Сводка
+## Summary
 
-`<кратко укажи, что ты проверил, где поведение совпало с ожидаемым и какие отклонения обнаружил. Назови существенные ограничения проверки>`
+`<briefly state what you checked, where the behavior matched the expected one and what deviations you found. Name the significant limitations of the verification>`
 
 ## FAILED
-- `<что ты пытался сделать, какой сбой произошёл и чем всё закончилось. Укажи сбой, даже если его удалось исправить. Если из-за него часть поручения осталась невыполненной, укажи какая>`
+- `<what you tried to do, what failure occurred and how it all ended. Report the failure even if it was fixed. If because of it part of the assignment remained unfinished, state which part>`
 
 ## BLOCKED
 
-- `<какую часть поручения не удалось выполнить, какое внешнее препятствие помешало и что позволит продолжить работу>`
+- `<which part of the assignment could not be completed, which external blocker prevented it and what will allow work to continue>`
 
 ## OUT_OF_SCOPE
 
-- `<какую проблему ты обнаружил за рамками тикета и где. Если предлагаешь решение, укажи, что стоит изменить и зачем>`
+- `<what problem you found outside the ticket's scope and where. If you propose a solution, state what should be changed and why>`
 
 ## PASS
 
-- `<какой сценарий ты проверил, какого поведения ожидал и что наблюдал>`
+- `<which scenario you checked, what behavior you expected and what you observed>`
 
 ## FAIL
 
-- `<при каких условиях и какими шагами ты воспроизвёл отклонение, какого поведения ожидал и что произошло>`
+- `<under which conditions and with which steps you reproduced the deviation, what behavior you expected and what happened>`
 
 ## FACTS
 
 ### Delivered
 
-- `<что ты подготовил для дальнейшего использования и для чего это пригодится>`
+- `<what you prepared for further use and what it will be useful for>`
 
 ### ChecksRun
 
-- `<какую команду ты запустил или какое действие выполнил, какие параметры и условия нужны для повторения и чем закончился прогон>`
+- `<which command you ran or which action you performed, which parameters and conditions are needed to repeat it and how the run ended>`
 
 ### EvidenceAndArtifacts
 
-- `<дай ссылку на материал проверки и укажи, что по нему можно подтвердить или воспроизвести>`
+- `<give a link to the verification material and state what can be confirmed or reproduced with it>`
 
 ## JUDGMENT
 
 ### ResultBasis
 
-- `<какой вывод по критерию тикета требует пояснения и почему наблюдения в проверенных сценариях подтверждают этот вывод>`
+- `<which conclusion on the ticket's criterion needs explanation and why the observations in the checked scenarios support this conclusion>`
 
 ### ScopeCompliance
 
-- `<какое ограничение поручения ты проверил, как именно и что обнаружил>`
+- `<which constraint of the assignment you checked, how exactly and what you found>`
 
 ### IssuesAndRisks
 
-- `<какая проблема, риск или неопределённость остаётся после проверки и как это влияет на вывод о работе приложения>`
+- `<what problem, risk or uncertainty remains after verification and how it affects the conclusion about how the application works>`
 
 ### FollowUp
 
-- `<что предстоит сделать дальше и какой вопрос это позволит закрыть>`
+- `<what needs to be done next and which question it will close>`
