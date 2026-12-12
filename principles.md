@@ -1,37 +1,37 @@
-# Принципы агентской системы
+# Agent system principles
 
-## 1. Формат документов
+## 1. Document format
 
-Правила и принципы Gray Factory, шаблоны и документы, которые агенты создают по этим шаблонам, используют единый формат — GitHub Flavored Markdown (GFM). Справочник по синтаксису — [спецификация GFM](https://github.github.com/gfm/).
+Gray Factory rules and principles, templates, and the documents that agents create from these templates use a single format: GitHub Flavored Markdown (GFM). Syntax reference: the [GFM specification](https://github.github.com/gfm/).
 
-В шаблонах Gray Factory каждое место для подстановки обозначается угловыми скобками, например `<TicketId>`.
+In Gray Factory templates, every placeholder is marked with angle brackets, for example `<TicketId>`.
 
-В шаблоне пункт вида ``- `<подсказка>` `` задаёт образец для любого числа однотипных записей.
+In a template, an item of the form ``- `<hint>` `` sets a pattern for any number of entries of the same kind.
 
-## 2. Роли и их назначение
+## 2. Roles and their purpose
 
-В команде разработки пять командных ролей.
+The development team has five team roles.
 
-- `LEAD` — оркестратор команды разработки. Он получает задачу от владельца в чате, разбивает её на поручения и распределяет их между исполнителями. По ходу работы `LEAD` сообщает владельцу о прогрессе, обращает его внимание на проблемы и запрашивает решение, когда оно требуется. Он дожидается завершения работы исполнителей, проверяет их результаты и подводит общий итог для владельца.
-- `ANALYST` исследует вопросы, сравнивает варианты и предлагает обоснованные решения.
-- `CODER` реализует согласованные изменения, пишет и запускает модульные тесты.
-- `TESTER` независимо проверяет работу приложения. Например, проходит пользовательский сценарий, проверяет взаимодействие компонентов или устанавливает приложение по инструкции.
-- `REVIEWER` проверяет изменения и указывает, какие исправления нужны для приёмки.
+- `LEAD` is the orchestrator of the development team. It receives a task from the owner in the chat, breaks it into assignments, and distributes them among the assignees. As the work proceeds, `LEAD` reports progress to the owner, draws the owner's attention to problems, and requests a decision when one is needed. It waits for the assignees to finish their work, checks their results, and sums up the overall outcome for the owner.
+- `ANALYST` researches questions, compares options, and proposes well-grounded solutions.
+- `CODER` implements agreed changes, and writes and runs unit tests.
+- `TESTER` independently verifies how the application works. For example, it walks through a user scenario, checks how components interact, or installs the application by following the instructions.
+- `REVIEWER` reviews changes and states which fixes are needed for acceptance.
 
-Обычно `LEAD` запускает исполнителей как субагентов и руководит их работой. Владелец также может сам запустить отдельного агента в любой из четырёх ролей исполнителя или попросить `LEAD` сделать это для него. Например, `LEAD` может подготовить для аналитика тикет и исходные материалы, а дальнейшей работой аналитика руководит сам владелец.
+Usually `LEAD` launches assignees as subagents and directs their work. The owner may also launch a separate agent themselves in any of the four assignee roles, or ask `LEAD` to do it for them. For example, `LEAD` may prepare a ticket and source materials for the analyst, while the owner directs the analyst's further work.
 
-`WATCHDOG` и `TEACHER` работают с владельцем напрямую в чате.
+`WATCHDOG` and `TEACHER` work with the owner directly in the chat.
 
-- `WATCHDOG` оценивает работу команды, сообщает владельцу о выявленных проблемах и при необходимости готовит промпты для `LEAD`.
-- `TEACHER` помогает владельцу поддерживать навык программирования. Владелец сам пишет код, а `TEACHER` отвечает на вопросы, обсуждает варианты и даёт обратную связь.
+- `WATCHDOG` evaluates the team's work, reports identified problems to the owner, and, if needed, prepares prompts for `LEAD`.
+- `TEACHER` helps the owner maintain their programming skills. The owner writes the code themselves, and `TEACHER` answers questions, discusses options, and gives feedback.
 
-## 3. Структура рабочего каталога
+## 3. Runtime directory structure
 
-Каталог `RUNTIME_ROOT` задан в `AGENTS.md` проекта. Все пути на карте отсчитываются от него.
+The `RUNTIME_ROOT` directory is set in the project's `AGENTS.md`. All paths on the map are relative to it.
 
-Получив задачу от владельца, `LEAD` формирует одно или несколько поручений в зависимости от её сложности. Каждое поручение он назначает субагенту в определённой роли и оформляет отдельным [тикетом](./templates/task.md) — Markdown-файлом с уникальным `TicketId`. Тикет хранится в `MAIL/<ROLE>/IN/`, где `<ROLE>` — роль исполнителя. Например, тикеты для `CODER` лежат в `MAIL/CODER/IN/`.
+Having received a task from the owner, `LEAD` forms one or more assignments depending on the task's complexity. It gives each assignment to a subagent in a specific role and issues it as a separate [ticket](./templates/task.md): a Markdown file with a unique `TicketId`. The ticket is stored in `MAIL/<ROLE>/IN/`, where `<ROLE>` is the assignee's role. For example, tickets for `CODER` are in `MAIL/CODER/IN/`.
 
-По каждому тикету субагент сдаёт отчёт с тем же `TicketId` в `MAIL/<ROLE>/OUT/`. Если `LEAD` возвращает поручение на доработку, субагент дополняет тот же отчёт. Для отменённого тикета отчёт не требуется. Состояние каждого тикета `LEAD` указывает в индексе [`00_STATE.md`](./templates/state.md).
+For each ticket, the subagent submits a report with the same `TicketId` to `MAIL/<ROLE>/OUT/`. If `LEAD` returns the assignment for rework, the subagent adds to the same report. No report is required for a canceled ticket. `LEAD` records the state of each ticket in the index [`00_STATE.md`](./templates/state.md).
 
 ```text
 00_STATE.md
@@ -42,90 +42,90 @@ MAIL/
 ├── TESTER/{IN,OUT}/
 └── REVIEWER/{IN,OUT}/
 DOCS/
-└── watchdog/  (разборы WATCHDOG)
+└── watchdog/  (WATCHDOG analyses)
 PLANS/
-ROADMAP/  (необязательно)
+ROADMAP/  (optional)
 ARCHIVE/
 └── PLANS/
 BUILD/
 RUNLOGS/
 ```
 
-## 4. Тикет, его состояние и отчёт
+## 4. Ticket, its state and report
 
-`LEAD` ставит задачу субагенту в тикете и указывает его роль. Из тикета должно быть понятно, что сделать, в каких границах и по каким критериям будет принят результат. Все поля и разделы тикета описаны в [шаблоне тикета](./templates/task.md).
+`LEAD` sets the task for a subagent in a ticket and specifies the subagent's role. The ticket must make clear what to do, within what scope, and by what criteria the result will be accepted. All fields and sections of a ticket are described in the [ticket template](./templates/task.md).
 
-После выдачи тикета его постановка остаётся неизменной. Если `LEAD` возвращает тикет исполнителю на доработку, тот дополняет существующий отчёт. Для нового поручения `LEAD` создаёт отдельный тикет, а исполнитель — отдельный отчёт.
+Once a ticket is issued, its ticket statement stays unchanged. If `LEAD` returns the ticket to the assignee for rework, the assignee adds to the existing report. For a new assignment, `LEAD` creates a separate ticket, and the assignee a separate report.
 
-[`00_STATE.md`](./templates/state.md) — индекс тикетов. Для активных тикетов в нём указано текущее состояние, для завершённых — краткий итог.
+[`00_STATE.md`](./templates/state.md) is the ticket index. For active tickets it shows the current state; for completed ones, a brief outcome.
 
-Независимые тикеты могут выполняться параллельно, в том числе если они относятся к разным задачам.
+Independent tickets may be carried out in parallel, including when they belong to different tasks.
 
-| Состояние тикета | Что оно означает |
+| Ticket state | What it means |
 |---|---|
-| `NEW` | Тикет создан. Субагент ещё не взял его в работу. |
-| `IN_PROGRESS` | Субагент выполняет поручение. |
-| `DONE` | Субагент завершил работу по тикету и сдал отчёт. `LEAD` проверил полноту отчёта и принял его как соответствующий поручению. |
-| `REJECTED` | `LEAD` рассмотрел отчёт и отклонил его из-за несоответствия поручению. |
-| `CANCELLED` | Владелец отменил поручение или `LEAD` отменил его в пределах своих полномочий. Отчёт не требуется. |
+| `NEW` | The ticket has been created. The subagent has not yet taken it into work. |
+| `IN_PROGRESS` | The subagent is carrying out the assignment. |
+| `DONE` | The subagent has finished work on the ticket and submitted a report. `LEAD` has checked the report for completeness and accepted it as matching the assignment. |
+| `REJECTED` | `LEAD` has examined the report and rejected it because it does not match the assignment. |
+| `CANCELLED` | The owner canceled the assignment, or `LEAD` canceled it within its authority. No report is required. |
 
-Субагент фиксирует результаты работы в отчёте. Из отчёта `LEAD` узнаёт, что сделал субагент, чем подтверждён результат и какие препятствия возникли в ходе работы. По этим результатам `LEAD` решает, требуется ли продолжение и кому его поручить.
+The subagent records the results of its work in the report. From the report, `LEAD` learns what the subagent did, what evidence supports the result, and what obstacles arose during the work. Based on these results, `LEAD` decides whether a continuation is needed and whom to assign it to.
 
-Каждый отчёт по тикету состоит из общих разделов и разделов назначенной роли.
+Each ticket report consists of common sections and the sections of the assigned role.
 
-Сохраняй в отчёте все заголовки из шаблона своей роли. Если в разделе без подразделов нет записей, напиши под его заголовком одну строку `none`.
+Keep all headings from your role's template in the report. If a section without subsections has no entries, write a single line `none` under its heading.
 
-| Общий раздел | Содержание |
+| Common section | Contents |
 |---|---|
-| `FAILED` | Описание сбоев при выполнении поручения, в том числе исправленных. По каждому сбою в отчёте указано, что субагент пытался сделать, что произошло и чем всё закончилось. Если работу пришлось остановить, в отчёте также указано, почему она остановилась и что осталось невыполненным. |
-| `BLOCKED` | Описание того, что не удалось сделать из-за внешнего препятствия, чего именно не хватает и при каком условии работу можно продолжить. |
-| `OUT_OF_SCOPE` | Проблемы, замеченные за рамками тикета, и предложения по улучшению. Субагент указывает, где обнаружил проблему или что предлагает улучшить и зачем. |
+| `FAILED` | A description of failures while carrying out the assignment, including fixed ones. For each failure, the report states what the subagent tried to do, what happened, and how it ended. If the work had to be stopped, the report also states why it stopped and what remained undone. |
+| `BLOCKED` | A description of what could not be done because of an external blocker, what exactly is missing, and under what condition the work can continue. |
+| `OUT_OF_SCOPE` | Problems noticed outside the ticket's scope, and suggestions for improvement. The subagent states where it found the problem or what it proposes to improve, and why. |
 
-### Шаблоны отчётов по ролям
+### Report templates by role
 
-| Разделы отчёта по роли | Роль |
+| Role report sections | Role |
 |---|---|
 | `CONCLUSIVE`, `INCONCLUSIVE` | [`ANALYST`](./templates/analyst-report.md) |
 | `IMPLEMENTED` | [`CODER`](./templates/coder-report.md) |
 | `PASS`, `FAIL` | [`TESTER`](./templates/tester-report.md) |
 | `APPROVED`, `CHANGES_REQUIRED` | [`REVIEWER`](./templates/review-report.md) |
 
-## 5. Честный результат важнее положительного
+## 5. An honest result matters more than a positive one
 
-Фиксация сбоев — важная часть работы субагента. В FAILED описываются сбои с установленной и неустановленной причиной, даже если в итоге поручение выполнено. Когда причина известна, это помогает команде предотвратить повторение сбоя. Если выяснить её не удалось, описание обстоятельств пригодится при расследовании, если сбой повторится.
+Recording failures is an important part of a subagent's work. FAILED describes failures with both established and unestablished causes, even if the assignment is completed in the end. When the cause is known, this helps the team prevent the failure from recurring. If the cause could not be found out, a description of the circumstances will be useful for the investigation if the failure recurs.
 
-Никаких выдуманных фактов! Нельзя додумывать требования, превращать предположение в факт, скрывать ошибки или расширять scope ради положительного отчёта.
-- **`UNCHECKED`** — так отмечается непроверенное.
-- **`HYPOTHESIS`** — так отмечается гипотеза.
+No made-up facts! You must not invent requirements, turn an assumption into a fact, hide errors, or expand the scope for the sake of a positive report.
+- **`UNCHECKED`** marks what is unverified.
+- **`HYPOTHESIS`** marks a hypothesis.
 
-## 6. Изменения за рамками тикета
+## 6. Changes outside the ticket's scope
 
-Если субагент замечает проблему или возможность для улучшения за рамками тикета, он записывает находку в раздел `OUT_OF_SCOPE` своего отчёта. Вносить такие изменения можно только по отдельному поручению.
+If a subagent notices a problem or an opportunity for improvement outside the ticket's scope, it records the finding in the `OUT_OF_SCOPE` section of its report. Such changes may be made only under a separate assignment.
 
-## 7. Один агент — одна роль — одно конкретное задание
+## 7. One agent, one role, one specific job
 
-Агент получает одну роль, ограниченный контекст, конкретную цель, критерии завершения и формат результата. Он не меняет роль и не расширяет задание.
+An agent gets one role, a limited context, a specific goal, completion criteria, and a result format. It does not change its role and does not expand its job.
 
-## 8. Ответственность разделена
+## 8. Responsibility is divided
 
-У каждой роли собственная область ответственности и свои разделы отчёта. Маршрутизация, исследование, реализация, тестирование и review не подменяют друг друга; их точные границы определены соответствующими role-файлами.
+Each role has its own area of responsibility and its own report sections. Routing, research, implementation, testing, and review do not substitute for one another; their exact boundaries are defined by the corresponding role files.
 
-## 9. Независимая проверка результата
+## 9. Independent verification of the result
 
-Исполнитель проверяет собственную работу. За итоговую проверку отвечает другая роль.
+The assignee checks its own work. Another role is responsible for the final verification.
 
-## 10. Результаты сохраняются
+## 10. Results are preserved
 
-Постановка задачи сохраняется в тикете, выводы — в отчёте. Для каждого вывода в отчёте приведено подтверждение или ссылка на его источник, например на строку кода или журнал прогона.
+The task statement is preserved in the ticket, and the conclusions in the report. For each conclusion, the report gives evidence or a link to its source, for example to a line of code or a run log.
 
-## 11. Назначение задач
+## 11. Assigning tasks
 
-Только `LEAD` назначает задачи субагентам.
+Only `LEAD` assigns tasks to subagents.
 
-## 12. Остановка при риске
+## 12. Stopping on risk
 
-Если действие может повредить данные, нарушить безопасность или публичный контракт либо привести к необратимым изменениям, а владелец проекта этот риск не согласовал, агент останавливается и описывает риск в разделе `BLOCKED`.
+If an action may damage data, break security or a public contract, or lead to irreversible changes, and the project owner has not approved this risk, the agent stops and describes the risk in the `BLOCKED` section.
 
-## 13. Решения владельца проекта
+## 13. Project owner's decisions
 
-`LEAD` управляет выполнением задачи в согласованных границах. Изменения архитектуры требуют согласования с владельцем проекта до реализации. Только владелец принимает решения, которые существенно меняют ожидаемый результат, объём работ, риск или стоимость.
+`LEAD` manages the execution of the task within the agreed scope. Architecture changes require the project owner's approval before implementation. Only the owner makes decisions that significantly change the expected result, the scope of work, the risk, or the cost.

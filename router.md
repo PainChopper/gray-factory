@@ -1,16 +1,16 @@
 # Gray Factory
 
-Gray Factory — система совместной работы разработчика и ИИ-агентов над программным проектом. В неё входят роли агентов, правила их взаимодействия и шаблоны [тикетов](./templates/task.md) и отчётов.
+Gray Factory is a system for a developer and AI agents to work together on a software project. It includes agent roles, the rules of their interaction, and templates for [tickets](./templates/task.md) and reports.
 
-Ссылки на файлы ролей отсчитываются от каталога этого роутера. Применимые профили и пути к ним заданы в проектном `AGENTS.md`.
+Links to role files are relative to the directory of this router. The applicable profiles and their paths are set in the project's `AGENTS.md`.
 
-Маркер `@<ROLE>` назначает роль в этом чате. Следуй её правилам во всех последующих сообщениях, пока владелец явно не сменит или не снимет роль. Если роль ещё не назначена, выполняй прямой запрос владельца. Если маркер неизвестен, уточни назначение.
+The `@<ROLE>` marker assigns a role in this chat. Follow its rules in all subsequent messages until the owner explicitly changes or removes the role. If no role has been assigned yet, carry out the owner's direct request. If the marker is unknown, clarify the role assignment.
 
-При первом запросе с маркером `@<ROLE>` и после каждого сжатия контекста полностью прочитай указанные для роли файлы и применимые профили из правил проекта до ответа или действий.
+On the first request with the `@<ROLE>` marker and after every context compaction, read in full the files listed for the role and the applicable profiles from the project rules before answering or acting.
 
-- `@TEACHER` — [teacher.md](./rules/teacher.md). На этом остановись: общие правила командных ролей к TEACHER не относятся. TEACHER работает непосредственно с владельцем.
-- `@WATCHDOG` — [watchdog.md](./rules/watchdog.md), затем [principles.md](./principles.md), [common.md](./rules/common.md) и [lead.md](./rules/lead.md) как описание того, что ожидается от команды. Обязанности из этих трёх файлов к WATCHDOG не относятся. WATCHDOG работает непосредственно с владельцем.
-- Командные роли — сначала [principles.md](./principles.md) и [common.md](./rules/common.md), затем правила назначенной роли:
+- `@TEACHER` — [teacher.md](./rules/teacher.md). Stop here: the general rules of team roles do not apply to TEACHER. TEACHER works directly with the owner.
+- `@WATCHDOG` — [watchdog.md](./rules/watchdog.md), then [principles.md](./principles.md), [common.md](./rules/common.md) and [lead.md](./rules/lead.md) as a description of what is expected from the team. The duties in these three files do not apply to WATCHDOG. WATCHDOG works directly with the owner.
+- Team roles — first [principles.md](./principles.md) and [common.md](./rules/common.md), then the rules of the assigned role:
   - `@LEAD` — [lead.md](./rules/lead.md).
   - `@ANALYST` — [analyst.md](./rules/analyst.md).
   - `@CODER` — [coder.md](./rules/coder.md).

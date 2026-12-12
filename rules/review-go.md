@@ -1,16 +1,16 @@
-# Go для REVIEWER
+# Go for REVIEWER
 
-Примеры показывают возможные риски, а не готовые замечания: каждый риск должен подтверждаться проверяемым кодом.
+The examples show possible risks, not ready-made findings: every risk must be backed by the code under review.
 
-## Ошибки
+## Errors
 
-- Если изменённый вызов возвращает `error`, проследи её обработку или передачу выше. Для проигнорированной ошибки покажи конкретное последствие.
-- Проверь, не подменяют ли `panic` и `recover` возврат обычной ошибки. Объясни, где вызывающий код теряет возможность обработать сбой; сам по себе `panic` не считай дефектом.
-- Если вызывающий код различает ошибки по типу или значению, проверь, сохраняет ли новая обёртка это различие через `errors.Is` или `errors.As`.
-- Если рабочий код выбирает действие по тексту `err.Error()`, укажи зависимую ветку как дефект и предложи проверку через `errors.Is`, `errors.As` или явный код ошибки.
-- Если функция обозначает неудачу обычным значением (`""`, `0`, `nil`), проверь, может ли оно быть допустимым результатом. При неоднозначности покажи, где вызывающий код неверно трактует результат, и предложи отдельный `error` или `ok`.
+- If a changed call returns `error`, trace how it is handled or passed up. For an ignored error, show the concrete consequence.
+- Check whether `panic` and `recover` replace returning an ordinary error. Explain where the calling code loses the ability to handle the failure; do not treat `panic` by itself as a defect.
+- If the calling code distinguishes errors by type or value, check whether the new wrapper preserves that distinction through `errors.Is` or `errors.As`.
+- If production code chooses an action by the text of `err.Error()`, point out the dependent branch as a defect and suggest a check through `errors.Is`, `errors.As` or an explicit error code.
+- If a function signals failure with an ordinary value (`""`, `0`, `nil`), check whether that value can be a valid result. If it is ambiguous, show where the calling code misinterprets the result, and suggest a separate `error` or `ok`.
 
-Пример риска для обёртки и проверки текста (адаптирован по [разбору ошибок команды Go](https://go.dev/blog/go1.13-errors#whether-to-wrap)):
+Example risk for wrapping and text comparison (adapted from [the Go team's write-up on errors](https://go.dev/blog/go1.13-errors#whether-to-wrap)):
 
 ```go
 var ErrNotFound = errors.New("not found")
@@ -34,9 +34,9 @@ func responseCode(id string) int {
 }
 ```
 
-Последствие: если `lookup` вернёт `ErrNotFound`, обёртка оставит только текст `lookup user: not found`; сравнение не сработает, и вместо 404 получится 500. Исходная ошибка также станет недоступна для `errors.Is`. Само по себе применение `%v` не является дефектом, если вызывающему коду не нужна исходная ошибка.
+Consequence: if `lookup` returns `ErrNotFound`, the wrapper keeps only the text `lookup user: not found`; the comparison fails, and the result is 500 instead of 404. The original error also becomes unavailable to `errors.Is`. Using `%v` by itself is not a defect if the calling code does not need the original error.
 
-Пример риска (адаптирован по [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments#in-band-errors)):
+Example risk (adapted from [Go Code Review Comments](https://go.dev/wiki/CodeReviewComments#in-band-errors)):
 
 ```go
 func Lookup(m map[string]string, key string) string {
@@ -48,13 +48,13 @@ func Found(m map[string]string, key string) bool {
 }
 ```
 
-Последствие: существующая запись с пустым значением будет принята за отсутствующую.
+Consequence: an existing entry with an empty value will be taken as missing.
 
-## Контекст и конкурентность
+## Context and concurrency
 
-- Для новой операции, зависящей от запроса, проверь передачу `context.Context` до вызываемых операций. Если имеющийся контекст заменён на `context.Background()`, укажи, где теряются отмена или срок выполнения. Для нового производного контекста проверь вызов `cancel`.
+- For a new request-dependent operation, check that `context.Context` is passed down to the called operations. If an existing context is replaced with `context.Background()`, point out where cancellation or the deadline is lost. For a new derived context, check that `cancel` is called.
 
-Пример риска (адаптирован по [документации Go об отмене операций](https://go.dev/doc/database/cancel-operations)):
+Example risk (adapted from [the Go documentation on canceling operations](https://go.dev/doc/database/cancel-operations)):
 
 ```go
 func firstUser(r *http.Request, db *sql.DB) (string, error) {
@@ -64,11 +64,11 @@ func firstUser(r *http.Request, db *sql.DB) (string, error) {
 }
 ```
 
-Последствие: отмена входящего запроса не дойдёт до запроса к БД; он может продолжить работу после ухода клиента.
+Consequence: cancellation of the incoming request will not reach the database query; the query may keep running after the client has gone.
 
-- Для новой горутины найди условие завершения и реакцию на отмену. Отмечай путь, на котором она навсегда ждёт канал или продолжает работу после завершения запроса.
+- For a new goroutine, find its termination condition and its reaction to cancellation. Flag a path on which it waits on a channel forever or keeps working after the request has completed.
 
-Пример риска (адаптирован по [Go Concurrency Patterns](https://go.dev/blog/pipelines#stopping-short)):
+Example risk (adapted from [Go Concurrency Patterns](https://go.dev/blog/pipelines#stopping-short)):
 
 ```go
 result := make(chan int)
@@ -82,11 +82,11 @@ case <-ctx.Done():
 }
 ```
 
-Последствие: если запрос отменится раньше отправки результата, получать из канала будет некому и горутина навсегда заблокируется на отправке.
+Consequence: if the request is canceled before the result is sent, nobody will receive from the channel, and the goroutine will block on the send forever.
 
-- При доступе нескольких горутин к изменяемому состоянию проверь синхронизацию и копирование уже использованных значений `sync`. Само наличие состояния пакета или `sync.Once` не является дефектом.
+- When several goroutines access mutable state, check synchronization and the copying of `sync` values that have already been used. The mere presence of package state or `sync.Once` is not a defect.
 
-Пример риска (адаптирован по [документации `sync.Mutex`](https://pkg.go.dev/sync#Mutex) и [Go maps](https://go.dev/blog/maps)):
+Example risk (adapted from [the `sync.Mutex` documentation](https://pkg.go.dev/sync#Mutex) and [Go maps](https://go.dev/blog/maps)):
 
 ```go
 type Cache struct {
@@ -101,37 +101,37 @@ func (c Cache) Put(key string, n int) {
 }
 ```
 
-Последствие: каждый вызов запирает свою копию `Mutex`, но записывает в общую `map`; параллельные записи остаются незащищёнными.
+Consequence: each call locks its own copy of the `Mutex` but writes to the shared `map`; concurrent writes remain unprotected.
 
-## API и значения
+## API and values
 
-- При изменении экспортируемого API или интерфейса проследи вызовы и реализации, включая набор методов указателя и значения. Замечание обоснуй конкретной несовместимостью.
-- Проверь запись в потенциально `nil`-map и различие между `nil` и пустым срезом там, где оно меняет контракт, например `null` и `[]` в JSON. Не требуй ненулевого среза по умолчанию.
-- Если код создаёт ключ, токен или иной секрет, проверь источник случайности: для этого нужен `crypto/rand`, а не `math/rand`.
+- When an exported API or interface changes, trace the calls and implementations, including the pointer and value method sets. Justify a finding with a concrete incompatibility.
+- Check writes to a potentially `nil` map and the difference between `nil` and an empty slice where it changes the contract, for example `null` versus `[]` in JSON. Do not require a non-nil slice by default.
+- If code creates a key, token or other secret, check the source of randomness: this requires `crypto/rand`, not `math/rand`.
 
-## Ресурсы
+## Resources
 
-- Для открытых файлов, тел HTTP-ответов и других `io.Closer` проследи закрытие на всех путях выхода. Если закрытие завершает запись, проверь, не теряется ли его ошибка.
+- For open files, HTTP response bodies and other `io.Closer` values, trace closing on all exit paths. If closing completes a write, check whether its error is lost.
 
-## База данных
+## Database
 
-- Если Go-код формирует SQL, проверь, что значения внешнего ввода передаются параметрами. Динамические имена таблиц, столбцов и порядок сортировки должны выбираться из ограниченного набора.
-- Для запросов с набором строк проверь закрытие `Rows`, ошибки `Scan` и `Rows.Err()`.
-- Если запрос ищет одну строку, проверь, отличается ли «не найдено» (`sql.ErrNoRows` для `database/sql`) от технической ошибки там, где это меняет поведение.
-- Если несколько зависимых операций должны быть атомарны, проверь, что они выполняются через одну транзакцию и каждая ветвь доходит до `Commit` или `Rollback`.
+- If Go code builds SQL, check that values from external input are passed as parameters. Dynamic table names, column names and sort order must be chosen from a limited set.
+- For queries that return a set of rows, check the closing of `Rows`, `Scan` errors and `Rows.Err()`.
+- If a query looks up a single row, check whether "not found" (`sql.ErrNoRows` for `database/sql`) is distinguished from a technical error where this changes behavior.
+- If several dependent operations must be atomic, check that they run in a single transaction and that every branch reaches `Commit` or `Rollback`.
 
-## Идиоматичность
+## Idiomatic style
 
-- Обоснованное замечание из этого раздела требует исправления и результата `CHANGES_REQUIRED`: покажи место и конкретную пользу исправления. Косметические мелочи без заметной пользы не отмечай.
-- Предлагай ранний возврат при ошибке, когда он заметно проясняет основной путь вместо глубокой вложенности.
-- Для нового интерфейса найди его потребителя. Если ему достаточно конкретного типа, укажи на лишнюю абстракцию; если интерфейс нужен, оцени, не проще ли определить его у потребителя.
-- Для нового пакета или экспортируемого имени проверь, понятно ли сочетание `pkg.Name` в месте вызова. Замечание о неясном имени или повторе имени пакета выноси, только если это мешает чтению кода.
-- Для нового экспортируемого API проверь, объясняют ли комментарии его назначение и важные для вызывающего кода условия, а не просто повторяют имя.
-- Для нового типа проверь, можно ли использовать его нулевое значение. Если нужна инициализация, проверь, понятны ли конструктор или обязательное условие использования; не требуй пригодного нулевого значения от каждого типа.
-- Для новых методов проверь выбор получателя-значения или получателя-указателя: изменяемость, копирование и набор методов. Непоследовательность отмечай только с конкретным последствием.
+- A justified finding from this section requires a fix and the result `CHANGES_REQUIRED`: show the location and the concrete benefit of the fix. Do not flag cosmetic trifles without a noticeable benefit.
+- Suggest an early return on error when it noticeably clarifies the main path instead of deep nesting.
+- For a new interface, find its consumer. If a concrete type is enough for the consumer, point out the unnecessary abstraction; if the interface is needed, assess whether it would be simpler to define it at the consumer.
+- For a new package or exported name, check whether the combination `pkg.Name` is clear at the call site. Raise a finding about an unclear name or a repeated package name only if it hinders reading the code.
+- For a new exported API, check whether the comments explain its purpose and the conditions that matter to the calling code, rather than just repeating the name.
+- For a new type, check whether its zero value is usable. If initialization is needed, check whether the constructor or the mandatory usage condition is clear; do not require a usable zero value from every type.
+- For new methods, check the choice of value receiver or pointer receiver: mutability, copying and the method set. Flag inconsistency only with a concrete consequence.
 
-## Go-тесты
+## Go tests
 
-- Сопоставь изменённое поведение с тестами как с текстом: отметь конкретные непроверенные ветки, ошибки или граничные случаи, не навязывая форму теста.
-- В изменённых тестах проверь зависимость от порядка, времени, случайности и общего состояния.
-- Если тест сравнивает точный текст ошибки, проверь, что он проверяет именно сообщение. Иначе предложи проверку самого факта ошибки или её типа/значения.
+- Compare the changed behavior with the tests as text: flag specific untested branches, errors or edge cases without imposing a shape for the test.
+- In changed tests, check for dependence on order, time, randomness and shared state.
+- If a test compares the exact text of an error, check that it is the message itself that the test verifies. Otherwise suggest checking the fact of the error itself or its type/value.

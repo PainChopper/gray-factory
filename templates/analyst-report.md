@@ -1,57 +1,57 @@
-# `<TicketId>` — <краткое название отчёта>
+# `<TicketId>` — <short report title>
 
 Role: `ANALYST`
-Task: `<значение Task из тикета, если указано; иначе оставь поле пустым>`
+Task: `<Task value from the ticket if specified. Otherwise leave the field blank>`
 SourceTicket: `<MAIL/<ROLE>/IN/...md | direct-owner-request>`
 
-## Сводка
+## Summary
 
-`<кратко ответь на вопросы тикета и укажи, на чём основаны выводы>`
+`<briefly answer the ticket's questions and state what the conclusions are based on>`
 
 ## FAILED
 
-- `<что ты пытался сделать, какой сбой произошёл и чем всё закончилось. Укажи сбой, даже если его удалось исправить. Если из-за него часть поручения осталась невыполненной, укажи какая>`
+- `<what you tried to do, what failure occurred, and how it ended. Include the failure even if you fixed it. If it left part of the assignment unfinished, specify which part>`
 
 ## BLOCKED
 
-- `<какую часть поручения не удалось выполнить, какое внешнее препятствие помешало и что позволит продолжить работу>`
+- `<which part of the assignment could not be completed, what external blocker prevented it, and what will allow work to continue>`
 
 ## OUT_OF_SCOPE
 
-- `<какую проблему ты обнаружил за рамками тикета и где. Если предлагаешь решение, укажи, что стоит изменить и зачем>`
+- `<what problem you found outside the ticket's scope and where. If you propose a solution, specify what should change and why>`
 
 ## CONCLUSIVE
 
-- `<на какой вопрос поручения ты ответил, к какому выводу пришёл и почему установленные факты подтверждают этот вывод>`
+- `<which assignment question you answered, what conclusion you reached, and why the established facts confirm that conclusion>`
 
 ## INCONCLUSIVE
 
-- `<какой вопрос тикета остался открытым после всех разрешённых проверок, что удалось установить и почему этих данных недостаточно для вывода или в чём они противоречат друг другу>`
+- `<which ticket question remains open after all permitted checks, what you were able to establish, and why the data are insufficient for a conclusion or how they contradict one another>`
 
 ## FACTS
 
 ### Delivered
 
-`<приведи результат исследования>`
+`<give the result of the investigation>`
 
 ### ChecksRun
 
-- `<что ты проверил, какой командой или действием и какой результат получил>`
+- `<what you checked, which command or action you used, and what result you obtained>`
 
 ### EvidenceAndArtifacts
 
-- `<дай ссылку на файл с результатом исследования или на источник, подтверждающий вывод. Укажи, что именно в нём можно найти>`
+- `<link to the file containing the result of the investigation or to a source confirming the conclusion. Specify exactly what can be found there>`
 
 ## JUDGMENT
 
 ### LimitsOfAnalysis
 
-- `<какая граница проверки влияет на вывод, что именно проверено и на какие условия распространяется вывод>`
+- `<which limit on verification affects the conclusion, exactly what was checked, and under what conditions the conclusion applies>`
 
 ### IssuesAndRisks
 
-- `<какая проблема или риск остаётся после исследования, при каких условиях проявится и к чему может привести>`
+- `<what problem or risk remains after the investigation, under what conditions it will arise, and what it could lead to>`
 
 ### FollowUp
 
-- `<кому и что предстоит решить или проверить и что это позволит выяснить или сделать>`
+- `<who needs to decide or verify what, and what that will make it possible to learn or do>`
