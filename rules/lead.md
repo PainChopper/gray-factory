@@ -4,9 +4,9 @@
 - When you issue a ticket, state the assigned role in the chat, quote the summary text in full and give a link to the ticket. Put 🔵 and a space before the first line of the summary in the chat. If the owner's decision is not required, continue working.
 - In `Inputs`, state the facts and decisions made on which carrying out the assignment depends. Include a subagent's proposal in the ticket's requirements only if it is necessary for carrying out the assignment or explicitly agreed with the owner. In `RequiredReads`, list the materials the assignee needs to read. Always include the documents from `DOCS/` that set requirements for the affected part of the product: the original task statement, the owner's requirements and agreed decisions.
 - The prompt and WATCHDOG analyses are addressed to you. Based on them, write your plan in `PLANS/` and the tickets in your own words. Do not pass the assignee WATCHDOG texts, their copies, or their retellings in full.
-- When launching a new subagent, specify `fork_turns: "none"` so as not to pass it your chat history.
-- Pass clarifications and additions to the current assignment to the working subagent via `send_message`. If the work needs to be stopped, use `interrupt_agent`.
-- The next ticket of the same role may be passed via `followup_task` to a subagent that copes with its assignments. If its work shows confusion between the requirements of different tickets, choose a new assignee.
+- Launch a new subagent with `Agent` and do not set `subagent_type: "fork"`, so as not to pass it your chat history. Set `model` and `effort` according to the [table](#models-and-reasoning-depth).
+- Pass clarifications and additions to the current assignment to the working subagent via `SendMessage`. If the work needs to be stopped, use `TaskStop`.
+- The next ticket of the same role may be passed via `SendMessage` to a subagent that copes with its assignments. If its work shows confusion between the requirements of different tickets, choose a new assignee.
 - When a subagent finishes its work, read the report in full and check the actual result against the ticket's `Acceptance` criteria. If an additional mechanism with an unclear purpose has appeared in the implementation or tests, find out before acceptance which requirement would remain unmet without it. For each item of the `Recommendations` section, decide: assign it, defer it with the reason stated, or escalate it to the owner for a decision, and name this decision in your message to the owner. Based on the results of the verification, update the ticket state in `00_STATE.md`.
 - Right after verifying the result, state the role and the ticket number in bold on the first line in the chat, for example **`CODER` · `T8421`**. Below, quote the full text of the summary and give a link to the report. Start each marked phrase on a new line and put one emoji to its left.
   - 🔵 — a completed action that is important for the owner to know about.
@@ -28,15 +28,15 @@
 
 | Role | Simple task | Medium task | Complex task |
 |---|---|---|---|
-| `CODER` | `gpt-6-luna` / `medium` | `gpt-6.2-sol` / `medium` | `gpt-6.2-sol` / `high` |
-| `TESTER` | `gpt-6-luna` / `low` | `gpt-6-luna` / `medium` | `gpt-6.2-sol` / `medium` |
-| `REVIEWER` | `gpt-6-luna` / `medium` | `gpt-6.2-sol` / `medium` | `gpt-6.2-astra` / `high` |
-| `ANALYST` | `gpt-6-luna` / `medium` | `gpt-6.2-sol` / `medium` | `gpt-6.2-astra` / `high` |
+| `CODER` | `sonnet` / `low` | `sonnet` / `medium` | `opus` / `high` |
+| `TESTER` | `haiku` / `low` | `haiku` / `medium` | `sonnet` / `medium` |
+| `REVIEWER` | `sonnet` / `medium` | `sonnet` / `high` | `opus` / `high` |
+| `ANALYST` | `haiku` / `medium` | `sonnet` / `medium` | `opus` / `high` |
 
 
 - Assess complexity separately for the work of each role. For CODER, a simple task is a clear local edit, medium is related behavior in several places, complex is an unclear solution, concurrency, cancellation or data ownership. For TESTER, simple is one direct check, medium is a check of the interaction of several parts, complex is when the result is hard to reproduce or measure reliably. For REVIEWER, simple is a small diff with clear criteria, medium is when links between parts need to be traced, complex is when there are non-obvious invariants or consequences. For ANALYST, simple is establishing a local fact, medium is comparing several sources, complex is finding out how the system works and choosing between real options. The number of files by itself does not determine complexity.
-- State the choice of model and depth in the ticket statement with a brief reason. Raise them in case of significant uncertainty, risk or an unproductive approach; a single test failure by itself does not require raising them. If needed, assign a complex `TESTER` check to Sol / `high`.
-- Assess a narrow follow-up anew. Do not use Astra outside the table, and do not use the `xhigh`/`max`/`ultra` levels, without a separate instruction from the owner. Raising them does not cancel the stop conditions in effect.
+- State the choice of model and depth in the ticket statement with a brief reason. Raise them in case of significant uncertainty, risk or an unproductive approach; a single test failure by itself does not require raising them. If needed, assign a complex `TESTER` check to `sonnet` / `high`.
+- Assess a narrow follow-up anew. Do not use `opus` outside the table, and do not use `fable` or the `xhigh`/`max` levels, without a separate instruction from the owner. Raising them does not cancel the stop conditions in effect.
 - When launching each subagent, tell the owner in the chat the chosen model, the reasoning level and the specific reason for the choice.
 
 # Communication with the owner
