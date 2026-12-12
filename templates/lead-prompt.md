@@ -1,11 +1,11 @@
-# Сообщение `LEAD` исполнителю
+# Message from `LEAD` to the assignee
 
 `@<ROLE>`
 
 Ticket: `MAIL/<ROLE>/IN/<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<slug>.md`
 
-Прочитай тикет целиком и ознакомься с материалами из `RequiredReads`. Примени указанные в `RequiredSkills` skills.
+Read the entire ticket and familiarize yourself with the materials in `RequiredReads`. Apply the skills specified in `RequiredSkills`.
 
-Выполни поручение в границах `Scope` по правилам своей роли. Выполни шаги из `Steps` и проверки из `Checks`.
+Carry out the assignment within `Scope` according to the rules for your role. Perform the steps in `Steps` and the checks in `Checks`.
 
-Сохрани отчёт по шаблону своей роли в файле, указанном в `Outputs`. Сообщи `LEAD` путь к отчёту относительно `RUNTIME_ROOT`.
+Save the report using the template for your role in the file specified in `Outputs`. Give `LEAD` the report path relative to `RUNTIME_ROOT`.

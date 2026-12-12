@@ -1,50 +1,50 @@
-# `<TicketId>` — <краткое название поручения>
+# `<TicketId>` — <brief name of the assignment>
 
 Role: `<ANALYST | CODER | TESTER | REVIEWER>`
-Task: `<внешний идентификатор задачи, если указан; иначе оставь поле пустым>`
+Task: `<external task identifier, if given; otherwise leave the field empty>`
 
-## Сводка
+## Summary
 
-`<кратко опиши, что поручено исполнителю и какой результат ожидается>`
+`<briefly describe what is assigned to the assignee and what result is expected>`
 
 ## Scope
 
-- `<что входит в тикет>`
-- `<при необходимости — что явно исключено из поручения>`
+- `<what the ticket includes>`
+- `<if needed, what is explicitly excluded from the assignment>`
 
 ## RequiredSkills
 
-- `<какой skill применить и для чего>`
+- `<which skill to apply and what for>`
 
 ## RequiredReads
 
-- `<путь к файлу или URL материала, который нужно прочитать>`
+- `<path to the file or URL of the material that needs to be read>`
 
 ## ReadAllowlist
 
-- `<путь к файлу или каталогу либо URL ресурса, который разрешено читать>`
+- `<path to a file or directory, or URL of a resource that may be read>`
 
 ## WriteAllowlist
 
-- `<путь к файлу или каталогу, куда разрешена запись>`
+- `<path to a file or directory where writing is allowed>`
 
 ## Inputs
 
-- `<исходные данные или подтверждённый факт для выполнения поручения>`
+- `<source data or a confirmed fact for carrying out the assignment>`
 
 ## Steps
 
-- `<конкретное действие для выполнения поручения>`
+- `<specific action for carrying out the assignment>`
 
 ## Checks
 
-- `<команда или действие → ожидаемый результат>`
+- `<command or action → expected result>`
 
 ## Outputs
 
-- Отчёт — `MAIL/<ROLE>/OUT/<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<slug>_report.md`.
-- `<относительный путь к дополнительному файлу, если он требуется по тикету>`
+- Report — `MAIL/<ROLE>/OUT/<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<slug>_report.md`.
+- `<relative path to an additional file, if the ticket requires it>`
 
 ## Acceptance
 
-- `<проверяемое условие приёмки>`
+- `<verifiable acceptance condition>`

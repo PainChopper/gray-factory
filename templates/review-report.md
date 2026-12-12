@@ -1,51 +1,51 @@
-# `<TicketId>` — <краткое название отчёта>
+# `<TicketId>` — <short report title>
 
 Role: `REVIEWER`
-Task: `<значение Task из тикета, если указано; иначе оставь поле пустым>`
+Task: `<the Task value from the ticket, if given; otherwise leave the field empty>`
 SourceTicket: `<MAIL/<ROLE>/IN/...md | direct-owner-request>`
 
-## Сводка
+## Summary
 
-`<кратко укажи, что ты проверил. Каждое замечание из CHANGES_REQUIRED назови отдельной фразой, ни одно не пропускай. Если изменение можно принять, скажи об этом прямо. Назови существенные рекомендации и ограничения проверки>`
+`<briefly state what you reviewed. Name each finding from CHANGES_REQUIRED in a separate sentence; do not omit any. If the change can be accepted, say so directly. Name significant recommendations and limitations of the review>`
 
 ## FAILED
 
-- `<что ты пытался сделать, какой сбой произошёл и чем всё закончилось. Укажи сбой, даже если его удалось исправить. Если из-за него часть поручения осталась невыполненной, укажи какая>`
+- `<what you tried to do, what failure occurred and how it all ended. Report the failure even if you managed to fix it. If part of the assignment remained undone because of it, state which part>`
 
 ## BLOCKED
 
-- `<какую часть поручения не удалось выполнить, какое внешнее препятствие помешало и что позволит продолжить работу>`
+- `<which part of the assignment could not be completed, what external blocker prevented it and what will allow the work to continue>`
 
 ## OUT_OF_SCOPE
 
-- `<какую проблему ты обнаружил за рамками тикета и где. Если предлагаешь решение, укажи, что стоит изменить и зачем>`
+- `<what problem you found outside the ticket's scope and where. If you propose a solution, state what should be changed and why>`
 
 ## APPROVED
 
-`<подтверди, что текущую правку можно принять. Раздел можно заполнить и при наличии записей в CHANGES_REQUIRED, если ни одна из них не мешает приёмке>`
+`<confirm that the current change can be accepted. This section may also be filled in when CHANGES_REQUIRED has entries, if none of them prevents acceptance>`
 
 ## CHANGES_REQUIRED
 
-- `<дай ссылку на файл и строку. Укажи, что требуется исправить, к каким последствиям приводит проблема или какой риск она создаёт. Укажи, связана ли проблема с текущей правкой или замечена попутно>`
+- `<give a link to the file and line. State what needs to be fixed and what consequences the problem leads to or what risk it creates. State whether the problem is related to the current change or was noticed incidentally>`
 
 ## FACTS
 
 ### Inputs
 
-- `<какой материал ты использовал и для чего. Для проверенного изменения укажи коммит, сохранённый diff или ссылку на него в тикете>`
+- `<what material you used and for what. For the reviewed change, give the commit, the saved diff or the link to it in the ticket>`
 
 ## JUDGMENT
 
 ### AcceptanceMatrix
 
-| Что проверялось | Где проверялось | Что удалось установить | Результат |
+| What was checked | Where it was checked | What was established | Result |
 |---|---|---|---|
-| `<критерий тикета или применимый запрет>` | `<файл и строки или другой источник>` | `<наблюдение или причина, по которой критерий не удалось проверить>` | `<выполнен \| не выполнен \| не проверен>` |
+| `<ticket criterion or applicable prohibition>` | `<file and lines or another source>` | `<observation or the reason the criterion could not be checked>` | `<met \| not met \| not checked>` |
 
 ### Recommendations
 
-- `<файл и строка — предлагаемое изменение и его польза>`
+- `<file and line — proposed change and its benefit>`
 
 ### FollowUp
 
-- `<что предстоит сделать дальше и какой вопрос это позволит закрыть>`
+- `<what needs to be done next and which question it will resolve>`

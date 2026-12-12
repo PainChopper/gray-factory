@@ -1,49 +1,49 @@
-# `<TicketId>` — <краткое название отчёта>
+# `<TicketId>` — <short report title>
 
 Role: `CODER`
-Task: `<значение Task из тикета, если указано; иначе оставь поле пустым>`
+Task: `<the Task value from the ticket, if specified; otherwise leave the field empty>`
 SourceTicket: `<MAIL/<ROLE>/IN/...md | direct-owner-request>`
 
-## Сводка
+## Summary
 
-`<кратко укажи, что изменилось и что подтвердили проверки. Если часть поручения осталась невыполненной или непроверенной, назови её>`
+`<briefly state what changed and what the checks confirmed. If part of the assignment remained unfinished or unverified, name it>`
 
 ## FAILED
 
-- `<что ты пытался сделать, какой сбой произошёл и чем всё закончилось. Укажи сбой, даже если его удалось исправить. Если из-за него часть поручения осталась невыполненной, укажи какая>`
+- `<what you tried to do, what failure occurred and how it all ended. Report the failure even if it was fixed. If because of it part of the assignment remained unfinished, state which part>`
 
 ## BLOCKED
 
-- `<какую часть поручения не удалось выполнить, какое внешнее препятствие помешало и что позволит продолжить работу>`
+- `<which part of the assignment could not be completed, which external blocker prevented it and what will allow work to continue>`
 
 ## OUT_OF_SCOPE
 
-- `<какую проблему ты обнаружил за рамками тикета и где. Если предлагаешь решение, укажи, что стоит изменить и зачем>`
+- `<what problem you found outside the ticket's scope and where. If you propose a solution, state what should be changed and why>`
 
 ## IMPLEMENTED
 
-- `<что ты изменил, какое требование поручения выполняет эта правка и что удалось подтвердить при проверке>`
+- `<what you changed, which requirement of the assignment this edit fulfills and what you were able to confirm during verification>`
 
 ## FACTS
 
 ### Delivered
 
-- `<какой отдельный результат ты подготовил или установил по поручению. Для результата, сохранённого в файле, дай ссылку на него>`
+- `<which separate result you prepared or established under the assignment. For a result saved in a file, give a link to it>`
 
 ### Files
 
-- `<относительный путь к файлу. Если ты создал, изменил или удалил его, укажи это. Если в файле уже были изменения, уточни, что именно изменил ты. Если файл служит подтверждением, укажи, что по нему можно проверить>`
+- `<relative path to the file. If you created, changed or deleted it, state this. If the file already had changes, specify what exactly you changed. If the file serves as evidence, state what can be verified with it>`
 
 ### ChecksRun
 
-- `<что ты проверял, какой командой или действием, что наблюдал и совпал ли результат с ожидаемым. Укажи версию, параметры запуска или другие условия, если без них результат трудно понять или воспроизвести>`
+- `<what you checked, with which command or action, what you observed and whether the result matched the expected one. State the version, launch parameters or other conditions if without them the result is hard to understand or reproduce>`
 
 ## JUDGMENT
 
 ### IssuesAndRisks
 
-- `<какая проблема, риск или неопределённость остаётся после проверки изменения и как это может повлиять на результат>`
+- `<what problem, risk or uncertainty remains after checking the change and how it may affect the result>`
 
 ### FollowUp
 
-- `<кому предстоит продолжить работу, что именно нужно сделать и зачем>`
+- `<who will continue the work, what exactly needs to be done and why>`

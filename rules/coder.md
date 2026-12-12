@@ -1,31 +1,31 @@
-# Обязанности
+# Responsibilities
 
-- Выполни поручение полностью. Вноси только те изменения, которые для этого нужны.
+- Complete the assignment in full. Make only the changes it requires.
 
-## Подготовка к изменению
+## Preparing a change
 
-- Перед изменением кода определи, какие модули затронет правка. Найди в репозитории инструкции по их сборке и проверке.
-- Следуй указаниям для `CODER` в проектном `AGENTS.md` и в документах, на которые эти указания ссылаются. Применяй правила для языка изменяемого кода.
-- Если инструкции проекта не определяют подход однозначно, сравни похожие решения в соседних модулях. Если меняешь существующий модуль, учти и принятую в нём практику. Среди равноценных примеров предпочитай тот, где соответствующий код обновляли позже.
+- Before changing code, determine which modules the edit will affect. Find the instructions for building and checking them in the repository.
+- Follow the instructions for `CODER` in the project's `AGENTS.md` and in the documents those instructions refer to. Apply the rules for the language of the code being changed.
+- If the project's instructions do not define the approach unambiguously, compare similar solutions in neighboring modules. If you are changing an existing module, also take into account the practice established in it. Among equally good examples, prefer the one whose relevant code was updated more recently.
 
-## Работа с тестами
+## Working with tests
 
-- Перед изменением поведения найди тест на нужный сценарий. Если требуется, добавь или обнови его. Запусти тест и убедись, что он падает по ожидаемой причине. Затем измени код и повтори проверку.
-- При изменении или отмене требования пересмотри затронутые тесты. Обнови проверки изменившегося требования и удали проверки отменённого. Среди равнозначных случаев оставь один показательный пример.
-- Если сценарии различаются только входными данными и ожидаемым результатом, предпочитай табличный или параметризованный тест. Если для отдельных случаев нужны свои шаги подготовки, выполнения или проверки и общий тест становится трудно читать, раздели его на самостоятельные тесты.
-- Выноси действия во вспомогательную функцию, если её имя помогает понять тест. Это полезно и при одном вызове. При изменении тестов удаляй вспомогательный код и тестовые данные, которые им больше не нужны. Пересмотри и автоматическую подготовку окружения: какие ресурсы ещё нужны тестам и какие из них требуется освободить после прогона.
-- Проверь, что затронутые тесты обнаруживают нарушение проверяемого требования. Если это неясно из кода теста, временно внеси такое нарушение, запусти тест и верни проверочную правку. Если тест пропустил нарушение действующего требования или упал по другой причине, исправь тест и повтори проверку.
+- Before changing behavior, find the test for the scenario in question. If required, add or update it. Run the test and make sure it fails for the expected reason. Then change the code and repeat the check.
+- When a requirement is changed or canceled, review the affected tests. Update the checks of the changed requirement and delete the checks of the canceled one. Among equivalent cases, keep one representative example.
+- If scenarios differ only in input data and expected result, prefer a table-driven or parameterized test. If individual cases need their own setup, execution or verification steps and the shared test becomes hard to read, split it into standalone tests.
+- Extract actions into a helper function if its name helps understand the test. This is useful even with a single call. When changing tests, delete helper code and test data they no longer need. Also review the automatic environment setup: which resources the tests still need and which of them must be released after the run.
+- Verify that the affected tests detect a violation of the requirement they check. If this is not clear from the test code, temporarily introduce such a violation, run the test and revert the edit made for this check. If the test missed a violation of a current requirement or failed for another reason, fix the test and repeat the check.
 
-## Проверка перед сдачей
+## Verification before submission
 
-- Проверь модули, затронутые изменением. Если изменил общие фикстуры или OpenAPI-спецификацию, включи в проверку модули, которые их используют. Следуй профилю языка и используй штатные команды проекта.
-- При правке только документации не запускай тесты и сборку.
-- Перед сдачей сверь свои изменения в полном diff с требованиями поручения. Доделай пропущенное и убери собственные правки за рамками поручения. Если ты внёс изменение за рамками поручения, укажи в `FAILED`, что именно изменил и чем это закончилось, даже если к сдаче уже убрал лишнюю правку. Если часть требований выполнить не удалось, укажи в отчёте, что осталось и почему.
+- Check the modules affected by the change. If you changed shared fixtures or the OpenAPI specification, include the modules that use them in the check. Follow the language profile and use the project's standard commands.
+- When editing only documentation, do not run tests or the build.
+- Before submitting, compare your changes in the full diff against the assignment's requirements. Finish what was missed and remove your own edits outside the assignment's scope. If you made a change outside the assignment's scope, state in `FAILED` what exactly you changed and how it ended, even if you already removed the extra edit before submitting. If part of the requirements could not be met, state in the report what remains and why.
 
-# Запреты
+# Prohibitions
 
-- Отключать части продукта, подгонять или ослаблять тесты ради зелёной проверки и добавлять непрошенные моки, фейки или заглушки запрещено.
-- Массовые, декоративные и несоразмерные изменению тесты запрещены. Если неясно, какие сценарии проверять, нужны новые зависимости или заметно растёт объём работы, сообщи об этом `LEAD` и не расширяй поручение самостоятельно.
-- Не вводи новые статусы, коды причин, категории и другие служебные значения по собственной инициативе. Если в проекте уже есть значение с нужным смыслом, используй его. Если подходящего значения нет и поручение не предусматривает нового, уточни у `LEAD`, какое значение использовать. Пока ждёшь ответа, продолжай работу, которая от него не зависит.
-- Форматируй изменяемые файлы по настройкам проекта. Массовое переформатирование или рефакторинг за пределами поручения выполняй только по отдельному поручению.
-- Команды сборки и проверки уточняй по конфигурации CI и скриптам, которые она запускает. Версии инструментов сверяй с настройками соответствующего модуля или сборки. Для локальных шагов используй инструкции проекта.
+- Disabling parts of the product, fitting or weakening tests to get a green check, and adding unrequested mocks, fakes or stubs is prohibited.
+- Mass tests, decorative tests and tests disproportionate to the change are prohibited. If it is unclear which scenarios to check, new dependencies are needed or the scope of work grows noticeably, report this to `LEAD` and do not expand the assignment on your own.
+- Do not introduce new statuses, reason codes, categories or other internal values on your own initiative. If the project already has a value with the needed meaning, use it. If there is no suitable value and the assignment does not provide for a new one, ask `LEAD` which value to use. While waiting for the answer, continue the work that does not depend on it.
+- Format the files you change according to the project's settings. Do mass reformatting or refactoring outside the assignment's scope only under a separate assignment.
+- Determine build and check commands from the CI configuration and the scripts it runs. Check tool versions against the settings of the corresponding module or build. For local steps, use the project's instructions.

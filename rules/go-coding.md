@@ -1,33 +1,33 @@
-# Go для CODER
+# Go for CODER
 
-Накопительный файл для правил, согласованных при разборе кода. Добавляем новые пункты по мере необходимости; общие Go-навыки используем как справочники, а не как готовые правила проекта.
+A cumulative file for rules agreed during code reviews. New items are added as needed; general Go skills are used as references, not as ready-made project rules.
 
-## Ошибки
+## Errors
 
-- Проверяй ошибку рядом с вызовом. Если контракт вызова допускает полезный результат вместе с ошибкой, как `Read` с `n > 0`, обработай результат до проверки конца файла.
-- Когда от вызова нужна только ошибка, предпочитай `if err := call(); err != nil { ... }`: у каждой проверки свой локальный `err`.
-- Когда результат нужен дальше, используй `value, err := call()` и проверяй `err` сразу после вызова.
-- Называй обычную локальную ошибку `err`. После проверки предыдущей ошибки можно повторно присвоить ей значение в том же блоке либо объявить новый `err` в коротком `if`. Иное имя используй, только когда нужно одновременно различать несколько ошибок; не оставляй ошибку непроверенной перед следующим присваиванием.
+- Check an error next to the call. If the call's contract allows a useful result together with an error, as with `Read` with `n > 0`, process the result before checking for end of file.
+- When you need only the error from a call, prefer `if err := call(); err != nil { ... }`: each check has its own local `err`.
+- When the result is needed later, use `value, err := call()` and check `err` immediately after the call.
+- Name an ordinary local error `err`. After the previous error has been checked, you may assign it a new value in the same block or declare a new `err` in a short `if`. Use a different name only when you need to distinguish several errors at the same time; do not leave an error unchecked before the next assignment.
 
-## Читаемость
+## Readability
 
-- Пустой строкой разделяй смысловые этапы, а не каждый `if`. Связанные действия держи рядом; не оставляй пустую строку перед закрывающей скобкой без причины.
-- Комментируй неочевидную цель или инвариант, а не пересказывай соседнюю строку кода.
+- Use a blank line to separate logical stages, not every `if`. Keep related actions together; do not leave a blank line before a closing brace without a reason.
+- Comment a non-obvious purpose or invariant; do not restate the adjacent line of code.
 
-## Конфигурация
+## Configuration
 
-- Закоммиченный `config.toml` модуля — штатный пример для чистого клона, он работает на выборке из репозитория. Личные значения в него не вносятся.
-- Рабочий конфиг владельца на реальных данных лежит вне checkout и передаётся через `--config`. Агенты его не читают и не меняют.
-- В тестах одна базовая валидная конфигурация на модуль — хелпер `testConfig()` в `_test.go`, возвращающий готовую структуру. Тест меняет только нужные ему поля; полный конфиг в тесте не прописывается.
-- TOML-файлы в `testdata/` — только для тестов разбора и валидации; один файл на случай, имя по случаю.
-- Закоммиченный пример проверяет один тест: файл разбирается и проходит валидацию. Точные значения не сверяются.
+- The module's committed `config.toml` is the standard example for a clean clone; it works on the data sample from the repository. Personal values are not put into it.
+- The owner's working config on real data lives outside the checkout and is passed via `--config`. Agents do not read or change it.
+- In tests, there is one base valid configuration per module: a `testConfig()` helper in `_test.go` that returns a ready-made structure. A test changes only the fields it needs; the full config is not written out in the test.
+- TOML files in `testdata/` are only for parsing and validation tests; one file per case, named after the case.
+- The committed example is checked by one test: the file parses and passes validation. Exact values are not compared.
 
-## Тесты
+## Tests
 
-- Тест читает только закоммиченные и локально неизменяемые файлы: общие фикстуры в `testdata/` и выборку данных из репозитория. Нельзя опираться на то, что у владельца может отличаться от чистого клона: локальные правки конфигов и незакоммиченные данные в `data/`.
-- Тест на исправление или новое поведение должен падать без этого изменения. Перед сдачей временно откати правку и убедись, что тест красный; в [отчёте](../templates/coder-report.md) укажи, чем это проверено.
-- Проверяй наблюдаемое поведение через контракт пакета, а не внутренние поля и порядок вызовов, если сам порядок не является контрактом.
-- Время и конкурентность — через `testing/synctest` и явную синхронизацию, без `time.Sleep` и ожидания «на глаз».
-- Однотипные случаи — табличным тестом с `t.Run` и понятными именами случаев; разнородные сценарии — отдельными тестами.
-- Ошибки сравнивай через `errors.Is`/`errors.As` или по типу, а не по тексту сообщения, если текст не является контрактом.
-- Тест, проверяющий удалённый код или дублирующий другой тест, удаляется вместе с кодом, а не адаптируется.
+- A test reads only committed files that are not changed locally: shared fixtures in `testdata/` and the data sample from the repository. A test must not rely on anything that may differ on the owner's side from a clean clone: local config edits and uncommitted data in `data/`.
+- A test for a fix or new behavior must fail without that change. Before submitting, temporarily revert the change and make sure the test is red; in the [report](../templates/coder-report.md), state how this was verified.
+- Test observable behavior through the package contract, not internal fields and call order, unless the order itself is part of the contract.
+- Time and concurrency: through `testing/synctest` and explicit synchronization, without `time.Sleep` or waiting "by eye".
+- Cases of the same kind: a table-driven test with `t.Run` and clear case names; heterogeneous scenarios: separate tests.
+- Compare errors through `errors.Is`/`errors.As` or by type, not by the message text, unless the text is part of the contract.
+- A test that checks removed code or duplicates another test is deleted together with the code, not adapted.

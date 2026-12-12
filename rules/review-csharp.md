@@ -1,47 +1,47 @@
-# C# для REVIEWER
+# C# for REVIEWER
 
-Ниже — проверки, которые сборка не делает. Для каждой указан раздел [отчёта](../templates/review-report.md), куда идёт находка.
+Below are the checks that the build does not perform. Each one names the [report](../templates/review-report.md) section where the finding goes.
 
-## Структура файлов
+## File structure
 
-- Если в diff файл содержит несколько типов верхнего уровня или имя файла не совпадает с именем типа (кроме `Program.cs` с операторами верхнего уровня), укажи файл и типы в `CHANGES_REQUIRED`. Вложенные типы не в счёт.
-- Если в diff есть тип, включая `internal`, вне пространства имён, укажи его в `CHANGES_REQUIRED`. Сборка ловит только публичные типы.
-- Если diff добавляет в `Program.cs` логику сверх сборки и запуска (клиент внешнего API, цикл обработки, разбор ответа), укажи её в `CHANGES_REQUIRED` и в какой тип её вынести. Чтение конфигурации, регистрация зависимостей в DI и запуск — допустимое содержимое `Program.cs`.
+- If in the diff a file contains several top-level types or the file name does not match the type name (except `Program.cs` with top-level statements), state the file and the types in `CHANGES_REQUIRED`. Nested types do not count.
+- If the diff contains a type, including `internal`, outside a namespace, state it in `CHANGES_REQUIRED`. The build catches only public types.
+- If the diff adds to `Program.cs` logic beyond composition and startup (an external API client, a processing loop, response parsing), state it in `CHANGES_REQUIRED` and which type to move it to. Reading configuration, registering dependencies in DI and startup are acceptable contents of `Program.cs`.
 
-## Ресурсы
+## Resources
 
-- Если объект из `using`-оператора или `using`-объявления захвачен лямбдой, отложенным LINQ-запросом, задачей или подпиской на событие, которые могут выполниться после `Dispose`, укажи место в `CHANGES_REQUIRED`. Назови путь выполнения, на котором объект используется после освобождения: кто и когда запускает отложенный код. Без названного пути замечание не оформляй.
+- If an object from a `using` statement or a `using` declaration is captured by a lambda, a deferred LINQ query, a task or an event subscription that may run after `Dispose`, state the location in `CHANGES_REQUIRED`. Name the execution path on which the object is used after disposal: who runs the deferred code and when. Do not raise the finding without a named path.
 
 ## HTTP
 
-- Если diff создаёт `HttpClient` в коде, который выполняется на каждый запрос, сообщение или вызов метода (в том числе в поле или конструкторе типа, создаваемого на каждый вызов), укажи место в `CHANGES_REQUIRED` и путь, по которому этот код выполняется на каждый вызов: кто и как часто его вызывает. Экземпляр, созданный один раз при запуске или полученный из `IHttpClientFactory`, — не нарушение.
+- If the diff creates an `HttpClient` in code that runs on every request, message or method call (including in a field or constructor of a type created on every call), state the location in `CHANGES_REQUIRED` and the path by which this code runs on every call: who calls it and how often. An instance created once at startup or obtained from `IHttpClientFactory` is not a violation.
 
-## Диагностики
+## Diagnostics
 
-- Если diff добавляет `#pragma warning disable`, `[SuppressMessage]`, `NoWarn`, понижение уровня в `.editorconfig`, отключение `Nullable` или `TreatWarningsAsErrors`, понижение `AnalysisLevel` и тикет этого прямо не разрешает, укажи место в `CHANGES_REQUIRED`.
+- If the diff adds `#pragma warning disable`, `[SuppressMessage]`, `NoWarn`, a severity downgrade in `.editorconfig`, disabling of `Nullable` or `TreatWarningsAsErrors`, or a lowered `AnalysisLevel`, and the ticket does not explicitly allow it, state the location in `CHANGES_REQUIRED`.
 
-## Абстракции
+## Abstractions
 
-- Если diff добавляет интерфейс с одной реализацией, который не подменяется ни в одном тесте, или собственный тип делегата вместо `Func`/`Action`, укажи его в `CHANGES_REQUIRED`. Если такой интерфейс был до diff, запиши совет в `Recommendations`.
-- Если diff добавляет тип или метод, который только пересылает вызов дальше и не делает ни проверки, ни преобразования, ни подмены в тесте, укажи его в `CHANGES_REQUIRED`. Если такая обёртка была до diff, запиши совет в `Recommendations`.
+- If the diff adds an interface that has a single implementation and is not substituted in any test, or a custom delegate type instead of `Func`/`Action`, state it in `CHANGES_REQUIRED`. If such an interface existed before the diff, record the advice in `Recommendations`.
+- If the diff adds a type or method that only forwards a call and performs no check, no transformation and no substitution in a test, state it in `CHANGES_REQUIRED`. If such a wrapper existed before the diff, record the advice in `Recommendations`.
 
-## Зависимости
+## Dependencies
 
-- Если diff передаёт `IServiceProvider` в тип или вызывает `GetService` или `GetRequiredService` вне `Program.cs`, вызывает `BuildServiceProvider` при регистрации зависимостей или освобождает (`Dispose`, `using`) объект, полученный из контейнера, укажи место в `CHANGES_REQUIRED` и последствие: скрытая зависимость, ошибка которой проявится только при вызове; второй контейнер с повторными экземплярами singleton; обращение к освобождённому объекту при следующем вызове. Один `BuildServiceProvider` после регистрации и `GetRequiredService` в `Program.cs` при запуске — не нарушение.
+- If the diff passes `IServiceProvider` into a type or calls `GetService` or `GetRequiredService` outside `Program.cs`, calls `BuildServiceProvider` while registering dependencies, or disposes (`Dispose`, `using`) an object obtained from the container, state the location in `CHANGES_REQUIRED` and the consequence: a hidden dependency whose error shows up only when it is called; a second container with duplicate singleton instances; access to a disposed object on the next call. A single `BuildServiceProvider` after registration and `GetRequiredService` in `Program.cs` at startup are not a violation.
 
-## Асинхронность
+## Asynchrony
 
-- Если diff добавляет `async void` вне обработчика события, задачу, результат которой никто не ждёт, или блокировку через `.Result`, `.Wait()`, `GetAwaiter().GetResult()`, укажи место в `CHANGES_REQUIRED` и последствие: какое исключение потеряется или где поток будет заблокирован.
+- If the diff adds `async void` outside an event handler, a task whose result nobody awaits, or blocking via `.Result`, `.Wait()`, `GetAwaiter().GetResult()`, state the location in `CHANGES_REQUIRED` and the consequence: which exception will be lost or where the thread will be blocked.
 
-## Ошибки
+## Errors
 
-- Если diff добавляет пустой `catch`, возврат `null` или `false` вместо ошибки без причины в тикете или обёртку исключения без `InnerException`, укажи место в `CHANGES_REQUIRED` и какая информация об ошибке теряется.
+- If the diff adds an empty `catch`, a return of `null` or `false` instead of an error without a reason in the ticket, or an exception wrapper without `InnerException`, state the location in `CHANGES_REQUIRED` and what error information is lost.
 
-## Тесты
+## Tests
 
-- Если тест в diff проверяет приватные поля или методы через рефлексию, внутреннее состояние объекта или порядок внутренних вызовов, а не результат, отправленное наружу или записанное, укажи тест в `CHANGES_REQUIRED` и какое наблюдаемое поведение он должен проверять вместо этого.
-- Если diff добавляет в рабочий код чтение `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now` или `DateTimeOffset.UtcNow` вместо `TimeProvider` или тест ждёт реального времени через `Thread.Sleep` или `Task.Delay`, укажи место в `CHANGES_REQUIRED`. Для теста назови последствие: медленный набор тестов или результат, зависящий от загрузки машины.
+- If a test in the diff checks private fields or methods through reflection, the internal state of an object or the order of internal calls rather than the result, what was sent out or what was written, state the test in `CHANGES_REQUIRED` and what observable behavior it should check instead.
+- If the diff adds to production code a read of `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow` instead of `TimeProvider`, or a test waits for real time via `Thread.Sleep` or `Task.Delay`, state the location in `CHANGES_REQUIRED`. For a test, name the consequence: a slow test suite or a result that depends on machine load.
 
-## Секреты
+## Secrets
 
-- Если diff добавляет токен, пароль или ключ в код или в файл, который попадает в репозиторий, укажи место в `CHANGES_REQUIRED`.
+- If the diff adds a token, password or key to code or to a file that goes into the repository, state the location in `CHANGES_REQUIRED`.
