@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GrayFactory.Mcp.Probe/GrayFactory.Mcp.Probe.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GrayFactory.Mcp.Probe.Tests/GrayFactory.Mcp.Probe.Tests.csproj" />
+  </Folder>
+</Solution>
