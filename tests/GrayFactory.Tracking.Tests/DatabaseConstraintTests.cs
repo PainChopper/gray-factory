@@ -21,8 +21,8 @@ public sealed class DatabaseConstraintTests : IDisposable
     {
         TaskRecord task = _harness.Execute(new GetOrCreateTask(SessionA, "Task in progress", "GF-1"));
         _harness.Execute(new ChangeTaskState(SessionA, task.Id, TaskState.InProgress));
-        _harness.PublishTicket(_harness.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "Ticket", task.Id)));
-        _harness.IssueTicket(title: "New ticket");
+        _harness.PublishTicket(_harness.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "ticket", task.Id)));
+        _harness.IssueTicket(name: "new-ticket");
     }
 
     public void Dispose() => _harness.Dispose();
@@ -56,7 +56,7 @@ public sealed class DatabaseConstraintTests : IDisposable
     [InlineData("NEW", null, true)]
     public void DirectInsert_TicketPath_CheckedByDatabase(string state, string? path, bool accepted)
     {
-        Assert.Equal(accepted, TryInsertTicket(null, "CODER", "Inserted", state, path));
+        Assert.Equal(accepted, TryInsertTicket(null, "CODER", "inserted", state, path));
     }
 
     [Theory]
@@ -89,20 +89,41 @@ public sealed class DatabaseConstraintTests : IDisposable
         Assert.True(TryInsertTask("Third", null));
     }
 
+    /// <summary>Two tickets that are not closed cannot share a name in one task, nor without a task; the same name in another scope is fine.</summary>
     [Fact]
-    public void DirectInsert_DuplicateTicketTaskAndTitle_RefusedByDatabaseAlsoWithoutTask()
+    public void DirectInsert_DuplicateOpenTicketNameInTaskOrWithoutTask_RefusedByDatabase()
     {
-        Assert.False(TryInsertTicket(1, "TESTER", "Ticket", "NEW", null));
-        Assert.False(TryInsertTicket(null, "CODER", "New ticket", "NEW", null));
-        Assert.True(TryInsertTicket(null, "CODER", "Ticket", "NEW", null));
-        Assert.True(TryInsertTicket(1, "CODER", "New ticket", "NEW", null));
+        Assert.False(TryInsertTicket(1, "TESTER", "ticket", "NEW", null));
+        Assert.False(TryInsertTicket(1, "TESTER", "ticket", "IN_PROGRESS", PublishedPath));
+        Assert.False(TryInsertTicket(null, "CODER", "new-ticket", "NEW", null));
+        Assert.True(TryInsertTicket(null, "CODER", "ticket", "NEW", null));
+        Assert.True(TryInsertTicket(1, "CODER", "new-ticket", "NEW", null));
+    }
+
+    /// <summary>Tickets that are closed leave their name free: any number of closed tickets may share it, and an open one may come beside them.</summary>
+    [Fact]
+    public void DirectInsert_ClosedTicketsWithTheSameName_AllowedAndFreeTheNameForAnOpenOne()
+    {
+        Assert.True(TryInsertTicket(1, "CODER", "ticket", "CANCELLED", null));
+        Assert.True(TryInsertTicket(1, "CODER", "ticket", "DONE", PublishedPath));
+        Assert.True(TryInsertTicket(1, "CODER", "ticket", "REJECTED", PublishedPath));
+        Assert.False(TryInsertTicket(1, "CODER", "ticket", "NEW", null));
+
+        CloseTicket(1, "DONE");
+        Assert.True(TryInsertTicket(1, "CODER", "ticket", "NEW", null));
+        Assert.False(TryInsertTicket(1, "CODER", "ticket", "NEW", null));
+
+        CloseTicket(2, "CANCELLED");
+        Assert.True(TryInsertTicket(null, "CODER", "new-ticket", "NEW", null));
+        Assert.False(TryInsertTicket(null, "CODER", "new-ticket", "NEW", null));
+        Assert.True(TryInsertTicket(null, "CODER", "new-ticket", "CANCELLED", null));
     }
 
     [Fact]
     public void DirectInsert_TicketOfUnknownTask_RefusedByDatabase()
     {
-        Assert.False(TryInsertTicket(999, "CODER", "Ticket of nothing", "NEW", null));
-        Assert.True(TryInsertTicket(1, "CODER", "Ticket of the task", "NEW", null));
+        Assert.False(TryInsertTicket(999, "CODER", "ticket-of-nothing", "NEW", null));
+        Assert.True(TryInsertTicket(1, "CODER", "ticket-of-the-task", "NEW", null));
     }
 
     [Fact]
@@ -159,18 +180,28 @@ public sealed class DatabaseConstraintTests : IDisposable
         return TemporaryDatabase.TryExecute(command);
     }
 
-    private bool TryInsertTicket(int? taskId, string role, string title, string state, string? path)
+    private void CloseTicket(int number, string state)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "UPDATE Tickets SET State = $state WHERE Number = $number";
+        command.Parameters.AddWithValue("$state", state);
+        command.Parameters.AddWithValue("$number", number);
+        Assert.True(TemporaryDatabase.TryExecute(command));
+    }
+
+    private bool TryInsertTicket(int? taskId, string role, string name, string state, string? path)
     {
         using SqliteConnection connection = _harness.Database.Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO Tickets (TaskId, Role, Title, State, TicketPath, CreatedAt, UpdatedAt)
-            VALUES ($taskId, $role, $title, $state, $path,
+            INSERT INTO Tickets (TaskId, Role, Name, State, TicketPath, CreatedAt, UpdatedAt)
+            VALUES ($taskId, $role, $name, $state, $path,
                     '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
             """;
         command.Parameters.AddWithValue("$taskId", (object?)taskId ?? DBNull.Value);
         command.Parameters.AddWithValue("$role", role);
-        command.Parameters.AddWithValue("$title", title);
+        command.Parameters.AddWithValue("$name", name);
         command.Parameters.AddWithValue("$state", state);
         command.Parameters.AddWithValue("$path", (object?)path ?? DBNull.Value);
         return TemporaryDatabase.TryExecute(command);

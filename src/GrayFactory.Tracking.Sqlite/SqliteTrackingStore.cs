@@ -124,7 +124,7 @@ public sealed class SqliteTrackingStore : ITrackingStore
             (text, part) => text.Contains(part, StringComparison.OrdinalIgnoreCase),
             isDeterministic: true);
         return connection.Query<TicketRow>(
-                $"SELECT {TicketRow.Columns} FROM Tickets WHERE {ContainsIgnoreCase}(Title, $fragment) ORDER BY Number",
+                $"SELECT {TicketRow.Columns} FROM Tickets WHERE {ContainsIgnoreCase}(Name, $fragment) ORDER BY Number",
                 new { fragment },
                 buffered: false)
             .Select(row => row.ToRecord())

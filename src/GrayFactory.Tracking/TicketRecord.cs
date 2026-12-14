@@ -6,7 +6,7 @@ namespace GrayFactory.Tracking;
 /// <param name="Number">Number issued by the store, 1 to 9999; never changes and is never reused.</param>
 /// <param name="TaskId">The task the ticket belongs to, if any.</param>
 /// <param name="Role">The role the ticket is addressed to.</param>
-/// <param name="Title">Short goal of the ticket; tickets are searched by it. Together with the task it identifies the ticket.</param>
+/// <param name="Name">Short name of the ticket, the last part of its file name; tickets are searched by it. Among the tickets that are not closed, it is unique within the task, or among the tickets without a task.</param>
 /// <param name="State">Current state.</param>
 /// <param name="Outcome">Short outcome, filled in when the ticket is closed.</param>
 /// <param name="TicketPath">
@@ -19,7 +19,7 @@ public sealed record TicketRecord(
     int Number,
     int? TaskId,
     TicketRole Role,
-    string Title,
+    string Name,
     TicketState State,
     string? Outcome,
     string? TicketPath,

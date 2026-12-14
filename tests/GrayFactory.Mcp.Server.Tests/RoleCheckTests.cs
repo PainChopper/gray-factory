@@ -37,11 +37,11 @@ public sealed class RoleCheckTests : IDisposable
     public async Task ChangingTool_SubagentOrCallWithoutAgentId_IsRefusedWithLeadRequiredAndNothingIsWritten(string tool, string? agentId)
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath, "session-a", runtimeRoot: _runtime.DirectoryPath);
-        (int taskId, string ticketId, string path) = await PrepareAsync(harness);
+        (int taskId, string ticketId) = await PrepareAsync(harness);
         int journalBefore = _database.ReadJournalSessionIds().Count;
         harness.AgentId = agentId;
 
-        CallToolResult result = await harness.CallRawAsync(tool, ArgumentsOf(tool, taskId, ticketId, path));
+        CallToolResult result = await harness.CallRawAsync(tool, ArgumentsOf(tool, taskId, ticketId));
 
         Assert.NotEqual(true, result.IsError);
         var answer = result.StructuredContent!.Value;
@@ -64,7 +64,7 @@ public sealed class RoleCheckTests : IDisposable
     public async Task ReadingTools_SubagentOrCallWithoutAgentId_WorkAsForTheMainChat(string? agentId)
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath, "session-a", runtimeRoot: _runtime.DirectoryPath);
-        (int taskId, string ticketId, _) = await PrepareAsync(harness);
+        (int taskId, string ticketId) = await PrepareAsync(harness);
         harness.AgentId = agentId;
 
         Assert.Equal(taskId, (await harness.CallAsync<ToolResponse<TaskView>>("show_task", ("taskId", taskId))).Record!.Id);
@@ -93,23 +93,22 @@ public sealed class RoleCheckTests : IDisposable
         Assert.Contains("not marked by the Gray Factory hook", result.StructuredContent!.Value.GetProperty("rejection").GetString(), StringComparison.Ordinal);
     }
 
-    private async Task<(int TaskId, string TicketId, string Path)> PrepareAsync(ServerHarness harness)
+    private async Task<(int TaskId, string TicketId)> PrepareAsync(ServerHarness harness)
     {
         harness.AgentId = "main";
         TaskView task = (await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Task"))).Record!;
         IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>(
-            "get_or_create_ticket", ("role", "CODER"), ("title", "Ticket"), ("taskId", task.Id));
-        string path = issued.FileNamePrefix + "ticket.md";
-        _runtime.WriteFile(path, "# ticket");
-        return (task.Id, issued.Record!.TicketId, path);
+            "get_or_create_ticket", ("role", "CODER"), ("name", "ticket"), ("taskId", task.Id));
+        _runtime.WriteFile(issued.TicketPath!, "# ticket");
+        return (task.Id, issued.Record!.TicketId);
     }
 
-    private static (string Name, object? Value)[] ArgumentsOf(string tool, int taskId, string ticketId, string path) => tool switch
+    private static (string Name, object? Value)[] ArgumentsOf(string tool, int taskId, string ticketId) => tool switch
     {
         "get_or_create_task" => [("title", "Another task")],
         "change_task_state" => [("taskId", taskId), ("newState", "IN_PROGRESS")],
-        "get_or_create_ticket" => [("role", "TESTER"), ("title", "Another ticket")],
-        "commit_ticket" => [("ticket", ticketId), ("ticketPath", path)],
+        "get_or_create_ticket" => [("role", "TESTER"), ("name", "another-ticket")],
+        "commit_ticket" => [("ticket", ticketId)],
         "change_ticket_state" => [("ticket", ticketId), ("newState", "CANCELLED")],
         _ => throw new ArgumentOutOfRangeException(nameof(tool), tool, null),
     };

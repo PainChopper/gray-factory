@@ -139,10 +139,11 @@ public sealed class TransitionTests : IDisposable
             return _harness.Runner.Execute(new ChangeTicketState(SessionA, number, to)).IsExecuted;
         }
 
-        string path = $"MAIL/CODER/IN/{TicketRecord.FormatTicketId(number)}_20261213-0300_CODER_transition.md";
+        string name = _harness.Store.FindTicket(number)!.Name;
+        string path = $"MAIL/CODER/IN/{TicketRecord.FormatTicketId(number)}_20261213-0300_CODER_{name}.md";
         string fullPath = Path.Combine(_harness.Database.DirectoryPath, path);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         File.WriteAllText(fullPath, "# Transition");
-        return _harness.Runner.Execute(new CommitTicket(SessionA, number, path)).IsExecuted;
+        return _harness.Runner.Execute(new CommitTicket(SessionA, number)).IsExecuted;
     }
 }

@@ -3,37 +3,37 @@ using System.Globalization;
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// The name of a ticket file under the project rule <c>MAIL/&lt;ROLE&gt;/IN/&lt;TicketId&gt;_&lt;YYYYMMDD-HHMM&gt;_&lt;ROLE&gt;_&lt;slug&gt;.md</c>,
+/// The name of a ticket file under the project rule <c>MAIL/&lt;ROLE&gt;/IN/&lt;TicketId&gt;_&lt;YYYYMMDD-HHMM&gt;_&lt;ROLE&gt;_&lt;name&gt;.md</c>,
 /// relative to the runtime root, with the creation time of the ticket in local time.
 /// </summary>
 internal static class TicketFileName
 {
-    public const string Extension = ".md";
+    private const string Extension = ".md";
 
-    private static readonly char[] InvalidSlugChars = [.. Path.GetInvalidFileNameChars(), '/', '\\'];
+    private static readonly char[] InvalidNameChars = [.. Path.GetInvalidFileNameChars(), '/', '\\'];
 
-    /// <summary>The name up to the slug, for example <c>MAIL/CODER/IN/T0046_20261214-0121_CODER_</c>.</summary>
-    public static string Prefix(TicketRecord ticket, TimeZoneInfo localTimeZone)
+    /// <summary>The path of the file of <paramref name="ticket"/>, for example <c>MAIL/CODER/IN/T0046_20261214-0121_CODER_server-rename.md</c>.</summary>
+    public static string PathOf(TicketRecord ticket, TimeZoneInfo localTimeZone)
     {
         string role = ModelNames.ToText(ticket.Role);
         DateTimeOffset localCreatedAt = TimeZoneInfo.ConvertTime(ticket.CreatedAt, localTimeZone);
-        return string.Create(CultureInfo.InvariantCulture, $"MAIL/{role}/IN/{ticket.TicketId}_{localCreatedAt:yyyyMMdd-HHmm}_{role}_");
+        return string.Create(CultureInfo.InvariantCulture, $"MAIL/{role}/IN/{ticket.TicketId}_{localCreatedAt:yyyyMMdd-HHmm}_{role}_{ticket.Name}{Extension}");
     }
 
     /// <summary>
-    /// Whether <paramref name="path"/> is <paramref name="prefix"/>, a slug and <see cref="Extension"/>. The slug must be
-    /// non-empty, without spaces, path separators and characters invalid in file names. Such a path cannot leave the
-    /// runtime root: the prefix is relative and the slug has no separators.
+    /// Checks a ticket name that is already trimmed: it must be non-empty and have no spaces, path separators or
+    /// characters invalid in file names, so the path built from it cannot leave the runtime root.
     /// </summary>
-    public static bool Matches(string path, string prefix)
+    /// <returns>What is wrong with the name; <c>null</c> if it is fine.</returns>
+    public static string? Validate(string name)
     {
-        // The prefix ends with '_' and the extension starts with '.', so the two cannot overlap.
-        if (!path.StartsWith(prefix, StringComparison.Ordinal) || !path.EndsWith(Extension, StringComparison.Ordinal))
+        if (name.Length == 0)
         {
-            return false;
+            return "The ticket name is required.";
         }
 
-        string slug = path[prefix.Length..^Extension.Length];
-        return slug.Length > 0 && slug.IndexOfAny(InvalidSlugChars) < 0 && !slug.Any(char.IsWhiteSpace);
+        return name.IndexOfAny(InvalidNameChars) >= 0 || name.Any(char.IsWhiteSpace)
+            ? $"The ticket name '{name}' is not allowed: it must have no spaces, path separators or characters that are not allowed in a file name."
+            : null;
     }
 }

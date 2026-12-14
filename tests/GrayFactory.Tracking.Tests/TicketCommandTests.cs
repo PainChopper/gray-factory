@@ -5,50 +5,48 @@ namespace GrayFactory.Tracking.Tests;
 
 public sealed class TicketCommandTests : IDisposable
 {
-    /// <summary>The file name prefix of the first ticket, created at <see cref="TrackingHarness.Start"/>: 20:52 local time.</summary>
-    private const string FirstPrefix = "MAIL/CODER/IN/T0001_20261213-2052_CODER_";
+    /// <summary>The path of the first ticket, created at <see cref="TrackingHarness.Start"/>: 20:52 local time.</summary>
+    private const string FirstPath = "MAIL/CODER/IN/T0001_20261213-2052_CODER_ticket.md";
 
     private readonly TrackingHarness _harness = new();
 
     public void Dispose() => _harness.Dispose();
 
     [Fact]
-    public void GetOrCreateTicket_WithAndWithoutTask_CreatesUnpublishedTicketsAndReturnsFileNamePrefixes()
+    public void GetOrCreateTicket_WithAndWithoutTask_CreatesUnpublishedTicketsAndReturnsTheirPaths()
     {
         TaskRecord task = _harness.CreateTaskInProgress(SessionA);
 
         CommandResult<IssuedTicket> first = _harness.Runner.Execute(
-            new GetOrCreateTicket(SessionA, TicketRole.Coder, " Ядро: модель задач ", task.Id));
+            new GetOrCreateTicket(SessionA, TicketRole.Coder, " server-rename ", task.Id));
         _harness.Clock.Advance(TimeSpan.FromMinutes(70));
         CommandResult<IssuedTicket> second = _harness.Runner.Execute(
-            new GetOrCreateTicket(null, TicketRole.Analyst, "Storage"));
+            new GetOrCreateTicket(null, TicketRole.Analyst, "Хранилище"));
 
         DateTimeOffset later = TrackingHarness.Start.AddMinutes(70);
         TicketRecord expectedFirst = new(
-            1, task.Id, TicketRole.Coder, "Ядро: модель задач", TicketState.New, null, null,
+            1, task.Id, TicketRole.Coder, "server-rename", TicketState.New, null, null,
             TrackingHarness.Start, TrackingHarness.Start);
         TicketRecord expectedSecond = new(
-            2, null, TicketRole.Analyst, "Storage", TicketState.New, null, null, later, later);
-        Assert.Equal(new IssuedTicket(expectedFirst, FirstPrefix), first.Record);
-        Assert.Equal(new IssuedTicket(expectedSecond, "MAIL/ANALYST/IN/T0002_20261213-2202_ANALYST_"), second.Record);
+            2, null, TicketRole.Analyst, "Хранилище", TicketState.New, null, null, later, later);
+        Assert.Equal(new IssuedTicket(expectedFirst, "MAIL/CODER/IN/T0001_20261213-2052_CODER_server-rename.md"), first.Record);
+        Assert.Equal(new IssuedTicket(expectedSecond, "MAIL/ANALYST/IN/T0002_20261213-2202_ANALYST_Хранилище.md"), second.Record);
         Assert.Equal(expectedFirst, _harness.Store.FindTicket(1));
         Assert.Equal(expectedSecond, _harness.Store.FindTicket(2));
     }
 
     /// <summary>
-    /// The repeat comes later, from another session, with spaces around the title. It must return the
-    /// stored ticket in whatever state it is, issue no number and write nothing.
+    /// The repeat comes later, from another session, with spaces around the name. While the ticket is not closed it
+    /// must return the stored ticket with its path, issue no number and write nothing.
     /// </summary>
     [Theory]
     [InlineData(false, TicketState.New)]
     [InlineData(true, TicketState.New)]
     [InlineData(true, TicketState.InProgress)]
-    [InlineData(false, TicketState.Done)]
-    [InlineData(false, TicketState.Cancelled)]
-    public void GetOrCreateTicket_SameTaskAndTitleAgain_ReturnsStoredTicketUnchanged(bool withTask, TicketState state)
+    public void GetOrCreateTicket_SameTaskAndNameWhileNotClosed_ReturnsStoredTicketUnchanged(bool withTask, TicketState state)
     {
         int? taskId = withTask ? _harness.CreateTaskInProgress(SessionA).Id : null;
-        IssuedTicket issued = _harness.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "Ticket", taskId));
+        IssuedTicket issued = _harness.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "ticket", taskId));
         BringTo(issued, state);
         TicketRecord stored = _harness.Store.FindTicket(issued.Ticket.Number)!;
         Assert.Equal(state, stored.State);
@@ -56,69 +54,111 @@ public sealed class TicketCommandTests : IDisposable
         _harness.Clock.Advance(TimeSpan.FromHours(1));
 
         CommandResult<IssuedTicket> repeated = _harness.Runner.Execute(
-            new GetOrCreateTicket(SessionB, TicketRole.Coder, "  Ticket ", taskId));
+            new GetOrCreateTicket(SessionB, TicketRole.Coder, "  ticket ", taskId));
 
         Assert.True(repeated.IsExecuted);
-        Assert.Equal(new IssuedTicket(stored, stored.TicketPath is null ? FirstPrefix : null), repeated.Record);
+        Assert.Equal(new IssuedTicket(stored, FirstPath), repeated.Record);
+        Assert.Equal(issued.TicketPath, repeated.Record.TicketPath);
         Assert.Equal(stored, _harness.Store.FindTicket(stored.Number));
         Assert.Equal(journal, _harness.Database.ReadJournal());
-        Assert.Equal(stored.Number + 1, _harness.IssueTicket(title: "Next").Ticket.Number);
+        Assert.Equal(stored.Number + 1, _harness.IssueTicket(name: "next").Ticket.Number);
+    }
+
+    /// <summary>A closed ticket does not hold its name: the same call creates a new ticket with a new number and path, and the closed one stays as it was.</summary>
+    [Theory]
+    [InlineData(TicketState.Done)]
+    [InlineData(TicketState.Rejected)]
+    [InlineData(TicketState.Cancelled)]
+    public void GetOrCreateTicket_SameNameAfterTheTicketWasClosed_CreatesNewTicket(TicketState closedState)
+    {
+        IssuedTicket issued = _harness.IssueTicket();
+        BringTo(issued, closedState);
+        TicketRecord closed = _harness.Store.FindTicket(issued.Ticket.Number)!;
+        Assert.Equal(closedState, closed.State);
+        _harness.Clock.Advance(TimeSpan.FromHours(1));
+
+        IssuedTicket again = _harness.IssueTicket();
+
+        TicketRecord expected = new(
+            2, null, TicketRole.Coder, "ticket", TicketState.New, null, null,
+            TrackingHarness.Start.AddHours(1), TrackingHarness.Start.AddHours(1));
+        Assert.Equal(new IssuedTicket(expected, "MAIL/CODER/IN/T0002_20261213-2152_CODER_ticket.md"), again);
+        Assert.Equal(closed, _harness.Store.FindTicket(closed.Number));
+        Assert.Equal(expected, _harness.Store.FindTicket(2));
+        Assert.Equal(again, _harness.IssueTicket());
     }
 
     [Fact]
     public void GetOrCreateTicket_SameKeyForOtherRole_RejectedWithStoredTicket()
     {
-        IssuedTicket issued = _harness.IssueTicket(TicketRole.Coder, "Ticket");
+        IssuedTicket issued = _harness.IssueTicket(TicketRole.Coder, "ticket");
         IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
 
-        CommandResult<IssuedTicket> result = _harness.Runner.Execute(new GetOrCreateTicket(SessionA, TicketRole.Tester, "Ticket"));
+        CommandResult<IssuedTicket> result = _harness.Runner.Execute(new GetOrCreateTicket(SessionA, TicketRole.Tester, "ticket"));
 
         Assert.False(result.IsExecuted);
         Assert.Equal("ROLE_MISMATCH", result.RejectionCode);
-        Assert.Equal("Ticket T0001 with this task and title is addressed to CODER, not TESTER.", result.Rejection);
+        Assert.Equal("Ticket T0001 with this task and name is addressed to CODER, not TESTER.", result.Rejection);
         Assert.Equal(issued, result.Record);
         Assert.Equal(1, _harness.Database.CountTickets());
         Assert.Equal(journal, _harness.Database.ReadJournal());
     }
 
     [Fact]
-    public void GetOrCreateTicket_TitleInOtherCaseOrOtherTask_CreatesAnotherTicket()
+    public void GetOrCreateTicket_NameInOtherCaseOrOtherTask_CreatesAnotherTicket()
     {
         int taskId = _harness.CreateTaskInProgress(SessionA).Id;
 
         int[] numbers =
         [
-            _harness.IssueTicket(title: "Ticket").Ticket.Number,
-            _harness.IssueTicket(title: "ticket").Ticket.Number,
-            _harness.IssueTicket(title: "Ticket", taskId: taskId).Ticket.Number,
+            _harness.IssueTicket(name: "ticket").Ticket.Number,
+            _harness.IssueTicket(name: "Ticket").Ticket.Number,
+            _harness.IssueTicket(name: "ticket", taskId: taskId).Ticket.Number,
         ];
 
         Assert.Equal([1, 2, 3], numbers);
     }
 
     [Theory]
-    [InlineData("Title", 42, "NOT_FOUND", "Task 42 does not exist.")]
-    [InlineData(" ", null, "INVALID_ARGUMENT", "The ticket title is required.")]
-    public void GetOrCreateTicket_BlankTitleOrMissingTask_RejectedAndNothingStored(
-        string title, int? taskId, string code, string reasonPrefix)
+    [InlineData("", "The ticket name is required.")]
+    [InlineData("   ", "The ticket name is required.")]
+    [InlineData("two words", "The ticket name 'two words' is not allowed")]
+    [InlineData("tab\tname", "is not allowed")]
+    [InlineData("sub/name", "The ticket name 'sub/name' is not allowed")]
+    [InlineData("sub\\name", "The ticket name 'sub\\name' is not allowed")]
+    [InlineData("a*b", "The ticket name 'a*b' is not allowed")]
+    public void GetOrCreateTicket_NameEmptyOrNotAllowedInFileName_RejectedAndNothingStored(string name, string reasonPart)
     {
-        CommandResult<IssuedTicket> result = _harness.Runner.Execute(
-            new GetOrCreateTicket(SessionA, TicketRole.Coder, title, taskId));
+        CommandResult<IssuedTicket> result = _harness.Runner.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, name));
 
         Assert.False(result.IsExecuted);
-        Assert.Equal(code, result.RejectionCode);
-        Assert.StartsWith(reasonPrefix, result.Rejection, StringComparison.Ordinal);
+        Assert.Equal("INVALID_ARGUMENT", result.RejectionCode);
+        Assert.Contains(reasonPart, result.Rejection, StringComparison.Ordinal);
+        Assert.Null(result.Record);
+        Assert.Equal(0, _harness.Database.CountTickets());
+        Assert.Empty(_harness.Database.ReadJournal());
+    }
+
+    [Fact]
+    public void GetOrCreateTicket_MissingTask_RejectedAndNothingStored()
+    {
+        CommandResult<IssuedTicket> result = _harness.Runner.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "ticket", 42));
+
+        Assert.False(result.IsExecuted);
+        Assert.Equal("NOT_FOUND", result.RejectionCode);
+        Assert.Equal("Task 42 does not exist.", result.Rejection);
         Assert.Equal(0, _harness.Database.CountTickets());
     }
+
 
     [Fact]
     public void GetOrCreateTicket_AfterLastTicketWasDeleted_DoesNotReuseItsNumber()
     {
-        _harness.IssueTicket(title: "First");
-        int deleted = _harness.IssueTicket(title: "Second").Ticket.Number;
+        _harness.IssueTicket(name: "first");
+        int deleted = _harness.IssueTicket(name: "second").Ticket.Number;
         _harness.Database.DeleteTicket(deleted);
 
-        IssuedTicket next = _harness.IssueTicket(title: "Third");
+        IssuedTicket next = _harness.IssueTicket(name: "third");
 
         Assert.Equal(deleted + 1, next.Ticket.Number);
     }
@@ -130,7 +170,7 @@ public sealed class TicketCommandTests : IDisposable
         _harness.Database.InsertTicket(TicketState.New, 9999);
 
         SqliteException failure = Assert.Throws<SqliteException>(
-            () => _harness.Runner.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "One too many")));
+            () => _harness.Runner.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "one-too-many")));
 
         Assert.Contains("CHECK constraint failed", failure.Message, StringComparison.Ordinal);
         Assert.Equal(1, _harness.Database.CountTickets());
@@ -140,11 +180,11 @@ public sealed class TicketCommandTests : IDisposable
     [Fact]
     public void CommitTicket_WrittenStatement_RecordsPathAndStartsWork()
     {
-        IssuedTicket issued = _harness.IssueTicket();
-        string path = _harness.WriteStatement(issued, "core-getorcreate");
+        IssuedTicket issued = _harness.IssueTicket(name: "core-getorcreate");
+        _harness.WriteStatement(issued);
         _harness.Clock.Advance(TimeSpan.FromMinutes(5));
 
-        CommandResult<TicketRecord> result = _harness.Runner.Execute(new CommitTicket(SessionA, issued.Ticket.Number, path));
+        CommandResult<TicketRecord> result = _harness.Runner.Execute(new CommitTicket(SessionA, issued.Ticket.Number));
 
         TicketRecord expected = issued.Ticket with
         {
@@ -153,43 +193,25 @@ public sealed class TicketCommandTests : IDisposable
             UpdatedAt = TrackingHarness.Start.AddMinutes(5),
         };
         Assert.Equal(expected, result.Record);
+        Assert.Equal(issued.TicketPath, expected.TicketPath);
         Assert.Equal(expected, _harness.Store.FindTicket(expected.Number));
     }
 
-    /// <summary>
-    /// The statement is written under its right name before every attempt, so only the form of the given path or the
-    /// absence of its file can cause the rejection. <c>{root}</c> stands for the runtime root, <c>{rootName}</c> for
-    /// its directory name and <c>{prefix}</c> for the expected file name prefix.
-    /// </summary>
-    [Theory]
-    [InlineData("{prefix}.md", false)]
-    [InlineData("{prefix}two words.md", false)]
-    [InlineData("{prefix}sub/ticket.md", false)]
-    [InlineData("{prefix}ticket.txt", false)]
-    [InlineData("MAIL/CODER/IN/T0002_20261213-2052_CODER_ticket.md", false)]
-    [InlineData("MAIL/TESTER/IN/T0001_20261213-2052_TESTER_ticket.md", false)]
-    [InlineData("MAIL/CODER/IN/T0001_20261213-1752_CODER_ticket.md", false)]
-    [InlineData("../{rootName}/{prefix}ticket.md", false)]
-    [InlineData("{root}/{prefix}ticket.md", false)]
-    [InlineData("{prefix}missing.md", true)]
-    public void CommitTicket_PathNotOfThisTicketOrFileMissing_RejectedAsInvalidArgument(string template, bool fileMissing)
+    /// <summary>The only file that counts is the one at the path the ticket was issued with: another file in the directory does not publish it.</summary>
+    [Fact]
+    public void CommitTicket_NoFileAtTheTicketPath_RejectedNamingTheExpectedPath()
     {
         IssuedTicket issued = _harness.IssueTicket();
-        _harness.WriteStatement(issued);
+        string otherFile = Path.Combine(_harness.Database.DirectoryPath, "MAIL/CODER/IN/T0001_20261213-2052_CODER_other.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(otherFile)!);
+        File.WriteAllText(otherFile, "# Other");
         IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
-        string path = template
-            .Replace("{root}", _harness.Database.DirectoryPath, StringComparison.Ordinal)
-            .Replace("{rootName}", Path.GetFileName(_harness.Database.DirectoryPath), StringComparison.Ordinal)
-            .Replace("{prefix}", issued.FileNamePrefix, StringComparison.Ordinal);
 
-        CommandResult<TicketRecord> result = _harness.Runner.Execute(new CommitTicket(SessionA, issued.Ticket.Number, path));
+        CommandResult<TicketRecord> result = _harness.Runner.Execute(new CommitTicket(SessionA, issued.Ticket.Number));
 
         Assert.False(result.IsExecuted);
         Assert.Equal("INVALID_ARGUMENT", result.RejectionCode);
-        Assert.Contains(
-            fileMissing ? $"The file '{path}' does not exist in the runtime root" : $"expected '{FirstPrefix}<slug>.md'",
-            result.Rejection,
-            StringComparison.Ordinal);
+        Assert.Contains($"The file '{FirstPath}' does not exist in the runtime root", result.Rejection, StringComparison.Ordinal);
         Assert.Equal(issued.Ticket, result.Record);
         Assert.Equal(issued.Ticket, _harness.Store.FindTicket(issued.Ticket.Number));
         Assert.Equal(journal, _harness.Database.ReadJournal());
@@ -201,7 +223,7 @@ public sealed class TicketCommandTests : IDisposable
     public void CommitTicket_UnknownOrNotNew_RejectedAndNothingWritten(int number, bool cancelFirst, string code, string reason)
     {
         IssuedTicket issued = _harness.IssueTicket();
-        string path = _harness.WriteStatement(issued);
+        _harness.WriteStatement(issued);
         if (cancelFirst)
         {
             _harness.Execute(new ChangeTicketState(SessionA, 1, TicketState.Cancelled));
@@ -210,7 +232,7 @@ public sealed class TicketCommandTests : IDisposable
         TicketRecord before = _harness.Store.FindTicket(1)!;
         IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
 
-        CommandResult<TicketRecord> result = _harness.Runner.Execute(new CommitTicket(SessionA, number, path));
+        CommandResult<TicketRecord> result = _harness.Runner.Execute(new CommitTicket(SessionA, number));
 
         Assert.False(result.IsExecuted);
         Assert.Equal(code, result.RejectionCode);
@@ -224,9 +246,8 @@ public sealed class TicketCommandTests : IDisposable
     public void CommitTicket_TicketInWork_RejectedNamingTheStatesItCanMoveTo()
     {
         TicketRecord published = _harness.PublishTicket(_harness.IssueTicket());
-        const string path = "MAIL/CODER/IN/T0001_20261213-2052_CODER_again.md";
 
-        CommandResult<TicketRecord> result = _harness.Runner.Execute(new CommitTicket(SessionA, published.Number, path));
+        CommandResult<TicketRecord> result = _harness.Runner.Execute(new CommitTicket(SessionA, published.Number));
 
         Assert.False(result.IsExecuted);
         Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
@@ -338,6 +359,10 @@ public sealed class TicketCommandTests : IDisposable
             case TicketState.Done:
                 _harness.PublishTicket(issued);
                 _harness.Execute(new ChangeTicketState(SessionA, number, TicketState.Done, "Accepted"));
+                break;
+            case TicketState.Rejected:
+                _harness.PublishTicket(issued);
+                _harness.Execute(new ChangeTicketState(SessionA, number, TicketState.Rejected, "Not accepted"));
                 break;
             case TicketState.Cancelled:
                 _harness.Execute(new ChangeTicketState(SessionA, number, TicketState.Cancelled));

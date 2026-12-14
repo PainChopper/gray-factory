@@ -26,7 +26,7 @@ public sealed class ConcurrencyTests : IDisposable
         Task<int> reader = Task.Run(() => ReadUntilCancelled(readerStore, writesDone.Token));
 
         CommandResult<IssuedTicket>[] results = await Concurrently.RunAsync(Count, index =>
-            runners[index % runners.Length].Execute(new GetOrCreateTicket(SessionOf(index), TicketRole.Coder, $"Ticket {index}")));
+            runners[index % runners.Length].Execute(new GetOrCreateTicket(SessionOf(index), TicketRole.Coder, $"ticket-{index}")));
         await writesDone.CancelAsync();
         int reads = await reader;
 
@@ -67,7 +67,7 @@ public sealed class ConcurrencyTests : IDisposable
         CommandRunner[] runners = [_harness.Runner, OpenAnotherRunner()];
 
         CommandResult<IssuedTicket>[] results = await Concurrently.RunAsync(2, index =>
-            runners[index].Execute(new GetOrCreateTicket(SessionOf(index), TicketRole.Coder, "Ticket")));
+            runners[index].Execute(new GetOrCreateTicket(SessionOf(index), TicketRole.Coder, "ticket")));
 
         Assert.All(results, result => Assert.True(result.IsExecuted, result.Rejection));
         Assert.Equal(results[0].Record!.Ticket, results[1].Record!.Ticket);

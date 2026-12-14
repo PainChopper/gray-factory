@@ -30,7 +30,8 @@ public sealed class TrackingLeadTools(string? sessionHash, CommandRunner runner)
 
     public IssuedTicketResponse GetOrCreateTicket(
         [Description("Role the ticket is addressed to: ANALYST, CODER, TESTER or REVIEWER.")] string role,
-        [Description("Short goal of the ticket; together with the task it identifies the ticket.")] string title,
+        [Description("Short name of the ticket, the last part of its file name, for example server-rename. It has no spaces, path separators or characters that are not allowed in a file name. "
+            + "Together with the task it identifies the ticket until the ticket is closed.")] string name,
         [Description("Number of the task the ticket belongs to, if any.")] int? taskId = null)
     {
         if (!ModelArguments.TryRole(role, out TicketRole parsedRole, out string? rejection))
@@ -38,21 +39,19 @@ public sealed class TrackingLeadTools(string? sessionHash, CommandRunner runner)
             return new IssuedTicketResponse(null, null, RejectionCodes.InvalidArgument, rejection);
         }
 
-        GetOrCreateTicket command = new(sessionHash, parsedRole, title, taskId);
+        GetOrCreateTicket command = new(sessionHash, parsedRole, name, taskId);
         return IssuedTicketResponse.From(DatabaseCalls.Run(() => runner.Execute(command)));
     }
 
     public ToolResponse<TicketView> CommitTicket(
-        [Description("Ticket number in the form T0049.")] string ticket,
-        [Description("Path of the written statement file relative to the runtime root: the file name prefix from get_or_create_ticket, a slug and .md. "
-            + "The slug is not empty and has no spaces, path separators or characters that are not allowed in a file name.")] string ticketPath)
+        [Description("Ticket number in the form T0049.")] string ticket)
     {
         if (!ModelArguments.TryTicketNumber(ticket, out int number, out string? rejection))
         {
             return ToolResponse<TicketView>.Rejected(RejectionCodes.InvalidArgument, rejection);
         }
 
-        return Run(new CommitTicket(sessionHash, number, ticketPath), TicketView.From);
+        return Run(new CommitTicket(sessionHash, number), TicketView.From);
     }
 
     public ToolResponse<TicketView> ChangeTicketState(

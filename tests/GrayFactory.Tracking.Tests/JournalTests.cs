@@ -18,8 +18,9 @@ public sealed class JournalTests : IDisposable
         ExecuteThenTick(new GetOrCreateTask(SessionA, "Task"));
         ExecuteThenTick(new ChangeTaskState(SessionB, 1, TaskState.InProgress));
         ExecuteThenTick(new ChangeTaskState(SessionB, 1, TaskState.Paused));
-        IssuedTicket issued = ExecuteThenTick(new GetOrCreateTicket(SessionB, TicketRole.Coder, "Ticket", 1));
-        ExecuteThenTick(new CommitTicket(SessionC, 1, _harness.WriteStatement(issued)));
+        IssuedTicket issued = ExecuteThenTick(new GetOrCreateTicket(SessionB, TicketRole.Coder, "ticket", 1));
+        _harness.WriteStatement(issued);
+        ExecuteThenTick(new CommitTicket(SessionC, 1));
         ExecuteThenTick(new ChangeTicketState(SessionC, 1, TicketState.Done, "Accepted"));
         ExecuteThenTick(new GetOrCreateTask(null, "Task from an unknown session"));
 
@@ -51,11 +52,11 @@ public sealed class JournalTests : IDisposable
             _harness.RejectionCodeOf(new ChangeTaskState(SessionA, 42, TaskState.Paused)),
             _harness.RejectionCodeOf(new ChangeTaskState(SessionB, inProgress.Id, TaskState.InProgress)),
             _harness.RejectionCodeOf(new ChangeTicketState(SessionA, ticket.Number, TicketState.Done)),
-            _harness.RejectionCodeOf(new GetOrCreateTicket(SessionA, TicketRole.Tester, ticket.Title, inProgress.Id)),
-            _harness.RejectionCodeOf(new CommitTicket(SessionA, ticket.Number, "MAIL/CODER/IN/missing.md")),
+            _harness.RejectionCodeOf(new GetOrCreateTicket(SessionA, TicketRole.Tester, ticket.Name, inProgress.Id)),
+            _harness.RejectionCodeOf(new CommitTicket(SessionA, ticket.Number)),
         ];
         _harness.Execute(new GetOrCreateTask(SessionB, "New task", "GF-9"));
-        _harness.Execute(new GetOrCreateTicket(SessionB, TicketRole.Coder, ticket.Title, inProgress.Id));
+        _harness.Execute(new GetOrCreateTicket(SessionB, TicketRole.Coder, ticket.Name, inProgress.Id));
         ITrackingStore store = _harness.Store;
         store.FindTask(newTask.Id);
         store.ListTasks(TaskState.New);
@@ -76,17 +77,17 @@ public sealed class JournalTests : IDisposable
     {
         TaskRecord newTask = _harness.Execute(new GetOrCreateTask(SessionA, "New task"));
         TaskRecord inProgress = _harness.CreateTaskInProgress(SessionA);
-        IssuedTicket draft = _harness.IssueTicket(title: "Draft");
-        string draftPath = _harness.WriteStatement(draft);
-        TicketRecord started = _harness.PublishTicket(_harness.IssueTicket(title: "Started"));
+        IssuedTicket draft = _harness.IssueTicket(name: "draft");
+        _harness.WriteStatement(draft);
+        TicketRecord started = _harness.PublishTicket(_harness.IssueTicket(name: "started"));
         IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
         _harness.Database.BreakJournal();
 
         AssertWriteFails(new GetOrCreateTask(SessionA, "Lost task"));
         AssertWriteFails(new ChangeTaskState(SessionA, newTask.Id, TaskState.InProgress));
         AssertWriteFails(new ChangeTaskState(SessionA, inProgress.Id, TaskState.Paused));
-        AssertWriteFails(new GetOrCreateTicket(SessionA, TicketRole.Coder, "Lost ticket"));
-        AssertWriteFails(new CommitTicket(SessionA, draft.Ticket.Number, draftPath));
+        AssertWriteFails(new GetOrCreateTicket(SessionA, TicketRole.Coder, "lost-ticket"));
+        AssertWriteFails(new CommitTicket(SessionA, draft.Ticket.Number));
         AssertWriteFails(new ChangeTicketState(SessionA, started.Number, TicketState.Done));
 
         _harness.Database.RestoreJournal();
@@ -97,7 +98,7 @@ public sealed class JournalTests : IDisposable
         Assert.Equal(started, _harness.Store.FindTicket(started.Number));
         Assert.Equal(journal, _harness.Database.ReadJournal());
 
-        IssuedTicket next = _harness.IssueTicket(title: "Next ticket");
+        IssuedTicket next = _harness.IssueTicket(name: "next-ticket");
 
         // The rolled-back ticket did not use up its number.
         Assert.Equal(started.Number + 1, next.Ticket.Number);

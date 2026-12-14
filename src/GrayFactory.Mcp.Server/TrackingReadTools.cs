@@ -51,11 +51,11 @@ public sealed class TrackingReadTools(ITrackingReader reader)
     }
 
     public ListResponse<TicketView> SearchTickets(
-        [Description("Part of the ticket title; case is ignored.")] string fragment)
+        [Description("Part of the ticket name; case is ignored.")] string fragment)
     {
         if (string.IsNullOrWhiteSpace(fragment))
         {
-            return ListResponse<TicketView>.Rejected(RejectionCodes.InvalidArgument, "The title fragment is required.");
+            return ListResponse<TicketView>.Rejected(RejectionCodes.InvalidArgument, "The name fragment is required.");
         }
 
         return Listed(DatabaseCalls.Run(() => reader.SearchTickets(fragment)));

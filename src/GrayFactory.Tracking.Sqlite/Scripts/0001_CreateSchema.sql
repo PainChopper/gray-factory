@@ -21,7 +21,8 @@ CREATE TABLE Tickets (
     Number INTEGER PRIMARY KEY AUTOINCREMENT CHECK (Number BETWEEN 1 AND 9999),
     TaskId INTEGER NULL REFERENCES Tasks (Id),
     Role TEXT NOT NULL CHECK (Role IN ('ANALYST', 'CODER', 'TESTER', 'REVIEWER')),
-    Title TEXT NOT NULL,
+    -- Short name of the ticket, the last part of its file name; the core checks its form.
+    Name TEXT NOT NULL,
     State TEXT NOT NULL CHECK (State IN ('NEW', 'IN_PROGRESS', 'DONE', 'REJECTED', 'CANCELLED')),
     Outcome TEXT NULL,
     TicketPath TEXT NULL,
@@ -33,11 +34,12 @@ CREATE TABLE Tickets (
     CHECK (State IN ('NEW', 'CANCELLED') OR TicketPath IS NOT NULL)
 );
 
--- The task and the title are the key of a ticket for its whole life. A UNIQUE index treats NULLs as distinct,
--- so the tickets without a task get an index of their own.
-CREATE UNIQUE INDEX Tickets_TaskIdTitle ON Tickets (TaskId, Title) WHERE TaskId IS NOT NULL;
+-- The task and the name are the key of a ticket while it is not closed: two tickets that are NEW or IN_PROGRESS cannot
+-- share a name in one task, and closed tickets may repeat it. A UNIQUE index treats NULLs as distinct, so the tickets
+-- without a task get an index of their own.
+CREATE UNIQUE INDEX Tickets_TaskIdName ON Tickets (TaskId, Name) WHERE TaskId IS NOT NULL AND State IN ('NEW', 'IN_PROGRESS');
 
-CREATE UNIQUE INDEX Tickets_TitleWithoutTask ON Tickets (Title) WHERE TaskId IS NULL;
+CREATE UNIQUE INDEX Tickets_NameWithoutTask ON Tickets (Name) WHERE TaskId IS NULL AND State IN ('NEW', 'IN_PROGRESS');
 
 -- One line per executed change, written in the same transaction as the change and never deleted.
 -- Id gives the order in which the commands ran; At is the UTC time of the change.

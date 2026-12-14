@@ -66,7 +66,7 @@ public sealed class TemporaryDatabase : IDisposable
     }
 
     /// <summary>
-    /// Inserts a <see cref="TicketRole.Coder"/> ticket without a task and with a unique title in <paramref name="state"/>,
+    /// Inserts a <see cref="TicketRole.Coder"/> ticket without a task and with a unique name in <paramref name="state"/>,
     /// created at 00:00 UTC on 13 December 2026, and returns its number. A ticket that has left
     /// <see cref="TicketState.New"/> gets the path <see cref="DirectTicketPath"/>. Without <paramref name="number"/>
     /// SQLite picks the next one.
@@ -76,13 +76,13 @@ public sealed class TemporaryDatabase : IDisposable
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO Tickets (Number, Role, Title, State, TicketPath, CreatedAt, UpdatedAt)
-            VALUES ($number, 'CODER', $title, $state, $ticketPath,
+            INSERT INTO Tickets (Number, Role, Name, State, TicketPath, CreatedAt, UpdatedAt)
+            VALUES ($number, 'CODER', $name, $state, $ticketPath,
                     '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
             RETURNING Number
             """;
         command.Parameters.AddWithValue("$number", (object?)number ?? DBNull.Value);
-        command.Parameters.AddWithValue("$title", $"Direct ticket {Guid.NewGuid():N}");
+        command.Parameters.AddWithValue("$name", $"direct-{Guid.NewGuid():N}");
         command.Parameters.AddWithValue("$state", ModelNames.ToText(state));
         command.Parameters.AddWithValue("$ticketPath", state == TicketState.New ? DBNull.Value : DirectTicketPath);
         return checked((int)(long)command.ExecuteScalar()!);

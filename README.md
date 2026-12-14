@@ -93,8 +93,8 @@ tool error in every tool. The server never retries a command. No tool takes a ve
 what the caller knows, the number and the new state, and the core checks the current state of the record in the same
 write transaction in which it changes it, so of two leads changing one record, the second one is rejected.
 
-Rejection codes: `INVALID_ARGUMENT` (an unknown or missing role or state, a malformed ticket number, a blank title or
-fragment, a path that is not the file of the ticket, a missing file), `NOT_FOUND` (the explanation names what is
+Rejection codes: `INVALID_ARGUMENT` (an unknown or missing role or state, a malformed ticket number, a blank task title,
+a blank search fragment, an empty ticket name or one that is not allowed in a file name, a missing statement file), `NOT_FOUND` (the explanation names what is
 missing, a task or a ticket, and its number), `ROLE_MISMATCH` and `INVALID_TRANSITION` (the explanation lists the states
 the record can move to, also when `commit_ticket` finds a ticket that is not `NEW` or `change_task_state` finds a task
 that is already in the requested state), `LEAD_REQUIRED` (only for the changing tools: the caller is a subagent or the hook did
@@ -106,7 +106,7 @@ Reading tools, for all roles:
 - `list_tickets` (optional `role`, optional `state`) - the tickets of a role in a state. Without `role`, the tickets of
   all roles; without `state`, the tickets in `NEW` and `IN_PROGRESS`, that is, all that are not closed, so one call
   without arguments lists the open tickets. Rejections: `INVALID_ARGUMENT`.
-- `search_tickets` (`fragment`) - the tickets whose title contains the fragment, ignoring case. Rejections:
+- `search_tickets` (`fragment`) - the tickets whose name contains the fragment, ignoring case. Rejections:
   `INVALID_ARGUMENT`.
 - `list_task_tickets` (`taskId`) - all tickets of a task; a task without tickets gives an empty list without a code.
   Rejections: `NOT_FOUND` if there is no such task.
@@ -125,13 +125,19 @@ session that changes a task is the one that took it.
   `externalId` the call carries; the external number is stored only when the task is created and is not unique.
   Rejections: `INVALID_ARGUMENT`.
 - `change_task_state` (`taskId`, `newState`). Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`, `INVALID_TRANSITION`.
-- `get_or_create_ticket` (`role`, `title`, optional `taskId`) - answers `{ "record", "fileNamePrefix", ... }`. Write
-  the statement under `fileNamePrefix` plus a slug and `.md`, then publish it. Rejections: `INVALID_ARGUMENT`,
-  `ROLE_MISMATCH`, `NOT_FOUND` (no such task). The database issues the ticket number; the 10000th ticket does not fit
-  the limit of 9999 in the schema, and the call fails with a database error.
-- `commit_ticket` (`ticket`, `ticketPath`) - `ticketPath` is relative to the runtime root: `fileNamePrefix`, a slug and
-  `.md`. The slug is not empty and has no spaces, path separators or characters that are not allowed in a file name.
-  Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`, `INVALID_TRANSITION`.
+- `get_or_create_ticket` (`role`, `name`, optional `taskId`) - answers `{ "record", "ticketPath", ... }`. The name is
+  the last part of the ticket file name, for example `server-rename`: not empty after trimming, with no spaces, path
+  separators or characters that are not allowed in a file name. The server builds the path
+  `MAIL/<ROLE>/IN/<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<name>.md` relative to the runtime root, with the creation time in
+  local time, and returns it as `ticketPath`: for a new ticket the path to write the statement to, for a published one
+  the registered path. Only tickets that are not closed (`NEW`, `IN_PROGRESS`) are looked at: the same role, task and
+  name return the same ticket and path; a closed ticket (`DONE`, `REJECTED`, `CANCELLED`) with that name does not count,
+  and a new ticket with a new number is created. Rejections: `INVALID_ARGUMENT` (the explanation says what is wrong
+  with the name), `ROLE_MISMATCH`, `NOT_FOUND` (no such task). The database issues the ticket number; the 10000th ticket
+  does not fit the limit of 9999 in the schema, and the call fails with a database error.
+- `commit_ticket` (`ticket`) - publishes the statement: the server checks that the file exists at the `ticketPath` of
+  the ticket, registers the path and moves the ticket from `NEW` to `IN_PROGRESS`. There is no path argument.
+  Rejections: `INVALID_ARGUMENT` (no file; the explanation names the expected path), `NOT_FOUND`, `INVALID_TRANSITION`.
 - `change_ticket_state` (`ticket`, `newState`, optional `outcome`). Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`,
   `INVALID_TRANSITION`.
 
@@ -144,8 +150,9 @@ Every call opens its own connection (pooling off) and waits up to 30 seconds for
 database has a newer schema than this build knows, the server does not start. The server writes no files other than the
 database and its `-wal` and `-shm` companions and the [call journal](#call-journal); ticket statement files are written by the lead.
 
-The schema holds `CHECK` constraints on the allowed values, unique indexes on task titles and on the task and title of a
-ticket, and a foreign key from a ticket to its task. It has no triggers: the rules of state transitions live in the core
+The schema holds `CHECK` constraints on the allowed values, unique indexes on task titles and on the task and name of
+a ticket that is not closed (closed tickets may share a name),
+and a foreign key from a ticket to its task. It has no triggers: the rules of state transitions live in the core
 alone, so a direct write to the database that bypasses the server is not blocked by them.
 
 ## Build and test

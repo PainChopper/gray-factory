@@ -21,9 +21,17 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public TicketRecord? FindTicket(int number) =>
         connection.QuerySingleOrDefault<TicketRow>(TicketRow.SelectByNumber, new { number }, transaction)?.ToRecord();
 
-    public TicketRecord? FindTicketByTitle(int? taskId, string title) =>
+    public TicketRecord? FindOpenTicketByName(int? taskId, string name) =>
         connection.QuerySingleOrDefault<TicketRow>(
-            $"SELECT {TicketRow.Columns} FROM Tickets WHERE TaskId IS $taskId AND Title = $title", new { taskId, title }, transaction)?.ToRecord();
+            $"SELECT {TicketRow.Columns} FROM Tickets WHERE TaskId IS $taskId AND Name = $name AND State IN ($new, $inProgress)",
+            new
+            {
+                taskId,
+                name,
+                @new = ModelNames.ToText(TicketState.New),
+                inProgress = ModelNames.ToText(TicketState.InProgress),
+            },
+            transaction)?.ToRecord();
 
     public TaskRecord InsertTask(TaskRecord task)
     {
@@ -47,15 +55,15 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public TicketRecord InsertTicket(TicketRecord ticket)
     {
         const string sql = """
-            INSERT INTO Tickets (TaskId, Role, Title, State, Outcome, TicketPath, CreatedAt, UpdatedAt)
-            VALUES ($taskId, $role, $title, $state, $outcome, $ticketPath, $createdAt, $updatedAt)
+            INSERT INTO Tickets (TaskId, Role, Name, State, Outcome, TicketPath, CreatedAt, UpdatedAt)
+            VALUES ($taskId, $role, $name, $state, $outcome, $ticketPath, $createdAt, $updatedAt)
             RETURNING Number
             """;
         long number = connection.ExecuteScalar<long>(sql, new
         {
             taskId = ticket.TaskId,
             role = ModelNames.ToText(ticket.Role),
-            title = ticket.Title,
+            name = ticket.Name,
             state = ModelNames.ToText(ticket.State),
             outcome = ticket.Outcome,
             ticketPath = ticket.TicketPath,

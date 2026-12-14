@@ -31,7 +31,7 @@ public static class ServerOptions
                         "Reports the process ID, the SHA-256 of the startup CLAUDE_CODE_SESSION_ID, or null if there is none, and the agent ID of this call as the hook set it (main for the main chat), or null if the hook did not run. Takes no arguments and changes nothing. Has no rejection codes.")),
                 McpServerTool.Create(
                     read.ShowTicket,
-                    ReadingTool("show_ticket", "Shows the ticket with the given number, for example T0049: role, title, state, outcome and file path. "
+                    ReadingTool("show_ticket", "Shows the ticket with the given number, for example T0049: role, name, state, outcome and file path. "
                         + "Rejections: INVALID_ARGUMENT (malformed number), NOT_FOUND.")),
                 McpServerTool.Create(
                     read.ListTickets,
@@ -40,7 +40,7 @@ public static class ServerOptions
                         + "Rejections: INVALID_ARGUMENT (unknown role or state)." + EmptyWithCode)),
                 McpServerTool.Create(
                     read.SearchTickets,
-                    ReadingTool("search_tickets", "Finds the tickets whose title contains a fragment, ignoring case, ordered by number. Rejections: INVALID_ARGUMENT (blank fragment)."
+                    ReadingTool("search_tickets", "Finds the tickets whose name contains a fragment, ignoring case, ordered by number. Rejections: INVALID_ARGUMENT (blank fragment)."
                         + EmptyWithCode)),
                 McpServerTool.Create(
                     read.ListTaskTickets,
@@ -72,10 +72,12 @@ public static class ServerOptions
                     lead.GetOrCreateTicket,
                     ChangingTool(
                         "get_or_create_ticket",
-                        "Returns the ticket with the given task and title, creating it in state NEW if there is none. "
-                        + "The answer carries fileNamePrefix: write the statement file under that start of the name plus a slug and .md, "
+                        "Returns the ticket with the given task and name, creating it in state NEW if there is none. Only tickets that are not closed (NEW or IN_PROGRESS) are looked at: "
+                        + "a closed ticket with the same name does not count, and a new ticket is created beside it. "
+                        + "The answer carries ticketPath, the full path of the ticket file relative to the runtime root: write the statement file there, "
                         + "then publish it with commit_ticket. "
-                        + "Rejections: INVALID_ARGUMENT (unknown role or no title), ROLE_MISMATCH (the ticket with this task and title is addressed to another role), "
+                        + "Rejections: INVALID_ARGUMENT (unknown role, or an empty name or one with spaces, path separators or characters not allowed in a file name), "
+                        + "ROLE_MISMATCH (the ticket with this task and name is addressed to another role), "
                         + "NOT_FOUND (no such task), LEAD_REQUIRED." + LeadOnly,
                         idempotent: true)),
                 McpServerTool.Create(
@@ -83,8 +85,8 @@ public static class ServerOptions
                     ChangingTool(
                         "commit_ticket",
                         "Publishes the written statement of a NEW ticket: the ticket gets the file path and moves to IN_PROGRESS. "
-                        + "The file must already exist under the runtime root. "
-                        + "Rejections: INVALID_ARGUMENT (malformed number, a path that is not the file of this ticket, or a missing file), "
+                        + "The file must already exist under the runtime root at the ticketPath that get_or_create_ticket returned. "
+                        + "Rejections: INVALID_ARGUMENT (malformed number, or a missing file; the explanation names the expected path), "
                         + "NOT_FOUND, INVALID_TRANSITION (the ticket is not NEW; the answer lists the allowed states), LEAD_REQUIRED." + LeadOnly,
                         idempotent: false)),
                 McpServerTool.Create(

@@ -53,15 +53,15 @@ public sealed class ToolCatalogTests : IDisposable
 
         Assert.Equal(["title"], RequiredOf(tools["get_or_create_task"]));
         Assert.Equal(["taskId", "newState"], RequiredOf(tools["change_task_state"]));
-        Assert.Equal(["role", "title"], RequiredOf(tools["get_or_create_ticket"]));
-        Assert.Equal(["ticket", "ticketPath"], RequiredOf(tools["commit_ticket"]));
+        Assert.Equal(["role", "name"], RequiredOf(tools["get_or_create_ticket"]));
+        Assert.Equal(["ticket"], RequiredOf(tools["commit_ticket"]));
         Assert.Equal(["ticket", "newState"], RequiredOf(tools["change_ticket_state"]));
         Assert.Empty(RequiredOf(tools["list_tickets"]));
     }
 
-    /// <summary>No tool takes a version, and tickets are addressed by number alone.</summary>
+    /// <summary>No tool takes a version, tickets are addressed by number alone, and the path of a ticket file is not an argument.</summary>
     [Fact]
-    public async Task Catalog_NoToolTakesAVersionAndTicketChangesTakeNoRole()
+    public async Task Catalog_NoToolTakesAVersionTicketChangesTakeNoRoleAndPublishingTakesNoPath()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath);
 
@@ -71,6 +71,8 @@ public sealed class ToolCatalogTests : IDisposable
         Assert.DoesNotContain("role", PropertiesOf(tools["commit_ticket"]), StringComparer.Ordinal);
         Assert.DoesNotContain("role", PropertiesOf(tools["change_ticket_state"]), StringComparer.Ordinal);
         Assert.Equal(["role", "state"], PropertiesOf(tools["list_tickets"]).Order(StringComparer.Ordinal));
+        Assert.Equal(["ticket"], PropertiesOf(tools["commit_ticket"]));
+        Assert.Equal(["name", "role", "taskId"], PropertiesOf(tools["get_or_create_ticket"]).Order(StringComparer.Ordinal));
     }
 
     /// <summary>The hook adds <c>agentId</c> behind the model's back: no tool may declare it, or the model would see and fill it.</summary>

@@ -64,22 +64,23 @@ public sealed class TrackingHarness : IDisposable
         return Execute(new ChangeTaskState(sessionId, created.Id, TaskState.InProgress));
     }
 
-    public IssuedTicket IssueTicket(TicketRole role = TicketRole.Coder, string title = "Ticket", int? taskId = null) =>
-        Execute(new GetOrCreateTicket(SessionA, role, title, taskId));
+    public IssuedTicket IssueTicket(TicketRole role = TicketRole.Coder, string name = "ticket", int? taskId = null) =>
+        Execute(new GetOrCreateTicket(SessionA, role, name, taskId));
 
-    /// <summary>Writes the statement file of a new ticket and returns its path relative to the runtime root.</summary>
-    public string WriteStatement(IssuedTicket issued, string slug = "ticket")
+    /// <summary>Writes the statement file of a new ticket at the path the ticket was issued with.</summary>
+    public void WriteStatement(IssuedTicket issued)
     {
-        string path = $"{issued.FileNamePrefix}{slug}.md";
-        string fullPath = Path.Combine(Database.DirectoryPath, path);
+        string fullPath = Path.Combine(Database.DirectoryPath, issued.TicketPath);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         File.WriteAllText(fullPath, $"# {issued.Ticket.TicketId}");
-        return path;
     }
 
     /// <summary>Writes the statement of a new ticket and publishes it; the ticket is then in work.</summary>
-    public TicketRecord PublishTicket(IssuedTicket issued, string slug = "ticket") =>
-        Execute(new CommitTicket(SessionA, issued.Ticket.Number, WriteStatement(issued, slug)));
+    public TicketRecord PublishTicket(IssuedTicket issued)
+    {
+        WriteStatement(issued);
+        return Execute(new CommitTicket(SessionA, issued.Ticket.Number));
+    }
 
     public void Dispose() => Database.Dispose();
 }

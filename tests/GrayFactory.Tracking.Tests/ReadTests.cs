@@ -14,8 +14,8 @@ public sealed class ReadTests : IDisposable
     {
         TaskRecord inProgress = _harness.CreateTaskInProgress(SessionA);
         TaskRecord fresh = _harness.Execute(new GetOrCreateTask(SessionA, "Fresh task"));
-        TicketRecord coderNew = _harness.IssueTicket(TicketRole.Coder, "Coder new").Ticket;
-        TicketRecord coderStarted = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Coder, "Coder started"));
+        TicketRecord coderNew = _harness.IssueTicket(TicketRole.Coder, "coder-new").Ticket;
+        TicketRecord coderStarted = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Coder, "coder-started"));
 
         Assert.Equal(inProgress, _harness.Store.FindTask(inProgress.Id));
         Assert.Null(_harness.Store.FindTask(99));
@@ -32,13 +32,13 @@ public sealed class ReadTests : IDisposable
     [Fact]
     public void ListTickets_WithoutRoleOrState_ReturnsAllRolesAndOnlyUnclosedTicketsInNumberOrder()
     {
-        TicketRecord coderNew = _harness.IssueTicket(TicketRole.Coder, "Coder new").Ticket;
-        TicketRecord testerStarted = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Tester, "Tester started"));
-        TicketRecord coderStarted = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Coder, "Coder started"));
-        TicketRecord coderPublished = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Coder, "Coder done"));
+        TicketRecord coderNew = _harness.IssueTicket(TicketRole.Coder, "coder-new").Ticket;
+        TicketRecord testerStarted = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Tester, "tester-started"));
+        TicketRecord coderStarted = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Coder, "coder-started"));
+        TicketRecord coderPublished = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Coder, "coder-done"));
         TicketRecord coderDone = _harness.Execute(new ChangeTicketState(SessionA, coderPublished.Number, TicketState.Done));
         TicketRecord reviewerCancelled = _harness.Execute(
-            new ChangeTicketState(SessionA, _harness.IssueTicket(TicketRole.Reviewer, "Reviewer cancelled").Ticket.Number, TicketState.Cancelled));
+            new ChangeTicketState(SessionA, _harness.IssueTicket(TicketRole.Reviewer, "reviewer-cancelled").Ticket.Number, TicketState.Cancelled));
 
         Assert.Equal([coderNew, testerStarted, coderStarted], _harness.Store.ListTickets(null, null));
         Assert.Equal([coderNew, coderStarted], _harness.Store.ListTickets(TicketRole.Coder, null));
@@ -109,11 +109,11 @@ public sealed class ReadTests : IDisposable
     [InlineData("QUEUE", new[] { 2 })]
     [InlineData("o", new[] { 2, 3 })]
     [InlineData("absent", new int[0])]
-    public void SearchTickets_MatchesTitleFragmentIgnoringCaseInAnyAlphabet(string fragment, int[] expectedNumbers)
+    public void SearchTickets_MatchesNameFragmentIgnoringCaseInAnyAlphabet(string fragment, int[] expectedNumbers)
     {
-        _harness.IssueTicket(TicketRole.Coder, "Ядро: МОДЕЛЬ задач");
-        _harness.IssueTicket(TicketRole.Coder, "Command queue");
-        _harness.IssueTicket(TicketRole.Tester, "Proxy run");
+        _harness.IssueTicket(TicketRole.Coder, "Ядро-МОДЕЛЬ-задач");
+        _harness.IssueTicket(TicketRole.Coder, "Command-queue");
+        _harness.IssueTicket(TicketRole.Tester, "Proxy-run");
 
         IReadOnlyList<TicketRecord> found = _harness.Store.SearchTickets(fragment);
 

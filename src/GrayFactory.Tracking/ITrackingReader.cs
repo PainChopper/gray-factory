@@ -21,6 +21,6 @@ public interface ITrackingReader
     /// <summary>Lists all tickets linked to <paramref name="taskId"/>, ordered by ascending ticket number.</summary>
     IReadOnlyList<TicketRecord> ListTicketsByTask(int taskId);
 
-    /// <summary>Finds tickets whose title contains <paramref name="fragment"/>, ignoring case in any alphabet.</summary>
+    /// <summary>Finds tickets whose name contains <paramref name="fragment"/>, ignoring case in any alphabet.</summary>
     IReadOnlyList<TicketRecord> SearchTickets(string fragment);
 }

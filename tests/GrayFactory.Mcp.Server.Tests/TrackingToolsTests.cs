@@ -34,17 +34,22 @@ public sealed class TrackingToolsTests : IDisposable
         Assert.Equal(("IN_PROGRESS", expectedSession), (task.State, task.ClaimedInSessionId));
 
         IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>(
-            "get_or_create_ticket", ("role", "CODER"), ("title", "Server core"), ("taskId", task.Id));
+            "get_or_create_ticket", ("role", "CODER"), ("name", "server-core"), ("taskId", task.Id));
         TicketView ticket = issued.Record!;
         Assert.Null(issued.RejectionCode);
         Assert.Equal(("CODER", "NEW", null), (ticket.Role, ticket.State, ticket.TicketPath));
         Assert.Matches("^T[0-9]{4}$", ticket.TicketId);
-        Assert.StartsWith($"MAIL/CODER/IN/{ticket.TicketId}_", issued.FileNamePrefix, StringComparison.Ordinal);
+        Assert.StartsWith($"MAIL/CODER/IN/{ticket.TicketId}_", issued.TicketPath, StringComparison.Ordinal);
+        Assert.EndsWith("_CODER_server-core.md", issued.TicketPath, StringComparison.Ordinal);
 
-        string path = issued.FileNamePrefix + "server-core.md";
+        IssuedTicketResponse repeated = await harness.CallAsync<IssuedTicketResponse>(
+            "get_or_create_ticket", ("role", "CODER"), ("name", "server-core"), ("taskId", task.Id));
+        Assert.Equal(issued, repeated);
+
+        string path = issued.TicketPath!;
         _runtime.WriteFile(path, "# ticket");
         ticket = Record(await harness.CallAsync<ToolResponse<TicketView>>(
-            "commit_ticket", ("ticket", ticket.TicketId), ("ticketPath", path)));
+            "commit_ticket", ("ticket", ticket.TicketId)));
         Assert.Equal(("IN_PROGRESS", path), (ticket.State, ticket.TicketPath));
 
         ticket = Record(await harness.CallAsync<ToolResponse<TicketView>>(
@@ -81,9 +86,9 @@ public sealed class TrackingToolsTests : IDisposable
     public async Task ListTickets_WithoutArguments_ReturnsUnclosedTicketsOfAllRolesAndFiltersAsBefore()
     {
         await using var harness = await StartAsync();
-        TicketView coderNew = (await IssueAsync(harness, "CODER", "Coder new")).Record!;
-        TicketView testerStarted = await PublishAsync(harness, await IssueAsync(harness, "TESTER", "Tester started"));
-        TicketView coderDone = await DoneAsync(harness, await PublishAsync(harness, await IssueAsync(harness, "CODER", "Coder done")));
+        TicketView coderNew = (await IssueAsync(harness, "CODER", "coder-new")).Record!;
+        TicketView testerStarted = await PublishAsync(harness, await IssueAsync(harness, "TESTER", "tester-started"));
+        TicketView coderDone = await DoneAsync(harness, await PublishAsync(harness, await IssueAsync(harness, "CODER", "coder-done")));
 
         var unclosed = await harness.CallAsync<ListResponse<TicketView>>("list_tickets");
         var byRole = await harness.CallAsync<ListResponse<TicketView>>("list_tickets", ("role", "CODER"));
@@ -151,12 +156,12 @@ public sealed class TrackingToolsTests : IDisposable
     public async Task TicketTools_Rejections_CarryCodeExplanationAndCurrentRecord()
     {
         await using var harness = await StartAsync();
-        IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "CODER"), ("title", "Ticket"));
+        IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "CODER"), ("name", "ticket"));
         TicketView ticket = issued.Record!;
 
-        var otherRole = await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "TESTER"), ("title", "Ticket"));
+        var otherRole = await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "TESTER"), ("name", "ticket"));
         var withoutFile = await harness.CallAsync<ToolResponse<TicketView>>(
-            "commit_ticket", ("ticket", ticket.TicketId), ("ticketPath", issued.FileNamePrefix + "missing.md"));
+            "commit_ticket", ("ticket", ticket.TicketId));
         var notPublished = await harness.CallAsync<ToolResponse<TicketView>>(
             "change_ticket_state", ("ticket", ticket.TicketId), ("newState", "DONE"));
         var unknown = await harness.CallAsync<ToolResponse<TicketView>>(
@@ -166,15 +171,51 @@ public sealed class TrackingToolsTests : IDisposable
 
         Assert.Equal(RejectionCodes.RoleMismatch, otherRole.RejectionCode);
         Assert.Equal(ticket, otherRole.Record);
-        Assert.Equal(issued.FileNamePrefix, otherRole.FileNamePrefix);
+        Assert.Equal(issued.TicketPath, otherRole.TicketPath);
         Assert.Equal(RejectionCodes.InvalidArgument, withoutFile.RejectionCode);
-        Assert.Contains("does not exist", withoutFile.Rejection, StringComparison.Ordinal);
+        Assert.Contains($"The file '{issued.TicketPath}' does not exist", withoutFile.Rejection, StringComparison.Ordinal);
         Assert.Equal(ticket, withoutFile.Record);
         Assert.Equal(RejectionCodes.InvalidTransition, notPublished.RejectionCode);
         Assert.Equal(ticket, notPublished.Record);
         Assert.Equal((RejectionCodes.NotFound, null), (unknown.RejectionCode, unknown.Record));
         Assert.Equal(RejectionCodes.InvalidArgument, badNumber.RejectionCode);
         Assert.Null(badNumber.Record);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("two words")]
+    [InlineData("sub/name")]
+    [InlineData("sub\\name")]
+    public async Task GetOrCreateTicket_NameEmptyOrNotAllowedInFileName_RejectedWithInvalidArgumentAndNothingStored(string name)
+    {
+        await using var harness = await StartAsync();
+
+        IssuedTicketResponse answer = await IssueAsync(harness, "CODER", name);
+
+        Assert.Equal(RejectionCodes.InvalidArgument, answer.RejectionCode);
+        Assert.NotNull(answer.Rejection);
+        Assert.Null(answer.Record);
+        Assert.Null(answer.TicketPath);
+        Assert.Empty((await harness.CallAsync<ListResponse<TicketView>>("list_tickets")).Items);
+        Assert.Empty(_database.ReadJournalSessionIds());
+    }
+
+    [Fact]
+    public async Task GetOrCreateTicket_SameNameAfterTheTicketWasClosed_CreatesNewTicketWithItsOwnPath()
+    {
+        await using var harness = await StartAsync();
+        IssuedTicketResponse first = await IssueAsync(harness, "CODER", "server-rename");
+        TicketView done = await DoneAsync(harness, await PublishAsync(harness, first));
+
+        IssuedTicketResponse second = await IssueAsync(harness, "CODER", "server-rename");
+
+        Assert.Null(second.RejectionCode);
+        Assert.Equal(("NEW", "server-rename"), (second.Record!.State, second.Record.Name));
+        Assert.NotEqual(done.TicketId, second.Record.TicketId);
+        Assert.NotEqual(first.TicketPath, second.TicketPath);
+        Assert.EndsWith("_CODER_server-rename.md", second.TicketPath, StringComparison.Ordinal);
+        Assert.Equal("DONE", Record(await harness.CallAsync<ToolResponse<TicketView>>("show_ticket", ("ticket", done.TicketId))).State);
     }
 
     [Fact]
@@ -194,6 +235,7 @@ public sealed class TrackingToolsTests : IDisposable
         { "show_ticket", "ticket", "T0049" },
         { "list_tasks", "state", "NEW, IN_PROGRESS, PAUSED, BLOCKED, IN_REVIEW, DONE, CANCELLED" },
         { "get_or_create_ticket", "role", "ANALYST, CODER, TESTER, REVIEWER" },
+        { "get_or_create_ticket", "name", "The ticket name is required." },
         { "change_task_state", "newState", "NEW, IN_PROGRESS, PAUSED, BLOCKED, IN_REVIEW, DONE, CANCELLED" },
         { "commit_ticket", "ticket", "T0049" },
         { "change_ticket_state", "ticket", "T0049" },
@@ -212,16 +254,15 @@ public sealed class TrackingToolsTests : IDisposable
             ["state"] = "DONE",
             ["newState"] = "CANCELLED",
             ["taskId"] = 1,
-            ["ticketPath"] = "MAIL/CODER/IN/x.md",
-            ["title"] = "Ticket",
+            ["name"] = "ticket",
         };
         string[] used = tool switch
         {
             "show_ticket" => ["ticket"],
             "list_tasks" => ["state"],
-            "get_or_create_ticket" => ["role", "title"],
+            "get_or_create_ticket" => ["role", "name"],
             "change_task_state" => ["taskId", "newState"],
-            "commit_ticket" => ["ticket", "ticketPath"],
+            "commit_ticket" => ["ticket"],
             _ => ["ticket", "newState"],
         };
         (string, object?)[] arguments = [.. used.Select(name => (name, name == argument ? null : valid[name]))];
@@ -273,16 +314,15 @@ public sealed class TrackingToolsTests : IDisposable
     private Task<ServerHarness> StartAsync(string? sessionId = SessionId) =>
         ServerHarness.StartAsync(_database.FilePath, sessionId, _time, _runtime.DirectoryPath);
 
-    private static Task<IssuedTicketResponse> IssueAsync(ServerHarness harness, string role, string title) =>
-        harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", role), ("title", title));
+    private static Task<IssuedTicketResponse> IssueAsync(ServerHarness harness, string role, string name) =>
+        harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", role), ("name", name));
 
-    /// <summary>Writes the statement of an issued ticket under its file name prefix and publishes it.</summary>
+    /// <summary>Writes the statement of an issued ticket at its path and publishes it.</summary>
     private async Task<TicketView> PublishAsync(ServerHarness harness, IssuedTicketResponse issued)
     {
-        string path = issued.FileNamePrefix + "statement.md";
-        _runtime.WriteFile(path, "# ticket");
+        _runtime.WriteFile(issued.TicketPath!, "# ticket");
         return Record(await harness.CallAsync<ToolResponse<TicketView>>(
-            "commit_ticket", ("ticket", issued.Record!.TicketId), ("ticketPath", path)));
+            "commit_ticket", ("ticket", issued.Record!.TicketId)));
     }
 
     private static async Task<TicketView> DoneAsync(ServerHarness harness, TicketView ticket) =>

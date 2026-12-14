@@ -3,15 +3,12 @@ namespace GrayFactory.Tracking;
 /// <summary>
 /// Publishes the statement of a new ticket in one step: the ticket gets the path of its file, which never changes
 /// afterwards, and moves from <see cref="TicketState.New"/> to <see cref="TicketState.InProgress"/>. The ticket is
-/// addressed by its number alone, like in <see cref="ChangeTicketState"/>.
+/// addressed by its number alone, like in <see cref="ChangeTicketState"/>. The path is the one
+/// <see cref="GetOrCreateTicket"/> returned; the file must exist under the runtime root.
 /// </summary>
 /// <param name="SessionId">The session the command comes from.</param>
 /// <param name="Number">The ticket number.</param>
-/// <param name="TicketPath">
-/// Path of the written statement relative to the runtime root: the file name prefix that
-/// <see cref="GetOrCreateTicket"/> returned, a slug and <c>.md</c>. The file must exist.
-/// </param>
-public sealed record CommitTicket(string? SessionId, int Number, string TicketPath)
+public sealed record CommitTicket(string? SessionId, int Number)
     : TrackingCommand<TicketRecord>(SessionId)
 {
     internal override CommandResult<TicketRecord> Execute(ITrackingTransaction transaction, CommandContext context)
@@ -30,28 +27,19 @@ public sealed record CommitTicket(string? SessionId, int Number, string TicketPa
                 ticket);
         }
 
-        string prefix = TicketFileName.Prefix(ticket, context.TimeProvider.LocalTimeZone);
-        if (TicketPath is null || !TicketFileName.Matches(TicketPath, prefix))
+        string ticketPath = TicketFileName.PathOf(ticket, context.TimeProvider.LocalTimeZone);
+        if (!File.Exists(Path.Combine(context.RuntimeRoot, ticketPath)))
         {
             return CommandResult<TicketRecord>.Rejected(
                 RejectionCodes.InvalidArgument,
-                $"The path '{TicketPath}' is not a file of ticket {ticket.TicketId}: expected '{prefix}<slug>{TicketFileName.Extension}' "
-                + "relative to the runtime root, with a slug that is not empty and has no spaces, path separators or characters invalid in file names.",
-                ticket);
-        }
-
-        if (!File.Exists(Path.Combine(context.RuntimeRoot, TicketPath)))
-        {
-            return CommandResult<TicketRecord>.Rejected(
-                RejectionCodes.InvalidArgument,
-                $"The file '{TicketPath}' does not exist in the runtime root: write the statement of ticket {ticket.TicketId} before publishing it.",
+                $"The file '{ticketPath}' does not exist in the runtime root: write the statement of ticket {ticket.TicketId} there before publishing it.",
                 ticket);
         }
 
         TicketRecord published = ticket with
         {
             State = TicketState.InProgress,
-            TicketPath = TicketPath,
+            TicketPath = ticketPath,
             UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
         return TicketChange.Save(transaction, SessionId, JournalEvent.Published, ticket, published);
