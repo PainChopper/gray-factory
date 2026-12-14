@@ -12,7 +12,11 @@ public interface ITrackingReader
 
     TicketRecord? FindTicket(int number);
 
-    IReadOnlyList<TicketRecord> ListTickets(TicketRole role, TicketState state);
+    /// <summary>
+    /// Lists tickets ordered by number. Without <paramref name="role"/>, tickets of all roles; without
+    /// <paramref name="state"/>, the tickets that are not closed: <see cref="TicketState.New"/> and <see cref="TicketState.InProgress"/>.
+    /// </summary>
+    IReadOnlyList<TicketRecord> ListTickets(TicketRole? role, TicketState? state);
 
     /// <summary>Lists all tickets linked to <paramref name="taskId"/>, ordered by ascending ticket number.</summary>
     IReadOnlyList<TicketRecord> ListTicketsByTask(int taskId);

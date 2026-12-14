@@ -57,11 +57,11 @@ public sealed class TrackingHarness : IDisposable
     /// <summary>A valid session hash that differs for every <paramref name="index"/>.</summary>
     public static string SessionOf(int index) => Convert.ToHexStringLower(SHA256.HashData(BitConverter.GetBytes(index)));
 
-    /// <summary>Creates a task and claims it from <paramref name="sessionId"/>; the task is then at version 2.</summary>
-    public TaskRecord CreateClaimedTask(string? sessionId, string title = "Claimed task")
+    /// <summary>Creates a task and takes it into work from <paramref name="sessionId"/>.</summary>
+    public TaskRecord CreateTaskInProgress(string? sessionId, string title = "Task in progress")
     {
         TaskRecord created = Execute(new GetOrCreateTask(sessionId, title));
-        return Execute(new ClaimTask(sessionId, created.Id, created.Version));
+        return Execute(new ChangeTaskState(sessionId, created.Id, TaskState.InProgress));
     }
 
     public IssuedTicket IssueTicket(TicketRole role = TicketRole.Coder, string title = "Ticket", int? taskId = null) =>
@@ -77,10 +77,9 @@ public sealed class TrackingHarness : IDisposable
         return path;
     }
 
-    /// <summary>Writes the statement of a new ticket and publishes it; the ticket is then in work at version 2.</summary>
+    /// <summary>Writes the statement of a new ticket and publishes it; the ticket is then in work.</summary>
     public TicketRecord PublishTicket(IssuedTicket issued, string slug = "ticket") =>
-        Execute(new CommitTicket(
-            SessionA, issued.Ticket.Number, issued.Ticket.Role, issued.Ticket.Version, WriteStatement(issued, slug)));
+        Execute(new CommitTicket(SessionA, issued.Ticket.Number, WriteStatement(issued, slug)));
 
     public void Dispose() => Database.Dispose();
 }

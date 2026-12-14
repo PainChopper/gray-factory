@@ -22,41 +22,45 @@ public sealed class TrackingToolsTests : IDisposable
     [Theory]
     [InlineData(SessionId)]
     [InlineData(null)]
-    public async Task Scenario_ClaimIssueCommitCloseAndFinish_EveryReadReturnsWhatWasWritten(string? sessionId)
+    public async Task Scenario_TakeIssueCommitCloseAndFinish_EveryReadReturnsWhatWasWritten(string? sessionId)
     {
         await using var harness = await StartAsync(sessionId);
         string? expectedSession = sessionId is null ? null : Sha256Hex(sessionId);
 
         TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Core in server"), ("externalId", "GF-7")));
-        Assert.Equal(("Core in server", "GF-7", "NEW", null, 1), (task.Title, task.ExternalId, task.State, task.ClaimedInSessionId, task.Version));
+        Assert.Equal(("Core in server", "GF-7", "NEW", null), (task.Title, task.ExternalId, task.State, task.ClaimedInSessionId));
 
-        task = Record(await harness.CallAsync<ToolResponse<TaskView>>("claim_task", ("taskId", task.Id), ("expectedVersion", task.Version)));
-        Assert.Equal(("IN_PROGRESS", expectedSession, 2), (task.State, task.ClaimedInSessionId, task.Version));
+        task = Record(await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", task.Id), ("newState", "IN_PROGRESS")));
+        Assert.Equal(("IN_PROGRESS", expectedSession), (task.State, task.ClaimedInSessionId));
 
         IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>(
             "get_or_create_ticket", ("role", "CODER"), ("title", "Server core"), ("taskId", task.Id));
         TicketView ticket = issued.Record!;
         Assert.Null(issued.RejectionCode);
-        Assert.Equal(("CODER", "NEW", null, expectedSession), (ticket.Role, ticket.State, ticket.TicketPath, ticket.CreatedInSessionId));
+        Assert.Equal(("CODER", "NEW", null), (ticket.Role, ticket.State, ticket.TicketPath));
         Assert.Matches("^T[0-9]{4}$", ticket.TicketId);
         Assert.StartsWith($"MAIL/CODER/IN/{ticket.TicketId}_", issued.FileNamePrefix, StringComparison.Ordinal);
 
         string path = issued.FileNamePrefix + "server-core.md";
         _runtime.WriteFile(path, "# ticket");
         ticket = Record(await harness.CallAsync<ToolResponse<TicketView>>(
-            "commit_ticket", ("ticket", ticket.TicketId), ("role", "CODER"), ("expectedVersion", ticket.Version), ("ticketPath", path)));
-        Assert.Equal(("IN_PROGRESS", path, 2), (ticket.State, ticket.TicketPath, ticket.Version));
+            "commit_ticket", ("ticket", ticket.TicketId), ("ticketPath", path)));
+        Assert.Equal(("IN_PROGRESS", path), (ticket.State, ticket.TicketPath));
 
         ticket = Record(await harness.CallAsync<ToolResponse<TicketView>>(
-            "change_ticket_state",
-            ("ticket", ticket.TicketId), ("role", "CODER"), ("expectedVersion", ticket.Version), ("newState", "DONE"), ("outcome", "all green")));
-        Assert.Equal(("DONE", "all green", 3), (ticket.State, ticket.Outcome, ticket.Version));
+            "change_ticket_state", ("ticket", ticket.TicketId), ("newState", "DONE"), ("outcome", "all green")));
+        Assert.Equal(("DONE", "all green"), (ticket.State, ticket.Outcome));
+
+        ToolResponse<TicketView> closedAgain = await harness.CallAsync<ToolResponse<TicketView>>(
+            "change_ticket_state", ("ticket", ticket.TicketId), ("newState", "DONE"));
+        Assert.Equal(RejectionCodes.InvalidTransition, closedAgain.RejectionCode);
+        Assert.Equal(ticket, closedAgain.Record);
 
         task = Record(await harness.CallAsync<ToolResponse<TaskView>>(
-            "change_task_state", ("taskId", task.Id), ("expectedVersion", task.Version), ("newState", "IN_REVIEW")));
+            "change_task_state", ("taskId", task.Id), ("newState", "IN_REVIEW")));
         task = Record(await harness.CallAsync<ToolResponse<TaskView>>(
-            "change_task_state", ("taskId", task.Id), ("expectedVersion", task.Version), ("newState", "DONE")));
-        Assert.Equal(("DONE", 4), (task.State, task.Version));
+            "change_task_state", ("taskId", task.Id), ("newState", "DONE")));
+        Assert.Equal(("DONE", expectedSession), (task.State, task.ClaimedInSessionId));
 
         Assert.Equal(ticket, Record(await harness.CallAsync<ToolResponse<TicketView>>("show_ticket", ("ticket", ticket.TicketId))));
         Assert.Equal([ticket], (await harness.CallAsync<ListResponse<TicketView>>("list_tickets", ("role", "CODER"), ("state", "DONE"))).Items);
@@ -74,6 +78,26 @@ public sealed class TrackingToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task ListTickets_WithoutArguments_ReturnsUnclosedTicketsOfAllRolesAndFiltersAsBefore()
+    {
+        await using var harness = await StartAsync();
+        TicketView coderNew = (await IssueAsync(harness, "CODER", "Coder new")).Record!;
+        TicketView testerStarted = await PublishAsync(harness, await IssueAsync(harness, "TESTER", "Tester started"));
+        TicketView coderDone = await DoneAsync(harness, await PublishAsync(harness, await IssueAsync(harness, "CODER", "Coder done")));
+
+        var unclosed = await harness.CallAsync<ListResponse<TicketView>>("list_tickets");
+        var byRole = await harness.CallAsync<ListResponse<TicketView>>("list_tickets", ("role", "CODER"));
+        var byState = await harness.CallAsync<ListResponse<TicketView>>("list_tickets", ("state", "DONE"));
+        var byBoth = await harness.CallAsync<ListResponse<TicketView>>("list_tickets", ("role", "TESTER"), ("state", "IN_PROGRESS"));
+
+        Assert.Equal([coderNew, testerStarted], unclosed.Items);
+        Assert.Equal([coderNew], byRole.Items);
+        Assert.Equal([coderDone], byState.Items);
+        Assert.Equal([testerStarted], byBoth.Items);
+        Assert.All([unclosed, byRole, byState, byBoth], answer => Assert.Null(answer.RejectionCode));
+    }
+
+    [Fact]
     public async Task ReadTools_Rejections_AreOrdinaryAnswersWithCodeAndExplanation()
     {
         await using var harness = await StartAsync();
@@ -82,6 +106,7 @@ public sealed class TrackingToolsTests : IDisposable
         var badNumber = await harness.CallAsync<ToolResponse<TicketView>>("show_ticket", ("ticket", "49"));
         var missingTask = await harness.CallAsync<ToolResponse<TaskView>>("show_task", ("taskId", 99));
         var badRole = await harness.CallAsync<ListResponse<TicketView>>("list_tickets", ("role", "coder"), ("state", "DONE"));
+        var badTicketState = await harness.CallAsync<ListResponse<TicketView>>("list_tickets", ("state", "FINISHED"));
         var badState = await harness.CallAsync<ListResponse<TaskView>>("list_tasks", ("state", "FINISHED"));
         var blankFragment = await harness.CallAsync<ListResponse<TicketView>>("search_tickets", ("fragment", " "));
 
@@ -91,28 +116,33 @@ public sealed class TrackingToolsTests : IDisposable
         Assert.Equal((RejectionCodes.NotFound, null), (missingTask.RejectionCode, missingTask.Record));
         Assert.Equal(RejectionCodes.InvalidArgument, badRole.RejectionCode);
         Assert.Contains("ANALYST, CODER, TESTER, REVIEWER", badRole.Rejection, StringComparison.Ordinal);
+        Assert.Equal(RejectionCodes.InvalidArgument, badTicketState.RejectionCode);
+        Assert.Contains("NEW, IN_PROGRESS, DONE, REJECTED, CANCELLED", badTicketState.Rejection, StringComparison.Ordinal);
         Assert.Equal(RejectionCodes.InvalidArgument, badState.RejectionCode);
         Assert.Contains("IN_PROGRESS", badState.Rejection, StringComparison.Ordinal);
         Assert.Equal(RejectionCodes.InvalidArgument, blankFragment.RejectionCode);
-        Assert.All([badRole.Items.Count, badState.Items.Count, blankFragment.Items.Count], count => Assert.Equal(0, count));
+        Assert.All([badRole.Items.Count, badTicketState.Items.Count, badState.Items.Count, blankFragment.Items.Count], count => Assert.Equal(0, count));
     }
 
     [Fact]
-    public async Task TaskTools_Rejections_CarryCodeExplanationAndCurrentRecord()
+    public async Task TaskTools_ExistingTitleWithOtherExternalId_ReturnsTheTaskAsItIsAndRejectionsCarryCodeAndCurrentRecord()
     {
         await using var harness = await StartAsync();
         TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Task"), ("externalId", "GF-1")));
 
-        var mismatch = await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Task"), ("externalId", "GF-2"));
-        var stale = await harness.CallAsync<ToolResponse<TaskView>>("claim_task", ("taskId", task.Id), ("expectedVersion", 5));
+        TaskView again = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Task"), ("externalId", "GF-2")));
+        TaskView sameNumber = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Other task"), ("externalId", "GF-1")));
+        var invalidTransition = await harness.CallAsync<ToolResponse<TaskView>>(
+            "change_task_state", ("taskId", task.Id), ("newState", "DONE"));
         var badState = await harness.CallAsync<ToolResponse<TaskView>>(
-            "change_task_state", ("taskId", task.Id), ("expectedVersion", task.Version), ("newState", "FINISHED"));
+            "change_task_state", ("taskId", task.Id), ("newState", "FINISHED"));
 
-        Assert.Equal(RejectionCodes.ExternalIdMismatch, mismatch.RejectionCode);
-        Assert.Equal(task, mismatch.Record);
-        Assert.Equal(RejectionCodes.VersionConflict, stale.RejectionCode);
-        Assert.NotNull(stale.Rejection);
-        Assert.Equal(task, stale.Record);
+        Assert.Equal(task, again);
+        Assert.Equal(("GF-1", "GF-1"), (task.ExternalId, sameNumber.ExternalId));
+        Assert.NotEqual(task.Id, sameNumber.Id);
+        Assert.Equal(RejectionCodes.InvalidTransition, invalidTransition.RejectionCode);
+        Assert.Contains("From NEW the task can move to IN_PROGRESS, CANCELLED.", invalidTransition.Rejection, StringComparison.Ordinal);
+        Assert.Equal(task, invalidTransition.Record);
         Assert.Equal(RejectionCodes.InvalidArgument, badState.RejectionCode);
         Assert.Contains("CANCELLED", badState.Rejection, StringComparison.Ordinal);
     }
@@ -126,13 +156,13 @@ public sealed class TrackingToolsTests : IDisposable
 
         var otherRole = await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "TESTER"), ("title", "Ticket"));
         var withoutFile = await harness.CallAsync<ToolResponse<TicketView>>(
-            "commit_ticket",
-            ("ticket", ticket.TicketId), ("role", "CODER"), ("expectedVersion", 1), ("ticketPath", issued.FileNamePrefix + "missing.md"));
-        var stale = await harness.CallAsync<ToolResponse<TicketView>>(
-            "change_ticket_state",
-            ("ticket", ticket.TicketId), ("role", "CODER"), ("expectedVersion", 7), ("newState", "CANCELLED"));
+            "commit_ticket", ("ticket", ticket.TicketId), ("ticketPath", issued.FileNamePrefix + "missing.md"));
+        var notPublished = await harness.CallAsync<ToolResponse<TicketView>>(
+            "change_ticket_state", ("ticket", ticket.TicketId), ("newState", "DONE"));
+        var unknown = await harness.CallAsync<ToolResponse<TicketView>>(
+            "change_ticket_state", ("ticket", "T0099"), ("newState", "CANCELLED"));
         var badNumber = await harness.CallAsync<ToolResponse<TicketView>>(
-            "change_ticket_state", ("ticket", "T49"), ("role", "CODER"), ("expectedVersion", 1), ("newState", "CANCELLED"));
+            "change_ticket_state", ("ticket", "T49"), ("newState", "CANCELLED"));
 
         Assert.Equal(RejectionCodes.RoleMismatch, otherRole.RejectionCode);
         Assert.Equal(ticket, otherRole.Record);
@@ -140,8 +170,9 @@ public sealed class TrackingToolsTests : IDisposable
         Assert.Equal(RejectionCodes.InvalidArgument, withoutFile.RejectionCode);
         Assert.Contains("does not exist", withoutFile.Rejection, StringComparison.Ordinal);
         Assert.Equal(ticket, withoutFile.Record);
-        Assert.Equal(RejectionCodes.VersionConflict, stale.RejectionCode);
-        Assert.Equal(ticket, stale.Record);
+        Assert.Equal(RejectionCodes.InvalidTransition, notPublished.RejectionCode);
+        Assert.Equal(ticket, notPublished.Record);
+        Assert.Equal((RejectionCodes.NotFound, null), (unknown.RejectionCode, unknown.Record));
         Assert.Equal(RejectionCodes.InvalidArgument, badNumber.RejectionCode);
         Assert.Null(badNumber.Record);
     }
@@ -161,15 +192,11 @@ public sealed class TrackingToolsTests : IDisposable
     public static TheoryData<string, string, string> NullArguments => new()
     {
         { "show_ticket", "ticket", "T0049" },
-        { "list_tickets", "role", "ANALYST, CODER, TESTER, REVIEWER" },
-        { "list_tickets", "state", "NEW, IN_PROGRESS, DONE, REJECTED, CANCELLED" },
         { "list_tasks", "state", "NEW, IN_PROGRESS, PAUSED, BLOCKED, IN_REVIEW, DONE, CANCELLED" },
         { "get_or_create_ticket", "role", "ANALYST, CODER, TESTER, REVIEWER" },
         { "change_task_state", "newState", "NEW, IN_PROGRESS, PAUSED, BLOCKED, IN_REVIEW, DONE, CANCELLED" },
         { "commit_ticket", "ticket", "T0049" },
-        { "commit_ticket", "role", "ANALYST, CODER, TESTER, REVIEWER" },
         { "change_ticket_state", "ticket", "T0049" },
-        { "change_ticket_state", "role", "ANALYST, CODER, TESTER, REVIEWER" },
         { "change_ticket_state", "newState", "NEW, IN_PROGRESS, DONE, REJECTED, CANCELLED" },
     };
 
@@ -185,19 +212,17 @@ public sealed class TrackingToolsTests : IDisposable
             ["state"] = "DONE",
             ["newState"] = "CANCELLED",
             ["taskId"] = 1,
-            ["expectedVersion"] = 1,
             ["ticketPath"] = "MAIL/CODER/IN/x.md",
             ["title"] = "Ticket",
         };
         string[] used = tool switch
         {
             "show_ticket" => ["ticket"],
-            "list_tickets" => ["role", "state"],
             "list_tasks" => ["state"],
             "get_or_create_ticket" => ["role", "title"],
-            "change_task_state" => ["taskId", "expectedVersion", "newState"],
-            "commit_ticket" => ["ticket", "role", "expectedVersion", "ticketPath"],
-            _ => ["ticket", "role", "expectedVersion", "newState"],
+            "change_task_state" => ["taskId", "newState"],
+            "commit_ticket" => ["ticket", "ticketPath"],
+            _ => ["ticket", "newState"],
         };
         (string, object?)[] arguments = [.. used.Select(name => (name, name == argument ? null : valid[name]))];
 
@@ -247,6 +272,22 @@ public sealed class TrackingToolsTests : IDisposable
 
     private Task<ServerHarness> StartAsync(string? sessionId = SessionId) =>
         ServerHarness.StartAsync(_database.FilePath, sessionId, _time, _runtime.DirectoryPath);
+
+    private static Task<IssuedTicketResponse> IssueAsync(ServerHarness harness, string role, string title) =>
+        harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", role), ("title", title));
+
+    /// <summary>Writes the statement of an issued ticket under its file name prefix and publishes it.</summary>
+    private async Task<TicketView> PublishAsync(ServerHarness harness, IssuedTicketResponse issued)
+    {
+        string path = issued.FileNamePrefix + "statement.md";
+        _runtime.WriteFile(path, "# ticket");
+        return Record(await harness.CallAsync<ToolResponse<TicketView>>(
+            "commit_ticket", ("ticket", issued.Record!.TicketId), ("ticketPath", path)));
+    }
+
+    private static async Task<TicketView> DoneAsync(ServerHarness harness, TicketView ticket) =>
+        Record(await harness.CallAsync<ToolResponse<TicketView>>(
+            "change_ticket_state", ("ticket", ticket.TicketId), ("newState", "DONE")));
 
     private static TRecord Record<TRecord>(ToolResponse<TRecord> response)
         where TRecord : class

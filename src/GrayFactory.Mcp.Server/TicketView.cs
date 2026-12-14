@@ -11,8 +11,6 @@ public sealed record TicketView(
     string State,
     string? Outcome,
     string? TicketPath,
-    string? CreatedInSessionId,
-    int Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
@@ -25,8 +23,6 @@ public sealed record TicketView(
             ModelNames.ToText(ticket.State),
             ticket.Outcome,
             ticket.TicketPath,
-            ticket.CreatedInSessionId,
-            ticket.Version,
             ticket.CreatedAt,
             ticket.UpdatedAt);
 }

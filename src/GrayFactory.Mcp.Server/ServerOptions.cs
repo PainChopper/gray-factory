@@ -9,7 +9,7 @@ public static class ServerOptions
     private const string LeadOnly = " For leads only.";
     private const string EmptyWithCode = " An empty items with a filled rejectionCode means the call was rejected, not that nothing was found.";
 
-    public static McpServerOptions Create(SessionHash claudeCodeSessionId, ITrackingReader reader, CommandRunner runner)
+    public static McpServerOptions Create(string? claudeCodeSessionId, ITrackingReader reader, CommandRunner runner)
     {
         ProbeTool probeTool = new(claudeCodeSessionId);
         TrackingReadTools read = new(reader);
@@ -24,15 +24,16 @@ public static class ServerOptions
                     probeTool.Probe,
                     ReadingTool(
                         "probe",
-                        "Reports the process ID, the instance ID, the status and SHA-256 of the startup CLAUDE_CODE_SESSION_ID. Takes no arguments and changes nothing. Has no rejection codes.")),
+                        "Reports the process ID and the SHA-256 of the startup CLAUDE_CODE_SESSION_ID, or null if there is none. Takes no arguments and changes nothing. Has no rejection codes.")),
                 McpServerTool.Create(
                     read.ShowTicket,
-                    ReadingTool("show_ticket", "Shows the ticket with the given number, for example T0049: role, title, state, outcome, file path and version. "
+                    ReadingTool("show_ticket", "Shows the ticket with the given number, for example T0049: role, title, state, outcome and file path. "
                         + "Rejections: INVALID_ARGUMENT (malformed number), NOT_FOUND.")),
                 McpServerTool.Create(
                     read.ListTickets,
-                    ReadingTool("list_tickets", "Lists the tickets addressed to a role that are in a state, ordered by number. Rejections: INVALID_ARGUMENT (unknown role or state)."
-                        + EmptyWithCode)),
+                    ReadingTool("list_tickets", "Lists tickets ordered by number. Both arguments are optional: without role, the tickets of all roles; "
+                        + "without state, the tickets in NEW and IN_PROGRESS, that is, all that are not closed. "
+                        + "Rejections: INVALID_ARGUMENT (unknown role or state)." + EmptyWithCode)),
                 McpServerTool.Create(
                     read.SearchTickets,
                     ReadingTool("search_tickets", "Finds the tickets whose title contains a fragment, ignoring case, ordered by number. Rejections: INVALID_ARGUMENT (blank fragment)."
@@ -43,7 +44,7 @@ public static class ServerOptions
                         + EmptyWithCode)),
                 McpServerTool.Create(
                     read.ShowTask,
-                    ReadingTool("show_task", "Shows the task with the given number: title, external number, the hash of the session that claimed it, state and version. Rejections: NOT_FOUND.")),
+                    ReadingTool("show_task", "Shows the task with the given number: title, external number, the hash of the session that took it into work and state. Rejections: NOT_FOUND.")),
                 McpServerTool.Create(
                     read.ListTasks,
                     ReadingTool("list_tasks", "Lists the tasks that are in a state, ordered by number. Rejections: INVALID_ARGUMENT (unknown state)."
@@ -52,23 +53,16 @@ public static class ServerOptions
                     lead.GetOrCreateTask,
                     ChangingTool(
                         "get_or_create_task",
-                        "Returns the task with the given title, creating it in state NEW if there is none. "
-                        + "Rejections: EXTERNAL_ID_MISMATCH (the external number does not match), INVALID_ARGUMENT (no title)." + LeadOnly,
+                        "Returns the task with the given title, creating it in state NEW if there is none. The external number is stored only when the task is created; "
+                        + "an existing task is returned as it is. Rejections: INVALID_ARGUMENT (no title)." + LeadOnly,
                         idempotent: true)),
-                McpServerTool.Create(
-                    lead.ClaimTask,
-                    ChangingTool(
-                        "claim_task",
-                        "Takes a NEW task into work: the task stores the hash of this session and the state becomes IN_PROGRESS. "
-                        + "Rejections: NOT_FOUND, VERSION_CONFLICT (stale version), NOT_CLAIMABLE (the task is not NEW)." + LeadOnly,
-                        idempotent: false)),
                 McpServerTool.Create(
                     lead.ChangeTaskState,
                     ChangingTool(
                         "change_task_state",
-                        "Moves a task to another state along an allowed transition. A NEW task is taken into work by claim_task. "
-                        + "Rejections: INVALID_ARGUMENT (unknown state), NOT_FOUND, VERSION_CONFLICT (stale version), "
-                        + "CLAIM_REQUIRED (NEW to IN_PROGRESS), INVALID_TRANSITION (the answer lists the allowed states)." + LeadOnly,
+                        "Moves a task to another state along an allowed transition. Moving a NEW task to IN_PROGRESS takes it into work and stores the hash of this session in the task; "
+                        + "a task that is already IN_PROGRESS cannot be taken again. "
+                        + "Rejections: INVALID_ARGUMENT (unknown state), NOT_FOUND, INVALID_TRANSITION (the answer carries the current task and lists the allowed states)." + LeadOnly,
                         idempotent: false)),
                 McpServerTool.Create(
                     lead.GetOrCreateTicket,
@@ -78,7 +72,7 @@ public static class ServerOptions
                         + "The answer carries fileNamePrefix: write the statement file under that start of the name plus a slug and .md, "
                         + "then publish it with commit_ticket. "
                         + "Rejections: INVALID_ARGUMENT (unknown role or no title), ROLE_MISMATCH (the ticket with this task and title is addressed to another role), "
-                        + "NOT_FOUND (no such task), TICKET_NUMBERS_EXHAUSTED." + LeadOnly,
+                        + "NOT_FOUND (no such task)." + LeadOnly,
                         idempotent: true)),
                 McpServerTool.Create(
                     lead.CommitTicket,
@@ -86,8 +80,8 @@ public static class ServerOptions
                         "commit_ticket",
                         "Publishes the written statement of a NEW ticket: the ticket gets the file path and moves to IN_PROGRESS. "
                         + "The file must already exist under the runtime root. "
-                        + "Rejections: INVALID_ARGUMENT (malformed number, unknown role, a path that is not the file of this ticket, or a missing file), "
-                        + "NOT_FOUND, ROLE_MISMATCH, VERSION_CONFLICT (stale version), INVALID_TRANSITION (the ticket is not NEW; the answer lists the allowed states)." + LeadOnly,
+                        + "Rejections: INVALID_ARGUMENT (malformed number, a path that is not the file of this ticket, or a missing file), "
+                        + "NOT_FOUND, INVALID_TRANSITION (the ticket is not NEW; the answer lists the allowed states)." + LeadOnly,
                         idempotent: false)),
                 McpServerTool.Create(
                     lead.ChangeTicketState,
@@ -95,8 +89,7 @@ public static class ServerOptions
                         "change_ticket_state",
                         "Moves a ticket to another state along an allowed transition and optionally records its outcome. "
                         + "A NEW ticket is taken into work by commit_ticket. "
-                        + "Rejections: INVALID_ARGUMENT (malformed number, unknown role or state), NOT_FOUND, ROLE_MISMATCH, "
-                        + "VERSION_CONFLICT (stale version), INVALID_TRANSITION (the answer lists the allowed states)." + LeadOnly,
+                        + "Rejections: INVALID_ARGUMENT (malformed number or unknown state), NOT_FOUND, INVALID_TRANSITION (the answer lists the allowed states)." + LeadOnly,
                         idempotent: false)),
             ],
         };

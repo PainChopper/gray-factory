@@ -39,7 +39,7 @@ public sealed class ServerHarness : IAsyncDisposable
         TimeProvider time = timeProvider ?? TimeProvider.System;
         SqliteTrackingStore trackingStore = SqliteTrackingStore.Open(databasePath);
         CommandRunner runner = new(trackingStore, time, runtimeRoot ?? Path.GetTempPath());
-        McpServerOptions options = ServerOptions.Create(SessionHashReader.Classify(claudeCodeSessionId), trackingStore, runner);
+        McpServerOptions options = ServerOptions.Create(SessionHashReader.Hash(claudeCodeSessionId), trackingStore, runner);
 
         McpServer server = McpServer.Create(
             new StreamServerTransport(clientToServer.Reader.AsStream(), serverToClient.Writer.AsStream()),

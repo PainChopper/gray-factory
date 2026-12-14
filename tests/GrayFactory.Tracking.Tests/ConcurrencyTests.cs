@@ -28,8 +28,8 @@ public sealed class ConcurrencyTests : IDisposable
         int reads = await reader;
 
         Assert.All(results, result => Assert.True(result.IsExecuted, result.Rejection));
-        // Each command reads the last number and inserts the next one inside its transaction; only writers that do not
-        // overlap keep the numbers gapless and unique. Numbers therefore follow the order of execution.
+        // The database issues each number inside the transaction of the command, and writers do not overlap, so the
+        // numbers are gapless and unique and follow the order of execution.
         int[] numbers = [.. results.Select(result => result.Record!.Ticket.Number)];
         Assert.Equal(Enumerable.Range(1, Count), numbers.Order());
         IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
@@ -41,21 +41,21 @@ public sealed class ConcurrencyTests : IDisposable
     }
 
     [Fact]
-    public async Task ClaimTask_TwoSessionsThroughTwoStoresAtOnce_OneClaimsOtherIsRejectedWithFreshState()
+    public async Task ChangeTaskState_TwoSessionsThroughTwoStoresTakeTheSameTaskAtOnce_OneTakesItOtherIsRejectedWithFreshState()
     {
         TaskRecord created = _harness.Execute(new GetOrCreateTask(SessionB, "Task"));
         CommandRunner[] runners = [_harness.Runner, OpenAnotherRunner()];
 
         CommandResult<TaskRecord>[] results = await Concurrently.RunAsync(2, index =>
-            runners[index].Execute(new ClaimTask(SessionOf(index), created.Id, created.Version)));
+            runners[index].Execute(new ChangeTaskState(SessionOf(index), created.Id, TaskState.InProgress)));
 
         CommandResult<TaskRecord> winner = Assert.Single(results, result => result.IsExecuted);
         CommandResult<TaskRecord> loser = Assert.Single(results, result => !result.IsExecuted);
-        Assert.Equal("VERSION_CONFLICT", loser.RejectionCode);
+        Assert.Equal("INVALID_TRANSITION", loser.RejectionCode);
         Assert.Equal(winner.Record, loser.Record);
         Assert.Equal(winner.Record, _harness.Store.FindTask(created.Id));
         Assert.Equal(winner.Record!.ClaimedInSessionId, _harness.Database.ReadJournal()[1].SessionId);
-        Assert.Equal(["CREATED", "CLAIMED"], _harness.Database.ReadJournal().Select(line => line.Event));
+        Assert.Equal(["CREATED", "STATE_CHANGED"], _harness.Database.ReadJournal().Select(line => line.Event));
     }
 
     [Fact]

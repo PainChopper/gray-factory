@@ -12,8 +12,6 @@ public interface ITrackingTransaction
     /// <summary>Finds the task whose title is exactly <paramref name="title"/>, case included.</summary>
     TaskRecord? FindTaskByTitle(string title);
 
-    TaskRecord? FindTaskByExternalId(string externalId);
-
     TicketRecord? FindTicket(int number);
 
     /// <summary>
@@ -22,26 +20,17 @@ public interface ITrackingTransaction
     /// </summary>
     TicketRecord? FindTicketByTitle(int? taskId, string title);
 
-    /// <summary>Returns the highest ticket number ever issued, even if that ticket is gone, or 0 if none was issued.</summary>
-    int ReadLastTicketNumber();
-
     /// <summary>Stores a new task and returns it with the number the store issued; <see cref="TaskRecord.Id"/> of the argument is ignored.</summary>
     TaskRecord InsertTask(TaskRecord task);
 
-    /// <summary>Stores a new ticket under its own <see cref="TicketRecord.Number"/>.</summary>
-    void InsertTicket(TicketRecord ticket);
+    /// <summary>Stores a new ticket and returns it with the number the store issued; <see cref="TicketRecord.Number"/> of the argument is ignored.</summary>
+    TicketRecord InsertTicket(TicketRecord ticket);
 
-    /// <summary>
-    /// Writes the claiming session, state, version and update time of <paramref name="task"/> if the stored version is still
-    /// <paramref name="expectedVersion"/>; returns <c>false</c> otherwise.
-    /// </summary>
-    bool UpdateTask(TaskRecord task, int expectedVersion);
+    /// <summary>Writes the claiming session, state and update time of <paramref name="task"/>.</summary>
+    void UpdateTask(TaskRecord task);
 
-    /// <summary>
-    /// Writes the state, outcome, path, version and update time of <paramref name="ticket"/> if the stored version is
-    /// still <paramref name="expectedVersion"/>; returns <c>false</c> otherwise.
-    /// </summary>
-    bool UpdateTicket(TicketRecord ticket, int expectedVersion);
+    /// <summary>Writes the state, outcome, path and update time of <paramref name="ticket"/>.</summary>
+    void UpdateTicket(TicketRecord ticket);
 
     /// <summary>
     /// Appends the journal line of a change to a task. The line is timed by <see cref="TaskRecord.UpdatedAt"/>

@@ -1,16 +1,13 @@
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// Returns the ticket with the given task and title, creating it if there is none: a new ticket gets the next free
-/// number and starts in <see cref="TicketState.New"/> without a path, until <see cref="CommitTicket"/> publishes its
-/// statement. The task and the title are the key of a ticket for its whole life, tickets without a task included:
-/// the title is trimmed and then compared exactly, case included. An existing ticket is returned as it is, in any
-/// state; it must be addressed to the same role.
+/// Returns the ticket with the given task and title, creating it if there is none: a new ticket gets the next number
+/// from the database and starts in <see cref="TicketState.New"/> without a path, until <see cref="CommitTicket"/>
+/// publishes its statement. The task and the title are the key of a ticket for its whole life, tickets without a task
+/// included: the title is trimmed and then compared exactly, case included. An existing ticket is returned as it is,
+/// in any state; it must be addressed to the same role.
 /// </summary>
-/// <param name="SessionId">
-/// The session the command comes from. A created ticket stores it as <see cref="TicketRecord.CreatedInSessionId"/>;
-/// for an existing ticket it is not stored.
-/// </param>
+/// <param name="SessionId">The session the command comes from; the journal line of a created ticket records it.</param>
 /// <param name="Role">The role the ticket is addressed to.</param>
 /// <param name="Title">Short goal of the ticket.</param>
 /// <param name="TaskId">The task the ticket belongs to, if any.</param>
@@ -45,17 +42,8 @@ public sealed record GetOrCreateTicket(
             return CommandResult<IssuedTicket>.Rejected(RejectionCodes.NotFound, $"Task {taskId} does not exist.");
         }
 
-        int number = transaction.ReadLastTicketNumber() + 1;
-        if (number > TicketRecord.MaxNumber)
-        {
-            return CommandResult<IssuedTicket>.Rejected(
-                RejectionCodes.TicketNumbersExhausted,
-                $"Ticket numbers are exhausted: {TicketRecord.FormatTicketId(TicketRecord.MaxNumber)} is the last one.");
-        }
-
         DateTimeOffset now = context.TimeProvider.GetUtcNow();
-        TicketRecord ticket = new(number, TaskId, Role, title, TicketState.New, null, null, SessionId, 1, now, now);
-        transaction.InsertTicket(ticket);
+        TicketRecord ticket = transaction.InsertTicket(new TicketRecord(0, TaskId, Role, title, TicketState.New, null, null, now, now));
         transaction.AppendJournalLine(SessionId, JournalEvent.Created, null, ticket);
         return CommandResult<IssuedTicket>.Executed(Issue(ticket, context));
     }

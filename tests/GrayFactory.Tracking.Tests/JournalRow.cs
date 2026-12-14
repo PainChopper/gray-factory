@@ -10,7 +10,5 @@ public sealed record JournalRow(
     long EntityKey,
     string? StateBefore,
     string StateAfter,
-    long? VersionBefore,
-    long VersionAfter,
     string? Outcome,
     string? TicketPath);

@@ -7,8 +7,8 @@ namespace GrayFactory.Tracking.Sqlite;
 internal sealed class SqliteTrackingTransaction(SqliteConnection connection, SqliteTransaction transaction) : ITrackingTransaction
 {
     private const string InsertJournalLine = """
-        INSERT INTO Journal (At, SessionId, Event, Entity, EntityKey, StateBefore, StateAfter, VersionBefore, VersionAfter, Outcome, TicketPath)
-        VALUES ($at, $sessionId, $event, $entity, $entityKey, $stateBefore, $stateAfter, $versionBefore, $versionAfter, $outcome, $ticketPath)
+        INSERT INTO Journal (At, SessionId, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath)
+        VALUES ($at, $sessionId, $event, $entity, $entityKey, $stateBefore, $stateAfter, $outcome, $ticketPath)
         """;
 
     public TaskRecord? FindTask(int id) =>
@@ -18,10 +18,6 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
         connection.QuerySingleOrDefault<TaskRow>(
             $"SELECT {TaskRow.Columns} FROM Tasks WHERE Title = $title", new { title }, transaction)?.ToRecord();
 
-    public TaskRecord? FindTaskByExternalId(string externalId) =>
-        connection.QuerySingleOrDefault<TaskRow>(
-            $"SELECT {TaskRow.Columns} FROM Tasks WHERE ExternalId = $externalId", new { externalId }, transaction)?.ToRecord();
-
     public TicketRecord? FindTicket(int number) =>
         connection.QuerySingleOrDefault<TicketRow>(TicketRow.SelectByNumber, new { number }, transaction)?.ToRecord();
 
@@ -29,18 +25,11 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
         connection.QuerySingleOrDefault<TicketRow>(
             $"SELECT {TicketRow.Columns} FROM Tickets WHERE TaskId IS $taskId AND Title = $title", new { taskId, title }, transaction)?.ToRecord();
 
-    public int ReadLastTicketNumber()
-    {
-        // AUTOINCREMENT keeps the highest number ever used in sqlite_sequence, even after its row is gone.
-        const string sql = "SELECT seq FROM sqlite_sequence WHERE name = 'Tickets'";
-        return connection.ExecuteScalar(sql, transaction: transaction) is long last ? checked((int)last) : 0;
-    }
-
     public TaskRecord InsertTask(TaskRecord task)
     {
         const string sql = """
-            INSERT INTO Tasks (ExternalId, Title, ClaimedInSessionId, State, Version, CreatedAt, UpdatedAt)
-            VALUES ($externalId, $title, $claimedInSessionId, $state, $version, $createdAt, $updatedAt)
+            INSERT INTO Tasks (ExternalId, Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt)
+            VALUES ($externalId, $title, $claimedInSessionId, $state, $createdAt, $updatedAt)
             RETURNING Id
             """;
         long id = connection.ExecuteScalar<long>(sql, new
@@ -49,68 +38,62 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             title = task.Title,
             claimedInSessionId = task.ClaimedInSessionId,
             state = ModelNames.ToText(task.State),
-            version = task.Version,
             createdAt = StoredTime.Format(task.CreatedAt),
             updatedAt = StoredTime.Format(task.UpdatedAt),
         }, transaction);
         return task with { Id = checked((int)id) };
     }
 
-    public void InsertTicket(TicketRecord ticket)
+    public TicketRecord InsertTicket(TicketRecord ticket)
     {
-        const string sql = $"""
-            INSERT INTO Tickets ({TicketRow.Columns})
-            VALUES ($number, $taskId, $role, $title, $state, $outcome, $ticketPath, $createdInSessionId, $version, $createdAt, $updatedAt)
+        const string sql = """
+            INSERT INTO Tickets (TaskId, Role, Title, State, Outcome, TicketPath, CreatedAt, UpdatedAt)
+            VALUES ($taskId, $role, $title, $state, $outcome, $ticketPath, $createdAt, $updatedAt)
+            RETURNING Number
             """;
-        connection.Execute(sql, new
+        long number = connection.ExecuteScalar<long>(sql, new
         {
-            number = ticket.Number,
             taskId = ticket.TaskId,
             role = ModelNames.ToText(ticket.Role),
             title = ticket.Title,
             state = ModelNames.ToText(ticket.State),
             outcome = ticket.Outcome,
             ticketPath = ticket.TicketPath,
-            createdInSessionId = ticket.CreatedInSessionId,
-            version = ticket.Version,
             createdAt = StoredTime.Format(ticket.CreatedAt),
             updatedAt = StoredTime.Format(ticket.UpdatedAt),
         }, transaction);
+        return ticket with { Number = checked((int)number) };
     }
 
-    public bool UpdateTask(TaskRecord task, int expectedVersion)
+    public void UpdateTask(TaskRecord task)
     {
         const string sql = """
-            UPDATE Tasks SET ClaimedInSessionId = $claimedInSessionId, State = $state, Version = $version, UpdatedAt = $updatedAt
-            WHERE Id = $id AND Version = $expectedVersion
+            UPDATE Tasks SET ClaimedInSessionId = $claimedInSessionId, State = $state, UpdatedAt = $updatedAt
+            WHERE Id = $id
             """;
-        return connection.Execute(sql, new
+        connection.Execute(sql, new
         {
             claimedInSessionId = task.ClaimedInSessionId,
             state = ModelNames.ToText(task.State),
-            version = task.Version,
             updatedAt = StoredTime.Format(task.UpdatedAt),
             id = task.Id,
-            expectedVersion,
-        }, transaction) == 1;
+        }, transaction);
     }
 
-    public bool UpdateTicket(TicketRecord ticket, int expectedVersion)
+    public void UpdateTicket(TicketRecord ticket)
     {
         const string sql = """
-            UPDATE Tickets SET State = $state, Outcome = $outcome, TicketPath = $ticketPath, Version = $version, UpdatedAt = $updatedAt
-            WHERE Number = $number AND Version = $expectedVersion
+            UPDATE Tickets SET State = $state, Outcome = $outcome, TicketPath = $ticketPath, UpdatedAt = $updatedAt
+            WHERE Number = $number
             """;
-        return connection.Execute(sql, new
+        connection.Execute(sql, new
         {
             state = ModelNames.ToText(ticket.State),
             outcome = ticket.Outcome,
             ticketPath = ticket.TicketPath,
-            version = ticket.Version,
             updatedAt = StoredTime.Format(ticket.UpdatedAt),
             number = ticket.Number,
-            expectedVersion,
-        }, transaction) == 1;
+        }, transaction);
     }
 
     public void AppendJournalLine(string? sessionId, JournalEvent journalEvent, TaskRecord? before, TaskRecord after) =>
@@ -123,8 +106,6 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             entityKey = after.Id,
             stateBefore = before is null ? null : ModelNames.ToText(before.State),
             stateAfter = ModelNames.ToText(after.State),
-            versionBefore = before?.Version,
-            versionAfter = after.Version,
             outcome = (string?)null,
             ticketPath = (string?)null,
         }, transaction);
@@ -139,8 +120,6 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             entityKey = after.Number,
             stateBefore = before is null ? null : ModelNames.ToText(before.State),
             stateAfter = ModelNames.ToText(after.State),
-            versionBefore = before?.Version,
-            versionAfter = after.Version,
             outcome = after.Outcome,
             ticketPath = after.TicketPath,
         }, transaction);

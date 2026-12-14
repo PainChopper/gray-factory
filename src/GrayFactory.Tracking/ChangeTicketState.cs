@@ -2,20 +2,16 @@ namespace GrayFactory.Tracking;
 
 /// <summary>
 /// Moves a ticket to another state along an allowed transition, optionally recording its outcome.
-/// The ticket is addressed by number and role together: an unknown number or a different role is an error.
-/// A new ticket is taken into work only by <see cref="CommitTicket"/>, which also records its path.
+/// The ticket is addressed by its number alone: an unknown number is an error. A new ticket is taken into work only
+/// by <see cref="CommitTicket"/>, which also records its path.
 /// </summary>
 /// <param name="SessionId">The session the command comes from.</param>
 /// <param name="Number">The ticket number.</param>
-/// <param name="Role">The role the ticket is addressed to.</param>
-/// <param name="ExpectedVersion">The version of the ticket the command's sender saw.</param>
 /// <param name="TargetState">The state to move the ticket to.</param>
 /// <param name="Outcome">Short outcome to record; <c>null</c> keeps the current one.</param>
 public sealed record ChangeTicketState(
     string? SessionId,
     int Number,
-    TicketRole Role,
-    int ExpectedVersion,
     TicketState TargetState,
     string? Outcome = null) : TrackingCommand<TicketRecord>(SessionId)
 {
@@ -25,16 +21,6 @@ public sealed record ChangeTicketState(
         if (ticket is null)
         {
             return TicketChange.Missing(Number);
-        }
-
-        if (ticket.Role != Role)
-        {
-            return TicketChange.OtherRole(ticket, Role);
-        }
-
-        if (ticket.Version != ExpectedVersion)
-        {
-            return TicketChange.Stale(ticket, ExpectedVersion);
         }
 
         if (ticket.State == TicketState.New && TargetState == TicketState.InProgress)
@@ -56,7 +42,6 @@ public sealed record ChangeTicketState(
         {
             State = TargetState,
             Outcome = Outcome ?? ticket.Outcome,
-            Version = ticket.Version + 1,
             UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
         return TicketChange.Save(transaction, SessionId, JournalEvent.StateChanged, ticket, changed);

@@ -9,10 +9,9 @@ public sealed record TaskView(
     string Title,
     string? ClaimedInSessionId,
     string State,
-    int Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
     public static TaskView From(TaskRecord task) =>
-        new(task.Id, task.ExternalId, task.Title, task.ClaimedInSessionId, ModelNames.ToText(task.State), task.Version, task.CreatedAt, task.UpdatedAt);
+        new(task.Id, task.ExternalId, task.Title, task.ClaimedInSessionId, ModelNames.ToText(task.State), task.CreatedAt, task.UpdatedAt);
 }

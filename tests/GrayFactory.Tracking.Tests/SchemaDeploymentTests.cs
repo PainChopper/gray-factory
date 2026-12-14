@@ -21,7 +21,7 @@ public sealed class SchemaDeploymentTests : IDisposable
         Assert.Contains(schema, line => line.StartsWith("table Tasks:", StringComparison.Ordinal));
         Assert.Contains(schema, line => line.StartsWith("table Tickets:", StringComparison.Ordinal));
         Assert.Contains(schema, line => line.StartsWith("table Journal:", StringComparison.Ordinal));
-        Assert.Contains(schema, line => line.StartsWith("trigger Tasks_IdImmutable:", StringComparison.Ordinal));
+        Assert.DoesNotContain(schema, line => line.StartsWith("trigger ", StringComparison.Ordinal));
         AssertDeployedOnce(schema);
         Assert.Equal("wal", _database.ReadJournalMode());
         Assert.Empty(store.ListTasks(TaskState.New));

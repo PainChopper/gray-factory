@@ -26,48 +26,53 @@ public sealed class ProbeToolTests : IDisposable
     }
 
     [Fact]
-    public async Task Probe_TwoCalls_HaveSameInstanceIdAndProcessId()
+    public async Task Probe_TwoCalls_HaveSameProcessId()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath);
 
         ProbeResult first = await harness.ProbeAsync();
         ProbeResult second = await harness.ProbeAsync();
 
-        Assert.Equal(first.InstanceId, second.InstanceId);
-        Assert.False(string.IsNullOrEmpty(first.InstanceId));
         Assert.Equal(Environment.ProcessId, first.ProcessId);
         Assert.Equal(Environment.ProcessId, second.ProcessId);
     }
 
     [Theory]
-    [InlineData(null, SessionHashStatus.Missing)]
-    [InlineData("", SessionHashStatus.Invalid)]
-    [InlineData("claude-session-1", SessionHashStatus.Present)]
-    public async Task Probe_ClaudeCodeSessionIdFromStartup_ReportsStatusAndHash(string? value, SessionHashStatus expected)
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("claude-session-1", true)]
+    public async Task Probe_ClaudeCodeSessionIdFromStartup_ReportsHashOrNull(string? value, bool present)
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath, claudeCodeSessionId: value);
 
         ProbeResult result = await harness.ProbeAsync();
 
-        Assert.Equal(expected, result.ClaudeCodeSessionId.Status);
-        Assert.Equal(expected == SessionHashStatus.Present ? Sha256Hex(value!) : null, result.ClaudeCodeSessionId.Sha256);
+        Assert.Equal(present ? Sha256Hex(value!) : null, result.ClaudeCodeSessionId);
     }
 
     [Fact]
-    public async Task Probe_StructuredJson_HasExactlyThreeFieldsAndNestedSessionIdObject()
+    public async Task Probe_StructuredJson_HasExactlyTwoFieldsAndTheHashAsText()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath, claudeCodeSessionId: "claude-session-1");
 
         JsonElement json = await harness.ProbeJsonAsync();
 
         Assert.Equal(
-            ["claudeCodeSessionId", "instanceId", "processId"],
+            ["claudeCodeSessionId", "processId"],
             json.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal(Environment.ProcessId, json.GetProperty("processId").GetInt32());
-        JsonElement session = json.GetProperty("claudeCodeSessionId");
-        Assert.Equal(JsonValueKind.Object, session.ValueKind);
-        Assert.Equal("present", session.GetProperty("status").GetString());
-        Assert.Equal(Sha256Hex("claude-session-1"), session.GetProperty("sha256").GetString());
+        Assert.Equal(Sha256Hex("claude-session-1"), json.GetProperty("claudeCodeSessionId").GetString());
+    }
+
+    [Fact]
+    public async Task Probe_NoSessionId_StructuredJsonHasTheFieldAsNull()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath, claudeCodeSessionId: null);
+
+        JsonElement json = await harness.ProbeJsonAsync();
+
+        Assert.Equal(["claudeCodeSessionId", "processId"], json.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(JsonValueKind.Null, json.GetProperty("claudeCodeSessionId").ValueKind);
     }
 
     private static string Sha256Hex(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));

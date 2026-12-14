@@ -81,12 +81,19 @@ public sealed class SqliteTrackingStore : ITrackingStore
         return connection.QuerySingleOrDefault<TicketRow>(TicketRow.SelectByNumber, new { number })?.ToRecord();
     }
 
-    public IReadOnlyList<TicketRecord> ListTickets(TicketRole role, TicketState state)
+    public IReadOnlyList<TicketRecord> ListTickets(TicketRole? role, TicketState? state)
     {
         using SqliteConnection connection = OpenConnection();
         return connection.Query<TicketRow>(
-                $"SELECT {TicketRow.Columns} FROM Tickets WHERE Role = $role AND State = $state ORDER BY Number",
-                new { role = ModelNames.ToText(role), state = ModelNames.ToText(state) },
+                $"SELECT {TicketRow.Columns} FROM Tickets WHERE ($role IS NULL OR Role = $role) "
+                + "AND ($state IS NULL AND State IN ($new, $inProgress) OR State = $state) ORDER BY Number",
+                new
+                {
+                    role = role is null ? null : ModelNames.ToText(role.Value),
+                    state = state is null ? null : ModelNames.ToText(state.Value),
+                    @new = ModelNames.ToText(TicketState.New),
+                    inProgress = ModelNames.ToText(TicketState.InProgress),
+                },
                 buffered: false)
             .Select(row => row.ToRecord())
             .ToList();

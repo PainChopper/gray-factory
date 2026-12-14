@@ -51,7 +51,6 @@ public static class ModelNames
     public static string ToText(JournalEvent journalEvent) => journalEvent switch
     {
         JournalEvent.Created => "CREATED",
-        JournalEvent.Claimed => "CLAIMED",
         JournalEvent.StateChanged => "STATE_CHANGED",
         JournalEvent.Published => "PUBLISHED",
         _ => throw new ArgumentOutOfRangeException(nameof(journalEvent), journalEvent, "Unknown journal event."),

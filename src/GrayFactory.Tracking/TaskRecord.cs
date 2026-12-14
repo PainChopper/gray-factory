@@ -2,14 +2,14 @@ namespace GrayFactory.Tracking;
 
 /// <summary>A task tracked by the owner, as stored.</summary>
 /// <param name="Id">Number issued by the store; never changes and is never reused.</param>
-/// <param name="ExternalId">Number of the task in an external tracker such as Jira, if any.</param>
+/// <param name="ExternalId">Number of the task in an external tracker such as Jira, if any. Set when the task is created; not unique.</param>
 /// <param name="Title">Name of the task.</param>
 /// <param name="ClaimedInSessionId">
-/// SHA-256 hash of the session that claimed the task, as lowercase hexadecimal; <c>null</c> until the task is claimed
-/// and for a claim from an unknown session. Never changes once the task is claimed.
+/// SHA-256 hash of the session that took the task into work (moved it from <see cref="TaskState.New"/> to
+/// <see cref="TaskState.InProgress"/>), as lowercase hexadecimal; <c>null</c> until then and for a session that is
+/// unknown. No later move changes it.
 /// </param>
 /// <param name="State">Current state.</param>
-/// <param name="Version">Change counter that a changing command must present to prove it saw the latest state.</param>
 /// <param name="CreatedAt">Creation time, UTC.</param>
 /// <param name="UpdatedAt">Time of the last change, UTC.</param>
 public sealed record TaskRecord(
@@ -18,6 +18,5 @@ public sealed record TaskRecord(
     string Title,
     string? ClaimedInSessionId,
     TaskState State,
-    int Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);

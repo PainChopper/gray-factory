@@ -22,13 +22,29 @@ public sealed class TrackingReadTools(ITrackingReader reader)
     }
 
     public ListResponse<TicketView> ListTickets(
-        [Description("Role the tickets are addressed to: ANALYST, CODER, TESTER or REVIEWER.")] string role,
-        [Description("Ticket state: NEW, IN_PROGRESS, DONE, REJECTED or CANCELLED.")] string state)
+        [Description("Role the tickets are addressed to: ANALYST, CODER, TESTER or REVIEWER. Leave it out for all roles.")] string? role = null,
+        [Description("Ticket state: NEW, IN_PROGRESS, DONE, REJECTED or CANCELLED. Leave it out for the tickets in NEW and IN_PROGRESS.")] string? state = null)
     {
-        if (!ModelArguments.TryRole(role, out TicketRole parsedRole, out string? rejection)
-            || !ModelArguments.TryTicketState(state, out TicketState parsedState, out rejection))
+        TicketRole? parsedRole = null;
+        if (role is not null)
         {
-            return ListResponse<TicketView>.Rejected(RejectionCodes.InvalidArgument, rejection);
+            if (!ModelArguments.TryRole(role, out TicketRole knownRole, out string? roleRejection))
+            {
+                return ListResponse<TicketView>.Rejected(RejectionCodes.InvalidArgument, roleRejection);
+            }
+
+            parsedRole = knownRole;
+        }
+
+        TicketState? parsedState = null;
+        if (state is not null)
+        {
+            if (!ModelArguments.TryTicketState(state, out TicketState knownState, out string? stateRejection))
+            {
+                return ListResponse<TicketView>.Rejected(RejectionCodes.InvalidArgument, stateRejection);
+            }
+
+            parsedState = knownState;
         }
 
         return Listed(DatabaseCalls.Run(() => reader.ListTickets(parsedRole, parsedState)));

@@ -3,23 +3,13 @@ using System.Text;
 
 namespace GrayFactory.Mcp.Server;
 
-/// <summary>Pure conversion of a text value into a status and a hash.</summary>
+/// <summary>Pure conversion of a session ID text into its hash.</summary>
 public static class SessionHashReader
 {
-    /// <summary>Classifies a text value: <c>null</c> is missing, empty is invalid, anything else is present.</summary>
-    public static SessionHash Classify(string? text)
-    {
-        if (text is null)
-        {
-            return new SessionHash(SessionHashStatus.Missing, null);
-        }
-
-        if (text.Length == 0)
-        {
-            return new SessionHash(SessionHashStatus.Invalid, null);
-        }
-
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(text));
-        return new SessionHash(SessionHashStatus.Present, Convert.ToHexStringLower(hash));
-    }
+    /// <summary>
+    /// The SHA-256 of the UTF-8 bytes of <paramref name="text"/> as lowercase hexadecimal; <c>null</c> if there is no
+    /// session ID: the value is absent or an empty string.
+    /// </summary>
+    public static string? Hash(string? text) =>
+        string.IsNullOrEmpty(text) ? null : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 }

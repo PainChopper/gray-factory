@@ -1,8 +1,8 @@
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// The allowed state transitions of tasks and tickets. The schema of the store repeats them in triggers,
-/// so a change here needs the same change there.
+/// The allowed state transitions of tasks and tickets. Only the core holds them: the schema of the store checks the
+/// values of states, not the transitions.
 /// </summary>
 internal static class TransitionRules
 {

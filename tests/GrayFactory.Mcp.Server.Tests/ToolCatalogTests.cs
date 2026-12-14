@@ -8,20 +8,21 @@ public sealed class ToolCatalogTests : IDisposable
         ["probe", "show_ticket", "list_tickets", "search_tickets", "list_task_tickets", "show_task", "list_tasks"];
 
     private static readonly string[] LeadTools =
-        ["get_or_create_task", "claim_task", "change_task_state", "get_or_create_ticket", "commit_ticket", "change_ticket_state"];
+        ["get_or_create_task", "change_task_state", "get_or_create_ticket", "commit_ticket", "change_ticket_state"];
 
     private readonly TemporaryDatabase _database = new();
 
     public void Dispose() => _database.Dispose();
 
     [Fact]
-    public async Task Catalog_HasExactlyThirteenTools_ReadingOnesAreReadOnlyAndLeadOnesSaySo()
+    public async Task Catalog_HasExactlyTwelveTools_ReadingOnesAreReadOnlyAndLeadOnesSaySo()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath);
 
         var tools = await harness.ListToolsAsync();
 
         Assert.Equal("gray-factory-mcp", harness.ServerName);
+        Assert.Equal(12, tools.Count);
         Assert.Equal(
             ReadingTools.Concat(LeadTools).Order(StringComparer.Ordinal),
             tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
@@ -48,10 +49,34 @@ public sealed class ToolCatalogTests : IDisposable
         var tools = (await harness.ListToolsAsync()).ToDictionary(tool => tool.Name);
 
         Assert.Equal(["title"], RequiredOf(tools["get_or_create_task"]));
+        Assert.Equal(["taskId", "newState"], RequiredOf(tools["change_task_state"]));
         Assert.Equal(["role", "title"], RequiredOf(tools["get_or_create_ticket"]));
-        Assert.Equal(["ticket", "role", "expectedVersion", "newState"], RequiredOf(tools["change_ticket_state"]));
+        Assert.Equal(["ticket", "ticketPath"], RequiredOf(tools["commit_ticket"]));
+        Assert.Equal(["ticket", "newState"], RequiredOf(tools["change_ticket_state"]));
+        Assert.Empty(RequiredOf(tools["list_tickets"]));
+    }
+
+    /// <summary>No tool takes a version, and tickets are addressed by number alone.</summary>
+    [Fact]
+    public async Task Catalog_NoToolTakesAVersionAndTicketChangesTakeNoRole()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath);
+
+        var tools = (await harness.ListToolsAsync()).ToDictionary(tool => tool.Name);
+
+        Assert.All(tools.Values, tool => Assert.DoesNotContain(PropertiesOf(tool), name => name.Contains("version", StringComparison.OrdinalIgnoreCase)));
+        Assert.DoesNotContain("role", PropertiesOf(tools["commit_ticket"]), StringComparer.Ordinal);
+        Assert.DoesNotContain("role", PropertiesOf(tools["change_ticket_state"]), StringComparer.Ordinal);
+        Assert.Equal(["role", "state"], PropertiesOf(tools["list_tickets"]).Order(StringComparer.Ordinal));
     }
 
     private static IEnumerable<string?> RequiredOf(ModelContextProtocol.Client.McpClientTool tool) =>
-        tool.ProtocolTool.InputSchema.GetProperty("required").EnumerateArray().Select(item => item.GetString());
+        tool.ProtocolTool.InputSchema.TryGetProperty("required", out JsonElement required)
+            ? required.EnumerateArray().Select(item => item.GetString())
+            : [];
+
+    private static IEnumerable<string> PropertiesOf(ModelContextProtocol.Client.McpClientTool tool) =>
+        tool.ProtocolTool.InputSchema.TryGetProperty("properties", out JsonElement properties)
+            ? properties.EnumerateObject().Select(property => property.Name)
+            : [];
 }

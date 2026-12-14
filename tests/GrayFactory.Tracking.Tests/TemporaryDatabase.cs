@@ -34,7 +34,7 @@ public sealed class TemporaryDatabase : IDisposable
 
     /// <summary>
     /// Runs <paramref name="command"/>; returns <c>false</c> if the database refused it with a constraint failure,
-    /// which includes an abort raised by a trigger.
+    /// which includes a failed <c>CHECK</c>, a unique index or a foreign key.
     /// </summary>
     public static bool TryExecute(SqliteCommand command)
     {
@@ -49,14 +49,14 @@ public sealed class TemporaryDatabase : IDisposable
         }
     }
 
-    /// <summary>Inserts a task with a unique title in <paramref name="state"/> with version 1 and returns its number.</summary>
+    /// <summary>Inserts a task with a unique title in <paramref name="state"/> and returns its number.</summary>
     public int InsertTask(TaskState state, string? claimedInSessionId)
     {
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO Tasks (Title, ClaimedInSessionId, State, Version, CreatedAt, UpdatedAt)
-            VALUES ($title, $claimedInSessionId, $state, 1, '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
+            INSERT INTO Tasks (Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt)
+            VALUES ($title, $claimedInSessionId, $state, '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
             RETURNING Id
             """;
         command.Parameters.AddWithValue("$title", $"Direct task {Guid.NewGuid():N}");
@@ -67,7 +67,7 @@ public sealed class TemporaryDatabase : IDisposable
 
     /// <summary>
     /// Inserts a <see cref="TicketRole.Coder"/> ticket without a task and with a unique title in <paramref name="state"/>,
-    /// with version 1, created at 00:00 UTC on 13 December 2026, and returns its number. A ticket that has left
+    /// created at 00:00 UTC on 13 December 2026, and returns its number. A ticket that has left
     /// <see cref="TicketState.New"/> gets the path <see cref="DirectTicketPath"/>. Without <paramref name="number"/>
     /// SQLite picks the next one.
     /// </summary>
@@ -76,8 +76,8 @@ public sealed class TemporaryDatabase : IDisposable
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO Tickets (Number, Role, Title, State, TicketPath, Version, CreatedAt, UpdatedAt)
-            VALUES ($number, 'CODER', $title, $state, $ticketPath, 1,
+            INSERT INTO Tickets (Number, Role, Title, State, TicketPath, CreatedAt, UpdatedAt)
+            VALUES ($number, 'CODER', $title, $state, $ticketPath,
                     '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
             RETURNING Number
             """;
@@ -86,56 +86,6 @@ public sealed class TemporaryDatabase : IDisposable
         command.Parameters.AddWithValue("$state", ModelNames.ToText(state));
         command.Parameters.AddWithValue("$ticketPath", state == TicketState.New ? DBNull.Value : DirectTicketPath);
         return checked((int)(long)command.ExecuteScalar()!);
-    }
-
-    /// <summary>Changes only the task state and checks whether the transition trigger accepts it.</summary>
-    public bool TryUpdateTaskStateWithTrigger(int id, TaskState state)
-    {
-        using SqliteConnection connection = Open();
-        using SqliteCommand command = connection.CreateCommand();
-
-        // Isolate the state trigger from the CHECK constraints that couple State and ClaimedInSessionId.
-        command.CommandText = "PRAGMA ignore_check_constraints = ON";
-        command.ExecuteNonQuery();
-        command.CommandText = "UPDATE Tasks SET State = $state WHERE Id = $id";
-        command.Parameters.AddWithValue("$state", ModelNames.ToText(state));
-        command.Parameters.AddWithValue("$id", id);
-
-        try
-        {
-            Assert.Equal(1, command.ExecuteNonQuery());
-            return true;
-        }
-        catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteConstraint)
-        {
-            Assert.Contains("The task state transition is not allowed.", exception.Message, StringComparison.Ordinal);
-            return false;
-        }
-    }
-
-    /// <summary>Changes only the ticket state and checks whether the transition trigger accepts it.</summary>
-    public bool TryUpdateTicketStateWithTrigger(int number, TicketState state)
-    {
-        using SqliteConnection connection = Open();
-        using SqliteCommand command = connection.CreateCommand();
-
-        // Isolate the state trigger from the CHECK constraints that couple State and TicketPath.
-        command.CommandText = "PRAGMA ignore_check_constraints = ON";
-        command.ExecuteNonQuery();
-        command.CommandText = "UPDATE Tickets SET State = $state WHERE Number = $number";
-        command.Parameters.AddWithValue("$state", ModelNames.ToText(state));
-        command.Parameters.AddWithValue("$number", number);
-
-        try
-        {
-            Assert.Equal(1, command.ExecuteNonQuery());
-            return true;
-        }
-        catch (SqliteException exception) when (exception.SqliteErrorCode == SqliteConstraint)
-        {
-            Assert.Contains("The ticket state transition is not allowed.", exception.Message, StringComparison.Ordinal);
-            return false;
-        }
     }
 
     public void DeleteTicket(int number)
@@ -161,7 +111,7 @@ public sealed class TemporaryDatabase : IDisposable
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            SELECT Id, At, SessionId, Event, Entity, EntityKey, StateBefore, StateAfter, VersionBefore, VersionAfter, Outcome, TicketPath
+            SELECT Id, At, SessionId, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath
             FROM Journal ORDER BY Id
             """;
         using SqliteDataReader reader = command.ExecuteReader();
@@ -170,24 +120,18 @@ public sealed class TemporaryDatabase : IDisposable
         {
             lines.Add(new JournalRow(
                 reader.GetInt64(0), reader.GetString(1), NullableText(reader, 2), reader.GetString(3), reader.GetString(4),
-                reader.GetInt64(5), NullableText(reader, 6), reader.GetString(7), NullableNumber(reader, 8),
-                reader.GetInt64(9), NullableText(reader, 10), NullableText(reader, 11)));
+                reader.GetInt64(5), NullableText(reader, 6), reader.GetString(7), NullableText(reader, 8), NullableText(reader, 9)));
         }
 
         return lines;
     }
 
-    /// <summary>Makes every insert into the journal fail with "The journal is unavailable." until <see cref="RestoreJournal"/>.</summary>
+    /// <summary>Hides the journal table, so that every insert into the journal fails, until <see cref="RestoreJournal"/>.</summary>
     public void BreakJournal()
     {
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = """
-            CREATE TRIGGER Test_JournalUnavailable BEFORE INSERT ON Journal
-            BEGIN
-                SELECT RAISE(ABORT, 'The journal is unavailable.');
-            END
-            """;
+        command.CommandText = "ALTER TABLE Journal RENAME TO Journal_Hidden";
         command.ExecuteNonQuery();
     }
 
@@ -195,7 +139,7 @@ public sealed class TemporaryDatabase : IDisposable
     {
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "DROP TRIGGER Test_JournalUnavailable";
+        command.CommandText = "ALTER TABLE Journal_Hidden RENAME TO Journal";
         command.ExecuteNonQuery();
     }
 
@@ -232,8 +176,4 @@ public sealed class TemporaryDatabase : IDisposable
 
     private static string? NullableText(SqliteDataReader reader, int ordinal) =>
         reader.IsDBNull(ordinal) ? null : reader.GetString(ordinal);
-
-    private static long? NullableNumber(SqliteDataReader reader, int ordinal) =>
-        reader.IsDBNull(ordinal) ? null : reader.GetInt64(ordinal);
-
 }

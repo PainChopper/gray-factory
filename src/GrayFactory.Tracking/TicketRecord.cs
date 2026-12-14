@@ -13,11 +13,6 @@ namespace GrayFactory.Tracking;
 /// Path of the ticket file relative to the runtime root; <c>null</c> until the statement is published. Once set,
 /// it never changes.
 /// </param>
-/// <param name="CreatedInSessionId">
-/// SHA-256 hash of the session the ticket was created in, as lowercase hexadecimal; <c>null</c> if the session was
-/// unknown. Never changes.
-/// </param>
-/// <param name="Version">Change counter that a changing command must present to prove it saw the latest state.</param>
 /// <param name="CreatedAt">Creation time, UTC.</param>
 /// <param name="UpdatedAt">Time of the last change, UTC.</param>
 public sealed record TicketRecord(
@@ -28,14 +23,9 @@ public sealed record TicketRecord(
     TicketState State,
     string? Outcome,
     string? TicketPath,
-    string? CreatedInSessionId,
-    int Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
-    /// <summary>The highest ticket number; <c>T9999</c> is the last ticket.</summary>
-    public const int MaxNumber = 9999;
-
     /// <summary>The number as written in text, for example <c>T0024</c>.</summary>
     public string TicketId => FormatTicketId(Number);
 

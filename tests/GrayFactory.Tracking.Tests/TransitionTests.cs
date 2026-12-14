@@ -3,8 +3,8 @@ using static GrayFactory.Tracking.Tests.TrackingHarness;
 namespace GrayFactory.Tracking.Tests;
 
 /// <summary>
-/// Every pair of states goes through the core and, separately, through a plain <c>UPDATE</c> of the state in the
-/// database, where only the transition trigger decides. Both must allow exactly the transitions of the model.
+/// Every pair of states goes through the core, which alone decides which transitions are allowed; the database
+/// checks only the values of the states. The core must allow exactly the transitions of the model.
 /// </summary>
 public sealed class TransitionTests : IDisposable
 {
@@ -39,37 +39,28 @@ public sealed class TransitionTests : IDisposable
     public void Dispose() => _harness.Dispose();
 
     [Fact]
-    public void TaskTransitions_CoreAndDatabaseAllowExactlyTheModelOnes()
+    public void TaskTransitions_CoreAllowsExactlyTheModelOnes()
     {
         (TaskState From, TaskState To)[] pairs = AllPairs<TaskState>();
         List<(TaskState, TaskState)> viaCore = [];
-        List<(TaskState, TaskState)> viaDatabase = [];
 
         foreach ((TaskState from, TaskState to) in pairs)
         {
-            if (TryTaskTransitionThroughCore(from, to))
+            int id = _harness.Database.InsertTask(from, ClaimedSessionOf(from));
+            if (_harness.Runner.Execute(new ChangeTaskState(SessionB, id, to)).IsExecuted)
             {
                 viaCore.Add((from, to));
             }
-
-            int databaseTask = _harness.Database.InsertTask(from, ClaimedSessionOf(from));
-            if (_harness.Database.TryUpdateTaskStateWithTrigger(databaseTask, to))
-            {
-                viaDatabase.Add((from, to));
-            }
         }
 
-        List<(TaskState, TaskState)> expected = [.. pairs.Where(ModelTaskTransitions.Contains)];
-        Assert.Equal(expected, viaCore);
-        Assert.Equal(expected, viaDatabase);
+        Assert.Equal([.. pairs.Where(ModelTaskTransitions.Contains)], viaCore);
     }
 
     [Fact]
-    public void TicketTransitions_CoreAndDatabaseAllowExactlyTheModelOnes()
+    public void TicketTransitions_CoreAllowsExactlyTheModelOnes()
     {
         (TicketState From, TicketState To)[] pairs = AllPairs<TicketState>();
         List<(TicketState, TicketState)> viaCore = [];
-        List<(TicketState, TicketState)> viaDatabase = [];
 
         foreach ((TicketState from, TicketState to) in pairs)
         {
@@ -77,16 +68,9 @@ public sealed class TransitionTests : IDisposable
             {
                 viaCore.Add((from, to));
             }
-
-            if (_harness.Database.TryUpdateTicketStateWithTrigger(_harness.Database.InsertTicket(from), to))
-            {
-                viaDatabase.Add((from, to));
-            }
         }
 
-        List<(TicketState, TicketState)> expected = [.. pairs.Where(ModelTicketTransitions.Contains)];
-        Assert.Equal(expected, viaCore);
-        Assert.Equal(expected, viaDatabase);
+        Assert.Equal([.. pairs.Where(ModelTicketTransitions.Contains)], viaCore);
     }
 
     [Fact]
@@ -96,17 +80,14 @@ public sealed class TransitionTests : IDisposable
         {
             int id = _harness.Database.InsertTask(from, ClaimedSessionOf(from));
 
-            CommandResult<TaskRecord> result = _harness.Runner.Execute(new ChangeTaskState(SessionB, id, 1, to));
+            CommandResult<TaskRecord> result = _harness.Runner.Execute(new ChangeTaskState(SessionB, id, to));
 
             Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
             string[] targets = [.. ModelTaskTransitions
-                .Where(pair => pair.From == from && !(from == TaskState.New && pair.To == TaskState.InProgress))
+                .Where(pair => pair.From == from)
                 .OrderBy(pair => pair.To)
                 .Select(pair => ModelNames.ToText(pair.To))];
-            Assert.EndsWith(
-                ExpectedMoves("task", ModelNames.ToText(from), targets, from == TaskState.New ? "claiming it" : null),
-                result.Rejection,
-                StringComparison.Ordinal);
+            Assert.EndsWith(ExpectedMoves("task", ModelNames.ToText(from), targets, null), result.Rejection, StringComparison.Ordinal);
         }
     }
 
@@ -117,7 +98,7 @@ public sealed class TransitionTests : IDisposable
         {
             int number = _harness.Database.InsertTicket(from);
 
-            CommandResult<TicketRecord> result = _harness.Runner.Execute(new ChangeTicketState(SessionA, number, TicketRole.Coder, 1, to));
+            CommandResult<TicketRecord> result = _harness.Runner.Execute(new ChangeTicketState(SessionA, number, to));
 
             Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
             string[] targets = [.. ModelTicketTransitions
@@ -143,18 +124,8 @@ public sealed class TransitionTests : IDisposable
         where TState : struct, Enum =>
         [.. Enum.GetValues<TState>().SelectMany(from => Enum.GetValues<TState>().Select(to => (from, to)))];
 
-    /// <summary>A task that has left <see cref="TaskState.New"/> was claimed from a session; a new one was not.</summary>
+    /// <summary>A task that has left <see cref="TaskState.New"/> was taken into work from a session; a new one was not.</summary>
     private static string? ClaimedSessionOf(TaskState state) => state == TaskState.New ? null : SessionA;
-
-    /// <summary>A new task enters work only by being claimed; every other transition is a state change.</summary>
-    private bool TryTaskTransitionThroughCore(TaskState from, TaskState to)
-    {
-        int id = _harness.Database.InsertTask(from, ClaimedSessionOf(from));
-        TrackingCommand<TaskRecord> command = from == TaskState.New && to == TaskState.InProgress
-            ? new ClaimTask(SessionB, id, 1)
-            : new ChangeTaskState(SessionB, id, 1, to);
-        return _harness.Runner.Execute(command).IsExecuted;
-    }
 
     /// <summary>
     /// A new ticket enters work only by publishing its written statement; every other transition is a state change.
@@ -165,13 +136,13 @@ public sealed class TransitionTests : IDisposable
         int number = _harness.Database.InsertTicket(from);
         if (from != TicketState.New || to != TicketState.InProgress)
         {
-            return _harness.Runner.Execute(new ChangeTicketState(SessionA, number, TicketRole.Coder, 1, to)).IsExecuted;
+            return _harness.Runner.Execute(new ChangeTicketState(SessionA, number, to)).IsExecuted;
         }
 
         string path = $"MAIL/CODER/IN/{TicketRecord.FormatTicketId(number)}_20261213-0300_CODER_transition.md";
         string fullPath = Path.Combine(_harness.Database.DirectoryPath, path);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         File.WriteAllText(fullPath, "# Transition");
-        return _harness.Runner.Execute(new CommitTicket(SessionA, number, TicketRole.Coder, 1, path)).IsExecuted;
+        return _harness.Runner.Execute(new CommitTicket(SessionA, number, path)).IsExecuted;
     }
 }
