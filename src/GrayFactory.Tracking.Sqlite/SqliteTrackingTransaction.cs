@@ -7,8 +7,8 @@ namespace GrayFactory.Tracking.Sqlite;
 internal sealed class SqliteTrackingTransaction(SqliteConnection connection, SqliteTransaction transaction) : ITrackingTransaction
 {
     private const string InsertJournalLine = """
-        INSERT INTO Journal (At, Caller, Event, Entity, EntityKey, StateBefore, StateAfter, VersionBefore, VersionAfter, Outcome, TicketPath)
-        VALUES ($at, $caller, $event, $entity, $entityKey, $stateBefore, $stateAfter, $versionBefore, $versionAfter, $outcome, $ticketPath)
+        INSERT INTO Journal (At, SessionId, Event, Entity, EntityKey, StateBefore, StateAfter, VersionBefore, VersionAfter, Outcome, TicketPath)
+        VALUES ($at, $sessionId, $event, $entity, $entityKey, $stateBefore, $stateAfter, $versionBefore, $versionAfter, $outcome, $ticketPath)
         """;
 
     public TaskRecord? FindTask(int id) =>
@@ -39,15 +39,15 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public TaskRecord InsertTask(TaskRecord task)
     {
         const string sql = """
-            INSERT INTO Tasks (ExternalId, Title, LeadName, State, Version, CreatedAt, UpdatedAt)
-            VALUES ($externalId, $title, $leadName, $state, $version, $createdAt, $updatedAt)
+            INSERT INTO Tasks (ExternalId, Title, ClaimedInSessionId, State, Version, CreatedAt, UpdatedAt)
+            VALUES ($externalId, $title, $claimedInSessionId, $state, $version, $createdAt, $updatedAt)
             RETURNING Id
             """;
         long id = connection.ExecuteScalar<long>(sql, new
         {
             externalId = task.ExternalId,
             title = task.Title,
-            leadName = task.LeadName,
+            claimedInSessionId = task.ClaimedInSessionId,
             state = ModelNames.ToText(task.State),
             version = task.Version,
             createdAt = StoredTime.Format(task.CreatedAt),
@@ -81,12 +81,12 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public bool UpdateTask(TaskRecord task, int expectedVersion)
     {
         const string sql = """
-            UPDATE Tasks SET LeadName = $leadName, State = $state, Version = $version, UpdatedAt = $updatedAt
+            UPDATE Tasks SET ClaimedInSessionId = $claimedInSessionId, State = $state, Version = $version, UpdatedAt = $updatedAt
             WHERE Id = $id AND Version = $expectedVersion
             """;
         return connection.Execute(sql, new
         {
-            leadName = task.LeadName,
+            claimedInSessionId = task.ClaimedInSessionId,
             state = ModelNames.ToText(task.State),
             version = task.Version,
             updatedAt = StoredTime.Format(task.UpdatedAt),
@@ -113,11 +113,11 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
         }, transaction) == 1;
     }
 
-    public void AppendJournalLine(string caller, JournalEvent journalEvent, TaskRecord? before, TaskRecord after) =>
+    public void AppendJournalLine(string? sessionId, JournalEvent journalEvent, TaskRecord? before, TaskRecord after) =>
         connection.Execute(InsertJournalLine, new
         {
             at = StoredTime.Format(after.UpdatedAt),
-            caller,
+            sessionId,
             @event = ModelNames.ToText(journalEvent),
             entity = "TASK",
             entityKey = after.Id,
@@ -129,11 +129,11 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             ticketPath = (string?)null,
         }, transaction);
 
-    public void AppendJournalLine(string caller, JournalEvent journalEvent, TicketRecord? before, TicketRecord after) =>
+    public void AppendJournalLine(string? sessionId, JournalEvent journalEvent, TicketRecord? before, TicketRecord after) =>
         connection.Execute(InsertJournalLine, new
         {
             at = StoredTime.Format(after.UpdatedAt),
-            caller,
+            sessionId,
             @event = ModelNames.ToText(journalEvent),
             entity = "TICKET",
             entityKey = after.Number,

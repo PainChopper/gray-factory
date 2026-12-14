@@ -4,7 +4,7 @@ namespace GrayFactory.Tracking.Tests;
 public sealed record JournalRow(
     long Id,
     string At,
-    string Caller,
+    string? SessionId,
     string Event,
     string Entity,
     long EntityKey,

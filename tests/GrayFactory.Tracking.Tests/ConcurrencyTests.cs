@@ -1,4 +1,5 @@
 using GrayFactory.Tracking.Sqlite;
+using static GrayFactory.Tracking.Tests.TrackingHarness;
 
 namespace GrayFactory.Tracking.Tests;
 
@@ -22,7 +23,7 @@ public sealed class ConcurrencyTests : IDisposable
         Task<int> reader = Task.Run(() => ReadUntilCancelled(readerStore, writesDone.Token));
 
         CommandResult<IssuedTicket>[] results = await Concurrently.RunAsync(Count, index =>
-            runners[index % runners.Length].Execute(new GetOrCreateTicket($"lead-{index}", TicketRole.Coder, $"Ticket {index}")));
+            runners[index % runners.Length].Execute(new GetOrCreateTicket(SessionOf(index), TicketRole.Coder, $"Ticket {index}")));
         await writesDone.CancelAsync();
         int reads = await reader;
 
@@ -34,25 +35,26 @@ public sealed class ConcurrencyTests : IDisposable
         IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
         Assert.Equal(Enumerable.Range(1, Count).Select(number => (long)number), journal.Select(line => line.EntityKey));
         Assert.Equal(
-            numbers.Select((number, index) => (number, index)).OrderBy(pair => pair.number).Select(pair => $"lead-{pair.index}"),
-            journal.Select(line => line.Caller));
+            numbers.Select((number, index) => (number, index)).OrderBy(pair => pair.number).Select(pair => SessionOf(pair.index)),
+            journal.Select(line => line.SessionId));
         Assert.True(reads > 0);
     }
 
     [Fact]
-    public async Task ClaimTask_TwoLeadsThroughTwoStoresAtOnce_OneClaimsOtherIsRejectedWithFreshState()
+    public async Task ClaimTask_TwoSessionsThroughTwoStoresAtOnce_OneClaimsOtherIsRejectedWithFreshState()
     {
-        TaskRecord created = _harness.Execute(new GetOrCreateTask("owner", "Task"));
+        TaskRecord created = _harness.Execute(new GetOrCreateTask(SessionB, "Task"));
         CommandRunner[] runners = [_harness.Runner, OpenAnotherRunner()];
 
         CommandResult<TaskRecord>[] results = await Concurrently.RunAsync(2, index =>
-            runners[index].Execute(new ClaimTask($"lead-{index}", created.Id, created.Version)));
+            runners[index].Execute(new ClaimTask(SessionOf(index), created.Id, created.Version)));
 
         CommandResult<TaskRecord> winner = Assert.Single(results, result => result.IsExecuted);
         CommandResult<TaskRecord> loser = Assert.Single(results, result => !result.IsExecuted);
         Assert.Equal("VERSION_CONFLICT", loser.RejectionCode);
         Assert.Equal(winner.Record, loser.Record);
         Assert.Equal(winner.Record, _harness.Store.FindTask(created.Id));
+        Assert.Equal(winner.Record!.ClaimedInSessionId, _harness.Database.ReadJournal()[1].SessionId);
         Assert.Equal(["CREATED", "CLAIMED"], _harness.Database.ReadJournal().Select(line => line.Event));
     }
 
@@ -62,7 +64,7 @@ public sealed class ConcurrencyTests : IDisposable
         CommandRunner[] runners = [_harness.Runner, OpenAnotherRunner()];
 
         CommandResult<IssuedTicket>[] results = await Concurrently.RunAsync(2, index =>
-            runners[index].Execute(new GetOrCreateTicket($"lead-{index}", TicketRole.Coder, "Ticket")));
+            runners[index].Execute(new GetOrCreateTicket(SessionOf(index), TicketRole.Coder, "Ticket")));
 
         Assert.All(results, result => Assert.True(result.IsExecuted, result.Rejection));
         Assert.Equal(results[0].Record!.Ticket, results[1].Record!.Ticket);
@@ -76,7 +78,7 @@ public sealed class ConcurrencyTests : IDisposable
         CommandRunner[] runners = [_harness.Runner, OpenAnotherRunner()];
 
         CommandResult<TaskRecord>[] results = await Concurrently.RunAsync(2, index =>
-            runners[index].Execute(new GetOrCreateTask($"lead-{index}", "Task")));
+            runners[index].Execute(new GetOrCreateTask(SessionOf(index), "Task")));
 
         Assert.All(results, result => Assert.True(result.IsExecuted, result.Rejection));
         Assert.Equal(results[0].Record, results[1].Record);

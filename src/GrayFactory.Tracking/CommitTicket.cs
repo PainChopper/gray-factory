@@ -5,16 +5,16 @@ namespace GrayFactory.Tracking;
 /// afterwards, and moves from <see cref="TicketState.New"/> to <see cref="TicketState.InProgress"/>. The ticket is
 /// addressed by number and role together, like in <see cref="ChangeTicketState"/>.
 /// </summary>
-/// <param name="Caller">Who sends the command.</param>
+/// <param name="SessionId">The session the command comes from.</param>
 /// <param name="Number">The ticket number.</param>
 /// <param name="Role">The role the ticket is addressed to.</param>
-/// <param name="ExpectedVersion">The version of the ticket the caller saw.</param>
+/// <param name="ExpectedVersion">The version of the ticket the command's sender saw.</param>
 /// <param name="TicketPath">
 /// Path of the written statement relative to the runtime root: the file name prefix that
 /// <see cref="GetOrCreateTicket"/> returned, a slug and <c>.md</c>. The file must exist.
 /// </param>
-public sealed record CommitTicket(string Caller, int Number, TicketRole Role, int ExpectedVersion, string TicketPath)
-    : TrackingCommand<TicketRecord>(Caller)
+public sealed record CommitTicket(string? SessionId, int Number, TicketRole Role, int ExpectedVersion, string TicketPath)
+    : TrackingCommand<TicketRecord>(SessionId)
 {
     internal override CommandResult<TicketRecord> Execute(ITrackingTransaction transaction, CommandContext context)
     {
@@ -38,7 +38,7 @@ public sealed record CommitTicket(string Caller, int Number, TicketRole Role, in
         {
             return CommandResult<TicketRecord>.Rejected(
                 RejectionCodes.InvalidTransition,
-                $"Ticket {ticket.TicketId} is {ModelNames.ToText(ticket.State)}: only a {ModelNames.ToText(TicketState.New)} ticket is published.",
+                $"Ticket {ticket.TicketId} is {ModelNames.ToText(ticket.State)}: only a {ModelNames.ToText(TicketState.New)} ticket is published. {ChangeTicketState.AllowedMoves(ticket.State)}",
                 ticket);
         }
 
@@ -67,6 +67,6 @@ public sealed record CommitTicket(string Caller, int Number, TicketRole Role, in
             Version = ticket.Version + 1,
             UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
-        return TicketChange.Save(transaction, Caller, JournalEvent.Published, ticket, published);
+        return TicketChange.Save(transaction, SessionId, JournalEvent.Published, ticket, published);
     }
 }

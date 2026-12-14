@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using GrayFactory.Tracking.Sqlite;
 
 namespace GrayFactory.Tracking.Tests;
@@ -10,6 +11,13 @@ public sealed class TrackingHarness : IDisposable
 {
     /// <summary>13 December 2026, 17:52 UTC: 20:52 in the local time zone of the clock (UTC+3).</summary>
     public static readonly DateTimeOffset Start = new(2026, 12, 13, 17, 52, 0, TimeSpan.Zero);
+
+    /// <summary>Session hashes that the tests send commands from.</summary>
+    public const string SessionA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    public const string SessionB = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+
+    public const string SessionC = "a1a1a1a1a1a1a1a1b2b2b2b2b2b2b2b2c3c3c3c3c3c3c3c3d4d4d4d4d4d4d4d4";
 
     public TrackingHarness()
     {
@@ -46,15 +54,18 @@ public sealed class TrackingHarness : IDisposable
         return code;
     }
 
-    /// <summary>Creates a task and claims it for <paramref name="leadName"/>; the task is then at version 2.</summary>
-    public TaskRecord CreateClaimedTask(string leadName, string title = "Claimed task")
+    /// <summary>A valid session hash that differs for every <paramref name="index"/>.</summary>
+    public static string SessionOf(int index) => Convert.ToHexStringLower(SHA256.HashData(BitConverter.GetBytes(index)));
+
+    /// <summary>Creates a task and claims it from <paramref name="sessionId"/>; the task is then at version 2.</summary>
+    public TaskRecord CreateClaimedTask(string? sessionId, string title = "Claimed task")
     {
-        TaskRecord created = Execute(new GetOrCreateTask(leadName, title));
-        return Execute(new ClaimTask(leadName, created.Id, created.Version));
+        TaskRecord created = Execute(new GetOrCreateTask(sessionId, title));
+        return Execute(new ClaimTask(sessionId, created.Id, created.Version));
     }
 
     public IssuedTicket IssueTicket(TicketRole role = TicketRole.Coder, string title = "Ticket", int? taskId = null) =>
-        Execute(new GetOrCreateTicket("lead-a", role, title, taskId));
+        Execute(new GetOrCreateTicket(SessionA, role, title, taskId));
 
     /// <summary>Writes the statement file of a new ticket and returns its path relative to the runtime root.</summary>
     public string WriteStatement(IssuedTicket issued, string slug = "ticket")
@@ -69,7 +80,7 @@ public sealed class TrackingHarness : IDisposable
     /// <summary>Writes the statement of a new ticket and publishes it; the ticket is then in work at version 2.</summary>
     public TicketRecord PublishTicket(IssuedTicket issued, string slug = "ticket") =>
         Execute(new CommitTicket(
-            "lead-a", issued.Ticket.Number, issued.Ticket.Role, issued.Ticket.Version, WriteStatement(issued, slug)));
+            SessionA, issued.Ticket.Number, issued.Ticket.Role, issued.Ticket.Version, WriteStatement(issued, slug)));
 
     public void Dispose() => Database.Dispose();
 }

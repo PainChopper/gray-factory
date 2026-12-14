@@ -7,36 +7,24 @@ namespace GrayFactory.Tracking;
 /// the title is trimmed and then compared exactly, case included. An existing ticket is returned as it is, in any
 /// state; it must be addressed to the same role.
 /// </summary>
-/// <param name="Caller">Who sends the command.</param>
+/// <param name="SessionId">
+/// The session the command comes from. A created ticket stores it as <see cref="TicketRecord.CreatedInSessionId"/>;
+/// for an existing ticket it is not stored.
+/// </param>
 /// <param name="Role">The role the ticket is addressed to.</param>
 /// <param name="Title">Short goal of the ticket.</param>
 /// <param name="TaskId">The task the ticket belongs to, if any.</param>
-/// <param name="CreatedInSessionId">
-/// SHA-256 hash of the session the command comes from, as 64 lowercase hexadecimal characters; <c>null</c> if the
-/// session is unknown. Stored only when the ticket is created.
-/// </param>
 public sealed record GetOrCreateTicket(
-    string Caller,
+    string? SessionId,
     TicketRole Role,
     string Title,
-    int? TaskId = null,
-    string? CreatedInSessionId = null) : TrackingCommand<IssuedTicket>(Caller)
+    int? TaskId = null) : TrackingCommand<IssuedTicket>(SessionId)
 {
-    private const int SessionIdLength = 64;
-
     internal override CommandResult<IssuedTicket> Execute(ITrackingTransaction transaction, CommandContext context)
     {
         if (string.IsNullOrWhiteSpace(Title))
         {
             return CommandResult<IssuedTicket>.Rejected(RejectionCodes.InvalidArgument, "The ticket title is required.");
-        }
-
-        if (CreatedInSessionId is not null
-            && (CreatedInSessionId.Length != SessionIdLength || !CreatedInSessionId.All(char.IsAsciiHexDigitLower)))
-        {
-            return CommandResult<IssuedTicket>.Rejected(
-                RejectionCodes.InvalidArgument,
-                $"The session ID '{CreatedInSessionId}' is not a SHA-256 hash: it must be {SessionIdLength} lowercase hexadecimal characters.");
         }
 
         string title = Title.Trim();
@@ -66,9 +54,9 @@ public sealed record GetOrCreateTicket(
         }
 
         DateTimeOffset now = context.TimeProvider.GetUtcNow();
-        TicketRecord ticket = new(number, TaskId, Role, title, TicketState.New, null, null, CreatedInSessionId, 1, now, now);
+        TicketRecord ticket = new(number, TaskId, Role, title, TicketState.New, null, null, SessionId, 1, now, now);
         transaction.InsertTicket(ticket);
-        transaction.AppendJournalLine(Caller, JournalEvent.Created, null, ticket);
+        transaction.AppendJournalLine(SessionId, JournalEvent.Created, null, ticket);
         return CommandResult<IssuedTicket>.Executed(Issue(ticket, context));
     }
 

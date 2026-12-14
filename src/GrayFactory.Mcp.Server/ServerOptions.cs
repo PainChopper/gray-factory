@@ -3,18 +3,17 @@ using ModelContextProtocol.Server;
 
 namespace GrayFactory.Mcp.Server;
 
-/// <summary>Builds the server options with the diagnostic, binding, reading and lead tools registered.</summary>
+/// <summary>Builds the server options with the diagnostic, reading and lead tools registered.</summary>
 public static class ServerOptions
 {
     private const string LeadOnly = " For leads only.";
     private const string EmptyWithCode = " An empty items with a filled rejectionCode means the call was rejected, not that nothing was found.";
 
-    public static McpServerOptions Create(SessionHash claudeCodeSessionId, LeadBindingStore bindings, ITrackingReader reader, CommandRunner runner)
+    public static McpServerOptions Create(SessionHash claudeCodeSessionId, ITrackingReader reader, CommandRunner runner)
     {
-        ProbeTool probeTool = new(claudeCodeSessionId, bindings);
-        BindLeadTool bindLeadTool = new(claudeCodeSessionId, bindings);
+        ProbeTool probeTool = new(claudeCodeSessionId);
         TrackingReadTools read = new(reader);
-        TrackingLeadTools lead = new(claudeCodeSessionId, bindings, runner);
+        TrackingLeadTools lead = new(claudeCodeSessionId, runner);
 
         return new McpServerOptions
         {
@@ -25,23 +24,7 @@ public static class ServerOptions
                     probeTool.Probe,
                     ReadingTool(
                         "probe",
-                        "Reports the process ID, the instance ID, the status and SHA-256 of the startup CLAUDE_CODE_SESSION_ID "
-                        + "and the lead bound to this process session hash. Takes no arguments and changes nothing. Has no rejection codes.")),
-                McpServerTool.Create(
-                    bindLeadTool.BindLead,
-                    new McpServerToolCreateOptions
-                    {
-                        Name = "bind_lead",
-                        Description = "Binds this chat (the SHA-256 of the startup CLAUDE_CODE_SESSION_ID) to the named lead. "
-                            + "Returns status bound, unchanged (already bound to this lead) or conflict (bound to another lead, not overwritten), "
-                            + "with the lead name and binding time stored for this chat. "
-                            + "Has no rejection codes: a bad name or a missing session ID is a tool error.",
-                        ReadOnly = false,
-                        Destructive = false,
-                        Idempotent = true,
-                        OpenWorld = false,
-                        UseStructuredContent = true,
-                    }),
+                        "Reports the process ID, the instance ID, the status and SHA-256 of the startup CLAUDE_CODE_SESSION_ID. Takes no arguments and changes nothing. Has no rejection codes.")),
                 McpServerTool.Create(
                     read.ShowTicket,
                     ReadingTool("show_ticket", "Shows the ticket with the given number, for example T0049: role, title, state, outcome, file path and version. "
@@ -60,7 +43,7 @@ public static class ServerOptions
                         + EmptyWithCode)),
                 McpServerTool.Create(
                     read.ShowTask,
-                    ReadingTool("show_task", "Shows the task with the given number: title, external number, lead, state and version. Rejections: NOT_FOUND.")),
+                    ReadingTool("show_task", "Shows the task with the given number: title, external number, the hash of the session that claimed it, state and version. Rejections: NOT_FOUND.")),
                 McpServerTool.Create(
                     read.ListTasks,
                     ReadingTool("list_tasks", "Lists the tasks that are in a state, ordered by number. Rejections: INVALID_ARGUMENT (unknown state)."
@@ -69,14 +52,14 @@ public static class ServerOptions
                     lead.GetOrCreateTask,
                     ChangingTool(
                         "get_or_create_task",
-                        "Returns the task with the given title, creating it in state NEW without a lead if there is none. "
+                        "Returns the task with the given title, creating it in state NEW if there is none. "
                         + "Rejections: EXTERNAL_ID_MISMATCH (the external number does not match), INVALID_ARGUMENT (no title)." + LeadOnly,
                         idempotent: true)),
                 McpServerTool.Create(
                     lead.ClaimTask,
                     ChangingTool(
                         "claim_task",
-                        "Takes a NEW task into work: the bound lead becomes its lead and the state becomes IN_PROGRESS. "
+                        "Takes a NEW task into work: the task stores the hash of this session and the state becomes IN_PROGRESS. "
                         + "Rejections: NOT_FOUND, VERSION_CONFLICT (stale version), NOT_CLAIMABLE (the task is not NEW)." + LeadOnly,
                         idempotent: false)),
                 McpServerTool.Create(
@@ -104,7 +87,7 @@ public static class ServerOptions
                         "Publishes the written statement of a NEW ticket: the ticket gets the file path and moves to IN_PROGRESS. "
                         + "The file must already exist under the runtime root. "
                         + "Rejections: INVALID_ARGUMENT (malformed number, unknown role, a path that is not the file of this ticket, or a missing file), "
-                        + "NOT_FOUND, ROLE_MISMATCH, VERSION_CONFLICT (stale version), INVALID_TRANSITION (the ticket is not NEW)." + LeadOnly,
+                        + "NOT_FOUND, ROLE_MISMATCH, VERSION_CONFLICT (stale version), INVALID_TRANSITION (the ticket is not NEW; the answer lists the allowed states)." + LeadOnly,
                         idempotent: false)),
                 McpServerTool.Create(
                     lead.ChangeTicketState,

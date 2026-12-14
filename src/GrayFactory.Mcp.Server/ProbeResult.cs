@@ -4,5 +4,4 @@ namespace GrayFactory.Mcp.Server;
 public sealed record ProbeResult(
     int ProcessId,
     string InstanceId,
-    SessionHash ClaudeCodeSessionId,
-    string? BoundLead);
+    SessionHash ClaudeCodeSessionId);

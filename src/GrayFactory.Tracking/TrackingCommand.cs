@@ -6,8 +6,11 @@ namespace GrayFactory.Tracking;
 /// its change together with its journal line.
 /// </summary>
 /// <typeparam name="TRecord">The kind of record the command works on.</typeparam>
-/// <param name="Caller">Who sends the command; the journal records it.</param>
-public abstract record TrackingCommand<TRecord>(string Caller)
+/// <param name="SessionId">
+/// SHA-256 hash of the session the command comes from, as 64 lowercase hexadecimal characters; <c>null</c> if the
+/// session is unknown. The journal records it.
+/// </param>
+public abstract record TrackingCommand<TRecord>(string? SessionId)
     where TRecord : class
 {
     /// <summary>

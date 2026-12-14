@@ -1,13 +1,13 @@
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// Takes a free task into work in one step: a task in <see cref="TaskState.New"/> gets the caller as its lead
-/// and moves to <see cref="TaskState.InProgress"/>.
+/// Takes a free task into work in one step: a task in <see cref="TaskState.New"/> gets the hash of the claiming
+/// session and moves to <see cref="TaskState.InProgress"/>.
 /// </summary>
-/// <param name="Caller">The lead who claims the task.</param>
+/// <param name="SessionId">The session that claims the task; the task stores it.</param>
 /// <param name="TaskId">The task to claim.</param>
-/// <param name="ExpectedVersion">The version of the task the caller saw.</param>
-public sealed record ClaimTask(string Caller, int TaskId, int ExpectedVersion) : TrackingCommand<TaskRecord>(Caller)
+/// <param name="ExpectedVersion">The version of the task the command's sender saw.</param>
+public sealed record ClaimTask(string? SessionId, int TaskId, int ExpectedVersion) : TrackingCommand<TaskRecord>(SessionId)
 {
     internal override CommandResult<TaskRecord> Execute(ITrackingTransaction transaction, CommandContext context)
     {
@@ -31,11 +31,11 @@ public sealed record ClaimTask(string Caller, int TaskId, int ExpectedVersion) :
 
         TaskRecord claimed = task with
         {
-            LeadName = Caller,
+            ClaimedInSessionId = SessionId,
             State = TaskState.InProgress,
             Version = task.Version + 1,
             UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
-        return TaskChange.Save(transaction, Caller, JournalEvent.Claimed, task, claimed);
+        return TaskChange.Save(transaction, SessionId, JournalEvent.Claimed, task, claimed);
     }
 }

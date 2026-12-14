@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using static GrayFactory.Tracking.Tests.TrackingHarness;
 
 namespace GrayFactory.Tracking.Tests;
 
@@ -8,8 +9,6 @@ namespace GrayFactory.Tracking.Tests;
 /// </summary>
 public sealed class DatabaseConstraintTests : IDisposable
 {
-    private const string SessionA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-    private const string SessionB = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
     private const string SessionUpper = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF";
     private const string PublishedPath = "MAIL/CODER/IN/T0001_20261213-2052_CODER_ticket.md";
     private const string DraftPath = "MAIL/CODER/IN/T0002_20261213-2052_CODER_draft.md";
@@ -19,9 +18,9 @@ public sealed class DatabaseConstraintTests : IDisposable
 
     public DatabaseConstraintTests()
     {
-        TaskRecord task = _harness.Execute(new GetOrCreateTask("lead-a", "Claimed task", "GF-1"));
-        _harness.Execute(new ClaimTask("lead-a", task.Id, task.Version));
-        _ticket = _harness.PublishTicket(_harness.Execute(new GetOrCreateTicket("lead-a", TicketRole.Coder, "Ticket", task.Id, SessionA)));
+        TaskRecord task = _harness.Execute(new GetOrCreateTask(SessionA, "Claimed task", "GF-1"));
+        _harness.Execute(new ClaimTask(SessionA, task.Id, task.Version));
+        _ticket = _harness.PublishTicket(_harness.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "Ticket", task.Id)));
         _harness.IssueTicket(title: "New ticket");
     }
 
@@ -129,6 +128,25 @@ public sealed class DatabaseConstraintTests : IDisposable
         Assert.Equal(accepted, TryInsertTicket(null, "CODER", "Inserted", state, path, sessionId));
     }
 
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(SessionB, true)]
+    [InlineData(SessionUpper, false)]
+    [InlineData("abc", false)]
+    [InlineData("", false)]
+    public void DirectInsert_JournalSession_CheckedByDatabase(string? sessionId, bool accepted)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO Journal (At, SessionId, Event, Entity, EntityKey, StateAfter, VersionAfter)
+            VALUES ('2026-12-13T00:00:00.0000000Z', $sessionId, 'CREATED', 'TASK', 1, 'NEW', 1)
+            """;
+        command.Parameters.AddWithValue("$sessionId", (object?)sessionId ?? DBNull.Value);
+
+        Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
+    }
+
     [Fact]
     public void DirectInsert_DuplicateTaskTitleOrExternalId_RefusedByDatabase()
     {
@@ -169,13 +187,51 @@ public sealed class DatabaseConstraintTests : IDisposable
     }
 
     [Fact]
-    public void DirectUpdate_LeadOfClaimedTask_RefusedByDatabase()
+    public void DirectUpdate_SessionOfClaimedTask_RefusedByDatabase()
     {
         using SqliteConnection connection = _harness.Database.Open();
         using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "UPDATE Tasks SET LeadName = 'lead-b' WHERE Id = 1";
+        command.CommandText = "UPDATE Tasks SET ClaimedInSessionId = $sessionId WHERE Id = 1";
+        command.Parameters.AddWithValue("$sessionId", SessionB);
 
         Assert.False(TemporaryDatabase.TryExecute(command));
+        Assert.Equal(SessionA, _harness.Store.FindTask(1)!.ClaimedInSessionId);
+    }
+
+    /// <summary>A task claimed from an unknown session keeps no session: it cannot be filled in later either.</summary>
+    [Fact]
+    public void DirectUpdate_SessionOfTaskClaimedWithoutSession_RefusedByDatabase()
+    {
+        TaskRecord task = _harness.CreateClaimedTask(null, "Claimed without session");
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "UPDATE Tasks SET ClaimedInSessionId = $sessionId WHERE Id = $id";
+        command.Parameters.AddWithValue("$sessionId", SessionB);
+        command.Parameters.AddWithValue("$id", task.Id);
+
+        Assert.False(TemporaryDatabase.TryExecute(command));
+        Assert.Null(_harness.Store.FindTask(task.Id)!.ClaimedInSessionId);
+    }
+
+    [Theory]
+    [InlineData("NEW", null, true)]
+    [InlineData("NEW", SessionB, false)]
+    [InlineData("IN_PROGRESS", null, true)]
+    [InlineData("IN_PROGRESS", SessionB, true)]
+    [InlineData("IN_PROGRESS", SessionUpper, false)]
+    [InlineData("IN_PROGRESS", "abc", false)]
+    public void DirectInsert_TaskSession_CheckedByDatabase(string state, string? sessionId, bool accepted)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO Tasks (Title, ClaimedInSessionId, State, Version, CreatedAt, UpdatedAt)
+            VALUES ('Inserted', $sessionId, $state, 1, '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
+            """;
+        command.Parameters.AddWithValue("$sessionId", (object?)sessionId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$state", state);
+
+        Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
     }
 
     [Theory]

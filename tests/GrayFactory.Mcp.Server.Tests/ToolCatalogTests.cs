@@ -15,7 +15,7 @@ public sealed class ToolCatalogTests : IDisposable
     public void Dispose() => _database.Dispose();
 
     [Fact]
-    public async Task Catalog_HasExactlyFourteenTools_ReadingOnesAreReadOnlyAndLeadOnesSaySo()
+    public async Task Catalog_HasExactlyThirteenTools_ReadingOnesAreReadOnlyAndLeadOnesSaySo()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath);
 
@@ -23,7 +23,7 @@ public sealed class ToolCatalogTests : IDisposable
 
         Assert.Equal("gray-factory-mcp", harness.ServerName);
         Assert.Equal(
-            ReadingTools.Append("bind_lead").Concat(LeadTools).Order(StringComparer.Ordinal),
+            ReadingTools.Concat(LeadTools).Order(StringComparer.Ordinal),
             tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
         foreach (var tool in tools)
         {

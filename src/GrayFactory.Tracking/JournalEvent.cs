@@ -6,7 +6,7 @@ public enum JournalEvent
     /// <summary>The task or ticket was created.</summary>
     Created,
 
-    /// <summary>A lead claimed the task: it got its lead and moved to <see cref="TaskState.InProgress"/>.</summary>
+    /// <summary>A session claimed the task: it got the session hash and moved to <see cref="TaskState.InProgress"/>.</summary>
     Claimed,
 
     /// <summary>The task or ticket moved to another state.</summary>

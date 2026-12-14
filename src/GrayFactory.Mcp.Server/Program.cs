@@ -11,11 +11,9 @@ if (!ServerArguments.TryParse(args, out ServerArguments? arguments, out string? 
 }
 
 SqliteTrackingStore trackingStore;
-LeadBindingStore bindings;
 try
 {
     trackingStore = SqliteTrackingStore.Open(arguments.DatabasePath);
-    bindings = LeadBindingStore.Open(arguments.DatabasePath, TimeProvider.System);
 }
 catch (DatabaseSchemaTooNewException exception)
 {
@@ -30,7 +28,7 @@ catch (Exception exception) when (exception is SqliteException or InvalidOperati
 
 CommandRunner runner = new(trackingStore, TimeProvider.System, arguments.RuntimeRoot);
 SessionHash sessionHash = SessionHashReader.Classify(Environment.GetEnvironmentVariable("CLAUDE_CODE_SESSION_ID"));
-McpServerOptions options = ServerOptions.Create(sessionHash, bindings, trackingStore, runner);
+McpServerOptions options = ServerOptions.Create(sessionHash, trackingStore, runner);
 await using McpServer server = McpServer.Create(new StdioServerTransport(options), options);
 await server.RunAsync();
 return 0;

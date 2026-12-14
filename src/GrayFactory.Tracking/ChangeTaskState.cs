@@ -2,14 +2,14 @@ namespace GrayFactory.Tracking;
 
 /// <summary>
 /// Moves a task to another state along an allowed transition. A new task is taken into work only by
-/// <see cref="ClaimTask"/>, which also records its lead.
+/// <see cref="ClaimTask"/>, which also records the claiming session.
 /// </summary>
-/// <param name="Caller">Who sends the command.</param>
+/// <param name="SessionId">The session the command comes from.</param>
 /// <param name="TaskId">The task to change.</param>
-/// <param name="ExpectedVersion">The version of the task the caller saw.</param>
+/// <param name="ExpectedVersion">The version of the task the command's sender saw.</param>
 /// <param name="TargetState">The state to move the task to.</param>
-public sealed record ChangeTaskState(string Caller, int TaskId, int ExpectedVersion, TaskState TargetState)
-    : TrackingCommand<TaskRecord>(Caller)
+public sealed record ChangeTaskState(string? SessionId, int TaskId, int ExpectedVersion, TaskState TargetState)
+    : TrackingCommand<TaskRecord>(SessionId)
 {
     internal override CommandResult<TaskRecord> Execute(ITrackingTransaction transaction, CommandContext context)
     {
@@ -43,7 +43,7 @@ public sealed record ChangeTaskState(string Caller, int TaskId, int ExpectedVers
             Version = task.Version + 1,
             UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
-        return TaskChange.Save(transaction, Caller, JournalEvent.StateChanged, task, changed);
+        return TaskChange.Save(transaction, SessionId, JournalEvent.StateChanged, task, changed);
     }
 
     /// <summary>The states this command can move a task to from <paramref name="from"/>, taken from the transition rules.</summary>

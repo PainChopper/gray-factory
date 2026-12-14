@@ -25,15 +25,6 @@ public sealed class TemporaryDatabase(string? filePath = null) : IDisposable
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Drops the lead bindings table directly, so that every read or write of bindings fails.</summary>
-    public void DropLeadBindings()
-    {
-        using SqliteConnection connection = Open();
-        using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "DROP TABLE LeadBindings";
-        command.ExecuteNonQuery();
-    }
-
     /// <summary>Records a schema script as applied, as a newer server would have done.</summary>
     public void RecordAppliedScript(string scriptName)
     {
@@ -44,28 +35,20 @@ public sealed class TemporaryDatabase(string? filePath = null) : IDisposable
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Reads the raw rows of <c>LeadBindings</c> as stored, ordered by session hash.</summary>
-    public IReadOnlyList<(string SessionHash, string LeadName, string BoundAt)> ReadBindings()
+    /// <summary>Reads the session hash of every journal line as stored, in the order of the lines; <c>null</c> where it is empty.</summary>
+    public IReadOnlyList<string?> ReadJournalSessionIds()
     {
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "SELECT SessionHash, LeadName, BoundAt FROM LeadBindings ORDER BY SessionHash";
+        command.CommandText = "SELECT SessionId FROM Journal ORDER BY Id";
         using SqliteDataReader reader = command.ExecuteReader();
-        List<(string, string, string)> rows = [];
+        List<string?> sessionIds = [];
         while (reader.Read())
         {
-            rows.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2)));
+            sessionIds.Add(reader.IsDBNull(0) ? null : reader.GetString(0));
         }
 
-        return rows;
-    }
-
-    public string ReadJournalMode()
-    {
-        using SqliteConnection connection = Open();
-        using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "PRAGMA journal_mode";
-        return (string)command.ExecuteScalar()!;
+        return sessionIds;
     }
 
     public void Dispose()

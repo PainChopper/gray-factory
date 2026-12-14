@@ -5,19 +5,19 @@ namespace GrayFactory.Tracking;
 /// The ticket is addressed by number and role together: an unknown number or a different role is an error.
 /// A new ticket is taken into work only by <see cref="CommitTicket"/>, which also records its path.
 /// </summary>
-/// <param name="Caller">Who sends the command.</param>
+/// <param name="SessionId">The session the command comes from.</param>
 /// <param name="Number">The ticket number.</param>
 /// <param name="Role">The role the ticket is addressed to.</param>
-/// <param name="ExpectedVersion">The version of the ticket the caller saw.</param>
+/// <param name="ExpectedVersion">The version of the ticket the command's sender saw.</param>
 /// <param name="TargetState">The state to move the ticket to.</param>
 /// <param name="Outcome">Short outcome to record; <c>null</c> keeps the current one.</param>
 public sealed record ChangeTicketState(
-    string Caller,
+    string? SessionId,
     int Number,
     TicketRole Role,
     int ExpectedVersion,
     TicketState TargetState,
-    string? Outcome = null) : TrackingCommand<TicketRecord>(Caller)
+    string? Outcome = null) : TrackingCommand<TicketRecord>(SessionId)
 {
     internal override CommandResult<TicketRecord> Execute(ITrackingTransaction transaction, CommandContext context)
     {
@@ -59,11 +59,11 @@ public sealed record ChangeTicketState(
             Version = ticket.Version + 1,
             UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
-        return TicketChange.Save(transaction, Caller, JournalEvent.StateChanged, ticket, changed);
+        return TicketChange.Save(transaction, SessionId, JournalEvent.StateChanged, ticket, changed);
     }
 
     /// <summary>The states this command can move a ticket to from <paramref name="from"/>, taken from the transition rules.</summary>
-    private static string AllowedMoves(TicketState from)
+    internal static string AllowedMoves(TicketState from)
     {
         string[] targets =
         [

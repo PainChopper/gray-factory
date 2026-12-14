@@ -6,14 +6,15 @@ CREATE TABLE Tasks (
     Id INTEGER PRIMARY KEY AUTOINCREMENT,
     ExternalId TEXT NULL UNIQUE CHECK (ExternalId IS NULL OR ExternalId <> ''),
     Title TEXT NOT NULL UNIQUE,
-    LeadName TEXT NULL,
+    -- SHA-256 hash of the session that claimed the task, as lowercase hexadecimal; NULL if the session was unknown.
+    ClaimedInSessionId TEXT NULL
+        CHECK (ClaimedInSessionId IS NULL OR (length(ClaimedInSessionId) = 64 AND ClaimedInSessionId NOT GLOB '*[^0-9a-f]*')),
     State TEXT NOT NULL CHECK (State IN ('NEW', 'IN_PROGRESS', 'PAUSED', 'BLOCKED', 'IN_REVIEW', 'DONE', 'CANCELLED')),
     Version INTEGER NOT NULL CHECK (Version >= 1),
     CreatedAt TEXT NOT NULL,
     UpdatedAt TEXT NOT NULL,
-    -- A task gets its lead when it is claimed; a new task has none, and only a task cancelled before claiming stays without one.
-    CHECK (State <> 'NEW' OR LeadName IS NULL),
-    CHECK (State IN ('NEW', 'CANCELLED') OR LeadName IS NOT NULL)
+    -- A task gets the session hash when it is claimed; a new task has none.
+    CHECK (State <> 'NEW' OR ClaimedInSessionId IS NULL)
 );
 
 -- Check every update because SQLite also exposes the integer primary key through rowid aliases.
@@ -43,11 +44,11 @@ BEGIN
     SELECT RAISE(ABORT, 'The task state transition is not allowed.');
 END;
 
-CREATE TRIGGER Tasks_LeadNameWrittenOnce
-BEFORE UPDATE OF LeadName ON Tasks
-WHEN NEW.LeadName IS NOT OLD.LeadName AND NOT (OLD.State = 'NEW' AND NEW.State = 'IN_PROGRESS')
+CREATE TRIGGER Tasks_ClaimedInSessionIdWrittenOnce
+BEFORE UPDATE OF ClaimedInSessionId ON Tasks
+WHEN NEW.ClaimedInSessionId IS NOT OLD.ClaimedInSessionId AND NOT (OLD.State = 'NEW' AND NEW.State = 'IN_PROGRESS')
 BEGIN
-    SELECT RAISE(ABORT, 'The task lead is written once, when the task is claimed.');
+    SELECT RAISE(ABORT, 'The session that claimed the task is written once, when the task is claimed.');
 END;
 
 CREATE TABLE Tickets (
@@ -111,7 +112,9 @@ END;
 CREATE TABLE Journal (
     Id INTEGER PRIMARY KEY AUTOINCREMENT,
     At TEXT NOT NULL,
-    Caller TEXT NOT NULL,
+    -- SHA-256 hash of the session the command came from, as lowercase hexadecimal; NULL if the session was unknown.
+    SessionId TEXT NULL
+        CHECK (SessionId IS NULL OR (length(SessionId) = 64 AND SessionId NOT GLOB '*[^0-9a-f]*')),
     Event TEXT NOT NULL CHECK (Event IN ('CREATED', 'CLAIMED', 'STATE_CHANGED', 'PUBLISHED')),
     Entity TEXT NOT NULL CHECK (Entity IN ('TASK', 'TICKET')),
     EntityKey INTEGER NOT NULL,

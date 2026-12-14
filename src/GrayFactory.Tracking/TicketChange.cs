@@ -21,7 +21,7 @@ internal static class TicketChange
     /// conditional update cannot miss; if it does, the store broke its contract and the command fails.
     /// </summary>
     public static CommandResult<TicketRecord> Save(
-        ITrackingTransaction transaction, string caller, JournalEvent journalEvent, TicketRecord current, TicketRecord changed)
+        ITrackingTransaction transaction, string? sessionId, JournalEvent journalEvent, TicketRecord current, TicketRecord changed)
     {
         if (!transaction.UpdateTicket(changed, current.Version))
         {
@@ -29,7 +29,7 @@ internal static class TicketChange
                 $"Ticket {current.TicketId} changed between the version check and the update inside one write transaction: the tracking store broke its contract.");
         }
 
-        transaction.AppendJournalLine(caller, journalEvent, current, changed);
+        transaction.AppendJournalLine(sessionId, journalEvent, current, changed);
         return CommandResult<TicketRecord>.Executed(changed);
     }
 }

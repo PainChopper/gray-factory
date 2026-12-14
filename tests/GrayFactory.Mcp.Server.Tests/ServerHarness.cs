@@ -38,9 +38,8 @@ public sealed class ServerHarness : IAsyncDisposable
         Pipe serverToClient = new();
         TimeProvider time = timeProvider ?? TimeProvider.System;
         SqliteTrackingStore trackingStore = SqliteTrackingStore.Open(databasePath);
-        LeadBindingStore bindings = LeadBindingStore.Open(databasePath, time);
         CommandRunner runner = new(trackingStore, time, runtimeRoot ?? Path.GetTempPath());
-        McpServerOptions options = ServerOptions.Create(SessionHashReader.Classify(claudeCodeSessionId), bindings, trackingStore, runner);
+        McpServerOptions options = ServerOptions.Create(SessionHashReader.Classify(claudeCodeSessionId), trackingStore, runner);
 
         McpServer server = McpServer.Create(
             new StreamServerTransport(clientToServer.Reader.AsStream(), serverToClient.Writer.AsStream()),
@@ -92,32 +91,12 @@ public sealed class ServerHarness : IAsyncDisposable
         return result.StructuredContent.Value;
     }
 
-    public async Task<BindLeadResult> BindLeadAsync(string name)
-    {
-        CallToolResult result = await CallBindLeadAsync(name);
-
-        Assert.NotEqual(true, result.IsError);
-        Assert.NotNull(result.StructuredContent);
-        return result.StructuredContent.Value.Deserialize<BindLeadResult>(JsonSerializerOptions.Web)!;
-    }
-
-    /// <summary>Calls <c>bind_lead</c> and returns the tool error text; fails if the call succeeded.</summary>
-    public async Task<string> BindLeadErrorAsync(string name)
-    {
-        CallToolResult result = await CallBindLeadAsync(name);
-
-        Assert.True(result.IsError);
-        return Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text;
-    }
-
     public async ValueTask DisposeAsync()
     {
         await _client.DisposeAsync();
         await _server.DisposeAsync();
         await _serverRun;
     }
-
-    private Task<CallToolResult> CallBindLeadAsync(string name) => CallRawAsync("bind_lead", ("name", name));
 
     private async Task<CallToolResult> CallRawAsync(string tool, params (string Name, object? Value)[] arguments)
     {

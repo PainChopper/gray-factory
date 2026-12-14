@@ -50,17 +50,17 @@ public sealed class TemporaryDatabase : IDisposable
     }
 
     /// <summary>Inserts a task with a unique title in <paramref name="state"/> with version 1 and returns its number.</summary>
-    public int InsertTask(TaskState state, string? leadName)
+    public int InsertTask(TaskState state, string? claimedInSessionId)
     {
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO Tasks (Title, LeadName, State, Version, CreatedAt, UpdatedAt)
-            VALUES ($title, $leadName, $state, 1, '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
+            INSERT INTO Tasks (Title, ClaimedInSessionId, State, Version, CreatedAt, UpdatedAt)
+            VALUES ($title, $claimedInSessionId, $state, 1, '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
             RETURNING Id
             """;
         command.Parameters.AddWithValue("$title", $"Direct task {Guid.NewGuid():N}");
-        command.Parameters.AddWithValue("$leadName", (object?)leadName ?? DBNull.Value);
+        command.Parameters.AddWithValue("$claimedInSessionId", (object?)claimedInSessionId ?? DBNull.Value);
         command.Parameters.AddWithValue("$state", ModelNames.ToText(state));
         return checked((int)(long)command.ExecuteScalar()!);
     }
@@ -94,7 +94,7 @@ public sealed class TemporaryDatabase : IDisposable
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
 
-        // Isolate the state trigger from the CHECK constraints that couple State and LeadName.
+        // Isolate the state trigger from the CHECK constraints that couple State and ClaimedInSessionId.
         command.CommandText = "PRAGMA ignore_check_constraints = ON";
         command.ExecuteNonQuery();
         command.CommandText = "UPDATE Tasks SET State = $state WHERE Id = $id";
@@ -161,7 +161,7 @@ public sealed class TemporaryDatabase : IDisposable
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            SELECT Id, At, Caller, Event, Entity, EntityKey, StateBefore, StateAfter, VersionBefore, VersionAfter, Outcome, TicketPath
+            SELECT Id, At, SessionId, Event, Entity, EntityKey, StateBefore, StateAfter, VersionBefore, VersionAfter, Outcome, TicketPath
             FROM Journal ORDER BY Id
             """;
         using SqliteDataReader reader = command.ExecuteReader();
@@ -169,7 +169,7 @@ public sealed class TemporaryDatabase : IDisposable
         while (reader.Read())
         {
             lines.Add(new JournalRow(
-                reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
+                reader.GetInt64(0), reader.GetString(1), NullableText(reader, 2), reader.GetString(3), reader.GetString(4),
                 reader.GetInt64(5), NullableText(reader, 6), reader.GetString(7), NullableNumber(reader, 8),
                 reader.GetInt64(9), NullableText(reader, 10), NullableText(reader, 11)));
         }

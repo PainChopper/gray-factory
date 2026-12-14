@@ -26,19 +26,6 @@ public sealed class ProbeToolTests : IDisposable
     }
 
     [Fact]
-    public async Task Probe_BeforeAndAfterBindLead_ReportsBoundLeadOfThisProcessHash()
-    {
-        await using var harness = await ServerHarness.StartAsync(_database.FilePath, claudeCodeSessionId: "claude-session-1");
-
-        ProbeResult before = await harness.ProbeAsync();
-        await harness.BindLeadAsync("lead-a");
-        ProbeResult after = await harness.ProbeAsync();
-
-        Assert.Null(before.BoundLead);
-        Assert.Equal("lead-a", after.BoundLead);
-    }
-
-    [Fact]
     public async Task Probe_TwoCalls_HaveSameInstanceIdAndProcessId()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath);
@@ -67,18 +54,16 @@ public sealed class ProbeToolTests : IDisposable
     }
 
     [Fact]
-    public async Task Probe_StructuredJson_HasExactlyFourFieldsAndNestedSessionIdObject()
+    public async Task Probe_StructuredJson_HasExactlyThreeFieldsAndNestedSessionIdObject()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath, claudeCodeSessionId: "claude-session-1");
-        await harness.BindLeadAsync("lead-a");
 
         JsonElement json = await harness.ProbeJsonAsync();
 
         Assert.Equal(
-            ["boundLead", "claudeCodeSessionId", "instanceId", "processId"],
+            ["claudeCodeSessionId", "instanceId", "processId"],
             json.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal(Environment.ProcessId, json.GetProperty("processId").GetInt32());
-        Assert.Equal("lead-a", json.GetProperty("boundLead").GetString());
         JsonElement session = json.GetProperty("claudeCodeSessionId");
         Assert.Equal(JsonValueKind.Object, session.ValueKind);
         Assert.Equal("present", session.GetProperty("status").GetString());

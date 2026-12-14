@@ -16,7 +16,7 @@ internal static class TaskChange
     /// conditional update cannot miss; if it does, the store broke its contract and the command fails.
     /// </summary>
     public static CommandResult<TaskRecord> Save(
-        ITrackingTransaction transaction, string caller, JournalEvent journalEvent, TaskRecord current, TaskRecord changed)
+        ITrackingTransaction transaction, string? sessionId, JournalEvent journalEvent, TaskRecord current, TaskRecord changed)
     {
         if (!transaction.UpdateTask(changed, current.Version))
         {
@@ -24,7 +24,7 @@ internal static class TaskChange
                 $"Task {current.Id} changed between the version check and the update inside one write transaction: the tracking store broke its contract.");
         }
 
-        transaction.AppendJournalLine(caller, journalEvent, current, changed);
+        transaction.AppendJournalLine(sessionId, journalEvent, current, changed);
         return CommandResult<TaskRecord>.Executed(changed);
     }
 }

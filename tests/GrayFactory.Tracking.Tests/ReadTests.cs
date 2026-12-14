@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using static GrayFactory.Tracking.Tests.TrackingHarness;
 
 namespace GrayFactory.Tracking.Tests;
 
@@ -11,8 +12,8 @@ public sealed class ReadTests : IDisposable
     [Fact]
     public void FindAndList_ReturnTasksAndTicketsByNumberRoleAndState()
     {
-        TaskRecord claimed = _harness.CreateClaimedTask("lead-a");
-        TaskRecord fresh = _harness.Execute(new GetOrCreateTask("lead-a", "Fresh task"));
+        TaskRecord claimed = _harness.CreateClaimedTask(SessionA);
+        TaskRecord fresh = _harness.Execute(new GetOrCreateTask(SessionA, "Fresh task"));
         TicketRecord coderNew = _harness.IssueTicket(TicketRole.Coder, "Coder new").Ticket;
         TicketRecord coderStarted = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Coder, "Coder started"));
         _harness.IssueTicket(TicketRole.Tester, "Tester new");
@@ -91,7 +92,7 @@ public sealed class ReadTests : IDisposable
     [Fact]
     public void Update_WithStaleVersion_LeavesStoredTaskAndTicketUnchanged()
     {
-        TaskRecord task = _harness.CreateClaimedTask("lead-a");
+        TaskRecord task = _harness.CreateClaimedTask(SessionA);
         TicketRecord ticket = _harness.PublishTicket(_harness.IssueTicket());
 
         TaskRecord taskChange = task with { State = TaskState.Paused, Version = task.Version + 1 };

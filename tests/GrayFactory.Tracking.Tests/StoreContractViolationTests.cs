@@ -1,3 +1,5 @@
+using static GrayFactory.Tracking.Tests.TrackingHarness;
+
 namespace GrayFactory.Tracking.Tests;
 
 /// <summary>
@@ -11,7 +13,7 @@ public sealed class StoreContractViolationTests
     public void Execute_TaskUpdateMissesAfterVersionCheck_ThrowsInvalidOperation()
     {
         DateTimeOffset start = TrackingHarness.Start;
-        TaskRecord original = new(1, null, "Task", "lead-a", TaskState.InProgress, 1, start, start);
+        TaskRecord original = new(1, null, "Task", SessionA, TaskState.InProgress, 1, start, start);
         StoreStub store = new()
         {
             OnFindTask = id => id == original.Id ? original : null,
@@ -23,7 +25,7 @@ public sealed class StoreContractViolationTests
         };
 
         InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => CreateRunner(store).Execute(
-            new ChangeTaskState("lead-a", original.Id, original.Version, TaskState.Paused)));
+            new ChangeTaskState(SessionA, original.Id, original.Version, TaskState.Paused)));
 
         Assert.Contains("Task 1 changed between the version check and the update", exception.Message, StringComparison.Ordinal);
     }
@@ -45,7 +47,7 @@ public sealed class StoreContractViolationTests
         };
 
         InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => CreateRunner(store).Execute(
-            new ChangeTicketState("lead-a", original.Number, original.Role, original.Version, TicketState.Done, "Done.")));
+            new ChangeTicketState(SessionA, original.Number, original.Role, original.Version, TicketState.Done, "Done.")));
 
         Assert.Contains("Ticket T0001 changed between the version check and the update", exception.Message, StringComparison.Ordinal);
     }
@@ -95,10 +97,10 @@ public sealed class StoreContractViolationTests
 
         public void InsertTicket(TicketRecord ticket) => throw new NotSupportedException();
 
-        public void AppendJournalLine(string caller, JournalEvent journalEvent, TaskRecord? before, TaskRecord after) =>
+        public void AppendJournalLine(string? sessionId, JournalEvent journalEvent, TaskRecord? before, TaskRecord after) =>
             throw new NotSupportedException();
 
-        public void AppendJournalLine(string caller, JournalEvent journalEvent, TicketRecord? before, TicketRecord after) =>
+        public void AppendJournalLine(string? sessionId, JournalEvent journalEvent, TicketRecord? before, TicketRecord after) =>
             throw new NotSupportedException();
     }
 }

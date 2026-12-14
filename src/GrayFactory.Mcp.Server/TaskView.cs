@@ -7,12 +7,12 @@ public sealed record TaskView(
     int Id,
     string? ExternalId,
     string Title,
-    string? LeadName,
+    string? ClaimedInSessionId,
     string State,
     int Version,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
     public static TaskView From(TaskRecord task) =>
-        new(task.Id, task.ExternalId, task.Title, task.LeadName, ModelNames.ToText(task.State), task.Version, task.CreatedAt, task.UpdatedAt);
+        new(task.Id, task.ExternalId, task.Title, task.ClaimedInSessionId, ModelNames.ToText(task.State), task.Version, task.CreatedAt, task.UpdatedAt);
 }

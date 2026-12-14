@@ -1,3 +1,5 @@
+using static GrayFactory.Tracking.Tests.TrackingHarness;
+
 namespace GrayFactory.Tracking.Tests;
 
 /// <summary>
@@ -50,7 +52,7 @@ public sealed class TransitionTests : IDisposable
                 viaCore.Add((from, to));
             }
 
-            int databaseTask = _harness.Database.InsertTask(from, LeadOf(from));
+            int databaseTask = _harness.Database.InsertTask(from, ClaimedSessionOf(from));
             if (_harness.Database.TryUpdateTaskStateWithTrigger(databaseTask, to))
             {
                 viaDatabase.Add((from, to));
@@ -92,9 +94,9 @@ public sealed class TransitionTests : IDisposable
     {
         foreach ((TaskState from, TaskState to) in AllPairs<TaskState>().Where(pair => !ModelTaskTransitions.Contains(pair)))
         {
-            int id = _harness.Database.InsertTask(from, LeadOf(from));
+            int id = _harness.Database.InsertTask(from, ClaimedSessionOf(from));
 
-            CommandResult<TaskRecord> result = _harness.Runner.Execute(new ChangeTaskState("lead-b", id, 1, to));
+            CommandResult<TaskRecord> result = _harness.Runner.Execute(new ChangeTaskState(SessionB, id, 1, to));
 
             Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
             string[] targets = [.. ModelTaskTransitions
@@ -115,7 +117,7 @@ public sealed class TransitionTests : IDisposable
         {
             int number = _harness.Database.InsertTicket(from);
 
-            CommandResult<TicketRecord> result = _harness.Runner.Execute(new ChangeTicketState("lead-a", number, TicketRole.Coder, 1, to));
+            CommandResult<TicketRecord> result = _harness.Runner.Execute(new ChangeTicketState(SessionA, number, TicketRole.Coder, 1, to));
 
             Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
             string[] targets = [.. ModelTicketTransitions
@@ -141,16 +143,16 @@ public sealed class TransitionTests : IDisposable
         where TState : struct, Enum =>
         [.. Enum.GetValues<TState>().SelectMany(from => Enum.GetValues<TState>().Select(to => (from, to)))];
 
-    /// <summary>A task that has left <see cref="TaskState.New"/> has a lead; a new one has none.</summary>
-    private static string? LeadOf(TaskState state) => state == TaskState.New ? null : "lead-a";
+    /// <summary>A task that has left <see cref="TaskState.New"/> was claimed from a session; a new one was not.</summary>
+    private static string? ClaimedSessionOf(TaskState state) => state == TaskState.New ? null : SessionA;
 
     /// <summary>A new task enters work only by being claimed; every other transition is a state change.</summary>
     private bool TryTaskTransitionThroughCore(TaskState from, TaskState to)
     {
-        int id = _harness.Database.InsertTask(from, LeadOf(from));
+        int id = _harness.Database.InsertTask(from, ClaimedSessionOf(from));
         TrackingCommand<TaskRecord> command = from == TaskState.New && to == TaskState.InProgress
-            ? new ClaimTask("lead-b", id, 1)
-            : new ChangeTaskState("lead-b", id, 1, to);
+            ? new ClaimTask(SessionB, id, 1)
+            : new ChangeTaskState(SessionB, id, 1, to);
         return _harness.Runner.Execute(command).IsExecuted;
     }
 
@@ -163,13 +165,13 @@ public sealed class TransitionTests : IDisposable
         int number = _harness.Database.InsertTicket(from);
         if (from != TicketState.New || to != TicketState.InProgress)
         {
-            return _harness.Runner.Execute(new ChangeTicketState("lead-a", number, TicketRole.Coder, 1, to)).IsExecuted;
+            return _harness.Runner.Execute(new ChangeTicketState(SessionA, number, TicketRole.Coder, 1, to)).IsExecuted;
         }
 
         string path = $"MAIL/CODER/IN/{TicketRecord.FormatTicketId(number)}_20261213-0300_CODER_transition.md";
         string fullPath = Path.Combine(_harness.Database.DirectoryPath, path);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         File.WriteAllText(fullPath, "# Transition");
-        return _harness.Runner.Execute(new CommitTicket("lead-a", number, TicketRole.Coder, 1, path)).IsExecuted;
+        return _harness.Runner.Execute(new CommitTicket(SessionA, number, TicketRole.Coder, 1, path)).IsExecuted;
     }
 }
