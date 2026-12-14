@@ -58,7 +58,7 @@ RUNLOGS/
 
 Once a ticket is issued, the task statement stays unchanged. If `LEAD` returns the ticket to the assignee for rework, the assignee adds to the existing report. For a new assignment, `LEAD` creates a separate ticket, and the assignee a separate report.
 
-The `gray-factory` MCP server keeps the tickets in the database `state.db`: the number, role, title and state of every ticket and, for completed ones, a brief outcome.
+The `gray-factory` MCP server keeps the tickets in the database `state.db`: the number, role, name and state of every ticket and, for completed ones, a brief outcome.
 
 Independent tickets may be carried out in parallel, including when they belong to different tasks.
 
