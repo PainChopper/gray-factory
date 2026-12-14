@@ -9,7 +9,8 @@ namespace GrayFactory.Mcp.Server;
 /// </summary>
 public sealed class LeadBindingStore
 {
-    private const string SetBusyTimeout = "PRAGMA busy_timeout = 5000";
+    /// <summary>How long a statement waits for a lock held by another connection, as in the tracking store.</summary>
+    private const int LockTimeoutSeconds = 30;
 
     private readonly string _connectionString;
     private readonly TimeProvider _timeProvider;
@@ -32,6 +33,7 @@ public sealed class LeadBindingStore
             DataSource = databasePath,
             Mode = SqliteOpenMode.ReadWriteCreate,
             Pooling = false,
+            DefaultTimeout = LockTimeoutSeconds,
         }.ToString();
         LeadBindingStore store = new(connectionString, timeProvider);
 
@@ -115,9 +117,6 @@ public sealed class LeadBindingStore
         try
         {
             connection.Open();
-            using SqliteCommand busyTimeout = connection.CreateCommand();
-            busyTimeout.CommandText = SetBusyTimeout;
-            busyTimeout.ExecuteNonQuery();
             return connection;
         }
         catch

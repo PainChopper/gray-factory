@@ -21,4 +21,12 @@ internal static class TransitionRules
         (TicketState.InProgress, TicketState.Done or TicketState.Rejected or TicketState.Cancelled) => true,
         _ => false,
     };
+
+    /// <summary>The states a task can move to from <paramref name="from"/>, in the order of the enumeration.</summary>
+    public static IReadOnlyList<TaskState> TargetsFrom(TaskState from) =>
+        [.. Enum.GetValues<TaskState>().Where(to => IsAllowed(from, to))];
+
+    /// <summary>The states a ticket can move to from <paramref name="from"/>, in the order of the enumeration.</summary>
+    public static IReadOnlyList<TicketState> TargetsFrom(TicketState from) =>
+        [.. Enum.GetValues<TicketState>().Where(to => IsAllowed(from, to))];
 }

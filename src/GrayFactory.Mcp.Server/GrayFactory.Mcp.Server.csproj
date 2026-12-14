@@ -12,4 +12,9 @@
     <PackageReference Include="ModelContextProtocol.Core" Version="2.4.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\GrayFactory.Tracking\GrayFactory.Tracking.csproj" />
+    <ProjectReference Include="..\GrayFactory.Tracking.Sqlite\GrayFactory.Tracking.Sqlite.csproj" />
+  </ItemGroup>
+
 </Project>

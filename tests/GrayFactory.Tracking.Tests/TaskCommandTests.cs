@@ -214,7 +214,7 @@ public sealed class TaskCommandTests : IDisposable
 
         Assert.False(result.IsExecuted);
         Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
-        Assert.Equal("Task 1 cannot move from NEW to PAUSED.", result.Rejection);
+        Assert.Equal("Task 1 cannot move from NEW to PAUSED. From NEW the task can move to CANCELLED. It is taken into work by claiming it.", result.Rejection);
         Assert.Equal(created, result.Record);
     }
 }

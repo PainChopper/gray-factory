@@ -87,6 +87,56 @@ public sealed class TransitionTests : IDisposable
         Assert.Equal(expected, viaDatabase);
     }
 
+    [Fact]
+    public void TaskTransitionRejection_NamesExactlyTheStatesTheModelAllowsFromTheCurrentOne()
+    {
+        foreach ((TaskState from, TaskState to) in AllPairs<TaskState>().Where(pair => !ModelTaskTransitions.Contains(pair)))
+        {
+            int id = _harness.Database.InsertTask(from, LeadOf(from));
+
+            CommandResult<TaskRecord> result = _harness.Runner.Execute(new ChangeTaskState("lead-b", id, 1, to));
+
+            Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
+            string[] targets = [.. ModelTaskTransitions
+                .Where(pair => pair.From == from && !(from == TaskState.New && pair.To == TaskState.InProgress))
+                .OrderBy(pair => pair.To)
+                .Select(pair => ModelNames.ToText(pair.To))];
+            Assert.EndsWith(
+                ExpectedMoves("task", ModelNames.ToText(from), targets, from == TaskState.New ? "claiming it" : null),
+                result.Rejection,
+                StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void TicketTransitionRejection_NamesExactlyTheStatesTheModelAllowsFromTheCurrentOne()
+    {
+        foreach ((TicketState from, TicketState to) in AllPairs<TicketState>().Where(pair => !ModelTicketTransitions.Contains(pair)))
+        {
+            int number = _harness.Database.InsertTicket(from);
+
+            CommandResult<TicketRecord> result = _harness.Runner.Execute(new ChangeTicketState("lead-a", number, TicketRole.Coder, 1, to));
+
+            Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
+            string[] targets = [.. ModelTicketTransitions
+                .Where(pair => pair.From == from && !(from == TicketState.New && pair.To == TicketState.InProgress))
+                .OrderBy(pair => pair.To)
+                .Select(pair => ModelNames.ToText(pair.To))];
+            Assert.EndsWith(
+                ExpectedMoves("ticket", ModelNames.ToText(from), targets, from == TicketState.New ? "publishing its statement" : null),
+                result.Rejection,
+                StringComparison.Ordinal);
+        }
+    }
+
+    private static string ExpectedMoves(string kind, string from, string[] targets, string? takenIntoWorkBy)
+    {
+        string moves = targets.Length == 0
+            ? $"{from} is a final state: the {kind} cannot move any further."
+            : $"From {from} the {kind} can move to {string.Join(", ", targets)}.";
+        return takenIntoWorkBy is null ? moves : $"{moves} It is taken into work by {takenIntoWorkBy}.";
+    }
+
     private static (TState From, TState To)[] AllPairs<TState>()
         where TState : struct, Enum =>
         [.. Enum.GetValues<TState>().SelectMany(from => Enum.GetValues<TState>().Select(to => (from, to)))];

@@ -48,7 +48,8 @@ public sealed record ChangeTicketState(
         {
             return CommandResult<TicketRecord>.Rejected(
                 RejectionCodes.InvalidTransition,
-                $"Ticket {ticket.TicketId} cannot move from {ModelNames.ToText(ticket.State)} to {ModelNames.ToText(TargetState)}.", ticket);
+                $"Ticket {ticket.TicketId} cannot move from {ModelNames.ToText(ticket.State)} to {ModelNames.ToText(TargetState)}. {AllowedMoves(ticket.State)}",
+                ticket);
         }
 
         TicketRecord changed = ticket with
@@ -59,5 +60,20 @@ public sealed record ChangeTicketState(
             UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
         return TicketChange.Save(transaction, Caller, JournalEvent.StateChanged, ticket, changed);
+    }
+
+    /// <summary>The states this command can move a ticket to from <paramref name="from"/>, taken from the transition rules.</summary>
+    private static string AllowedMoves(TicketState from)
+    {
+        string[] targets =
+        [
+            .. TransitionRules.TargetsFrom(from)
+                .Where(target => !(from == TicketState.New && target == TicketState.InProgress))
+                .Select(ModelNames.ToText),
+        ];
+        string moves = targets.Length == 0
+            ? $"{ModelNames.ToText(from)} is a final state: the ticket cannot move any further."
+            : $"From {ModelNames.ToText(from)} the ticket can move to {string.Join(", ", targets)}.";
+        return from == TicketState.New ? $"{moves} It is taken into work by publishing its statement." : moves;
     }
 }

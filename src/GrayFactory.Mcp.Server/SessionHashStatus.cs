@@ -2,9 +2,9 @@ using System.Text.Json.Serialization;
 
 namespace GrayFactory.Mcp.Server;
 
-/// <summary>Classification of an identifier field.</summary>
-[JsonConverter(typeof(JsonStringEnumConverter<MetaFieldStatus>))]
-public enum MetaFieldStatus
+/// <summary>Classification of the session ID.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<SessionHashStatus>))]
+public enum SessionHashStatus
 {
     /// <summary>The value is absent.</summary>
     [JsonStringEnumMemberName("missing")]

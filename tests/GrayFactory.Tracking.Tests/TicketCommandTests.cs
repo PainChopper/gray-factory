@@ -319,7 +319,7 @@ public sealed class TicketCommandTests : IDisposable
 
         Assert.False(result.IsExecuted);
         Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
-        Assert.Equal("Ticket T0001 cannot move from NEW to DONE.", result.Rejection);
+        Assert.Equal("Ticket T0001 cannot move from NEW to DONE. From NEW the ticket can move to CANCELLED. It is taken into work by publishing its statement.", result.Rejection);
         Assert.Equal(issued.Ticket, result.Record);
     }
 

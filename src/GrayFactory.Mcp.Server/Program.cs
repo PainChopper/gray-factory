@@ -1,33 +1,36 @@
 using GrayFactory.Mcp.Server;
+using GrayFactory.Tracking;
+using GrayFactory.Tracking.Sqlite;
+using Microsoft.Data.Sqlite;
 using ModelContextProtocol.Server;
 
-const string Usage = "Usage: GrayFactory.Mcp.Server --db <path>";
-
-string? databasePath = null;
-for (int i = 0; i < args.Length - 1; i++)
+if (!ServerArguments.TryParse(args, out ServerArguments? arguments, out string? error))
 {
-    if (args[i] == "--db")
-    {
-        databasePath = args[i + 1];
-    }
-}
-
-if (string.IsNullOrWhiteSpace(databasePath))
-{
-    await Console.Error.WriteLineAsync($"Missing or empty --db <path>. {Usage}");
+    await Console.Error.WriteLineAsync(error);
     return 2;
 }
 
-// The server creates the database file but never its directory.
-string? databaseDirectory = Path.GetDirectoryName(Path.GetFullPath(databasePath));
-if (databaseDirectory is null || !Directory.Exists(databaseDirectory))
+SqliteTrackingStore trackingStore;
+LeadBindingStore bindings;
+try
 {
-    await Console.Error.WriteLineAsync($"The directory of --db does not exist: '{databaseDirectory}'.");
+    trackingStore = SqliteTrackingStore.Open(arguments.DatabasePath);
+    bindings = LeadBindingStore.Open(arguments.DatabasePath, TimeProvider.System);
+}
+catch (DatabaseSchemaTooNewException exception)
+{
+    await Console.Error.WriteLineAsync(exception.Message);
+    return 2;
+}
+catch (Exception exception) when (exception is SqliteException or InvalidOperationException)
+{
+    await Console.Error.WriteLineAsync($"Cannot open the database '{arguments.DatabasePath}': {exception.Message}");
     return 2;
 }
 
-LeadBindingStore store = LeadBindingStore.Open(databasePath, TimeProvider.System);
-McpServerOptions options = ServerOptions.Create(MetaFieldReader.Classify(Environment.GetEnvironmentVariable("CLAUDE_CODE_SESSION_ID")), store);
+CommandRunner runner = new(trackingStore, TimeProvider.System, arguments.RuntimeRoot);
+SessionHash sessionHash = SessionHashReader.Classify(Environment.GetEnvironmentVariable("CLAUDE_CODE_SESSION_ID"));
+McpServerOptions options = ServerOptions.Create(sessionHash, bindings, trackingStore, runner);
 await using McpServer server = McpServer.Create(new StdioServerTransport(options), options);
 await server.RunAsync();
 return 0;

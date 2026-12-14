@@ -34,7 +34,7 @@ public sealed record ChangeTaskState(string Caller, int TaskId, int ExpectedVers
         {
             return CommandResult<TaskRecord>.Rejected(
                 RejectionCodes.InvalidTransition,
-                $"Task {TaskId} cannot move from {ModelNames.ToText(task.State)} to {ModelNames.ToText(TargetState)}.", task);
+                $"Task {TaskId} cannot move from {ModelNames.ToText(task.State)} to {ModelNames.ToText(TargetState)}. {AllowedMoves(task.State)}", task);
         }
 
         TaskRecord changed = task with
@@ -44,5 +44,20 @@ public sealed record ChangeTaskState(string Caller, int TaskId, int ExpectedVers
             UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
         return TaskChange.Save(transaction, Caller, JournalEvent.StateChanged, task, changed);
+    }
+
+    /// <summary>The states this command can move a task to from <paramref name="from"/>, taken from the transition rules.</summary>
+    private static string AllowedMoves(TaskState from)
+    {
+        string[] targets =
+        [
+            .. TransitionRules.TargetsFrom(from)
+                .Where(target => !(from == TaskState.New && target == TaskState.InProgress))
+                .Select(ModelNames.ToText),
+        ];
+        string moves = targets.Length == 0
+            ? $"{ModelNames.ToText(from)} is a final state: the task cannot move any further."
+            : $"From {ModelNames.ToText(from)} the task can move to {string.Join(", ", targets)}.";
+        return from == TaskState.New ? $"{moves} It is taken into work by claiming it." : moves;
     }
 }

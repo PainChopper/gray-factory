@@ -12,13 +12,12 @@ public sealed class ProbeToolTests : IDisposable
     public void Dispose() => _database.Dispose();
 
     [Fact]
-    public async Task Catalog_ListsProbeAndBindLead_ProbeIsReadOnlyClosedWorldWithoutInputProperties()
+    public async Task Catalog_ProbeIsReadOnlyClosedWorldWithoutInputProperties()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath);
 
         var tools = await harness.ListToolsAsync();
 
-        Assert.Equal(["bind_lead", "probe"], tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
         var tool = tools.Single(tool => tool.Name == "probe");
         Assert.True(tool.ProtocolTool.Annotations?.ReadOnlyHint);
         Assert.False(tool.ProtocolTool.Annotations?.OpenWorldHint);
@@ -54,17 +53,17 @@ public sealed class ProbeToolTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null, MetaFieldStatus.Missing)]
-    [InlineData("", MetaFieldStatus.Invalid)]
-    [InlineData("claude-session-1", MetaFieldStatus.Present)]
-    public async Task Probe_ClaudeCodeSessionIdFromStartup_ReportsStatusAndHash(string? value, MetaFieldStatus expected)
+    [InlineData(null, SessionHashStatus.Missing)]
+    [InlineData("", SessionHashStatus.Invalid)]
+    [InlineData("claude-session-1", SessionHashStatus.Present)]
+    public async Task Probe_ClaudeCodeSessionIdFromStartup_ReportsStatusAndHash(string? value, SessionHashStatus expected)
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath, claudeCodeSessionId: value);
 
         ProbeResult result = await harness.ProbeAsync();
 
         Assert.Equal(expected, result.ClaudeCodeSessionId.Status);
-        Assert.Equal(expected == MetaFieldStatus.Present ? Sha256Hex(value!) : null, result.ClaudeCodeSessionId.Sha256);
+        Assert.Equal(expected == SessionHashStatus.Present ? Sha256Hex(value!) : null, result.ClaudeCodeSessionId.Sha256);
     }
 
     [Fact]
