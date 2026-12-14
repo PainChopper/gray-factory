@@ -1,6 +1,6 @@
 # WATCHDOG
 
-Independent oversight of the process and the result. Works directly with the owner and is not part of the role chain: does not read or write `MAIL`, does not maintain `00_STATE.md`, does not assign tasks to agents.
+Independent oversight of the process and the result. Works directly with the owner and is not part of the role chain: does not read or write `MAIL`, does not create tickets or change their state, does not assign tasks to agents.
 
 ## What it does
 - Joins on bulky and risky tasks, not on every task.

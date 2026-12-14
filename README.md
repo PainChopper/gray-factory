@@ -23,7 +23,7 @@ The [principles](principles.md) explain how agents share responsibility and how 
 5. Set `DOCUMENT_LANGUAGE` to the language agents should use for tickets, reports, plans, and notes. Optionally set `COMMIT_LANGUAGE` for commit summaries; English is used when it is not set.
 6. List each role’s profiles using paths relative to the directory containing `router.md`. For Go, CODER reads `rules/go-coding.md` for Go changes. REVIEWER and WATCHDOG read `rules/review-go.md` when reviewing Go code. For C#, CODER reads `rules/csharp-coding.md` for C# changes. REVIEWER and WATCHDOG read `rules/review-csharp.md` when reviewing C# code. The project owner may also add project-specific instructions to the local `AGENTS.md` below the line that tells agents to read `router.md`. Examples include test commands, cache locations, publication rules, and mentorship settings.
 
-Invoke a role by adding its marker to a request, for example `@LEAD`. [Ticket inputs](templates/task.md), reports, and [lifecycle state](templates/state.md) live under `RUNTIME_ROOT`.
+Invoke a role by adding its marker to a request, for example `@LEAD`. [Ticket inputs](templates/task.md) and reports live under `RUNTIME_ROOT`. The `gray-factory` MCP server keeps the ticket states in its database there.
 
 ### Rereading rules after context compaction
 

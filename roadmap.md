@@ -1,8 +1,7 @@
 # Gray Factory roadmap
 
-- Replace `00_STATE.md` with a single SQLite table for ticket tracking with automatic numbering. Set the allowed states through `CHECK`, and verify transitions between them with a trigger.
 - Use Obsidian to visualize the links between Gray Factory tickets and reports. Define the links with ordinary Markdown links.
-- Return to the question of Linear after this scheme has been tested in practice. The basis for the switch is a specific need, for example a shared state board that is inconvenient to maintain in local files.
+- Return to the question of Linear after ticket tracking through the `gray-factory` MCP server has been tested in practice. The basis for the switch is a specific need, for example a shared state board that is inconvenient to maintain in local files.
 - Move to parallel work on independent tickets in separate Git working trees (worktrees). Each subagent makes changes in its own working tree. After review, `LEAD` merges the changes and verifies that they work together.
 - Count which diagnostics make the build fail for `CODER`. In `ChecksRun` of the [`CODER` report](templates/coder-report.md), list the diagnostic IDs of each failed build. Move IDs that repeat from ticket to ticket into the `CODER` language profile as a single line. A/B runs on a small project do not suit this: the sample is too small.
 - Give every rule a permanent number with a file prefix, for example `REV-4` for `reviewer.md` or `CSR-2` for `review-csharp.md`. The number denotes the meaning of the rule, not its place in the file. If only the wording changes, the number stays. If the meaning changes, the rule gets the next free number, and the old number is no longer used. Keep the reason for each rule and the list of removed numbers in a separate file that agents do not read.
