@@ -21,6 +21,57 @@ internal static class TicketFileName
     }
 
     /// <summary>
+    /// Reads the creation time and the name from the file name of an existing ticket,
+    /// <c>&lt;TicketId&gt;_&lt;YYYYMMDD-HHMM&gt;_&lt;ROLE&gt;_&lt;name&gt;.md</c> or, in the older form without a time,
+    /// <c>&lt;TicketId&gt;_&lt;YYYYMMDD&gt;_&lt;ROLE&gt;_&lt;name&gt;.md</c>, whose ticket number and role are known.
+    /// The time is local time of <paramref name="localTimeZone"/>; for the older form it is midnight of the date.
+    /// </summary>
+    /// <returns>What is wrong with the file name; <c>null</c> if it is fine.</returns>
+    public static string? TryRead(
+        string fileName, string ticketId, TicketRole role, TimeZoneInfo localTimeZone, out DateTimeOffset createdAt, out string name)
+    {
+        const string DateFormat = "yyyyMMdd";
+        const string DateTimeFormat = "yyyyMMdd-HHmm";
+        createdAt = default;
+        name = string.Empty;
+        string mismatch = $"the file name '{fileName}' does not match <TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<name>{Extension} or <TicketId>_<YYYYMMDD>_<ROLE>_<name>{Extension}.";
+        string start = $"{ticketId}_";
+        string afterStamp = $"_{ModelNames.ToText(role)}_";
+        if (!fileName.StartsWith(start, StringComparison.Ordinal) || !fileName.EndsWith(Extension, StringComparison.Ordinal))
+        {
+            return mismatch;
+        }
+
+        int stampEnd = fileName.IndexOf(afterStamp, start.Length, StringComparison.Ordinal);
+        if (stampEnd < 0
+            || (stampEnd - start.Length != DateFormat.Length && stampEnd - start.Length != DateTimeFormat.Length)
+            || !DateTime.TryParseExact(
+                fileName.AsSpan(start.Length, stampEnd - start.Length),
+                stampEnd - start.Length == DateFormat.Length ? DateFormat : DateTimeFormat,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateTime local))
+        {
+            return mismatch;
+        }
+
+        int nameStart = stampEnd + afterStamp.Length;
+        if (nameStart > fileName.Length - Extension.Length)
+        {
+            return mismatch;
+        }
+
+        name = fileName[nameStart..^Extension.Length];
+        if (Validate(name) is string problem)
+        {
+            return $"the file name '{fileName}' has a name that is not allowed. {problem}";
+        }
+
+        createdAt = new DateTimeOffset(local, localTimeZone.GetUtcOffset(local));
+        return null;
+    }
+
+    /// <summary>
     /// Checks a ticket name that is already trimmed: it must be non-empty and have no spaces, path separators or
     /// characters invalid in file names, so the path built from it cannot leave the runtime root.
     /// </summary>

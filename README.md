@@ -156,6 +156,40 @@ a ticket that is not closed (closed tasks may share a title, closed tickets a na
 and a foreign key from a ticket to its task. It has no triggers: the rules of state transitions live in the core
 alone, so a direct write to the database that bypasses the server is not blocked by them.
 
+### Importing the old ticket index
+
+A project that moves from the Markdown index `00_STATE.md` to the server loads its ticket history once, so that the
+numbering goes on. The same executable runs in a one-time mode instead of the protocol:
+
+```
+GrayFactory.Mcp.Server.exe --runtime-root D:/path/to/runtime [--db D:/path/to/state.db] --import-index D:/path/to/runtime/00_STATE.md
+```
+
+The mode prints the outcome to stdout and ends; the MCP protocol is not started and no call journal is written.
+It is a command, not a tool: the list of tools does not change.
+
+- Index. UTF-8; only the lines that start with `- ` in the sections `## Active` and `## History` are records, other lines
+  are skipped. A record is `<Task> · <TicketId> · <ROLE> · <TicketState> — <text>` (separators ` · ` and ` — `) or, in
+  the older form without a task, `<TicketId> · <ROLE> · <TicketState> — <text>`; the first form may have an empty
+  `<Task>`, as in `- · T0001 · …`. Each field and the text may be wrapped in backticks or not. The forms may be mixed.
+- What is loaded. Only into a database that holds no task and no ticket. Every record becomes a ticket with the number,
+  role and state of the record; the ticket file is the only file `MAIL/<ROLE>/IN/<TicketId>_*` of the runtime root, and
+  from its name `<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<name>.md`, or in the older form `<TicketId>_<YYYYMMDD>_<ROLE>_<name>.md`
+  without a time, come the ticket name and the creation time (local time; midnight for the older form) and from its
+  position the ticket path, which keeps the file name as it is. A `NEW` ticket gets no path, as the schema requires; the path the server computes
+  for it is the path of its file. The text of a `History` record is the outcome; for an `Active` record there is none.
+  Each ticket gets one `CREATED` line in the change journal, without a session hash. All records are stored in one
+  transaction or none is. The next ticket gets the number after the highest loaded one.
+- What is not loaded. Tasks: the index has none, so the tickets have no task, and the output names the tickets whose
+  record had a non-empty `<Task>`.
+- Problems. A line that cannot be read, an unknown role or state, a number that is not `T` and four digits from `T0001`
+  to `T9999` or that repeats, a missing or ambiguous ticket file, a file name that does not match the format or has a name
+  that is not allowed, two tickets that are not closed with one name, a database that is not empty, an index with no
+  records. All problems are listed at once as `line N: ticket TNNNN: what is wrong`, and nothing is stored.
+- Exit codes. 0: loaded, the output gives the number of tickets, the highest number and the next number. 1: rejected,
+  the reasons are on stderr and the database is unchanged. 2: start-up errors as for an ordinary start, and also
+  `--import-index` without a value or with a file that does not exist or cannot be read.
+
 ## Build and test
 
 ```

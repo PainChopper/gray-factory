@@ -64,4 +64,8 @@ public static class ModelNames
 
     public static TicketRole ParseTicketRole(string text) =>
         TicketRoles.TryGetValue(text, out TicketRole role) ? role : throw new FormatException($"Unknown ticket role '{text}'.");
+
+    public static bool TryParseTicketState(string text, out TicketState state) => TicketStates.TryGetValue(text, out state);
+
+    public static bool TryParseTicketRole(string text, out TicketRole role) => TicketRoles.TryGetValue(text, out role);
 }

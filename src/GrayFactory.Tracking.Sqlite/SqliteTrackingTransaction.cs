@@ -40,6 +40,30 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             },
             transaction)?.ToRecord();
 
+    public bool IsEmpty() =>
+        connection.ExecuteScalar<long>(
+            "SELECT NOT EXISTS (SELECT 1 FROM Tasks) AND NOT EXISTS (SELECT 1 FROM Tickets)", transaction: transaction) == 1;
+
+    public void InsertNumberedTicket(TicketRecord ticket)
+    {
+        const string sql = """
+            INSERT INTO Tickets (Number, TaskId, Role, Name, State, Outcome, TicketPath, CreatedAt, UpdatedAt)
+            VALUES ($number, $taskId, $role, $name, $state, $outcome, $ticketPath, $createdAt, $updatedAt)
+            """;
+        connection.Execute(sql, new
+        {
+            number = ticket.Number,
+            taskId = ticket.TaskId,
+            role = ModelNames.ToText(ticket.Role),
+            name = ticket.Name,
+            state = ModelNames.ToText(ticket.State),
+            outcome = ticket.Outcome,
+            ticketPath = ticket.TicketPath,
+            createdAt = StoredTime.Format(ticket.CreatedAt),
+            updatedAt = StoredTime.Format(ticket.UpdatedAt),
+        }, transaction);
+    }
+
     public TaskRecord InsertTask(TaskRecord task)
     {
         const string sql = """

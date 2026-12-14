@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using GrayFactory.Tracking;
 using GrayFactory.Tracking.Sqlite;
 
 namespace GrayFactory.Mcp.Server.Tests;
@@ -92,6 +93,57 @@ public sealed class ServerStartupTests : IDisposable
     }
 
     [Fact]
+    public async Task Start_ImportIndex_LoadsTheIndexPrintsTheOutcomeAndEndsWithoutTheProtocol()
+    {
+        _runtime.WriteFile("MAIL/CODER/IN/T0007_20261214-1608_CODER_import.md", "# ticket");
+        string index = WriteIndex("## History", "- · T0007 · CODER · DONE — Done.");
+        string database = Path.Combine(_runtime.DirectoryPath, "imported.db");
+        string[] requests =
+        [
+            """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""",
+        ];
+
+        ServerRun run = await RunAsync(requests, 0, "--runtime-root", _runtime.DirectoryPath, "--db", database, "--import-index", index);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal($"Imported 1 tickets. The highest number is T0007; the next ticket will be T0008.{Environment.NewLine}", run.Output);
+        Assert.Equal(string.Empty, run.Error);
+        Assert.Equal(7, SqliteTrackingStore.Open(database).ListTickets(null, TicketState.Done).Single().Number);
+        Assert.False(Directory.Exists(Path.Combine(_runtime.DirectoryPath, "calls")));
+    }
+
+    [Fact]
+    public async Task Start_ImportIndexWithProblems_PrintsThemAndExitsWithCode1()
+    {
+        string index = WriteIndex("## History", "- junk");
+        string database = Path.Combine(_runtime.DirectoryPath, "imported.db");
+
+        ServerRun run = await RunAsync("--runtime-root", _runtime.DirectoryPath, "--db", database, "--import-index", index);
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Contains("line 2: the line is not a ticket record", run.Error, StringComparison.Ordinal);
+        Assert.Empty(SqliteTrackingStore.Open(database).ListTickets(null, TicketState.Done));
+    }
+
+    public static TheoryData<string[]> ImportIndexProblems => new()
+    {
+        new[] { "--import-index" },
+        new[] { "--import-index", "" },
+        new[] { "--import-index", "no-such-index-for-gf-test.md" },
+    };
+
+    [Theory]
+    [MemberData(nameof(ImportIndexProblems))]
+    public async Task Start_ImportIndexMissingEmptyOrNotExisting_PrintsMessageAndExitsWithCode2WithoutStartingTheProtocol(string[] importArguments)
+    {
+        ServerRun run = await RunAsync(["--runtime-root", _runtime.DirectoryPath, .. importArguments]);
+
+        Assert.Equal(2, run.ExitCode);
+        Assert.Contains("--import-index", run.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(_runtime.DefaultDatabasePath));
+    }
+
+    [Fact]
     public async Task Start_DbIsNotASqliteDatabase_PrintsMessageWithoutTraceAndExitsWithCode2()
     {
         string database = Path.Combine(_runtime.DirectoryPath, "not-a-database.db");
@@ -102,6 +154,12 @@ public sealed class ServerStartupTests : IDisposable
         Assert.Equal(2, run.ExitCode);
         Assert.Contains("Cannot open the database", run.Error, StringComparison.Ordinal);
         Assert.DoesNotContain("   at ", run.Error, StringComparison.Ordinal);
+    }
+
+    private string WriteIndex(params string[] lines)
+    {
+        _runtime.WriteFile("00_STATE.md", string.Join("\n", lines) + "\n");
+        return Path.Combine(_runtime.DirectoryPath, "00_STATE.md");
     }
 
     private static Task<ServerRun> RunAsync(params string[] arguments) => RunAsync([], 0, arguments);
