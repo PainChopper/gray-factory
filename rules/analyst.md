@@ -1,4 +1,4 @@
-# Duties
+# Responsibilities
 
 - Investigate the questions in the assignment. For modernization work, examine the old system's code, configuration, and data that relate to the question. If you find a discrepancy between the requirements and actual behavior, describe it.
 - Distinguish facts from conclusions. Mark unverified information `UNCHECKED` and hypotheses `HYPOTHESIS`.

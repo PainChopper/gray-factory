@@ -6,7 +6,7 @@ SourceTicket: `<MAIL/<ROLE>/IN/...md | direct-owner-request>`
 
 ## Summary
 
-`<briefly state what you reviewed. Name each finding from CHANGES_REQUIRED in a separate sentence; do not omit any. If the change can be accepted, say so directly. Name significant recommendations and limitations of the review>`
+`<briefly state what you reviewed. Name each finding from CHANGES_REQUIRED on a separate line; do not omit any. If the change can be accepted, say so directly. Name significant recommendations and limitations of the review>`
 
 ## FAILED
 
