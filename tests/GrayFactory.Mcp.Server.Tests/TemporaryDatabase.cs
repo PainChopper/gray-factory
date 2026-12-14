@@ -1,6 +1,6 @@
 using Microsoft.Data.Sqlite;
 
-namespace GrayFactory.Mcp.Probe.Tests;
+namespace GrayFactory.Mcp.Server.Tests;
 
 /// <summary>A database file path in the system temp directory. Dispose deletes the file and its WAL and SHM companions.</summary>
 public sealed class TemporaryDatabase : IDisposable

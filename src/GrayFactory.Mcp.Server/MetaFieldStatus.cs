@@ -1,16 +1,16 @@
 using System.Text.Json.Serialization;
 
-namespace GrayFactory.Mcp.Probe;
+namespace GrayFactory.Mcp.Server;
 
-/// <summary>Classification of one identifier field read from the request <c>_meta</c>.</summary>
+/// <summary>Classification of an identifier field.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<MetaFieldStatus>))]
 public enum MetaFieldStatus
 {
-    /// <summary>The key is absent, or <c>_meta</c> itself is absent.</summary>
+    /// <summary>The value is absent.</summary>
     [JsonStringEnumMemberName("missing")]
     Missing,
 
-    /// <summary>The value is <c>null</c>, an empty string, or not a string.</summary>
+    /// <summary>The value is an empty string.</summary>
     [JsonStringEnumMemberName("invalid")]
     Invalid,
 

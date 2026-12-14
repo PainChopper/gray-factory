@@ -1,26 +1,15 @@
-using GrayFactory.Mcp.Probe;
+using GrayFactory.Mcp.Server;
 using ModelContextProtocol.Server;
 
-const string Usage = "Usage: GrayFactory.Mcp.Probe --lab <label> --db <path>";
+const string Usage = "Usage: GrayFactory.Mcp.Server --db <path>";
 
-string? lab = null;
 string? databasePath = null;
 for (int i = 0; i < args.Length - 1; i++)
 {
-    if (args[i] == "--lab")
-    {
-        lab = args[i + 1];
-    }
-    else if (args[i] == "--db")
+    if (args[i] == "--db")
     {
         databasePath = args[i + 1];
     }
-}
-
-if (string.IsNullOrWhiteSpace(lab))
-{
-    await Console.Error.WriteLineAsync($"Missing or empty --lab <label>. {Usage}");
-    return 2;
 }
 
 if (string.IsNullOrWhiteSpace(databasePath))
@@ -38,7 +27,7 @@ if (databaseDirectory is null || !Directory.Exists(databaseDirectory))
 }
 
 LeadBindingStore store = LeadBindingStore.Open(databasePath, TimeProvider.System);
-McpServerOptions options = ProbeServerOptions.Create(lab, MetaFieldReader.Classify(Environment.GetEnvironmentVariable("CLAUDE_CODE_SESSION_ID")), store);
+McpServerOptions options = ServerOptions.Create(MetaFieldReader.Classify(Environment.GetEnvironmentVariable("CLAUDE_CODE_SESSION_ID")), store);
 await using McpServer server = McpServer.Create(new StdioServerTransport(options), options);
 await server.RunAsync();
 return 0;

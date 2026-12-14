@@ -1,11 +1,11 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/GrayFactory.Mcp.Probe/GrayFactory.Mcp.Probe.csproj" />
+    <Project Path="src/GrayFactory.Mcp.Server/GrayFactory.Mcp.Server.csproj" />
     <Project Path="src/GrayFactory.Tracking/GrayFactory.Tracking.csproj" />
     <Project Path="src/GrayFactory.Tracking.Sqlite/GrayFactory.Tracking.Sqlite.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/GrayFactory.Mcp.Probe.Tests/GrayFactory.Mcp.Probe.Tests.csproj" />
+    <Project Path="tests/GrayFactory.Mcp.Server.Tests/GrayFactory.Mcp.Server.Tests.csproj" />
     <Project Path="tests/GrayFactory.Tracking.Tests/GrayFactory.Tracking.Tests.csproj" />
   </Folder>
 </Solution>

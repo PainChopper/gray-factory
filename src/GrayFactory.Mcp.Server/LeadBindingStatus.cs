@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace GrayFactory.Mcp.Probe;
+namespace GrayFactory.Mcp.Server;
 
 /// <summary>Outcome of <c>bind_lead</c> for the session hash of the current process.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<LeadBindingStatus>))]

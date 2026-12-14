@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using GrayFactory.Mcp.Probe;
+using GrayFactory.Mcp.Server;
 
-namespace GrayFactory.Mcp.Probe.Tests;
+namespace GrayFactory.Mcp.Server.Tests;
 
 public sealed class BindLeadToolTests : IDisposable
 {
@@ -33,9 +33,9 @@ public sealed class BindLeadToolTests : IDisposable
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public async Task BindLead_SessionHashNotPresent_FailsAndStoresNothing(string? sessionId)
+    public async Task BindLead_SessionHashNotPresent_FailsAndStoresNothing(string? startupSessionValue)
     {
-        await using var harness = await StartAsync(sessionId);
+        await using var harness = await StartAsync(startupSessionValue);
 
         string error = await harness.BindLeadErrorAsync("lead-a");
 
@@ -130,8 +130,8 @@ public sealed class BindLeadToolTests : IDisposable
         Assert.Equal(new BindLeadResult(LeadBindingStatus.Conflict, "lead-a", Start), result);
     }
 
-    private Task<ProbeServerHarness> StartAsync(string? sessionId = SessionId) =>
-        ProbeServerHarness.StartAsync(_database.FilePath, claudeCodeSessionId: sessionId, timeProvider: _time);
+    private Task<ServerHarness> StartAsync(string? startupSessionValue = SessionId) =>
+        ServerHarness.StartAsync(_database.FilePath, claudeCodeSessionId: startupSessionValue, timeProvider: _time);
 
     private static string Sha256Hex(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 }

@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GrayFactory.Mcp.Probe\GrayFactory.Mcp.Probe.csproj" />
+    <ProjectReference Include="..\..\src\GrayFactory.Mcp.Server\GrayFactory.Mcp.Server.csproj" />
   </ItemGroup>
 
 </Project>

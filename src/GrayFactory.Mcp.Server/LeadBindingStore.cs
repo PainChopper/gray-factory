@@ -1,7 +1,7 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
 
-namespace GrayFactory.Mcp.Probe;
+namespace GrayFactory.Mcp.Server;
 
 /// <summary>
 /// Bindings of session hashes to lead names in one SQLite file shared by several server processes.

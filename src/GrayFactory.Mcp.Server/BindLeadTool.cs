@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using ModelContextProtocol;
 
-namespace GrayFactory.Mcp.Probe;
+namespace GrayFactory.Mcp.Server;
 
 /// <summary>The <c>bind_lead</c> tool: binds the session hash of this process to a lead name, never overwriting another lead.</summary>
 /// <param name="claudeCodeSessionId">Status and hash of the startup value of CLAUDE_CODE_SESSION_ID; the raw value is not kept.</param>

@@ -1,6 +1,6 @@
-using GrayFactory.Mcp.Probe;
+using GrayFactory.Mcp.Server;
 
-namespace GrayFactory.Mcp.Probe.Tests;
+namespace GrayFactory.Mcp.Server.Tests;
 
 public sealed class LeadBindingStoreTests : IDisposable
 {

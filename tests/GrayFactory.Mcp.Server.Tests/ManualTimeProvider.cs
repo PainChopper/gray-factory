@@ -1,4 +1,4 @@
-namespace GrayFactory.Mcp.Probe.Tests;
+namespace GrayFactory.Mcp.Server.Tests;
 
 /// <summary>A clock that stands still until the test advances it.</summary>
 public sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider

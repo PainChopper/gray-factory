@@ -1,20 +1,19 @@
 using ModelContextProtocol.Server;
 
-namespace GrayFactory.Mcp.Probe;
+namespace GrayFactory.Mcp.Server;
 
 /// <summary>Builds the server options with the <c>probe</c> and <c>bind_lead</c> tools registered.</summary>
-public static class ProbeServerOptions
+public static class ServerOptions
 {
-    public static McpServerOptions Create(string lab, MetaField claudeCodeSessionId, LeadBindingStore store)
+    public static McpServerOptions Create(MetaField claudeCodeSessionId, LeadBindingStore store)
     {
         McpServerTool probe = McpServerTool.Create(
-            new ProbeTool(lab, claudeCodeSessionId, store).Probe,
+            new ProbeTool(claudeCodeSessionId, store).Probe,
             new McpServerToolCreateOptions
             {
                 Name = "probe",
-                Description = "Reports the status and SHA-256 of the threadId, sessionId and claudecode/toolUseId metadata of this call "
-                    + "and of the startup CLAUDE_CODE_SESSION_ID, the sorted _meta key names, the client name and version, "
-                    + "the lead bound to this process session hash, plus process diagnostics. Takes no arguments and changes nothing.",
+                Description = "Reports the process ID, the instance ID, the status and SHA-256 of the startup CLAUDE_CODE_SESSION_ID "
+                    + "and the lead bound to this process session hash. Takes no arguments and changes nothing.",
                 ReadOnly = true,
                 OpenWorld = false,
                 UseStructuredContent = true,
