@@ -2,6 +2,7 @@
 
 Role: `<ANALYST | CODER | TESTER | REVIEWER>`
 Task: `<external task identifier, if given; otherwise leave the field empty>`
+Model: `<model> / <effort> — <brief reason for the choice>`
 
 ## Summary
 

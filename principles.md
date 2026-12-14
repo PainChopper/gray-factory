@@ -55,7 +55,7 @@ RUNLOGS/
 
 `LEAD` sets the task for a subagent in a ticket and specifies the subagent's role. The ticket must make clear what to do, within what scope, and by what criteria the result will be accepted. All fields and sections of a ticket are described in the [ticket template](./templates/task.md).
 
-Once a ticket is issued, its ticket statement stays unchanged. If `LEAD` returns the ticket to the assignee for rework, the assignee adds to the existing report. For a new assignment, `LEAD` creates a separate ticket, and the assignee a separate report.
+Once a ticket is issued, the task statement stays unchanged. If `LEAD` returns the ticket to the assignee for rework, the assignee adds to the existing report. For a new assignment, `LEAD` creates a separate ticket, and the assignee a separate report.
 
 [`00_STATE.md`](./templates/state.md) is the ticket index. For active tickets it shows the current state; for completed ones, a brief outcome.
 
@@ -92,7 +92,7 @@ Keep all headings from your role's template in the report. If a section without 
 
 ## 5. An honest result matters more than a positive one
 
-Recording failures is an important part of a subagent's work. FAILED describes failures with both established and unestablished causes, even if the assignment is completed in the end. When the cause is known, this helps the team prevent the failure from recurring. If the cause could not be found out, a description of the circumstances will be useful for the investigation if the failure recurs.
+Recording failures is an important part of a subagent's work. `FAILED` describes failures with both established and unestablished causes, even if the assignment is completed in the end. When the cause is known, this helps the team prevent the failure from recurring. If the cause could not be found out, a description of the circumstances will be useful for the investigation if the failure recurs.
 
 No made-up facts! You must not invent requirements, turn an assumption into a fact, hide errors, or expand the scope for the sake of a positive report.
 - **`UNCHECKED`** marks what is unverified.
@@ -120,7 +120,7 @@ The task statement is preserved in the ticket, and the conclusions in the report
 
 ## 11. Assigning tasks
 
-Only `LEAD` assigns tasks to subagents.
+Unless the owner launches an assignee directly, only `LEAD` assigns tasks to subagents.
 
 ## 12. Stopping on risk
 

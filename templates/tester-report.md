@@ -10,6 +10,7 @@ TestedVersion: `<build number or commit hash. For code with local changes, the b
 `<briefly state what you checked, where the behavior matched the expected one and what deviations you found. Name the significant limitations of the verification>`
 
 ## FAILED
+
 - `<what you tried to do, what failure occurred and how it all ended. Report the failure even if it was fixed. If because of it part of the assignment remained unfinished, state which part>`
 
 ## BLOCKED

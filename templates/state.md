@@ -2,8 +2,8 @@
 
 ## Active
 
-- `<Task>` · `<TicketId>` · `<Role>` · `<TicketState>` — `<brief ticket goal>`.
+- `<Task>` · `<TicketId>` · `<ROLE>` · `<TicketState>` — `<brief ticket goal>`.
 
 ## History
 
-- `<Task>` · `<TicketId>` · `<Role>` · `<TicketState>` — `<brief actual outcome>`.
+- `<Task>` · `<TicketId>` · `<ROLE>` · `<TicketState>` — `<brief actual outcome>`.

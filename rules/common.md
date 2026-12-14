@@ -15,12 +15,12 @@ In case of a conflict, the rule from the source that stands higher in the list a
 0. The owner's explicit instruction
 1. [Agent system principles](../principles.md).
 2. General rules (this file).
-3. Rules of the assigned role.
+3. Rules of the assigned role and applicable language profiles from the project's `AGENTS.md`.
 4. The task statement and the required materials and skills it specifies.
 
 - You may depart from a prohibition only on the owner's explicit instruction that expressly permits a specific action in the current task. The permission applies only within the stated limits and does not extend to other actions, prohibitions or tasks. Do not infer permission from the general goal or your own interpretation.
 - Perform only the actions permitted by your role and the current ticket.
-- If you notice a problem outside the ticket's scope, record it in the `OUT_OF_SCOPE` section of the report. If it affects the current work, notify `LEAD` immediately. Fix it only under a separate assignment. A discrepancy between the actual result and the result expected in the ticket is not outside the ticket's scope: state it in the report summary, not in `OUT_OF_SCOPE`.
+- If you notice a problem outside the ticket's scope, record it in the `OUT_OF_SCOPE` section of the report. For incidental defects found during review, follow the [`REVIEWER` rules](./reviewer.md). If it affects the current work, notify `LEAD` immediately. Fix it only under a separate assignment. A discrepancy between the actual result and the result expected in the ticket is not outside the ticket's scope: state it in the report summary, not in `OUT_OF_SCOPE`.
 - If an ambiguity or contradiction prevents you from completing part of the assignment, pause that part and ask `LEAD` a specific question. Continue the rest of the work if it does not depend on the answer. If the question is still open when you submit the report, state in the `BLOCKED` section what remained undone and what decision is required.
 - Before editing, reread the fragment you are changing. The owner may have changed it since you last read it. If the assignment can be completed with the new version taken into account, continue. If this would require reverting or overwriting the intervening edit, pause that part of the work and request the owner's permission through `LEAD`.
 

@@ -40,7 +40,7 @@ Build the project before submitting. Fix build and analyzer errors in the code. 
 
 ## Tests
 
-- A test checks observable behavior: what the method returned, what was sent outside (a Telegram message, an HTTP request), what was written to storage. Do not check private fields and methods through reflection, the internal state of an object, or the order of internal calls, unless the order is part of the requirement.
+- A test checks observable behavior: what the method returned, what was sent outside (an outgoing message, an HTTP request), what was written to storage. Do not check private fields and methods through reflection, the internal state of an object, or the order of internal calls, unless the order is part of the requirement.
 - Code that depends on the current time receives a `TimeProvider` instead of reading `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now` or `DateTimeOffset.UtcNow`. In a test, substitute your own `TimeProvider` implementation and advance time with it, rather than waiting for real time through `Thread.Sleep` or `Task.Delay`.
 
 ## Secrets
