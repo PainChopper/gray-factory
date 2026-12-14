@@ -3,8 +3,8 @@ using System.Collections.Frozen;
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// The names of states and roles as the model writes them (<c>IN_PROGRESS</c>, <c>CODER</c>): in storage,
-/// in ticket paths and in messages.
+/// The names of states, roles and journal events as the model writes them (<c>IN_PROGRESS</c>, <c>CODER</c>,
+/// <c>STATE_CHANGED</c>): in storage, in ticket paths and in messages.
 /// </summary>
 public static class ModelNames
 {
@@ -46,6 +46,15 @@ public static class ModelNames
         TicketRole.Tester => "TESTER",
         TicketRole.Reviewer => "REVIEWER",
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown ticket role."),
+    };
+
+    public static string ToText(JournalEvent journalEvent) => journalEvent switch
+    {
+        JournalEvent.Created => "CREATED",
+        JournalEvent.Claimed => "CLAIMED",
+        JournalEvent.StateChanged => "STATE_CHANGED",
+        JournalEvent.Published => "PUBLISHED",
+        _ => throw new ArgumentOutOfRangeException(nameof(journalEvent), journalEvent, "Unknown journal event."),
     };
 
     public static TaskState ParseTaskState(string text) =>

@@ -1,5 +1,3 @@
-using DbUp;
-using DbUp.Engine;
 using GrayFactory.Tracking.Sqlite;
 using Microsoft.Data.Sqlite;
 
@@ -7,8 +5,7 @@ namespace GrayFactory.Tracking.Tests;
 
 public sealed class SchemaDeploymentTests : IDisposable
 {
-    private const string InitialMigration = "GrayFactory.Tracking.Sqlite.Scripts.0001_CreateTasksAndTickets.sql";
-    private const string ImmutableIdMigration = "GrayFactory.Tracking.Sqlite.Scripts.0002_ProtectTaskId.sql";
+    private const string SchemaScript = "GrayFactory.Tracking.Sqlite.Scripts.0001_CreateSchema.sql";
 
     private readonly TemporaryDatabase _database = new();
 
@@ -23,9 +20,12 @@ public sealed class SchemaDeploymentTests : IDisposable
         IReadOnlyList<string> schema = _database.ReadSchema();
         Assert.Contains(schema, line => line.StartsWith("table Tasks:", StringComparison.Ordinal));
         Assert.Contains(schema, line => line.StartsWith("table Tickets:", StringComparison.Ordinal));
-        AssertAppliedMigrations(schema);
+        Assert.Contains(schema, line => line.StartsWith("table Journal:", StringComparison.Ordinal));
+        Assert.Contains(schema, line => line.StartsWith("trigger Tasks_IdImmutable:", StringComparison.Ordinal));
+        AssertDeployedOnce(schema);
         Assert.Equal("wal", _database.ReadJournalMode());
         Assert.Empty(store.ListTasks(TaskState.New));
+        Assert.Empty(_database.ReadJournal());
     }
 
     [Fact]
@@ -40,46 +40,38 @@ public sealed class SchemaDeploymentTests : IDisposable
     }
 
     [Fact]
-    public void Open_DatabaseWithOnlyInitialMigration_AddsIdTriggerAndPreservesData()
+    public async Task Open_ManyStoresAtOnceOnEmptyDirectory_AllOpenOneDeployedDatabase()
     {
-        string connectionString = new SqliteConnectionStringBuilder
+        SqliteTrackingStore[] stores = await Concurrently.RunAsync(8, _ => SqliteTrackingStore.Open(_database.FilePath));
+
+        AssertDeployedOnce(_database.ReadSchema());
+        Assert.Equal("wal", _database.ReadJournalMode());
+        Assert.All(stores, store => Assert.Empty(store.ListTasks(TaskState.New)));
+    }
+
+    [Fact]
+    public void Open_DatabaseWithScriptUnknownToThisBuild_ThrowsAndChangesNothing()
+    {
+        const string NewerScript = "GrayFactory.Tracking.Sqlite.Scripts.0002_FromNewerServer.sql";
+        SqliteTrackingStore.Open(_database.FilePath);
+        using (SqliteConnection connection = _database.Open())
+        using (SqliteCommand command = connection.CreateCommand())
         {
-            DataSource = _database.FilePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            ForeignKeys = true,
-            Pooling = false,
-        }.ToString();
-        DatabaseUpgradeResult initial = DeployChanges.To
-            .SqliteDatabase(connectionString)
-            .WithScriptsEmbeddedInAssembly(typeof(SqliteTrackingStore).Assembly, name => name == InitialMigration)
-            .WithTransactionPerScript()
-            .LogToNowhere()
-            .Build()
-            .PerformUpgrade();
-        Assert.True(initial.Successful, initial.Error?.ToString());
-        string initialEntry = Assert.Single(_database.ReadSchema(), IsAppliedMigration);
-        Assert.StartsWith($"applied {InitialMigration} at ", initialEntry, StringComparison.Ordinal);
-        int taskId = _database.InsertTask(TaskState.InProgress, "lead-a");
-        int ticketNumber = _database.InsertTicket(TicketState.New);
+            command.CommandText = "INSERT INTO SchemaVersions (ScriptName, Applied) VALUES ($name, '2026-12-14 01:21:00')";
+            command.Parameters.AddWithValue("$name", NewerScript);
+            command.ExecuteNonQuery();
+        }
 
-        SqliteTrackingStore upgraded = SqliteTrackingStore.Open(_database.FilePath);
-        IReadOnlyList<string> schema = _database.ReadSchema();
+        IReadOnlyList<string> upgraded = _database.ReadSchema();
 
-        AssertAppliedMigrations(schema);
-        Assert.Contains(initialEntry, schema);
-        Assert.Contains(schema, line => line.StartsWith("trigger Tasks_IdImmutable:", StringComparison.Ordinal));
-        DateTimeOffset createdAt = new(2026, 12, 13, 0, 0, 0, TimeSpan.Zero);
-        TaskRecord expectedTask = new(taskId, null, "Direct task", "lead-a", TaskState.InProgress, 1, createdAt, createdAt);
-        TicketRecord expectedTicket = new(ticketNumber, null, TicketRole.Coder, "Direct ticket", TicketState.New,
-            null, "MAIL/CODER/IN/direct.md", 1, createdAt, createdAt);
-        Assert.Equal(expectedTask, upgraded.FindTask(taskId));
-        Assert.Equal(expectedTicket, upgraded.FindTicket(ticketNumber));
+        DatabaseSchemaTooNewException exception =
+            Assert.Throws<DatabaseSchemaTooNewException>(() => SqliteTrackingStore.Open(_database.FilePath));
 
-        SqliteTrackingStore reopened = SqliteTrackingStore.Open(_database.FilePath);
-
-        Assert.Equal(schema, _database.ReadSchema());
-        Assert.Equal(expectedTask, reopened.FindTask(taskId));
-        Assert.Equal(expectedTicket, reopened.FindTicket(ticketNumber));
+        Assert.Equal(
+            $"The database '{_database.FilePath}' has a newer schema than this server knows: it has the schema scripts {NewerScript} "
+            + "applied. A newer version of the server has upgraded it; restart the session to use that version.",
+            exception.Message);
+        Assert.Equal(upgraded, _database.ReadSchema());
     }
 
     [Fact]
@@ -92,10 +84,9 @@ public sealed class SchemaDeploymentTests : IDisposable
         Assert.False(Directory.Exists(missingDirectory));
     }
 
-    private static bool IsAppliedMigration(string line) => line.StartsWith("applied ", StringComparison.Ordinal);
-
-    private static void AssertAppliedMigrations(IReadOnlyList<string> schema) =>
-        Assert.Collection(schema.Where(IsAppliedMigration),
-            line => Assert.StartsWith($"applied {InitialMigration} at ", line, StringComparison.Ordinal),
-            line => Assert.StartsWith($"applied {ImmutableIdMigration} at ", line, StringComparison.Ordinal));
+    private static void AssertDeployedOnce(IReadOnlyList<string> schema)
+    {
+        string applied = Assert.Single(schema, line => line.StartsWith("applied ", StringComparison.Ordinal));
+        Assert.StartsWith($"applied {SchemaScript} at ", applied, StringComparison.Ordinal);
+    }
 }

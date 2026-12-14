@@ -11,9 +11,9 @@ namespace GrayFactory.Tracking;
 public sealed record ChangeTaskState(string Caller, int TaskId, int ExpectedVersion, TaskState TargetState)
     : TrackingCommand<TaskRecord>(Caller)
 {
-    private protected override CommandResult<TaskRecord> ExecuteCore(ITrackingStore store, TimeProvider timeProvider)
+    internal override CommandResult<TaskRecord> Execute(ITrackingTransaction transaction, CommandContext context)
     {
-        TaskRecord? task = store.FindTask(TaskId);
+        TaskRecord? task = transaction.FindTask(TaskId);
         if (task is null)
         {
             return TaskChange.Missing(TaskId);
@@ -41,8 +41,8 @@ public sealed record ChangeTaskState(string Caller, int TaskId, int ExpectedVers
         {
             State = TargetState,
             Version = task.Version + 1,
-            UpdatedAt = timeProvider.GetUtcNow(),
+            UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
-        return TaskChange.Save(store, task, changed);
+        return TaskChange.Save(transaction, Caller, JournalEvent.StateChanged, task, changed);
     }
 }

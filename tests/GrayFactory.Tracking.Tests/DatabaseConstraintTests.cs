@@ -2,33 +2,43 @@ using Microsoft.Data.Sqlite;
 
 namespace GrayFactory.Tracking.Tests;
 
-/// <summary>Direct writes that bypass the core are still refused by the schema.</summary>
-public sealed class DatabaseConstraintTests : IAsyncLifetime
+/// <summary>
+/// Direct writes that bypass the core are still refused by the schema. Every test starts with task 1, "Claimed task",
+/// external ID <c>GF-1</c>; ticket 1, "Ticket" of task 1, published; and ticket 2, "New ticket" without a task, new.
+/// </summary>
+public sealed class DatabaseConstraintTests : IDisposable
 {
-    private const int SqliteConstraint = 19;
+    private const string SessionA = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    private const string SessionB = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+    private const string SessionUpper = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF";
+    private const string PublishedPath = "MAIL/CODER/IN/T0001_20261213-2052_CODER_ticket.md";
+    private const string DraftPath = "MAIL/CODER/IN/T0002_20261213-2052_CODER_draft.md";
 
     private readonly TrackingHarness _harness = new();
-    private TicketRecord _ticket = null!;
+    private readonly TicketRecord _ticket;
 
-    public async Task InitializeAsync()
+    public DatabaseConstraintTests()
     {
-        TaskRecord task = await _harness.CreateClaimedTaskAsync("lead-a");
-        _ticket = (await _harness.Queue.SubmitAsync(new CreateTicket("lead-a", TicketRole.Coder, "Ticket", "ticket", task.Id))).Record!;
+        TaskRecord task = _harness.Execute(new GetOrCreateTask("lead-a", "Claimed task", "GF-1"));
+        _harness.Execute(new ClaimTask("lead-a", task.Id, task.Version));
+        _ticket = _harness.PublishTicket(_harness.Execute(new GetOrCreateTicket("lead-a", TicketRole.Coder, "Ticket", task.Id, SessionA)));
+        _harness.IssueTicket(title: "New ticket");
     }
 
-    public async Task DisposeAsync() => await _harness.DisposeAsync();
+    public void Dispose() => _harness.Dispose();
 
     /// <summary>
-    /// Rewrites every fixed field of the ticket, all with their current values except <paramref name="column"/>.
+    /// Rewrites every fixed field of ticket 1, all with their current values except <paramref name="column"/>.
     /// Without a changed column the same statement is accepted, so a refusal comes from that column alone.
     /// </summary>
     [Theory]
     [InlineData(null, null, true)]
-    [InlineData("$number", 2, false)]
+    [InlineData("$number", 3, false)]
     [InlineData("$taskId", null, false)]
     [InlineData("$role", "TESTER", false)]
     [InlineData("$title", "Other", false)]
-    [InlineData("$ticketPath", "MAIL/CODER/IN/other.md", false)]
+    [InlineData("$createdInSessionId", SessionB, false)]
+    [InlineData("$createdInSessionId", null, false)]
     [InlineData("$createdAt", "2027-01-01T00:00:00.0000000Z", false)]
     public void DirectUpdate_TicketFixedField_RefusedByDatabase(string? column, object? value, bool accepted)
     {
@@ -36,7 +46,8 @@ public sealed class DatabaseConstraintTests : IAsyncLifetime
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
             UPDATE Tickets
-            SET Number = $number, TaskId = $taskId, Role = $role, Title = $title, TicketPath = $ticketPath, CreatedAt = $createdAt
+            SET Number = $number, TaskId = $taskId, Role = $role, Title = $title, CreatedInSessionId = $createdInSessionId,
+                CreatedAt = $createdAt
             WHERE Number = 1
             """;
         Dictionary<string, object?> values = new()
@@ -45,7 +56,7 @@ public sealed class DatabaseConstraintTests : IAsyncLifetime
             ["$taskId"] = _ticket.TaskId,
             ["$role"] = ModelNames.ToText(_ticket.Role),
             ["$title"] = _ticket.Title,
-            ["$ticketPath"] = _ticket.TicketPath,
+            ["$createdInSessionId"] = _ticket.CreatedInSessionId,
             ["$createdAt"] = ReadStoredCreatedAt(connection),
         };
         if (column is not null)
@@ -64,8 +75,77 @@ public sealed class DatabaseConstraintTests : IAsyncLifetime
         }
         else
         {
-            AssertRefused(command);
+            SqliteException exception = Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
+            Assert.Equal(19, exception.SqliteErrorCode);
         }
+    }
+
+    /// <summary>Once published, the path never changes; a new ticket gets none except by publication.</summary>
+    [Theory]
+    [InlineData(1, "MAIL/CODER/IN/other.md")]
+    [InlineData(1, null)]
+    [InlineData(2, DraftPath)]
+    public void DirectUpdate_TicketPathAlone_RefusedByDatabase(int number, string? path)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "UPDATE Tickets SET TicketPath = $path WHERE Number = $number";
+        command.Parameters.AddWithValue("$path", (object?)path ?? DBNull.Value);
+        command.Parameters.AddWithValue("$number", number);
+
+        Assert.False(TemporaryDatabase.TryExecute(command));
+    }
+
+    /// <summary>
+    /// The path agrees with the state: a ticket in work or closed after work has one, and a new ticket gets it only
+    /// when it moves to <c>IN_PROGRESS</c>, on publication.
+    /// </summary>
+    [Theory]
+    [InlineData(2, "IN_PROGRESS", null, false)]
+    [InlineData(2, "CANCELLED", DraftPath, false)]
+    [InlineData(2, "CANCELLED", null, true)]
+    [InlineData(2, "IN_PROGRESS", DraftPath, true)]
+    [InlineData(1, "DONE", PublishedPath, true)]
+    public void DirectUpdate_TicketStateWithPath_CheckedByDatabase(int number, string state, string? path, bool accepted)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "UPDATE Tickets SET State = $state, TicketPath = $path WHERE Number = $number";
+        command.Parameters.AddWithValue("$state", state);
+        command.Parameters.AddWithValue("$path", (object?)path ?? DBNull.Value);
+        command.Parameters.AddWithValue("$number", number);
+
+        Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
+    }
+
+    [Theory]
+    [InlineData("IN_PROGRESS", null, null, false)]
+    [InlineData("NEW", DraftPath, null, false)]
+    [InlineData("NEW", null, SessionUpper, false)]
+    [InlineData("NEW", null, "abc", false)]
+    [InlineData("NEW", null, SessionB, true)]
+    public void DirectInsert_TicketPathAndSession_CheckedByDatabase(string state, string? path, string? sessionId, bool accepted)
+    {
+        Assert.Equal(accepted, TryInsertTicket(null, "CODER", "Inserted", state, path, sessionId));
+    }
+
+    [Fact]
+    public void DirectInsert_DuplicateTaskTitleOrExternalId_RefusedByDatabase()
+    {
+        Assert.False(TryInsertTask("Claimed task", null));
+        Assert.False(TryInsertTask("Other", "GF-1"));
+        Assert.False(TryInsertTask("Empty number", ""));
+        Assert.True(TryInsertTask("claimed task", null));
+        Assert.True(TryInsertTask("Third", null));
+    }
+
+    [Fact]
+    public void DirectInsert_DuplicateTicketTaskAndTitle_RefusedByDatabaseAlsoWithoutTask()
+    {
+        Assert.False(TryInsertTicket(1, "TESTER", "Ticket", "NEW", null, null));
+        Assert.False(TryInsertTicket(null, "CODER", "New ticket", "NEW", null, null));
+        Assert.True(TryInsertTicket(null, "CODER", "Ticket", "NEW", null, null));
+        Assert.True(TryInsertTicket(1, "CODER", "New ticket", "NEW", null, null));
     }
 
     [Fact]
@@ -75,7 +155,7 @@ public sealed class DatabaseConstraintTests : IAsyncLifetime
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = "UPDATE Tickets SET State = 'PAUSED' WHERE Number = 1";
 
-        AssertRefused(command);
+        Assert.False(TemporaryDatabase.TryExecute(command));
     }
 
     [Fact]
@@ -85,7 +165,7 @@ public sealed class DatabaseConstraintTests : IAsyncLifetime
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = "UPDATE Tasks SET State = 'ARCHIVED' WHERE Id = 1";
 
-        AssertRefused(command);
+        Assert.False(TemporaryDatabase.TryExecute(command));
     }
 
     [Fact]
@@ -95,7 +175,7 @@ public sealed class DatabaseConstraintTests : IAsyncLifetime
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = "UPDATE Tasks SET LeadName = 'lead-b' WHERE Id = 1";
 
-        AssertRefused(command);
+        Assert.False(TemporaryDatabase.TryExecute(command));
     }
 
     [Theory]
@@ -123,27 +203,93 @@ public sealed class DatabaseConstraintTests : IAsyncLifetime
 
         SqliteException exception = Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
 
-        Assert.Equal(SqliteConstraint, exception.SqliteErrorCode);
+        Assert.Equal(19, exception.SqliteErrorCode);
         Assert.Contains("The task ID cannot be changed.", exception.Message, StringComparison.Ordinal);
         Assert.Equal(before, _harness.Store.FindTask(id));
         Assert.Null(_harness.Store.FindTask(replacementId));
     }
 
+    /// <summary>The title and the external ID of a task never change.</summary>
     [Fact]
-    public void DirectUpdate_TaskIdUnchanged_AllowsUpdatingOtherFields()
+    public void DirectUpdate_TaskTitle_RefusedByDatabase()
     {
-        int id = _harness.Database.InsertTask(TaskState.New, null);
-        TaskRecord? before = _harness.Store.FindTask(id);
-        Assert.NotNull(before);
+        const int id = 1;
         using SqliteConnection connection = _harness.Database.Open();
         using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "UPDATE Tasks SET Id = Id, Title = $title WHERE Id = $id";
-        command.Parameters.AddWithValue("$title", "Renamed task");
+        command.CommandText = "UPDATE Tasks SET Title = 'Renamed task' WHERE Id = $id";
+        command.Parameters.AddWithValue("$id", id);
+
+        AssertKeyFieldUpdateRefused(command, id);
+    }
+
+    [Theory]
+    [InlineData("GF-2")]
+    [InlineData(null)]
+    public void DirectUpdate_TaskExternalId_RefusedByDatabase(string? externalId)
+    {
+        const int id = 1;
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "UPDATE Tasks SET ExternalId = $externalId WHERE Id = $id";
+        command.Parameters.AddWithValue("$externalId", (object?)externalId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$id", id);
+
+        AssertKeyFieldUpdateRefused(command, id);
+    }
+
+    private void AssertKeyFieldUpdateRefused(SqliteCommand command, int id)
+    {
+        TaskRecord? before = _harness.Store.FindTask(id);
+        Assert.NotNull(before);
+
+        SqliteException exception = Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
+
+        Assert.Equal(19, exception.SqliteErrorCode);
+        Assert.Contains("The task title and external ID cannot be changed.", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(before, _harness.Store.FindTask(id));
+    }
+
+    [Fact]
+    public void DirectUpdate_TaskKeyFieldsRewrittenUnchanged_Accepted()
+    {
+        int id = _harness.Database.InsertTask(TaskState.New, null);
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "UPDATE Tasks SET Id = Id, Title = Title, ExternalId = ExternalId WHERE Id = $id";
         command.Parameters.AddWithValue("$id", id);
 
         Assert.Equal(1, command.ExecuteNonQuery());
+    }
 
-        Assert.Equal(before with { Title = "Renamed task" }, _harness.Store.FindTask(id));
+    private bool TryInsertTask(string title, string? externalId)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO Tasks (ExternalId, Title, State, Version, CreatedAt, UpdatedAt)
+            VALUES ($externalId, $title, 'NEW', 1, '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
+            """;
+        command.Parameters.AddWithValue("$externalId", (object?)externalId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$title", title);
+        return TemporaryDatabase.TryExecute(command);
+    }
+
+    private bool TryInsertTicket(int? taskId, string role, string title, string state, string? path, string? sessionId)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO Tickets (TaskId, Role, Title, State, TicketPath, CreatedInSessionId, Version, CreatedAt, UpdatedAt)
+            VALUES ($taskId, $role, $title, $state, $path, $sessionId, 1,
+                    '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
+            """;
+        command.Parameters.AddWithValue("$taskId", (object?)taskId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$role", role);
+        command.Parameters.AddWithValue("$title", title);
+        command.Parameters.AddWithValue("$state", state);
+        command.Parameters.AddWithValue("$path", (object?)path ?? DBNull.Value);
+        command.Parameters.AddWithValue("$sessionId", (object?)sessionId ?? DBNull.Value);
+        return TemporaryDatabase.TryExecute(command);
     }
 
     private static string ReadStoredCreatedAt(SqliteConnection connection)
@@ -151,11 +297,5 @@ public sealed class DatabaseConstraintTests : IAsyncLifetime
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = "SELECT CreatedAt FROM Tickets WHERE Number = 1";
         return (string)command.ExecuteScalar()!;
-    }
-
-    private static void AssertRefused(SqliteCommand command)
-    {
-        SqliteException exception = Assert.Throws<SqliteException>(() => command.ExecuteNonQuery());
-        Assert.Equal(SqliteConstraint, exception.SqliteErrorCode);
     }
 }

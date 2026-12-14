@@ -1,19 +1,24 @@
-using System.Globalization;
 using Dapper;
 using DbUp;
 using DbUp.Engine;
+using DbUp.Sqlite.Helpers;
 using Microsoft.Data.Sqlite;
 
 namespace GrayFactory.Tracking.Sqlite;
 
 /// <summary>
-/// Tasks and tickets in one SQLite file. The schema comes from the numbered scripts in <c>Scripts</c>,
-/// applied by DbUp when the store is opened. Every call opens its own connection; the instance keeps no mutable state.
+/// Tasks, tickets and the journal of their changes in one SQLite file. The schema comes from the numbered scripts
+/// in <c>Scripts</c>, applied by DbUp when the store is opened. Every call opens its own connection; the instance
+/// keeps no mutable state. Any number of stores, in one process or in several, may work on the same file.
 /// </summary>
 public sealed class SqliteTrackingStore : ITrackingStore
 {
-    private const string TaskColumns = "Id, ExternalId, Title, LeadName, State, Version, CreatedAt, UpdatedAt";
-    private const string TicketColumns = "Number, TaskId, Role, Title, State, Outcome, TicketPath, Version, CreatedAt, UpdatedAt";
+    /// <summary>
+    /// How long a statement waits for a lock held by another connection before it fails with
+    /// <see cref="SqliteException"/>. The provider retries a locked statement until this time runs out.
+    /// </summary>
+    private const int LockTimeoutSeconds = 30;
+
     private const string ContainsIgnoreCase = "contains_ignore_case";
 
     private readonly string _connectionString;
@@ -22,9 +27,11 @@ public sealed class SqliteTrackingStore : ITrackingStore
 
     /// <summary>
     /// Opens the store on <paramref name="databasePath"/>: creates the file if it is absent and applies the schema
-    /// scripts it is missing, in order. The directory of the file must exist.
+    /// scripts it is missing, in order. The directory of the file must exist. Stores that open the same file at
+    /// once apply the scripts only once.
     /// </summary>
     /// <exception cref="DirectoryNotFoundException">The directory of the database file does not exist.</exception>
+    /// <exception cref="DatabaseSchemaTooNewException">A newer version of the server has upgraded the database.</exception>
     /// <exception cref="InvalidOperationException">A schema script failed.</exception>
     public static SqliteTrackingStore Open(string databasePath)
     {
@@ -42,23 +49,11 @@ public sealed class SqliteTrackingStore : ITrackingStore
             Mode = SqliteOpenMode.ReadWriteCreate,
             ForeignKeys = true,
             Pooling = false,
+            DefaultTimeout = LockTimeoutSeconds,
         }.ToString();
 
-        DatabaseUpgradeResult upgrade = DeployChanges.To
-            .SqliteDatabase(connectionString)
-            .WithScriptsEmbeddedInAssembly(typeof(SqliteTrackingStore).Assembly)
-            .WithTransactionPerScript()
-            .LogToNowhere()
-            .Build()
-            .PerformUpgrade();
-        if (!upgrade.Successful)
-        {
-            throw new InvalidOperationException(
-                $"The schema of the database '{fullPath}' could not be upgraded; script '{upgrade.ErrorScript?.Name}' failed.",
-                upgrade.Error);
-        }
-
         SqliteTrackingStore store = new(connectionString);
+        store.Deploy(fullPath);
         store.SwitchToWriteAheadLog();
         return store;
     }
@@ -66,16 +61,14 @@ public sealed class SqliteTrackingStore : ITrackingStore
     public TaskRecord? FindTask(int id)
     {
         using SqliteConnection connection = OpenConnection();
-        return connection.QuerySingleOrDefault<TaskRow>(
-            $"SELECT {TaskColumns} FROM Tasks WHERE Id = $id",
-            new { id })?.ToRecord();
+        return connection.QuerySingleOrDefault<TaskRow>(TaskRow.SelectById, new { id })?.ToRecord();
     }
 
     public IReadOnlyList<TaskRecord> ListTasks(TaskState state)
     {
         using SqliteConnection connection = OpenConnection();
         return connection.Query<TaskRow>(
-                $"SELECT {TaskColumns} FROM Tasks WHERE State = $state ORDER BY Id",
+                $"SELECT {TaskRow.Columns} FROM Tasks WHERE State = $state ORDER BY Id",
                 new { state = ModelNames.ToText(state) },
                 buffered: false)
             .Select(row => row.ToRecord())
@@ -85,16 +78,14 @@ public sealed class SqliteTrackingStore : ITrackingStore
     public TicketRecord? FindTicket(int number)
     {
         using SqliteConnection connection = OpenConnection();
-        return connection.QuerySingleOrDefault<TicketRow>(
-            $"SELECT {TicketColumns} FROM Tickets WHERE Number = $number",
-            new { number })?.ToRecord();
+        return connection.QuerySingleOrDefault<TicketRow>(TicketRow.SelectByNumber, new { number })?.ToRecord();
     }
 
     public IReadOnlyList<TicketRecord> ListTickets(TicketRole role, TicketState state)
     {
         using SqliteConnection connection = OpenConnection();
         return connection.Query<TicketRow>(
-                $"SELECT {TicketColumns} FROM Tickets WHERE Role = $role AND State = $state ORDER BY Number",
+                $"SELECT {TicketRow.Columns} FROM Tickets WHERE Role = $role AND State = $state ORDER BY Number",
                 new { role = ModelNames.ToText(role), state = ModelNames.ToText(state) },
                 buffered: false)
             .Select(row => row.ToRecord())
@@ -105,7 +96,7 @@ public sealed class SqliteTrackingStore : ITrackingStore
     {
         using SqliteConnection connection = OpenConnection();
         return connection.Query<TicketRow>(
-                $"SELECT {TicketColumns} FROM Tickets WHERE TaskId = $taskId ORDER BY Number ASC",
+                $"SELECT {TicketRow.Columns} FROM Tickets WHERE TaskId = $taskId ORDER BY Number ASC",
                 new { taskId },
                 buffered: false)
             .Select(row => row.ToRecord())
@@ -126,106 +117,64 @@ public sealed class SqliteTrackingStore : ITrackingStore
             (text, part) => text.Contains(part, StringComparison.OrdinalIgnoreCase),
             isDeterministic: true);
         return connection.Query<TicketRow>(
-                $"SELECT {TicketColumns} FROM Tickets WHERE {ContainsIgnoreCase}(Title, $fragment) ORDER BY Number",
+                $"SELECT {TicketRow.Columns} FROM Tickets WHERE {ContainsIgnoreCase}(Title, $fragment) ORDER BY Number",
                 new { fragment },
                 buffered: false)
             .Select(row => row.ToRecord())
             .ToList();
     }
 
-    public int ReadLastTicketNumber()
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The transaction is immediate: it takes the write lock at the start, so the reads inside it see the state
+    /// the change is checked against, and no other writer can come in between.
+    /// </remarks>
+    public TResult Write<TResult>(Func<ITrackingTransaction, TResult> change)
     {
+        ArgumentNullException.ThrowIfNull(change);
         using SqliteConnection connection = OpenConnection();
-        // AUTOINCREMENT keeps the highest number ever used in sqlite_sequence, even after its row is gone.
-        const string sql = "SELECT seq FROM sqlite_sequence WHERE name = 'Tickets'";
-        return connection.ExecuteScalar(sql) is long last ? checked((int)last) : 0;
+        using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
+        TResult result = change(new SqliteTrackingTransaction(connection, transaction));
+        transaction.Commit();
+        return result;
     }
 
-    public TaskRecord InsertTask(TaskRecord task)
+    /// <summary>
+    /// Checks the applied schema scripts and applies the missing ones, all in one transaction that holds the write
+    /// lock from its start. Stores that open the same new file at once therefore deploy it one after another: the
+    /// first applies the scripts, the others wait for the lock and then find nothing to apply.
+    /// </summary>
+    private void Deploy(string fullPath)
     {
         using SqliteConnection connection = OpenConnection();
-        const string sql = """
-            INSERT INTO Tasks (ExternalId, Title, LeadName, State, Version, CreatedAt, UpdatedAt)
-            VALUES ($externalId, $title, $leadName, $state, $version, $createdAt, $updatedAt)
-            RETURNING Id
-            """;
-        long id = connection.ExecuteScalar<long>(sql, new
+
+        // DbUp runs its commands on this connection without transactions of its own, so they all fall into this one.
+        // It is begun in SQL rather than with BeginTransaction: the provider would then require every DbUp command to
+        // carry the transaction object. If anything below throws, closing the connection rolls the transaction back.
+        connection.Execute("BEGIN IMMEDIATE");
+        UpgradeEngine upgrader = DeployChanges.To
+            .SqliteDatabase(new SharedConnection(connection))
+            .WithScriptsEmbeddedInAssembly(typeof(SqliteTrackingStore).Assembly)
+            .WithoutTransaction()
+            .LogToNowhere()
+            .Build();
+
+        List<string> unknownScripts = upgrader.GetExecutedButNotDiscoveredScripts();
+        if (unknownScripts.Count > 0)
         {
-            externalId = task.ExternalId,
-            title = task.Title,
-            leadName = task.LeadName,
-            state = ModelNames.ToText(task.State),
-            version = task.Version,
-            createdAt = FormatUtc(task.CreatedAt),
-            updatedAt = FormatUtc(task.UpdatedAt),
-        });
-        return task with { Id = checked((int)id) };
-    }
+            throw new DatabaseSchemaTooNewException(fullPath, unknownScripts);
+        }
 
-    public void InsertTicket(TicketRecord ticket)
-    {
-        // The immutable path contains the ticket number. The single writer serializes allocation
-        // and insertion so another command cannot use the next number between the two calls.
-        using SqliteConnection connection = OpenConnection();
-        string sql = $"""
-            INSERT INTO Tickets ({TicketColumns})
-            VALUES ($number, $taskId, $role, $title, $state, $outcome, $ticketPath, $version, $createdAt, $updatedAt)
-            """;
-        connection.Execute(sql, new
+        DatabaseUpgradeResult upgrade = upgrader.PerformUpgrade();
+        if (!upgrade.Successful)
         {
-            number = ticket.Number,
-            taskId = ticket.TaskId,
-            role = ModelNames.ToText(ticket.Role),
-            title = ticket.Title,
-            state = ModelNames.ToText(ticket.State),
-            outcome = ticket.Outcome,
-            ticketPath = ticket.TicketPath,
-            version = ticket.Version,
-            createdAt = FormatUtc(ticket.CreatedAt),
-            updatedAt = FormatUtc(ticket.UpdatedAt),
-        });
+            throw new InvalidOperationException(
+                $"The schema of the database '{fullPath}' could not be upgraded; script '{upgrade.ErrorScript?.Name}' failed.",
+                upgrade.Error);
+        }
+
+        connection.Execute("COMMIT");
     }
-
-    public bool UpdateTask(TaskRecord task, int expectedVersion)
-    {
-        using SqliteConnection connection = OpenConnection();
-        const string sql = """
-            UPDATE Tasks SET LeadName = $leadName, State = $state, Version = $version, UpdatedAt = $updatedAt
-            WHERE Id = $id AND Version = $expectedVersion
-            """;
-        return connection.Execute(sql, new
-        {
-            leadName = task.LeadName,
-            state = ModelNames.ToText(task.State),
-            version = task.Version,
-            updatedAt = FormatUtc(task.UpdatedAt),
-            id = task.Id,
-            expectedVersion,
-        }) == 1;
-    }
-
-    public bool UpdateTicket(TicketRecord ticket, int expectedVersion)
-    {
-        using SqliteConnection connection = OpenConnection();
-        const string sql = """
-            UPDATE Tickets SET State = $state, Outcome = $outcome, Version = $version, UpdatedAt = $updatedAt
-            WHERE Number = $number AND Version = $expectedVersion
-            """;
-        return connection.Execute(sql, new
-        {
-            state = ModelNames.ToText(ticket.State),
-            outcome = ticket.Outcome,
-            version = ticket.Version,
-            updatedAt = FormatUtc(ticket.UpdatedAt),
-            number = ticket.Number,
-            expectedVersion,
-        }) == 1;
-    }
-
-    private static string FormatUtc(DateTimeOffset value) => value.UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
-
-    private static DateTimeOffset ParseUtc(string text) =>
-        DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
 
     /// <summary>
     /// Switches the file to WAL: readers and the writer then do not wait for each other. The mode is kept in the file.
@@ -255,39 +204,5 @@ public sealed class SqliteTrackingStore : ITrackingStore
             connection.Dispose();
             throw;
         }
-    }
-
-    // Match SQLite's column types at the Dapper boundary.
-    private sealed record TaskRow(
-        long Id,
-        string? ExternalId,
-        string Title,
-        string? LeadName,
-        string State,
-        long Version,
-        string CreatedAt,
-        string UpdatedAt)
-    {
-        public TaskRecord ToRecord() => new(
-            checked((int)Id), ExternalId, Title, LeadName, ModelNames.ParseTaskState(State),
-            checked((int)Version), ParseUtc(CreatedAt), ParseUtc(UpdatedAt));
-    }
-
-    private sealed record TicketRow(
-        long Number,
-        long? TaskId,
-        string Role,
-        string Title,
-        string State,
-        string? Outcome,
-        string TicketPath,
-        long Version,
-        string CreatedAt,
-        string UpdatedAt)
-    {
-        public TicketRecord ToRecord() => new(
-            checked((int)Number), checked((int?)TaskId), ModelNames.ParseTicketRole(Role), Title,
-            ModelNames.ParseTicketState(State), Outcome, TicketPath,
-            checked((int)Version), ParseUtc(CreatedAt), ParseUtc(UpdatedAt));
     }
 }

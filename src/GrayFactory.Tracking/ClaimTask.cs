@@ -9,9 +9,9 @@ namespace GrayFactory.Tracking;
 /// <param name="ExpectedVersion">The version of the task the caller saw.</param>
 public sealed record ClaimTask(string Caller, int TaskId, int ExpectedVersion) : TrackingCommand<TaskRecord>(Caller)
 {
-    private protected override CommandResult<TaskRecord> ExecuteCore(ITrackingStore store, TimeProvider timeProvider)
+    internal override CommandResult<TaskRecord> Execute(ITrackingTransaction transaction, CommandContext context)
     {
-        TaskRecord? task = store.FindTask(TaskId);
+        TaskRecord? task = transaction.FindTask(TaskId);
         if (task is null)
         {
             return TaskChange.Missing(TaskId);
@@ -34,8 +34,8 @@ public sealed record ClaimTask(string Caller, int TaskId, int ExpectedVersion) :
             LeadName = Caller,
             State = TaskState.InProgress,
             Version = task.Version + 1,
-            UpdatedAt = timeProvider.GetUtcNow(),
+            UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
-        return TaskChange.Save(store, task, claimed);
+        return TaskChange.Save(transaction, Caller, JournalEvent.Claimed, task, claimed);
     }
 }

@@ -1,18 +1,18 @@
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// A command that changes tasks or tickets. Commands run one at a time through <see cref="CommandQueue"/>:
-/// each checks the model rules against the current stored records and then writes its change.
+/// A command that changes tasks or tickets. <see cref="CommandRunner"/> executes each command in its own write
+/// transaction of the store: the command checks the model rules against the current stored records and then writes
+/// its change together with its journal line.
 /// </summary>
 /// <typeparam name="TRecord">The kind of record the command works on.</typeparam>
 /// <param name="Caller">Who sends the command; the journal records it.</param>
 public abstract record TrackingCommand<TRecord>(string Caller)
     where TRecord : class
 {
-    internal CommandResult<TRecord> Execute(ITrackingStore store, TimeProvider timeProvider) =>
-        string.IsNullOrWhiteSpace(Caller)
-            ? CommandResult<TRecord>.Rejected(RejectionCodes.InvalidArgument, "The caller name is required.")
-            : ExecuteCore(store, timeProvider);
-
-    private protected abstract CommandResult<TRecord> ExecuteCore(ITrackingStore store, TimeProvider timeProvider);
+    /// <summary>
+    /// Checks and makes the change inside <paramref name="transaction"/>. An executed command that changes a record
+    /// appends exactly one journal line; a rejected one, or one that returns an existing record as it is, writes nothing.
+    /// </summary>
+    internal abstract CommandResult<TRecord> Execute(ITrackingTransaction transaction, CommandContext context);
 }

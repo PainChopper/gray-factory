@@ -3,6 +3,7 @@ namespace GrayFactory.Tracking;
 /// <summary>
 /// Moves a ticket to another state along an allowed transition, optionally recording its outcome.
 /// The ticket is addressed by number and role together: an unknown number or a different role is an error.
+/// A new ticket is taken into work only by <see cref="CommitTicket"/>, which also records its path.
 /// </summary>
 /// <param name="Caller">Who sends the command.</param>
 /// <param name="Number">The ticket number.</param>
@@ -18,25 +19,29 @@ public sealed record ChangeTicketState(
     TicketState TargetState,
     string? Outcome = null) : TrackingCommand<TicketRecord>(Caller)
 {
-    private protected override CommandResult<TicketRecord> ExecuteCore(ITrackingStore store, TimeProvider timeProvider)
+    internal override CommandResult<TicketRecord> Execute(ITrackingTransaction transaction, CommandContext context)
     {
-        TicketRecord? ticket = store.FindTicket(Number);
+        TicketRecord? ticket = transaction.FindTicket(Number);
         if (ticket is null)
         {
-            return CommandResult<TicketRecord>.Rejected(
-                RejectionCodes.NotFound, $"Ticket {TicketRecord.FormatTicketId(Number)} does not exist.");
+            return TicketChange.Missing(Number);
         }
 
         if (ticket.Role != Role)
         {
-            return CommandResult<TicketRecord>.Rejected(
-                RejectionCodes.RoleMismatch,
-                $"Ticket {ticket.TicketId} is addressed to {ModelNames.ToText(ticket.Role)}, not {ModelNames.ToText(Role)}.");
+            return TicketChange.OtherRole(ticket, Role);
         }
 
         if (ticket.Version != ExpectedVersion)
         {
             return TicketChange.Stale(ticket, ExpectedVersion);
+        }
+
+        if (ticket.State == TicketState.New && TargetState == TicketState.InProgress)
+        {
+            return CommandResult<TicketRecord>.Rejected(
+                RejectionCodes.InvalidTransition,
+                $"Ticket {ticket.TicketId} is new: it is taken into work by publishing its statement.", ticket);
         }
 
         if (!TransitionRules.IsAllowed(ticket.State, TargetState))
@@ -51,8 +56,8 @@ public sealed record ChangeTicketState(
             State = TargetState,
             Outcome = Outcome ?? ticket.Outcome,
             Version = ticket.Version + 1,
-            UpdatedAt = timeProvider.GetUtcNow(),
+            UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
-        return TicketChange.Save(store, ticket, changed);
+        return TicketChange.Save(transaction, Caller, JournalEvent.StateChanged, ticket, changed);
     }
 }

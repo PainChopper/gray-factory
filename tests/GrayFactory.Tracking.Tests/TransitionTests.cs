@@ -1,10 +1,10 @@
 namespace GrayFactory.Tracking.Tests;
 
 /// <summary>
-/// Every pair of states goes through the core and, separately, through a plain <c>UPDATE</c> in the database.
-/// Both must allow exactly the transitions of the model.
+/// Every pair of states goes through the core and, separately, through a plain <c>UPDATE</c> of the state in the
+/// database, where only the transition trigger decides. Both must allow exactly the transitions of the model.
 /// </summary>
-public sealed class TransitionTests : IAsyncLifetime
+public sealed class TransitionTests : IDisposable
 {
     private static readonly HashSet<(TaskState From, TaskState To)> ModelTaskTransitions =
     [
@@ -34,12 +34,10 @@ public sealed class TransitionTests : IAsyncLifetime
 
     private readonly TrackingHarness _harness = new();
 
-    public Task InitializeAsync() => Task.CompletedTask;
-
-    public async Task DisposeAsync() => await _harness.DisposeAsync();
+    public void Dispose() => _harness.Dispose();
 
     [Fact]
-    public async Task TaskTransitions_CoreAndDatabaseAllowExactlyTheModelOnes()
+    public void TaskTransitions_CoreAndDatabaseAllowExactlyTheModelOnes()
     {
         (TaskState From, TaskState To)[] pairs = AllPairs<TaskState>();
         List<(TaskState, TaskState)> viaCore = [];
@@ -47,7 +45,7 @@ public sealed class TransitionTests : IAsyncLifetime
 
         foreach ((TaskState from, TaskState to) in pairs)
         {
-            if (await TryTaskTransitionThroughCoreAsync(from, to))
+            if (TryTaskTransitionThroughCore(from, to))
             {
                 viaCore.Add((from, to));
             }
@@ -65,7 +63,7 @@ public sealed class TransitionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task TicketTransitions_CoreAndDatabaseAllowExactlyTheModelOnes()
+    public void TicketTransitions_CoreAndDatabaseAllowExactlyTheModelOnes()
     {
         (TicketState From, TicketState To)[] pairs = AllPairs<TicketState>();
         List<(TicketState, TicketState)> viaCore = [];
@@ -73,15 +71,12 @@ public sealed class TransitionTests : IAsyncLifetime
 
         foreach ((TicketState from, TicketState to) in pairs)
         {
-            int coreTicket = _harness.Database.InsertTicket(from);
-            CommandResult<TicketRecord> result = await _harness.Queue.SubmitAsync(
-                new ChangeTicketState("lead-a", coreTicket, TicketRole.Coder, 1, to));
-            if (result.IsExecuted)
+            if (TryTicketTransitionThroughCore(from, to))
             {
                 viaCore.Add((from, to));
             }
 
-            if (_harness.Database.TryUpdateTicket(_harness.Database.InsertTicket(from), to))
+            if (_harness.Database.TryUpdateTicketStateWithTrigger(_harness.Database.InsertTicket(from), to))
             {
                 viaDatabase.Add((from, to));
             }
@@ -100,13 +95,31 @@ public sealed class TransitionTests : IAsyncLifetime
     private static string? LeadOf(TaskState state) => state == TaskState.New ? null : "lead-a";
 
     /// <summary>A new task enters work only by being claimed; every other transition is a state change.</summary>
-    private async Task<bool> TryTaskTransitionThroughCoreAsync(TaskState from, TaskState to)
+    private bool TryTaskTransitionThroughCore(TaskState from, TaskState to)
     {
         int id = _harness.Database.InsertTask(from, LeadOf(from));
         TrackingCommand<TaskRecord> command = from == TaskState.New && to == TaskState.InProgress
             ? new ClaimTask("lead-b", id, 1)
             : new ChangeTaskState("lead-b", id, 1, to);
-        CommandResult<TaskRecord> result = await _harness.Queue.SubmitAsync(command);
-        return result.IsExecuted;
+        return _harness.Runner.Execute(command).IsExecuted;
+    }
+
+    /// <summary>
+    /// A new ticket enters work only by publishing its written statement; every other transition is a state change.
+    /// The direct ticket is created at 00:00 UTC, 03:00 in the local time zone of the harness clock.
+    /// </summary>
+    private bool TryTicketTransitionThroughCore(TicketState from, TicketState to)
+    {
+        int number = _harness.Database.InsertTicket(from);
+        if (from != TicketState.New || to != TicketState.InProgress)
+        {
+            return _harness.Runner.Execute(new ChangeTicketState("lead-a", number, TicketRole.Coder, 1, to)).IsExecuted;
+        }
+
+        string path = $"MAIL/CODER/IN/{TicketRecord.FormatTicketId(number)}_20261213-0300_CODER_transition.md";
+        string fullPath = Path.Combine(_harness.Database.DirectoryPath, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, "# Transition");
+        return _harness.Runner.Execute(new CommitTicket("lead-a", number, TicketRole.Coder, 1, path)).IsExecuted;
     }
 }

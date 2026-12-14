@@ -29,12 +29,6 @@ public sealed record CommandResult<TRecord>
     [MemberNotNullWhen(true, nameof(Record))]
     public bool IsExecuted => Rejection is null && Record is not null;
 
-    /// <summary>
-    /// Set when the journal entry for this command could not be written. The outcome itself stands:
-    /// an executed command stays in the store.
-    /// </summary>
-    public Exception? JournalFailure { get; init; }
-
     public static CommandResult<TRecord> Executed(TRecord record) => new(record, null, null);
 
     public static CommandResult<TRecord> Rejected(string code, string reason, TRecord? current = null) =>

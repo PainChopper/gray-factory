@@ -1,8 +1,8 @@
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// Persistent storage of tasks and tickets. Reads may run at any time from any thread;
-/// writes come only from the single writer of <see cref="CommandQueue"/>.
+/// Persistent storage of tasks, tickets and the journal of their changes. Reads and writes may run at any time from
+/// any thread, and other stores, in this process or in others, may work on the same data: writers wait for each other.
 /// </summary>
 public interface ITrackingStore
 {
@@ -20,24 +20,10 @@ public interface ITrackingStore
     /// <summary>Finds tickets whose title contains <paramref name="fragment"/>, ignoring case in any alphabet.</summary>
     IReadOnlyList<TicketRecord> SearchTickets(string fragment);
 
-    /// <summary>Returns the highest ticket number ever issued, even if that ticket is gone, or 0 if none was issued.</summary>
-    int ReadLastTicketNumber();
-
-    /// <summary>Stores a new task and returns it with the number the store issued; <see cref="TaskRecord.Id"/> of the argument is ignored.</summary>
-    TaskRecord InsertTask(TaskRecord task);
-
-    /// <summary>Stores a new ticket under its own <see cref="TicketRecord.Number"/>.</summary>
-    void InsertTicket(TicketRecord ticket);
-
     /// <summary>
-    /// Writes the lead, state, version and update time of <paramref name="task"/> if the stored version is still
-    /// <paramref name="expectedVersion"/>; returns <c>false</c> otherwise.
+    /// Runs <paramref name="change"/> in one write transaction and returns its result. No other writer comes in
+    /// between, so what the change reads stays current until it ends. Everything it wrote is committed when it
+    /// returns and rolled back when it throws; the exception then reaches the caller.
     /// </summary>
-    bool UpdateTask(TaskRecord task, int expectedVersion);
-
-    /// <summary>
-    /// Writes the state, outcome, version and update time of <paramref name="ticket"/> if the stored version is still
-    /// <paramref name="expectedVersion"/>; returns <c>false</c> otherwise.
-    /// </summary>
-    bool UpdateTicket(TicketRecord ticket, int expectedVersion);
+    TResult Write<TResult>(Func<ITrackingTransaction, TResult> change);
 }
