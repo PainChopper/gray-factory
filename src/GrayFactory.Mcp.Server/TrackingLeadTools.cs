@@ -12,7 +12,7 @@ namespace GrayFactory.Mcp.Server;
 public sealed class TrackingLeadTools(string? sessionHash, CommandRunner runner)
 {
     public ToolResponse<TaskView> GetOrCreateTask(
-        [Description("Title of the task; it identifies the task.")] string title,
+        [Description("Title of the task; it identifies the task until the task is closed.")] string title,
         [Description("Number of the task in an external tracker, if there is one. Stored only when the task is created.")] string? externalId = null) =>
         Run(new GetOrCreateTask(sessionHash, title, externalId), TaskView.From);
 

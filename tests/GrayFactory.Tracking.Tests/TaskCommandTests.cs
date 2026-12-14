@@ -109,6 +109,64 @@ public sealed class TaskCommandTests : IDisposable
         Assert.Equal(journal, _harness.Database.ReadJournal());
     }
 
+    /// <summary>Every state that is not closed holds the title: the repeat returns the stored task, issues no number and writes nothing.</summary>
+    [Theory]
+    [InlineData(TaskState.New)]
+    [InlineData(TaskState.InProgress)]
+    [InlineData(TaskState.Paused)]
+    [InlineData(TaskState.Blocked)]
+    [InlineData(TaskState.InReview)]
+    public void GetOrCreateTask_SameTitleWhileNotClosed_ReturnsStoredTask(TaskState state)
+    {
+        TaskRecord created = _harness.Execute(new GetOrCreateTask(SessionA, "Task"));
+        TaskRecord stored = BringTo(created, state);
+        IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
+
+        CommandResult<TaskRecord> repeated = _harness.Runner.Execute(new GetOrCreateTask(SessionB, " Task "));
+
+        Assert.True(repeated.IsExecuted);
+        Assert.Equal(stored, repeated.Record);
+        Assert.Equal(state, repeated.Record.State);
+        Assert.Equal(journal, _harness.Database.ReadJournal());
+        Assert.Equal(stored.Id + 1, _harness.Execute(new GetOrCreateTask(SessionA, "Next")).Id);
+    }
+
+    /// <summary>A closed task does not hold its title: the same call creates a new task with a new number that can be taken into work, and the closed one stays as it was.</summary>
+    [Theory]
+    [InlineData(TaskState.Done)]
+    [InlineData(TaskState.Cancelled)]
+    public void GetOrCreateTask_SameTitleAfterTheTaskWasClosed_CreatesNewTaskThatCanBeTaken(TaskState closedState)
+    {
+        TaskRecord created = _harness.Execute(new GetOrCreateTask(SessionA, "Task", "GF-1"));
+        TaskRecord closed = BringTo(created, closedState);
+        _harness.Clock.Advance(TimeSpan.FromHours(1));
+
+        TaskRecord again = _harness.Execute(new GetOrCreateTask(SessionB, "Task", "GF-2"));
+        TaskRecord taken = _harness.Execute(new ChangeTaskState(SessionB, again.Id, TaskState.InProgress));
+
+        TaskRecord expected = new(2, "GF-2", "Task", null, TaskState.New, TrackingHarness.Start.AddHours(1), TrackingHarness.Start.AddHours(1));
+        Assert.Equal(expected, again);
+        Assert.Equal((TaskState.InProgress, SessionB), (taken.State, taken.ClaimedInSessionId));
+        Assert.Equal(closed, _harness.Store.FindTask(closed.Id));
+        Assert.Equal(taken, _harness.Execute(new GetOrCreateTask(SessionA, "Task")));
+    }
+
+    /// <summary>The tickets of a closed task stay with it and do not move to the new task of the same title.</summary>
+    [Fact]
+    public void GetOrCreateTask_SameTitleAfterTheTaskWasClosed_TicketsStayWithTheClosedTask()
+    {
+        TaskRecord first = _harness.CreateTaskInProgress(SessionA);
+        IssuedTicket ticket = _harness.IssueTicket(taskId: first.Id);
+        BringTo(first, TaskState.Cancelled);
+
+        TaskRecord second = _harness.Execute(new GetOrCreateTask(SessionA, "Task in progress"));
+
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(first.Id, _harness.Store.FindTicket(ticket.Ticket.Number)!.TaskId);
+        Assert.Equal([ticket.Ticket.Number], _harness.Store.ListTicketsByTask(first.Id).Select(found => found.Number));
+        Assert.Empty(_harness.Store.ListTicketsByTask(second.Id));
+    }
+
     [Fact]
     public void GetOrCreateTask_TitleInOtherCase_CreatesAnotherTask()
     {
@@ -200,5 +258,29 @@ public sealed class TaskCommandTests : IDisposable
         Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
         Assert.Equal("Task 1 cannot move from NEW to PAUSED. From NEW the task can move to IN_PROGRESS, CANCELLED.", result.Rejection);
         Assert.Equal(created, result.Record);
+    }
+
+    /// <summary>Moves a new task to <paramref name="state"/> along allowed transitions and returns it as stored.</summary>
+    private TaskRecord BringTo(TaskRecord task, TaskState state)
+    {
+        TaskState[] path = state switch
+        {
+            TaskState.New => [],
+            TaskState.Cancelled => [TaskState.Cancelled],
+            TaskState.InProgress => [TaskState.InProgress],
+            TaskState.Paused => [TaskState.InProgress, TaskState.Paused],
+            TaskState.Blocked => [TaskState.InProgress, TaskState.Blocked],
+            TaskState.InReview => [TaskState.InProgress, TaskState.InReview],
+            TaskState.Done => [TaskState.InProgress, TaskState.InReview, TaskState.Done],
+            _ => throw new ArgumentOutOfRangeException(nameof(state)),
+        };
+
+        TaskRecord current = task;
+        foreach (TaskState step in path)
+        {
+            current = _harness.Execute(new ChangeTaskState(SessionA, task.Id, step));
+        }
+
+        return current;
     }
 }

@@ -57,8 +57,9 @@ public static class ServerOptions
                     lead.GetOrCreateTask,
                     ChangingTool(
                         "get_or_create_task",
-                        "Returns the task with the given title, creating it in state NEW if there is none. The external number is stored only when the task is created; "
-                        + "an existing task is returned as it is. Rejections: INVALID_ARGUMENT (no title), LEAD_REQUIRED." + LeadOnly,
+                        "Returns the task with the given title, creating it in state NEW if there is none. Only tasks that are not closed (any state except DONE and CANCELLED) are looked at: "
+                        + "a closed task with the same title does not count, and a new task is created beside it. "
+                        + "The external number is stored only when the task is created; an existing task is returned as it is. Rejections: INVALID_ARGUMENT (no title), LEAD_REQUIRED." + LeadOnly,
                         idempotent: true)),
                 McpServerTool.Create(
                     lead.ChangeTaskState,

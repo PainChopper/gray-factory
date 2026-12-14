@@ -1,12 +1,12 @@
 -- Tasks, tickets and the journal of their changes. The schema checks the values the model allows; the transitions
 -- between states are the rules of GrayFactory.Tracking alone.
 
--- The title is the key of a task, compared exactly, case included. The external ID, when given, is a plain field:
--- it is set when the task is created and may repeat.
+-- The title is the key of a task while it is not closed, compared exactly, case included. The external ID, when given,
+-- is a plain field: it is set when the task is created and may repeat.
 CREATE TABLE Tasks (
     Id INTEGER PRIMARY KEY AUTOINCREMENT,
     ExternalId TEXT NULL CHECK (ExternalId IS NULL OR ExternalId <> ''),
-    Title TEXT NOT NULL UNIQUE,
+    Title TEXT NOT NULL,
     -- SHA-256 hash of the session that took the task into work, as lowercase hexadecimal; NULL if the session was unknown.
     ClaimedInSessionId TEXT NULL
         CHECK (ClaimedInSessionId IS NULL OR (length(ClaimedInSessionId) = 64 AND ClaimedInSessionId NOT GLOB '*[^0-9a-f]*')),
@@ -16,6 +16,9 @@ CREATE TABLE Tasks (
     -- A task gets the session hash when it is taken into work; a new task has none.
     CHECK (State <> 'NEW' OR ClaimedInSessionId IS NULL)
 );
+
+-- Two tasks that are not closed cannot share a title, and closed tasks (DONE, CANCELLED) may repeat it.
+CREATE UNIQUE INDEX Tasks_OpenTitle ON Tasks (Title) WHERE State NOT IN ('DONE', 'CANCELLED');
 
 CREATE TABLE Tickets (
     Number INTEGER PRIMARY KEY AUTOINCREMENT CHECK (Number BETWEEN 1 AND 9999),

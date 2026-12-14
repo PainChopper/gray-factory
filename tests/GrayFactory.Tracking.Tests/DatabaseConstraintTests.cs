@@ -78,15 +78,31 @@ public sealed class DatabaseConstraintTests : IDisposable
         Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
     }
 
-    /// <summary>The title is unique and compared exactly; the external ID is a plain field that may repeat, but is never empty.</summary>
+    /// <summary>The title of a task that is not closed is unique and compared exactly; the external ID is a plain field that may repeat, but is never empty.</summary>
     [Fact]
-    public void DirectInsert_TaskTitleIsUniqueExternalIdIsNot_CheckedByDatabase()
+    public void DirectInsert_OpenTaskTitleIsUniqueExternalIdIsNot_CheckedByDatabase()
     {
         Assert.False(TryInsertTask("Task in progress", null));
         Assert.True(TryInsertTask("Other", "GF-1"));
         Assert.False(TryInsertTask("Empty number", ""));
         Assert.True(TryInsertTask("task in progress", null));
         Assert.True(TryInsertTask("Third", null));
+    }
+
+    /// <summary>Tasks that are closed leave their title free: any number of closed tasks may share it, and an open one may come beside them.</summary>
+    [Fact]
+    public void DirectInsert_ClosedTasksWithTheSameTitle_AllowedAndFreeTheTitleForAnOpenOne()
+    {
+        Assert.True(TryInsertTask("Task in progress", null, "DONE"));
+        Assert.True(TryInsertTask("Task in progress", null, "CANCELLED"));
+        Assert.True(TryInsertTask("Task in progress", null, "CANCELLED"));
+        Assert.False(TryInsertTask("Task in progress", null, "PAUSED"));
+        Assert.False(TryInsertTask("Task in progress", null, "IN_REVIEW"));
+
+        CloseTask(1, "DONE");
+        Assert.True(TryInsertTask("Task in progress", null));
+        Assert.False(TryInsertTask("Task in progress", null, "BLOCKED"));
+        Assert.False(TryInsertTask("Task in progress", null));
     }
 
     /// <summary>Two tickets that are not closed cannot share a name in one task, nor without a task; the same name in another scope is fine.</summary>
@@ -167,17 +183,28 @@ public sealed class DatabaseConstraintTests : IDisposable
         Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
     }
 
-    private bool TryInsertTask(string title, string? externalId)
+    private bool TryInsertTask(string title, string? externalId, string state = "NEW")
     {
         using SqliteConnection connection = _harness.Database.Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO Tasks (ExternalId, Title, State, CreatedAt, UpdatedAt)
-            VALUES ($externalId, $title, 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
+            INSERT INTO Tasks (ExternalId, Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt)
+            VALUES ($externalId, $title, NULL, $state, '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
             """;
         command.Parameters.AddWithValue("$externalId", (object?)externalId ?? DBNull.Value);
         command.Parameters.AddWithValue("$title", title);
+        command.Parameters.AddWithValue("$state", state);
         return TemporaryDatabase.TryExecute(command);
+    }
+
+    private void CloseTask(int id, string state)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "UPDATE Tasks SET State = $state WHERE Id = $id";
+        command.Parameters.AddWithValue("$state", state);
+        command.Parameters.AddWithValue("$id", id);
+        Assert.True(TemporaryDatabase.TryExecute(command));
     }
 
     private void CloseTicket(int number, string state)

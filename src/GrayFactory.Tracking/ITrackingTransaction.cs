@@ -9,8 +9,11 @@ public interface ITrackingTransaction
 {
     TaskRecord? FindTask(int id);
 
-    /// <summary>Finds the task whose title is exactly <paramref name="title"/>, case included.</summary>
-    TaskRecord? FindTaskByTitle(string title);
+    /// <summary>
+    /// Finds the task whose title is exactly <paramref name="title"/>, case included, among the tasks that are not
+    /// closed: every state except <see cref="TaskState.Done"/> and <see cref="TaskState.Cancelled"/>.
+    /// </summary>
+    TaskRecord? FindOpenTaskByTitle(string title);
 
     TicketRecord? FindTicket(int number);
 

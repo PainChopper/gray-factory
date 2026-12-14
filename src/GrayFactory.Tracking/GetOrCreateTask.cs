@@ -2,8 +2,10 @@ namespace GrayFactory.Tracking;
 
 /// <summary>
 /// Returns the task with the given title, creating it in <see cref="TaskState.New"/> if there is none.
-/// The title is the key of a task: it is trimmed and then compared exactly, case included. An existing task is
-/// returned as it is, in any state, whatever external number the command carries.
+/// Only the tasks that are not closed are looked at: the title is the key of a task until it is closed (<see cref="TaskState.Done"/>
+/// or <see cref="TaskState.Cancelled"/>). The title is trimmed and then compared exactly, case included. An existing
+/// task is returned as it is, whatever external number the command carries. A closed task with the same title does
+/// not count: a new task is created beside it.
 /// </summary>
 /// <param name="SessionId">The session the command comes from.</param>
 /// <param name="Title">Name of the task.</param>
@@ -21,7 +23,7 @@ public sealed record GetOrCreateTask(string? SessionId, string Title, string? Ex
         }
 
         string title = Title.Trim();
-        TaskRecord? existing = transaction.FindTaskByTitle(title);
+        TaskRecord? existing = transaction.FindOpenTaskByTitle(title);
         if (existing is not null)
         {
             return CommandResult<TaskRecord>.Executed(existing);

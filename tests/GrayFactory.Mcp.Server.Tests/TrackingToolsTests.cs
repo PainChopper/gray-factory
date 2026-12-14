@@ -153,6 +153,25 @@ public sealed class TrackingToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task GetOrCreateTask_SameTitleAfterTheTaskWasClosed_CreatesNewTaskThatCanBeTaken()
+    {
+        await using var harness = await StartAsync();
+        TaskView first = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Task")));
+        Record(await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", first.Id), ("newState", "CANCELLED")));
+
+        TaskView second = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Task")));
+        TaskView taken = Record(await harness.CallAsync<ToolResponse<TaskView>>(
+            "change_task_state", ("taskId", second.Id), ("newState", "IN_PROGRESS")));
+        TaskView again = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Task")));
+
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(("NEW", "Task"), (second.State, second.Title));
+        Assert.Equal("IN_PROGRESS", taken.State);
+        Assert.Equal(taken, again);
+        Assert.Equal("CANCELLED", Record(await harness.CallAsync<ToolResponse<TaskView>>("show_task", ("taskId", first.Id))).State);
+    }
+
+    [Fact]
     public async Task TicketTools_Rejections_CarryCodeExplanationAndCurrentRecord()
     {
         await using var harness = await StartAsync();

@@ -14,9 +14,16 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public TaskRecord? FindTask(int id) =>
         connection.QuerySingleOrDefault<TaskRow>(TaskRow.SelectById, new { id }, transaction)?.ToRecord();
 
-    public TaskRecord? FindTaskByTitle(string title) =>
+    public TaskRecord? FindOpenTaskByTitle(string title) =>
         connection.QuerySingleOrDefault<TaskRow>(
-            $"SELECT {TaskRow.Columns} FROM Tasks WHERE Title = $title", new { title }, transaction)?.ToRecord();
+            $"SELECT {TaskRow.Columns} FROM Tasks WHERE Title = $title AND State NOT IN ($done, $cancelled)",
+            new
+            {
+                title,
+                done = ModelNames.ToText(TaskState.Done),
+                cancelled = ModelNames.ToText(TaskState.Cancelled),
+            },
+            transaction)?.ToRecord();
 
     public TicketRecord? FindTicket(int number) =>
         connection.QuerySingleOrDefault<TicketRow>(TicketRow.SelectByNumber, new { number }, transaction)?.ToRecord();

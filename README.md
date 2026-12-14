@@ -121,9 +121,10 @@ from `NEW` to `IN_PROGRESS` with `change_task_state`: that move stores the hash 
 again, so the second of two leads gets `INVALID_TRANSITION` with the current task. The server does not check that the
 session that changes a task is the one that took it.
 
-- `get_or_create_task` (`title`, optional `externalId`) - an existing title returns the task as it is, whatever
-  `externalId` the call carries; the external number is stored only when the task is created and is not unique.
-  Rejections: `INVALID_ARGUMENT`.
+- `get_or_create_task` (`title`, optional `externalId`) - only tasks that are not closed (any state except `DONE` and
+  `CANCELLED`) are looked at: the same title returns the task as it is, whatever `externalId` the call carries; a closed
+  task with that title does not count, and a new task with a new number is created. The external number is stored only
+  when the task is created and is not unique. Rejections: `INVALID_ARGUMENT`.
 - `change_task_state` (`taskId`, `newState`). Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`, `INVALID_TRANSITION`.
 - `get_or_create_ticket` (`role`, `name`, optional `taskId`) - answers `{ "record", "ticketPath", ... }`. The name is
   the last part of the ticket file name, for example `server-rename`: not empty after trimming, with no spaces, path
@@ -150,8 +151,8 @@ Every call opens its own connection (pooling off) and waits up to 30 seconds for
 database has a newer schema than this build knows, the server does not start. The server writes no files other than the
 database and its `-wal` and `-shm` companions and the [call journal](#call-journal); ticket statement files are written by the lead.
 
-The schema holds `CHECK` constraints on the allowed values, unique indexes on task titles and on the task and name of
-a ticket that is not closed (closed tickets may share a name),
+The schema holds `CHECK` constraints on the allowed values, unique indexes on the title of a task that is not closed and on the task and name of
+a ticket that is not closed (closed tasks may share a title, closed tickets a name),
 and a foreign key from a ticket to its task. It has no triggers: the rules of state transitions live in the core
 alone, so a direct write to the database that bypasses the server is not blocked by them.
 
