@@ -31,10 +31,11 @@ The `RUNTIME_ROOT` directory is set in the project's `AGENTS.md`. All paths on t
 
 Having received a task from the owner, `LEAD` forms one or more assignments depending on the task's complexity. It gives each assignment to a subagent in a specific role and issues it as a separate [ticket](./templates/task.md): a Markdown file with a unique `TicketId`. The ticket is stored in `MAIL/<ROLE>/IN/`, where `<ROLE>` is the assignee's role. For example, tickets for `CODER` are in `MAIL/CODER/IN/`.
 
-For each ticket, the subagent submits a report with the same `TicketId` to `MAIL/<ROLE>/OUT/`. If `LEAD` returns the assignment for rework, the subagent adds to the same report. No report is required for a canceled ticket. `LEAD` records the state of each ticket in the index [`00_STATE.md`](./templates/state.md).
+For each ticket, the subagent submits a report with the same `TicketId` to `MAIL/<ROLE>/OUT/`. If `LEAD` returns the assignment for rework, the subagent adds to the same report. No report is required for a canceled ticket. `LEAD` records the state of each ticket through the `gray-factory` MCP server.
 
 ```text
-00_STATE.md
+state.db  (ticket database of the gray-factory server)
+calls/  (call journal of the gray-factory server)
 MAIL/
 ├── LEAD/{IN,OUT}/
 ├── ANALYST/{IN,OUT}/
@@ -57,14 +58,14 @@ RUNLOGS/
 
 Once a ticket is issued, the task statement stays unchanged. If `LEAD` returns the ticket to the assignee for rework, the assignee adds to the existing report. For a new assignment, `LEAD` creates a separate ticket, and the assignee a separate report.
 
-[`00_STATE.md`](./templates/state.md) is the ticket index. For active tickets it shows the current state; for completed ones, a brief outcome.
+The `gray-factory` MCP server keeps the tickets in the database `state.db`: the number, role, title and state of every ticket and, for completed ones, a brief outcome.
 
 Independent tickets may be carried out in parallel, including when they belong to different tasks.
 
 | Ticket state | What it means |
 |---|---|
-| `NEW` | The ticket has been created. The subagent has not yet taken it into work. |
-| `IN_PROGRESS` | The subagent is carrying out the assignment. |
+| `NEW` | The ticket number has been issued. The ticket file is not yet published. |
+| `IN_PROGRESS` | `LEAD` has published the ticket. The subagent is carrying out the assignment. |
 | `DONE` | The subagent has finished work on the ticket and submitted a report. `LEAD` has checked the report for completeness and accepted it as matching the assignment. |
 | `REJECTED` | `LEAD` has examined the report and rejected it because it does not match the assignment. |
 | `CANCELLED` | The owner canceled the assignment, or `LEAD` canceled it within its authority. No report is required. |

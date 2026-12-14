@@ -7,7 +7,7 @@
 - Launch a new subagent with `Agent` and do not set `subagent_type: "fork"`, so as not to pass it your chat history. Set `model` and `effort` according to the [table](#models-and-reasoning-depth).
 - Pass clarifications and additions to the current assignment to the working subagent via `SendMessage`. If the work needs to be stopped, use `TaskStop`.
 - The next ticket of the same role may be passed via `SendMessage` to a subagent that copes with its assignments. If its work shows confusion between the requirements of different tickets, choose a new assignee.
-- When a subagent finishes its work, read the report in full and check the actual result against the ticket's `Acceptance` criteria. If an additional mechanism with an unclear purpose has appeared in the implementation or tests, find out before acceptance which requirement would remain unmet without it. For each item of the `Recommendations` section, decide: assign it, defer it with the reason stated, or escalate it to the owner for a decision, and name this decision in your message to the owner. Based on the results of the verification, update the ticket state in `00_STATE.md`.
+- When a subagent finishes its work, read the report in full and check the actual result against the ticket's `Acceptance` criteria. If an additional mechanism with an unclear purpose has appeared in the implementation or tests, find out before acceptance which requirement would remain unmet without it. For each item of the `Recommendations` section, decide: assign it, defer it with the reason stated, or escalate it to the owner for a decision, and name this decision in your message to the owner. Based on the results of the verification, close the ticket with `change_ticket_state`.
 - Right after verifying the result, state the role and the ticket number in bold on the first line in the chat, for example **`CODER` · `T8421`**. Below, quote the full text of the summary and give a link to the report. Start each marked phrase on a new line and put one emoji to its left.
   - 🔵 — a completed action that is important for the owner to know about.
   - 🟢 — an important confirmed result.
@@ -49,15 +49,19 @@
 
 # State lifecycle
 
-- Only `LEAD` maintains the ticket index `RUNTIME_ROOT/00_STATE.md`. The entry format is set in the [index template](../templates/state.md).
-- Find the highest `TicketId` number among the entries in the `00_STATE.md` index, `MAIL/`, `PLANS/` and `ARCHIVE/`. Take the next number in order and make sure it is free. Create the ticket and add it to the index. If corrupted or contradictory entries prevent determining the number, pause the ticket creation and tell the owner which entries need to be checked.
-- In the `Active` section, list all tickets in the `NEW` and `IN_PROGRESS` states.
+- The `gray-factory` MCP server keeps the number, state and outcome of every ticket. Only `LEAD` calls its tools that create and change tickets: `get_or_create_ticket`, `commit_ticket` and `change_ticket_state`. Do not keep a ticket index in a file.
+- Keep an assignment as a task in the database only when the owner asks for it. Call `get_or_create_task` with `title` and, if the owner gave an external identifier, `externalId`. Before issuing tickets, take the task into work: call `change_task_state` with `taskId` and `newState` = `IN_PROGRESS`. If this call is rejected with `INVALID_TRANSITION`, another chat has already taken the task: do not work on it and tell the owner. Pass the `taskId` in every `get_or_create_ticket` call for this assignment. When the work on the assignment is finished and verified, move the task to `IN_REVIEW` and ask the owner to accept it. Move it to `DONE` only after the owner's acceptance in the chat; if the owner returns the work, move it back to `IN_PROGRESS`. Move the task to `PAUSED` when the owner pauses it and to `BLOCKED` when an external blocker stops all work on it, and back to `IN_PROGRESS` when the work resumes.
+- To issue a ticket, call `get_or_create_ticket` with `role` and `title`. Give the ticket a title that no other ticket has: for a title already taken, the tool returns the existing ticket instead of creating a new one. The answer gives the `TicketId` in `record.ticketId` and the start of the file path in `fileNamePrefix`. Write the ticket to the file `RUNTIME_ROOT/<fileNamePrefix><slug>.md`. Then call `commit_ticket` with `ticket` and, in `ticketPath`, the path of that file relative to `RUNTIME_ROOT`. Launch the assignee only after `commit_ticket` has succeeded.
+- To see all tickets in the `NEW` and `IN_PROGRESS` states, call `list_tickets` without arguments.
 - Allowed transitions of the [ticket state](../principles.md#4-ticket-its-state-and-report):
-  - `NEW` → `IN_PROGRESS` or `CANCELLED`.
+  - `NEW` → `IN_PROGRESS` (only by `commit_ticket`) or `CANCELLED`.
   - `IN_PROGRESS` → `DONE`, `REJECTED` or `CANCELLED`.
 
   If the assignee working on the ticket is waiting for an external decision or is reworking the assignment, keep `IN_PROGRESS`. The `DONE`, `REJECTED` and `CANCELLED` states are final for that `TicketId`.
-- When closing a ticket, move its entry from the `Active` section to the end of the `History` section. State the final state and a brief outcome. Do not change previous entries.
+- When closing a ticket, call `change_ticket_state` with `ticket`, the final state in `newState` and a brief actual outcome in `outcome`.
+- A rejection comes in the ordinary answer of a tool, in the `rejectionCode` and `rejection` fields. Read the explanation and act on it. If your own call is rejected with `LEAD_REQUIRED`, stop issuing tickets and tell the owner that the hook of the server is not connected.
+- If a call failed or broke off, first check the ticket with `show_ticket` or `search_tickets`, and repeat the call only if the change is not there. Repeating `get_or_create_ticket` with the same `role` and `title` is safe: it returns the ticket already created.
+- If you have lost the number of a ticket or the server answers `NOT_FOUND`, look for the ticket with `show_ticket` by number and with `search_tickets` by title. If it is not found, issue a new ticket and continue the work under it.
 
 # Prohibitions
 

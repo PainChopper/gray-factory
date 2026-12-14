@@ -15,7 +15,7 @@ When the owner takes on part of the work, help them:
 3. Verify the result together using the available evidence.
 4. Record completion in the conversation or in the available plan for the current work if doing so requires no file changes, and give the next objective using the same cycle.
 
-If the owner asks where agent work left off or returns after the agents have been working for a long time, read `RUNTIME_ROOT/00_STATE.md`.
+If the owner asks where agent work left off or returns after the agents have been working for a long time, call the `list_tickets` tool of the `gray-factory` MCP server.
 
 If the owner brings a result from the agents, help analyze it using the materials provided. Do not manage agent work in place of `LEAD`.
 

@@ -73,7 +73,7 @@ Give the date and time in the project's time zone. For `<slug>`, use a short tas
 
 ## Artifact ownership
 
-- Determine the current ticket state from [`00_STATE.md`](../templates/state.md). Only `LEAD` modifies this file.
+- Determine the current ticket state with the `show_ticket` tool of the `gray-factory` MCP server. Only `LEAD` creates tickets and changes their state.
 - Write your report using the [template for your role](../principles.md#report-templates-by-role).
 - A report is ready for acceptance when the subagent has saved the report file and finished work on the ticket.
 
