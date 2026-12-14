@@ -1,0 +1,48 @@
+namespace GrayFactory.Tracking;
+
+/// <summary>
+/// Moves a task to another state along an allowed transition. A new task is taken into work only by
+/// <see cref="ClaimTask"/>, which also records its lead.
+/// </summary>
+/// <param name="Caller">Who sends the command.</param>
+/// <param name="TaskId">The task to change.</param>
+/// <param name="ExpectedVersion">The version of the task the caller saw.</param>
+/// <param name="TargetState">The state to move the task to.</param>
+public sealed record ChangeTaskState(string Caller, int TaskId, int ExpectedVersion, TaskState TargetState)
+    : TrackingCommand<TaskRecord>(Caller)
+{
+    private protected override CommandResult<TaskRecord> ExecuteCore(ITrackingStore store, TimeProvider timeProvider)
+    {
+        TaskRecord? task = store.FindTask(TaskId);
+        if (task is null)
+        {
+            return TaskChange.Missing(TaskId);
+        }
+
+        if (task.Version != ExpectedVersion)
+        {
+            return TaskChange.Stale(task, ExpectedVersion);
+        }
+
+        if (task.State == TaskState.New && TargetState == TaskState.InProgress)
+        {
+            return CommandResult<TaskRecord>.Rejected(
+                RejectionCodes.ClaimRequired, $"Task {TaskId} is new: it is taken into work by claiming it.", task);
+        }
+
+        if (!TransitionRules.IsAllowed(task.State, TargetState))
+        {
+            return CommandResult<TaskRecord>.Rejected(
+                RejectionCodes.InvalidTransition,
+                $"Task {TaskId} cannot move from {ModelNames.ToText(task.State)} to {ModelNames.ToText(TargetState)}.", task);
+        }
+
+        TaskRecord changed = task with
+        {
+            State = TargetState,
+            Version = task.Version + 1,
+            UpdatedAt = timeProvider.GetUtcNow(),
+        };
+        return TaskChange.Save(store, task, changed);
+    }
+}
