@@ -64,7 +64,7 @@ Independent tickets may be carried out in parallel, including when they belong t
 
 | Ticket state | What it means |
 |---|---|
-| `NEW` | The ticket number has been issued. The ticket file is not yet published. |
+| `NEW` | The server has given the ticket a number. The ticket file is not yet published. |
 | `IN_PROGRESS` | `LEAD` has published the ticket. The subagent is carrying out the assignment. |
 | `DONE` | The subagent has finished work on the ticket and submitted a report. `LEAD` has checked the report for completeness and accepted it as matching the assignment. |
 | `REJECTED` | `LEAD` has examined the report and rejected it because it does not match the assignment. |
