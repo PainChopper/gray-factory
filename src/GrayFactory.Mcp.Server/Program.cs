@@ -28,7 +28,8 @@ catch (Exception exception) when (exception is SqliteException or InvalidOperati
 
 CommandRunner runner = new(trackingStore, TimeProvider.System, arguments.RuntimeRoot);
 string? sessionHash = SessionHashReader.Hash(Environment.GetEnvironmentVariable("CLAUDE_CODE_SESSION_ID"));
-McpServerOptions options = ServerOptions.Create(sessionHash, trackingStore, runner);
+CallJournal journal = new(CallJournal.DirectoryNextTo(arguments.DatabasePath), TimeProvider.System, Environment.ProcessId);
+McpServerOptions options = ServerOptions.Create(sessionHash, trackingStore, runner, journal);
 await using McpServer server = McpServer.Create(new StdioServerTransport(options), options);
 await server.RunAsync();
 return 0;

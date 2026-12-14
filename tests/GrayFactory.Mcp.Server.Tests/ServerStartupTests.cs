@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using GrayFactory.Tracking.Sqlite;
 
 namespace GrayFactory.Mcp.Server.Tests;
@@ -33,6 +34,31 @@ public sealed class ServerStartupTests : IDisposable
         Assert.Equal(0, run.ExitCode);
         Assert.True(File.Exists(database));
         Assert.False(File.Exists(_runtime.DefaultDatabasePath));
+    }
+
+    [Fact]
+    public async Task Call_RealProcess_WritesItsOwnFileInTheCallsDirectoryNextToTheDatabase()
+    {
+        string database = Path.Combine(_runtime.DirectoryPath, "other.db");
+        string[] requests =
+        [
+            """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}""",
+            """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
+            """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"probe","arguments":{"agentId":"main"}}}""",
+            """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_or_create_task","arguments":{"title":"Task","agentId":"a5efec01921e00626"}}}""",
+        ];
+
+        ServerRun run = await RunAsync(requests, 3, "--runtime-root", _runtime.DirectoryPath, "--db", database);
+
+        Assert.Equal(0, run.ExitCode);
+        string file = Assert.Single(Directory.GetFiles(Path.Combine(_runtime.DirectoryPath, "calls"), $"*_*.jsonl"));
+        string[] lines = await File.ReadAllLinesAsync(file);
+        Assert.Equal(2, lines.Length);
+        string probe = Assert.Single(lines, line => line.Contains("\"tool\":\"probe\"", StringComparison.Ordinal));
+        string refused = Assert.Single(lines, line => line.Contains("\"tool\":\"get_or_create_task\"", StringComparison.Ordinal));
+        Assert.Contains("\"agentId\":\"main\"", probe, StringComparison.Ordinal);
+        Assert.Contains("\"code\":\"LEAD_REQUIRED\"", refused, StringComparison.Ordinal);
+        Assert.EndsWith($"_{run.ProcessId}.jsonl", file, StringComparison.Ordinal);
     }
 
     public static TheoryData<string[]> RuntimeRootProblems => new()
@@ -78,7 +104,13 @@ public sealed class ServerStartupTests : IDisposable
         Assert.DoesNotContain("   at ", run.Error, StringComparison.Ordinal);
     }
 
-    private static async Task<ServerRun> RunAsync(params string[] arguments)
+    private static Task<ServerRun> RunAsync(params string[] arguments) => RunAsync([], 0, arguments);
+
+    /// <summary>
+    /// Starts the server, sends the request lines on its standard input, reads the given number of replies, then closes
+    /// the input and waits for the end.
+    /// </summary>
+    private static async Task<ServerRun> RunAsync(string[] requests, int replies, params string[] arguments)
     {
         ProcessStartInfo startInfo = new("dotnet")
         {
@@ -97,11 +129,22 @@ public sealed class ServerStartupTests : IDisposable
         using CancellationTokenSource limit = new(ProcessLimit);
         try
         {
-            process.StandardInput.Close();
+            foreach (string request in requests)
+            {
+                await process.StandardInput.WriteLineAsync(request);
+            }
+
             Task<string> error = process.StandardError.ReadToEndAsync(limit.Token);
-            Task<string> output = process.StandardOutput.ReadToEndAsync(limit.Token);
+            StringBuilder output = new();
+            for (int reply = 0; reply < replies; reply++)
+            {
+                output.AppendLine(await process.StandardOutput.ReadLineAsync(limit.Token));
+            }
+
+            process.StandardInput.Close();
+            output.Append(await process.StandardOutput.ReadToEndAsync(limit.Token));
             await process.WaitForExitAsync(limit.Token);
-            return new ServerRun(process.ExitCode, await output, await error);
+            return new ServerRun(process.ExitCode, output.ToString(), await error, process.Id);
         }
         finally
         {
@@ -112,5 +155,5 @@ public sealed class ServerStartupTests : IDisposable
         }
     }
 
-    private sealed record ServerRun(int ExitCode, string Output, string Error);
+    private sealed record ServerRun(int ExitCode, string Output, string Error, int ProcessId);
 }

@@ -51,15 +51,16 @@ public sealed class ProbeToolTests : IDisposable
     }
 
     [Fact]
-    public async Task Probe_StructuredJson_HasExactlyTwoFieldsAndTheHashAsText()
+    public async Task Probe_StructuredJson_HasExactlyThreeFieldsAndTheHashAsText()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath, claudeCodeSessionId: "claude-session-1");
 
         JsonElement json = await harness.ProbeJsonAsync();
 
         Assert.Equal(
-            ["claudeCodeSessionId", "processId"],
+            ["agentId", "claudeCodeSessionId", "processId"],
             json.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("main", json.GetProperty("agentId").GetString());
         Assert.Equal(Environment.ProcessId, json.GetProperty("processId").GetInt32());
         Assert.Equal(Sha256Hex("claude-session-1"), json.GetProperty("claudeCodeSessionId").GetString());
     }
@@ -71,8 +72,25 @@ public sealed class ProbeToolTests : IDisposable
 
         JsonElement json = await harness.ProbeJsonAsync();
 
-        Assert.Equal(["claudeCodeSessionId", "processId"], json.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(
+            ["agentId", "claudeCodeSessionId", "processId"],
+            json.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
         Assert.Equal(JsonValueKind.Null, json.GetProperty("claudeCodeSessionId").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("main")]
+    [InlineData("a5efec01921e00626")]
+    [InlineData(null)]
+    public async Task Probe_AgentIdOfTheCall_IsReturnedAsReceivedOrNull(string? agentId)
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath);
+        harness.AgentId = agentId;
+
+        JsonElement json = await harness.ProbeJsonAsync();
+
+        Assert.Equal(agentId, json.GetProperty("agentId").GetString());
+        Assert.Equal(agentId is null ? JsonValueKind.Null : JsonValueKind.String, json.GetProperty("agentId").ValueKind);
     }
 
     private static string Sha256Hex(string value) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));

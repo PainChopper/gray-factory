@@ -3,7 +3,9 @@
 A stdio MCP server built on `ModelContextProtocol.Core` 2.4.1 and `Microsoft.Data.Sqlite` for .NET 10. Each client
 session runs its own server process. The process opens the project database, runs the commands of the tracking core
 (`GrayFactory.Tracking`, `GrayFactory.Tracking.Sqlite`) and offers twelve tools: one for diagnostics,
-six that read tasks and tickets for every role, and five that change them for leads. The target client is Claude Code CLI.
+six that read tasks and tickets for every role, and five that change them, which only the main chat of the lead may
+call. The target client is Claude Code CLI. The solution has two programs: the server (`GrayFactory.Mcp.Server`) and the
+hook of the client (`GrayFactory.Mcp.Hook`, see [Agent hook](#agent-hook)).
 
 The session hash is SHA-256 (lowercase hex) of the UTF-8 bytes of the value. There is either a hash or nothing: an
 unset or empty variable gives no hash. Raw identifier values are never returned, logged or kept.
@@ -19,6 +21,63 @@ Takes no model arguments. Returned fields:
 - `processId` - the process ID of the server.
 - `claudeCodeSessionId` - the hash of the `CLAUDE_CODE_SESSION_ID` environment variable, read once at process start, as
   a string, or `null` if there is none.
+- `agentId` - the agent ID of this very call as the hook set it: `main` for the main chat, another string for a subagent,
+  or `null` if the call carries none, that is, the hook did not run. It shows whether the hook works.
+
+## Agent hook
+
+A subagent works in the process of the main chat and has its hash of the session, so the hash cannot tell them apart.
+The hook `GrayFactory.Mcp.Hook` is a `PreToolUse` command hook of Claude Code. It reads the hook input from standard
+input and writes the reply to standard output: `permissionDecision` `allow` and `updatedInput`, the arguments of the
+call as the model sent them plus the field `agentId`. The value is the `agent_id` of the input, which only a subagent has,
+or `main` if there is none or it is empty; the field is overwritten whatever the model sent. An input that is not a
+`PreToolUse` event with `tool_input` (or has an `agent_id` that is not a string) gets a message on standard error, exit
+code 1 and nothing on standard output. The hook writes no files, reads no environment and has no packages.
+
+No tool declares `agentId`, so the model does not see it; the server reads it from the raw arguments of the call, in one
+place. `main` is the main chat, the lead. Any other non-empty string is a subagent. No field, an empty one or a field that
+is not a string means the hook did not run. The five changing tools run only for the main chat; a subagent and a call
+without the field get `LEAD_REQUIRED` in the ordinary answer of the tool, the core is not called and nothing is written.
+`LEAD_REQUIRED` is a code of the server, not of the core. The reading tools and `probe` work for everyone. The server does
+not check which agent holds which task or ticket.
+
+Publish the hook with `dotnet publish src/GrayFactory.Mcp.Hook -c Release --self-contained false -o <output-dir>` and
+connect it in the `.claude/settings.json` of the project. The matcher selects the tools of the server (`gray-factory`
+is the name the server has in `.mcp.json`):
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__gray-factory__.*",
+        "hooks": [
+          { "type": "command", "command": "dotnet D:/path/to/hook/GrayFactory.Mcp.Hook.dll" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Without the hook every changing call is refused with `LEAD_REQUIRED` and the explanation to check that the hook is connected.
+
+## Call journal
+
+Every server process writes its own file in the directory `calls` next to the database file (`<runtime-root>/calls` by
+default); the directory is created on the first call. The file is named `<start time in UTC, yyyyMMddTHHmmssZ>_<process
+ID>.jsonl`. After every call of any of the twelve tools, successful or not, the process appends one JSON line:
+
+- `time` - the time of the line, UTC.
+- `sessionHash` - the session hash of the process, or `null`. The raw session ID is never written.
+- `agentId` - the agent ID of the call, or `null` if the hook did not run.
+- `tool` - the name of the tool.
+- `arguments` - the arguments of the call as the model sent them, without `agentId`.
+- `outcome` - `{"result":"success"}`, `{"result":"rejected","code":"..."}` for a code of the core or `LEAD_REQUIRED`, or
+  `{"result":"error","message":"..."}` for a failed call.
+
+A failure to write the file is reported on standard error and does not change the answer of the call. There is no rotation
+and the server deletes no old files.
 
 ## Tracking tools
 
@@ -38,7 +97,8 @@ Rejection codes: `INVALID_ARGUMENT` (an unknown or missing role or state, a malf
 fragment, a path that is not the file of the ticket, a missing file), `NOT_FOUND` (the explanation names what is
 missing, a task or a ticket, and its number), `ROLE_MISMATCH` and `INVALID_TRANSITION` (the explanation lists the states
 the record can move to, also when `commit_ticket` finds a ticket that is not `NEW` or `change_task_state` finds a task
-that is already in the requested state). `probe` has none.
+that is already in the requested state), `LEAD_REQUIRED` (only for the changing tools: the caller is a subagent or the hook did
+not mark the call). `probe` has none.
 
 Reading tools, for all roles:
 
@@ -53,13 +113,13 @@ Reading tools, for all roles:
 - `show_task` (`taskId`) - the task. Rejections: `NOT_FOUND`.
 - `list_tasks` (`state`) - the tasks in a state. Rejections: `INVALID_ARGUMENT`.
 
-Changing tools, for leads. They work with or without a session hash. Each journal line carries the session hash of this
+Changing tools, for the main chat of the lead only: a subagent and a call without the agent ID get `LEAD_REQUIRED` with
+an explanation (see [Agent hook](#agent-hook)). They work with or without a session hash. Each journal line carries the session hash of this
 process as a lowercase hexadecimal string, or nothing if the process has none. A task is taken into work by moving it
 from `NEW` to `IN_PROGRESS` with `change_task_state`: that move stores the hash of the session that made it in
 `claimedInSessionId` of the task, and no later move changes it. A task that is already `IN_PROGRESS` cannot be taken
 again, so the second of two leads gets `INVALID_TRANSITION` with the current task. The server does not check that the
-session that changes a task is the one that took it. There is no check yet that the caller is a lead and not an
-assignee.
+session that changes a task is the one that took it.
 
 - `get_or_create_task` (`title`, optional `externalId`) - an existing title returns the task as it is, whatever
   `externalId` the call carries; the external number is stored only when the task is created and is not unique.
@@ -82,7 +142,7 @@ opens the file on a new or an existing file, switches it to WAL and applies its 
 
 Every call opens its own connection (pooling off) and waits up to 30 seconds for a lock held by another process. If the
 database has a newer schema than this build knows, the server does not start. The server writes no files other than the
-database and its `-wal` and `-shm` companions; ticket statement files are written by the lead.
+database and its `-wal` and `-shm` companions and the [call journal](#call-journal); ticket statement files are written by the lead.
 
 The schema holds `CHECK` constraints on the allowed values, unique indexes on task titles and on the task and title of a
 ticket, and a foreign key from a ticket to its task. It has no triggers: the rules of state transitions live in the core
@@ -99,6 +159,7 @@ dotnet test GrayFactory.Mcp.slnx -c Release --no-build
 
 ```
 dotnet publish src/GrayFactory.Mcp.Server -c Release --self-contained false -o <output-dir>
+dotnet publish src/GrayFactory.Mcp.Hook -c Release --self-contained false -o <hook-output-dir>
 ```
 
 ## Run

@@ -16,13 +16,25 @@ public sealed class ServerHarness : IAsyncDisposable
     private readonly Task _serverRun;
     private readonly McpClient _client;
     private readonly List<string> _replyTexts = [];
+    private readonly bool _deleteCallsDirectory;
 
-    private ServerHarness(McpServer server, Task serverRun, McpClient client)
+    private ServerHarness(McpServer server, Task serverRun, McpClient client, string callsDirectory, bool deleteCallsDirectory)
     {
         _server = server;
         _serverRun = serverRun;
         _client = client;
+        CallsDirectory = callsDirectory;
+        _deleteCallsDirectory = deleteCallsDirectory;
     }
+
+    /// <summary>
+    /// The agent ID that every call carries, as the hook of Claude Code would add it: <c>main</c> for the main chat.
+    /// <c>null</c> means the hook did not run and the calls carry no <c>agentId</c>. A call can name its own value.
+    /// </summary>
+    public string? AgentId { get; set; } = "main";
+
+    /// <summary>The directory of the call journal; the harness deletes it on dispose unless the test named it.</summary>
+    public string CallsDirectory { get; }
 
     /// <summary>
     /// Starts a server the way <c>Program.cs</c> does: opens the stores on <paramref name="databasePath"/>, then registers the tools.
@@ -32,14 +44,17 @@ public sealed class ServerHarness : IAsyncDisposable
         string databasePath,
         string? claudeCodeSessionId = null,
         TimeProvider? timeProvider = null,
-        string? runtimeRoot = null)
+        string? runtimeRoot = null,
+        string? callsDirectory = null)
     {
         Pipe clientToServer = new();
         Pipe serverToClient = new();
         TimeProvider time = timeProvider ?? TimeProvider.System;
         SqliteTrackingStore trackingStore = SqliteTrackingStore.Open(databasePath);
         CommandRunner runner = new(trackingStore, time, runtimeRoot ?? Path.GetTempPath());
-        McpServerOptions options = ServerOptions.Create(SessionHashReader.Hash(claudeCodeSessionId), trackingStore, runner);
+        string calls = callsDirectory ?? Path.Combine(Path.GetTempPath(), $"gf-calls-test-{Guid.NewGuid():N}");
+        CallJournal journal = new(calls, time, Environment.ProcessId);
+        McpServerOptions options = ServerOptions.Create(SessionHashReader.Hash(claudeCodeSessionId), trackingStore, runner, journal);
 
         McpServer server = McpServer.Create(
             new StreamServerTransport(clientToServer.Reader.AsStream(), serverToClient.Writer.AsStream()),
@@ -48,7 +63,7 @@ public sealed class ServerHarness : IAsyncDisposable
         McpClient client = await McpClient.CreateAsync(
             new StreamClientTransport(clientToServer.Writer.AsStream(), serverToClient.Reader.AsStream()));
 
-        return new ServerHarness(server, serverRun, client);
+        return new ServerHarness(server, serverRun, client, calls, callsDirectory is null);
     }
 
     public string? ServerName => _client.ServerInfo?.Name;
@@ -85,7 +100,7 @@ public sealed class ServerHarness : IAsyncDisposable
 
     public async Task<JsonElement> ProbeJsonAsync()
     {
-        CallToolResult result = await _client.CallToolAsync(new CallToolRequestParams { Name = "probe" });
+        CallToolResult result = await CallRawAsync("probe");
 
         Assert.NotNull(result.StructuredContent);
         return result.StructuredContent.Value;
@@ -96,15 +111,22 @@ public sealed class ServerHarness : IAsyncDisposable
         await _client.DisposeAsync();
         await _server.DisposeAsync();
         await _serverRun;
+        if (_deleteCallsDirectory && Directory.Exists(CallsDirectory))
+        {
+            Directory.Delete(CallsDirectory, recursive: true);
+        }
     }
 
-    private async Task<CallToolResult> CallRawAsync(string tool, params (string Name, object? Value)[] arguments)
+    /// <summary>Calls a tool as it is, with the agent ID of the harness added the way the hook does it unless the call names its own.</summary>
+    public async Task<CallToolResult> CallRawAsync(string tool, params (string Name, object? Value)[] arguments)
     {
-        CallToolResult result = await _client.CallToolAsync(new CallToolRequestParams
+        Dictionary<string, JsonElement> raw = arguments.ToDictionary(argument => argument.Name, argument => JsonSerializer.SerializeToElement(argument.Value));
+        if (AgentId is not null)
         {
-            Name = tool,
-            Arguments = arguments.ToDictionary(argument => argument.Name, argument => JsonSerializer.SerializeToElement(argument.Value)),
-        });
+            raw.TryAdd("agentId", JsonSerializer.SerializeToElement(AgentId));
+        }
+
+        CallToolResult result = await _client.CallToolAsync(new CallToolRequestParams { Name = tool, Arguments = raw });
 
         _replyTexts.AddRange(result.Content.OfType<TextContentBlock>().Select(block => block.Text));
         if (result.StructuredContent is JsonElement structured)

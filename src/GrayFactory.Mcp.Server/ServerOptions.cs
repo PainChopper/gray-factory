@@ -6,17 +6,21 @@ namespace GrayFactory.Mcp.Server;
 /// <summary>Builds the server options with the diagnostic, reading and lead tools registered.</summary>
 public static class ServerOptions
 {
-    private const string LeadOnly = " For leads only.";
+    private const string LeadOnly = " Only the main chat of the lead can change tasks and tickets, and the project must have the Gray Factory hook connected: "
+        + "a subagent, or a call the hook did not mark, is rejected with LEAD_REQUIRED.";
     private const string EmptyWithCode = " An empty items with a filled rejectionCode means the call was rejected, not that nothing was found.";
 
-    public static McpServerOptions Create(string? sessionHash, ITrackingReader reader, CommandRunner runner)
+    public static McpServerOptions Create(string? sessionHash, ITrackingReader reader, CommandRunner runner, CallJournal journal)
     {
         ProbeTool probeTool = new(sessionHash);
         TrackingReadTools read = new(reader);
         TrackingLeadTools lead = new(sessionHash, runner);
 
+        ToolCallFilter filter = new(sessionHash, journal);
+
         return new McpServerOptions
         {
+            Filters = new() { Request = new() { CallToolFilters = [filter.Wrap] } },
             ServerInfo = new() { Name = "gray-factory-mcp", Version = "0.1.0" },
             ToolCollection =
             [
@@ -24,7 +28,7 @@ public static class ServerOptions
                     probeTool.Probe,
                     ReadingTool(
                         "probe",
-                        "Reports the process ID and the SHA-256 of the startup CLAUDE_CODE_SESSION_ID, or null if there is none. Takes no arguments and changes nothing. Has no rejection codes.")),
+                        "Reports the process ID, the SHA-256 of the startup CLAUDE_CODE_SESSION_ID, or null if there is none, and the agent ID of this call as the hook set it (main for the main chat), or null if the hook did not run. Takes no arguments and changes nothing. Has no rejection codes.")),
                 McpServerTool.Create(
                     read.ShowTicket,
                     ReadingTool("show_ticket", "Shows the ticket with the given number, for example T0049: role, title, state, outcome and file path. "
@@ -54,7 +58,7 @@ public static class ServerOptions
                     ChangingTool(
                         "get_or_create_task",
                         "Returns the task with the given title, creating it in state NEW if there is none. The external number is stored only when the task is created; "
-                        + "an existing task is returned as it is. Rejections: INVALID_ARGUMENT (no title)." + LeadOnly,
+                        + "an existing task is returned as it is. Rejections: INVALID_ARGUMENT (no title), LEAD_REQUIRED." + LeadOnly,
                         idempotent: true)),
                 McpServerTool.Create(
                     lead.ChangeTaskState,
@@ -62,7 +66,7 @@ public static class ServerOptions
                         "change_task_state",
                         "Moves a task to another state along an allowed transition. Moving a NEW task to IN_PROGRESS takes it into work and stores the hash of this session in the task; "
                         + "a task that is already IN_PROGRESS cannot be taken again. "
-                        + "Rejections: INVALID_ARGUMENT (unknown state), NOT_FOUND, INVALID_TRANSITION (the answer carries the current task and lists the allowed states)." + LeadOnly,
+                        + "Rejections: INVALID_ARGUMENT (unknown state), NOT_FOUND, INVALID_TRANSITION (the answer carries the current task and lists the allowed states), LEAD_REQUIRED." + LeadOnly,
                         idempotent: false)),
                 McpServerTool.Create(
                     lead.GetOrCreateTicket,
@@ -72,7 +76,7 @@ public static class ServerOptions
                         + "The answer carries fileNamePrefix: write the statement file under that start of the name plus a slug and .md, "
                         + "then publish it with commit_ticket. "
                         + "Rejections: INVALID_ARGUMENT (unknown role or no title), ROLE_MISMATCH (the ticket with this task and title is addressed to another role), "
-                        + "NOT_FOUND (no such task)." + LeadOnly,
+                        + "NOT_FOUND (no such task), LEAD_REQUIRED." + LeadOnly,
                         idempotent: true)),
                 McpServerTool.Create(
                     lead.CommitTicket,
@@ -81,7 +85,7 @@ public static class ServerOptions
                         "Publishes the written statement of a NEW ticket: the ticket gets the file path and moves to IN_PROGRESS. "
                         + "The file must already exist under the runtime root. "
                         + "Rejections: INVALID_ARGUMENT (malformed number, a path that is not the file of this ticket, or a missing file), "
-                        + "NOT_FOUND, INVALID_TRANSITION (the ticket is not NEW; the answer lists the allowed states)." + LeadOnly,
+                        + "NOT_FOUND, INVALID_TRANSITION (the ticket is not NEW; the answer lists the allowed states), LEAD_REQUIRED." + LeadOnly,
                         idempotent: false)),
                 McpServerTool.Create(
                     lead.ChangeTicketState,
@@ -89,7 +93,7 @@ public static class ServerOptions
                         "change_ticket_state",
                         "Moves a ticket to another state along an allowed transition and optionally records its outcome. "
                         + "A NEW ticket is taken into work by commit_ticket. "
-                        + "Rejections: INVALID_ARGUMENT (malformed number or unknown state), NOT_FOUND, INVALID_TRANSITION (the answer lists the allowed states)." + LeadOnly,
+                        + "Rejections: INVALID_ARGUMENT (malformed number or unknown state), NOT_FOUND, INVALID_TRANSITION (the answer lists the allowed states), LEAD_REQUIRED." + LeadOnly,
                         idempotent: false)),
             ],
         };

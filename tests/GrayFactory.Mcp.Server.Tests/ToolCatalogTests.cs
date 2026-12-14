@@ -34,7 +34,10 @@ public sealed class ToolCatalogTests : IDisposable
 
         Assert.All(
             tools.Where(tool => LeadTools.Contains(tool.Name)),
-            tool => Assert.Contains("For leads only.", tool.Description, StringComparison.Ordinal));
+            tool => Assert.Contains("Only the main chat of the lead can change tasks and tickets", tool.Description, StringComparison.Ordinal));
+        Assert.All(
+            tools.Where(tool => LeadTools.Contains(tool.Name)),
+            tool => Assert.Contains("hook connected", tool.Description, StringComparison.Ordinal));
         Assert.All(tools, tool => Assert.Contains("ejection", tool.Description, StringComparison.Ordinal));
         Assert.All(
             tools.Where(tool => tool.Name.StartsWith("list_", StringComparison.Ordinal) || tool.Name == "search_tickets"),
@@ -68,6 +71,18 @@ public sealed class ToolCatalogTests : IDisposable
         Assert.DoesNotContain("role", PropertiesOf(tools["commit_ticket"]), StringComparer.Ordinal);
         Assert.DoesNotContain("role", PropertiesOf(tools["change_ticket_state"]), StringComparer.Ordinal);
         Assert.Equal(["role", "state"], PropertiesOf(tools["list_tickets"]).Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>The hook adds <c>agentId</c> behind the model's back: no tool may declare it, or the model would see and fill it.</summary>
+    [Fact]
+    public async Task Catalog_NoToolDeclaresAgentId()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath);
+
+        var tools = await harness.ListToolsAsync();
+
+        Assert.All(tools, tool => Assert.DoesNotContain(PropertiesOf(tool), name => name.Contains("agent", StringComparison.OrdinalIgnoreCase)));
+        Assert.All(tools, tool => Assert.DoesNotContain("agentId", tool.ProtocolTool.InputSchema.GetRawText(), StringComparison.OrdinalIgnoreCase));
     }
 
     private static IEnumerable<string?> RequiredOf(ModelContextProtocol.Client.McpClientTool tool) =>
