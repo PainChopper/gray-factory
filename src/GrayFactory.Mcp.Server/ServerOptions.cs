@@ -9,11 +9,11 @@ public static class ServerOptions
     private const string LeadOnly = " For leads only.";
     private const string EmptyWithCode = " An empty items with a filled rejectionCode means the call was rejected, not that nothing was found.";
 
-    public static McpServerOptions Create(string? claudeCodeSessionId, ITrackingReader reader, CommandRunner runner)
+    public static McpServerOptions Create(string? sessionHash, ITrackingReader reader, CommandRunner runner)
     {
-        ProbeTool probeTool = new(claudeCodeSessionId);
+        ProbeTool probeTool = new(sessionHash);
         TrackingReadTools read = new(reader);
-        TrackingLeadTools lead = new(claudeCodeSessionId, runner);
+        TrackingLeadTools lead = new(sessionHash, runner);
 
         return new McpServerOptions
         {

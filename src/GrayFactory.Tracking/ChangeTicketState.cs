@@ -27,7 +27,7 @@ public sealed record ChangeTicketState(
         {
             return CommandResult<TicketRecord>.Rejected(
                 RejectionCodes.InvalidTransition,
-                $"Ticket {ticket.TicketId} is new: it is taken into work by publishing its statement.", ticket);
+                $"Ticket {ticket.TicketId} is new and cannot move to IN_PROGRESS. {AllowedMoves(ticket.State)}", ticket);
         }
 
         if (!TransitionRules.IsAllowed(ticket.State, TargetState))

@@ -99,6 +99,13 @@ public sealed class DatabaseConstraintTests : IDisposable
     }
 
     [Fact]
+    public void DirectInsert_TicketOfUnknownTask_RefusedByDatabase()
+    {
+        Assert.False(TryInsertTicket(999, "CODER", "Ticket of nothing", "NEW", null));
+        Assert.True(TryInsertTicket(1, "CODER", "Ticket of the task", "NEW", null));
+    }
+
+    [Fact]
     public void DirectUpdate_UnknownTicketState_RefusedByDatabase()
     {
         using SqliteConnection connection = _harness.Database.Open();

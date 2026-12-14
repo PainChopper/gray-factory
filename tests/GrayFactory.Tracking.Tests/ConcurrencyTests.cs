@@ -1,4 +1,5 @@
 using GrayFactory.Tracking.Sqlite;
+using Microsoft.Data.Sqlite;
 using static GrayFactory.Tracking.Tests.TrackingHarness;
 
 namespace GrayFactory.Tracking.Tests;
@@ -9,6 +10,8 @@ namespace GrayFactory.Tracking.Tests;
 /// </summary>
 public sealed class ConcurrencyTests : IDisposable
 {
+    private const int SqliteBusy = 5;
+
     private readonly TrackingHarness _harness = new();
 
     public void Dispose() => _harness.Dispose();
@@ -84,6 +87,50 @@ public sealed class ConcurrencyTests : IDisposable
         Assert.Equal(results[0].Record, results[1].Record);
         Assert.Equal([results[0].Record!], _harness.Store.ListTasks(TaskState.New));
         Assert.Equal(["CREATED"], _harness.Database.ReadJournal().Select(line => line.Event));
+    }
+
+    /// <summary>
+    /// The write transaction takes the write lock when it begins, before the change reads anything. A second writer
+    /// that waits at most a second is refused while the change runs, and gets in after the commit.
+    /// </summary>
+    [Fact]
+    public void Write_WhileChangeRuns_HoldsWriteLockFromTheStart()
+    {
+        int? busyCodeInsideChange = null;
+
+        _harness.Store.Write(_ =>
+        {
+            busyCodeInsideChange = TryBeginWrite();
+            return 0;
+        });
+
+        Assert.Equal(SqliteBusy, busyCodeInsideChange);
+        Assert.Null(TryBeginWrite());
+    }
+
+    /// <summary>
+    /// Begins a write transaction on a second connection; returns the error code if the database is busy. The provider
+    /// treats a timeout of 0 as "wait forever", so the shortest wait it allows is one second, spent inside the provider.
+    /// </summary>
+    private int? TryBeginWrite()
+    {
+        using SqliteConnection connection = new(new SqliteConnectionStringBuilder
+        {
+            DataSource = _harness.Database.FilePath,
+            Mode = SqliteOpenMode.ReadWrite,
+            Pooling = false,
+            DefaultTimeout = 1,
+        }.ToString());
+        connection.Open();
+        try
+        {
+            using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
+            return null;
+        }
+        catch (SqliteException exception)
+        {
+            return exception.SqliteErrorCode;
+        }
     }
 
     private CommandRunner OpenAnotherRunner() => _harness.CreateRunner(SqliteTrackingStore.Open(_harness.Database.FilePath));

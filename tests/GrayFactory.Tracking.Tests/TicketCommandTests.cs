@@ -245,7 +245,7 @@ public sealed class TicketCommandTests : IDisposable
 
         Assert.False(result.IsExecuted);
         Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
-        Assert.Equal("Ticket T0001 is new: it is taken into work by publishing its statement.", result.Rejection);
+        Assert.Equal("Ticket T0001 is new and cannot move to IN_PROGRESS. From NEW the ticket can move to CANCELLED. It is taken into work by publishing its statement.", result.Rejection);
         Assert.Equal(issued.Ticket, result.Record);
         Assert.Equal(issued.Ticket, _harness.Store.FindTicket(1));
     }
