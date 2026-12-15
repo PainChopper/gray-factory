@@ -4,5 +4,5 @@
 - COMMIT_LANGUAGE — English.
 - RUNTIME_ROOT — ../runtime/ relative to this file.
 
-Read [the isolated router](../gray-factory/router.md) before starting. Rules snapshot 9f8a709.
+Read [the router](../../gray-factory-2/gray-factory/router.md) before starting.
 CODER reads rules/csharp-coding.md and REVIEWER reads rules/review-csharp.md relative to the router.
