@@ -1,7 +1,7 @@
 import { formatAge, formatMoment } from '../age';
 import type { BoardTask, BoardTicket } from '../model';
 import { StatePill } from './StatePill';
-import { TicketTable } from './TicketTable';
+import { TicketKanban } from './TicketKanban';
 
 interface TaskDetailProps {
   task: BoardTask | null;
@@ -10,10 +10,10 @@ interface TaskDetailProps {
   onOpenTicket?: (ticket: BoardTicket) => void;
 }
 
-/** The selected task and its tickets, read only. */
+/** The selected task: its header and a kanban of its tickets, read only. */
 export function TaskDetail({ task, tickets, now, onOpenTicket }: TaskDetailProps) {
   if (task === null) {
-    return <div className="empty">Select a task</div>;
+    return <div className="empty">Select a task above to see its tickets</div>;
   }
   return (
     <>
@@ -35,7 +35,7 @@ export function TaskDetail({ task, tickets, now, onOpenTicket }: TaskDetailProps
       <h3 className="sec">
         Tickets of task #{task.id} <span className="cnt">{tickets.length}</span>
       </h3>
-      <TicketTable tickets={tickets} now={now} onOpen={onOpenTicket} />
+      <TicketKanban tickets={tickets} now={now} onOpen={onOpenTicket} />
     </>
   );
 }

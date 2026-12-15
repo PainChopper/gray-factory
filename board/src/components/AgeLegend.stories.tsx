@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { DAY, NOW, STEP_AGES, taskAged, ticketAged } from '../sample';
 import { AgeLegend } from './AgeLegend';
 import { TaskCard } from './TaskCard';
+import { KanbanCard } from './KanbanCard';
 import { TicketCard } from './TicketCard';
-import { TicketRow } from './TicketRow';
 
 const meta = {
   title: 'Board/AgeFrame',
@@ -33,11 +33,7 @@ export const OnEveryElement: Story = {
             />
             <div>
               <TicketCard ticket={ticketAged(closed ? 'DONE' : 'IN_PROGRESS', minutes)} now={NOW} />
-              <table className="tt">
-                <tbody>
-                  <TicketRow ticket={ticketAged(closed ? 'DONE' : 'IN_PROGRESS', minutes)} now={NOW} />
-                </tbody>
-              </table>
+              <KanbanCard ticket={ticketAged(closed ? 'DONE' : 'IN_PROGRESS', minutes)} now={NOW} />
             </div>
           </div>
         );

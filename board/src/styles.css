@@ -32,9 +32,8 @@ main{padding:24px 28px;display:grid;gap:26px}
 h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
 #roles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 #lanes{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
-.under{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-.under>section{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
-@media(max-width:1000px){#roles{grid-template-columns:1fr 1fr}.under{grid-template-columns:1fr}}
+.under{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+@media(max-width:1000px){#roles{grid-template-columns:1fr 1fr}}
 
 /* task columns and cards */
 .lane{background:#1a2024;padding:12px;min-height:150px;border:1px solid var(--line);border-radius:var(--radius)}
@@ -45,13 +44,12 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .card-meta{display:flex;justify-content:space-between;gap:8px;font-size:.84em;color:var(--muted);flex-wrap:wrap}
 .card-meta b{color:var(--ink)}
 
-/* tables */
-.tt{width:100%;border-collapse:collapse;font-size:.94em}
-.tt th{text-align:left;font-weight:600;font-size:.82em;color:var(--muted);padding:4px 8px;border-bottom:1px solid var(--line)}
-.tt td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
-.role{font-family:var(--mono);font-size:.85em}
+/* ticket kanban of the selected task */
 .sec{font:inherit;font-weight:700;margin:0 0 6px;display:flex;align-items:center;gap:8px}
-.chk{margin-left:auto;font-weight:400;color:var(--muted);font-size:.9em;cursor:pointer}
+.kanban{display:grid;grid-template-columns:repeat(5,minmax(160px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
+.kcol{min-height:0}
+.kcol-body{max-height:420px;overflow-y:auto;padding-right:2px}
+.card-role{margin-left:auto}
 
 /* open tickets by role */
 .role-box{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:8px 10px}
@@ -75,9 +73,6 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 [data-age="0"]{--ag:#a3e635}[data-age="1"]{--ag:#5db83a}[data-age="2"]{--ag:#d8cc45}
 [data-age="3"]{--ag:#eba33a}[data-age="4"]{--ag:#f0693a}[data-age="5"]{--ag:#ff2b2b}
 .card:not([data-age="-1"]){border:2px solid var(--ag)}
-.trow:not([data-age="-1"]) td{box-shadow:inset 0 2px 0 var(--ag),inset 0 -2px 0 var(--ag)}
-.trow:not([data-age="-1"]) td:first-child{box-shadow:inset 0 2px 0 var(--ag),inset 0 -2px 0 var(--ag),inset 2px 0 0 var(--ag);padding-left:12px}
-.trow:not([data-age="-1"]) td:last-child{box-shadow:inset 0 2px 0 var(--ag),inset 0 -2px 0 var(--ag),inset -2px 0 0 var(--ag);padding-right:12px}
 .role-item:not([data-age="-1"]){border:2px solid var(--ag);border-radius:6px;padding:3px 8px;margin-top:5px}
 .legend{display:inline-flex;gap:12px;align-items:center;color:var(--muted);font-size:.78em;white-space:nowrap;flex-wrap:wrap}
 .legend>b{font-weight:600}
@@ -85,8 +80,8 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 
 /* closed marks: done = small drawn chequered flag; cancelled and rejected = pale with a struck-through name; no frames */
 .flag{display:inline-block;width:18px;height:12px;margin-left:8px;vertical-align:middle;background:conic-gradient(#e8eded 25%,#161a1d 0 50%,#e8eded 0 75%,#161a1d 0) 0 0/8px 8px;box-shadow:-2px 0 0 #9aa5aa;outline:1px solid #6b777c;outline-offset:-1px}
-.card[data-st="CANCELLED"],.trow[data-st="CANCELLED"],.trow[data-st="REJECTED"]{opacity:.5}
-.card[data-st="CANCELLED"] .card-title,.trow[data-st="CANCELLED"] .nm,.trow[data-st="REJECTED"] .nm{text-decoration:line-through}
+.card[data-st="CANCELLED"],.card[data-st="REJECTED"]{opacity:.5}
+.card[data-st="CANCELLED"] .card-title,.card[data-st="REJECTED"] .card-title{text-decoration:line-through}
 
 /* selected task card: a solid teal fill, bright text and a drop shadow; no ring, no second frame, the age frame is untouched */
 .card.sel{background:linear-gradient(135deg,#1c6a66,#2b8f88);box-shadow:0 10px 22px #000b;opacity:1}
@@ -97,7 +92,8 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 
 /* ticket dialog: a modal window over the dimmed board that can fill the screen */
 .row-click{cursor:pointer}
-.trow.row-click:hover td,.role-item.row-click:hover{background:#ffffff0d}
+.role-item.row-click:hover{background:#ffffff0d}
+.card.row-click:hover{background:#2c353b}
 .backdrop{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:28px;z-index:10}
 .dialog{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:var(--radius);box-shadow:0 24px 60px #000c;
   width:min(920px,100%);height:min(780px,100%);display:flex;flex-direction:column;overflow:hidden}

@@ -1,0 +1,49 @@
+import { ageStep, formatAge } from '../age';
+import { isOpenTicket, type BoardTicket } from '../model';
+import { DoneFlag } from './DoneFlag';
+import { RolePlate } from './RolePlate';
+
+interface KanbanCardProps {
+  ticket: BoardTicket;
+  now: string;
+  /** Called when the card is clicked or opened from the keyboard. */
+  onOpen?: (ticket: BoardTicket) => void;
+}
+
+/** A ticket as a card of the task's kanban: number, name, role plate and the time in state. */
+export function KanbanCard({ ticket, now, onOpen }: KanbanCardProps) {
+  const open = () => onOpen?.(ticket);
+  return (
+    <div
+      className={onOpen ? 'card row-click' : 'card'}
+      data-role={ticket.role}
+      data-age={ageStep(ticket.state, ticket.updatedAt, now)}
+      data-st={ticket.state}
+      role={onOpen ? 'button' : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onClick={open}
+      onKeyDown={(event) => {
+        if (onOpen && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          open();
+        }
+      }}
+    >
+      <div className="card-top">
+        <span className="num">{ticket.ticketId}</span>
+        {ticket.state === 'DONE' && <DoneFlag />}
+        <span className="card-role">
+          <RolePlate role={ticket.role} />
+        </span>
+      </div>
+      <div className="card-title">{ticket.name}</div>
+      {isOpenTicket(ticket) && (
+        <div className="card-meta">
+          <span className="age" title="Time since the last change of state">
+            in state {formatAge(ticket.updatedAt, now)}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}

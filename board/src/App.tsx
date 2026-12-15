@@ -5,7 +5,6 @@ import { RoleBox } from './components/RoleBox';
 import { TaskDetail } from './components/TaskDetail';
 import { TicketDialog } from './components/TicketDialog';
 import { TaskLane } from './components/TaskLane';
-import { UnassignedTickets } from './components/UnassignedTickets';
 import { formatMoment } from './age';
 import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTicket, type TicketDocuments } from './model';
 
@@ -14,7 +13,6 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
-  const [showClosed, setShowClosed] = useState(false);
   const [openTicketId, setOpenTicketId] = useState<string | null>(null);
   const [documents, setDocuments] = useState<TicketDocuments | null>(null);
   const [documentsError, setDocumentsError] = useState<string | null>(null);
@@ -122,20 +120,9 @@ export function App() {
                 ))}
               </div>
             </div>
-            <div className="under">
-              <section>
-                <TaskDetail task={selectedTask} tickets={selectedTask ? ticketsOf(selectedTask.id) : []} now={now} onOpenTicket={openTicket} />
-              </section>
-              <section>
-                <UnassignedTickets
-                  tickets={tickets.filter((ticket) => ticket.taskId === null)}
-                  now={now}
-                  showClosed={showClosed}
-                  onShowClosedChange={setShowClosed}
-                  onOpenTicket={openTicket}
-                />
-              </section>
-            </div>
+            <section className="under">
+              <TaskDetail task={selectedTask} tickets={selectedTask ? ticketsOf(selectedTask.id) : []} now={now} onOpenTicket={openTicket} />
+            </section>
           </>
         )}
       </main>
