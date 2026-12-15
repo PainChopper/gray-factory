@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchBoard, fetchDocuments } from './api';
 import { AgeLegend } from './components/AgeLegend';
+import { computeLaneGridTemplate, toggleLaneExpand, type ExpandedLane, type LaneExpandMode } from './components/laneWidth';
 import { RoleBox } from './components/RoleBox';
 import { TaskDetail } from './components/TaskDetail';
 import { TicketDialog, type DialogTab, type TicketHistoryEntry } from './components/TicketDialog';
 import { TaskLane } from './components/TaskLane';
 import { formatMoment } from './age';
-import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTicket, type TicketDocuments } from './model';
+import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskState, type TicketDocuments } from './model';
 
 export function App() {
   const [snapshot, setSnapshot] = useState<BoardSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const [expandedLane, setExpandedLane] = useState<ExpandedLane>(null);
   const [nav, setNav] = useState<{ stack: TicketHistoryEntry[]; index: number }>({ stack: [], index: -1 });
   const [documents, setDocuments] = useState<TicketDocuments | null>(null);
   const [documentsError, setDocumentsError] = useState<string | null>(null);
@@ -122,6 +124,39 @@ export function App() {
   const openedTicket = openTicketId === null ? null : (ticketsByNumber.get(openTicketId) ?? null);
   const dialogHistory = nav.index >= 0 ? nav.stack.slice(0, nav.index + 1) : [];
 
+  const toggleExpandLane = useCallback((state: TaskState, mode: LaneExpandMode) => {
+    setExpandedLane((prev) => toggleLaneExpand(prev, state, mode));
+  }, []);
+
+  const restoreLaneWidth = useCallback(() => {
+    setExpandedLane(null);
+  }, []);
+
+  const tasksByState = useMemo(() => {
+    const grouped: Record<TaskState, BoardTask[]> = {
+      NEW: [],
+      IN_PROGRESS: [],
+      PAUSED: [],
+      BLOCKED: [],
+      IN_REVIEW: [],
+      DONE: [],
+      CANCELLED: [],
+    };
+    for (const task of snapshot?.tasks ?? []) {
+      grouped[task.state].push(task);
+    }
+    return grouped;
+  }, [snapshot]);
+
+  const laneLayout = useMemo(
+    () =>
+      computeLaneGridTemplate(
+        TASK_STATES.map((state) => ({ state, count: tasksByState[state].length })),
+        expandedLane,
+      ),
+    [tasksByState, expandedLane],
+  );
+
   const now = snapshot?.generatedAt ?? new Date().toISOString();
   const tickets = snapshot?.tickets ?? [];
   const links = snapshot?.links ?? [];
@@ -158,18 +193,25 @@ export function App() {
             </div>
             <div>
               <h2 className="h">Tasks by state</h2>
-              <div id="lanes">
-                {TASK_STATES.map((state) => (
-                  <TaskLane
-                    key={state}
-                    state={state}
-                    tasks={snapshot.tasks.filter((task) => task.state === state)}
-                    ticketsOf={ticketsOf}
-                    now={now}
-                    selectedTaskId={selectedTaskId}
-                    onSelect={setSelectedTaskId}
-                  />
-                ))}
+              <div id="lanes" style={{ gridTemplateColumns: laneLayout.gridTemplateColumns }}>
+                {TASK_STATES.map((state) => {
+                  const layout = laneLayout.byState[state];
+                  return (
+                    <TaskLane
+                      key={state}
+                      state={state}
+                      tasks={tasksByState[state]}
+                      ticketsOf={ticketsOf}
+                      now={now}
+                      selectedTaskId={selectedTaskId}
+                      onSelect={setSelectedTaskId}
+                      expandMode={layout?.isExpanded ? expandedLane?.mode ?? null : null}
+                      compressed={layout?.compressed ?? false}
+                      onToggleExpand={toggleExpandLane}
+                      onRestoreWidth={restoreLaneWidth}
+                    />
+                  );
+                })}
               </div>
             </div>
             <section className="under">
