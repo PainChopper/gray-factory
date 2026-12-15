@@ -3,7 +3,7 @@ import { fetchBoard, fetchDocuments } from './api';
 import { AgeLegend } from './components/AgeLegend';
 import { RoleBox } from './components/RoleBox';
 import { TaskDetail } from './components/TaskDetail';
-import { TicketDialog } from './components/TicketDialog';
+import { TicketDialog, type DialogTab, type TicketHistoryEntry } from './components/TicketDialog';
 import { TaskLane } from './components/TaskLane';
 import { formatMoment } from './age';
 import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTicket, type TicketDocuments } from './model';
@@ -13,7 +13,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
-  const [openTicketId, setOpenTicketId] = useState<string | null>(null);
+  const [nav, setNav] = useState<{ stack: TicketHistoryEntry[]; index: number }>({ stack: [], index: -1 });
   const [documents, setDocuments] = useState<TicketDocuments | null>(null);
   const [documentsError, setDocumentsError] = useState<string | null>(null);
 
@@ -63,8 +63,43 @@ export function App() {
     [snapshot, ticketsByNumber],
   );
 
-  const openTicket = useCallback((ticket: BoardTicket) => setOpenTicketId(ticket.ticketId), []);
-  const closeTicket = useCallback(() => setOpenTicketId(null), []);
+  const currentNav = nav.index >= 0 && nav.index < nav.stack.length ? nav.stack[nav.index] : null;
+  const openTicketId = currentNav?.ticketId ?? null;
+
+  const openTicket = useCallback((ticket: BoardTicket, initialTab: DialogTab = 'ticket') => {
+    setNav({ stack: [{ ticketId: ticket.ticketId, tab: initialTab }], index: 0 });
+  }, []);
+
+  const navigateToTicket = useCallback(
+    (ticketId: string, tab: DialogTab = 'ticket') => {
+      if (!ticketsByNumber.has(ticketId)) return;
+      setNav((prev) => {
+        const base = prev.index >= 0 ? prev.stack.slice(0, prev.index + 1) : [];
+        return { stack: [...base, { ticketId, tab }], index: base.length };
+      });
+    },
+    [ticketsByNumber],
+  );
+
+  const goBackInDialog = useCallback(() => {
+    setNav((prev) => (prev.index > 0 ? { ...prev, index: prev.index - 1 } : prev));
+  }, []);
+
+  const selectHistoryIndex = useCallback((index: number) => {
+    setNav((prev) => (index >= 0 && index <= prev.index ? { ...prev, index } : prev));
+  }, []);
+
+  const changeDialogTab = useCallback((tab: DialogTab) => {
+    setNav((prev) =>
+      prev.index >= 0 && prev.index < prev.stack.length
+        ? { ...prev, stack: prev.stack.map((entry, idx) => (idx === prev.index ? { ...entry, tab } : entry)) }
+        : prev,
+    );
+  }, []);
+
+  const closeTicket = useCallback(() => {
+    setNav({ stack: [], index: -1 });
+  }, []);
 
   useEffect(() => {
     setDocuments(null);
@@ -85,9 +120,11 @@ export function App() {
   }, [openTicketId]);
 
   const openedTicket = openTicketId === null ? null : (ticketsByNumber.get(openTicketId) ?? null);
+  const dialogHistory = nav.index >= 0 ? nav.stack.slice(0, nav.index + 1) : [];
 
   const now = snapshot?.generatedAt ?? new Date().toISOString();
   const tickets = snapshot?.tickets ?? [];
+  const links = snapshot?.links ?? [];
   const selectedTask = snapshot?.tasks.find((task) => task.id === selectedTaskId) ?? null;
 
   return (
@@ -136,13 +173,34 @@ export function App() {
               </div>
             </div>
             <section className="under">
-              <TaskDetail task={selectedTask} tickets={selectedTask ? ticketsOf(selectedTask.id) : []} now={now} onOpenTicket={openTicket} />
+              <TaskDetail
+                task={selectedTask}
+                tickets={selectedTask ? ticketsOf(selectedTask.id) : []}
+                links={links}
+                allTicketsById={ticketsByNumber}
+                now={now}
+                onOpenTicket={openTicket}
+              />
             </section>
           </>
         )}
       </main>
-      {openedTicket && (
-        <TicketDialog key={openedTicket.ticketId} ticket={openedTicket} documents={documents} error={documentsError} onClose={closeTicket} />
+      {openedTicket && currentNav && (
+        <TicketDialog
+          ticket={openedTicket}
+          documents={documents}
+          error={documentsError}
+          tab={currentNav.tab}
+          onTabChange={changeDialogTab}
+          history={dialogHistory}
+          canGoBack={nav.index > 0}
+          onGoBack={goBackInDialog}
+          onSelectHistory={selectHistoryIndex}
+          onNavigateTicket={navigateToTicket}
+          ticketsByNumber={ticketsByNumber}
+          links={links}
+          onClose={closeTicket}
+        />
       )}
     </>
   );

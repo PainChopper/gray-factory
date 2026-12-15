@@ -1,6 +1,6 @@
 import { ageStep, formatAge } from '../age';
 import type { BoardTask } from '../model';
-import { DoneFlag } from './DoneFlag';
+import { StateIcon } from './StateIcon';
 
 interface TaskCardProps {
   task: BoardTask;
@@ -31,8 +31,8 @@ export function TaskCard({ task, ticketCount, openTicketCount, now, selected = f
       }}
     >
       <div className="card-top">
+        <StateIcon state={task.state} size={15} title={task.state} />
         <span className="num">#{task.id}</span>
-        {task.state === 'DONE' && <DoneFlag />}
         {task.externalId && <span className="ext">{task.externalId}</span>}
       </div>
       <div className="card-title">{task.title}</div>

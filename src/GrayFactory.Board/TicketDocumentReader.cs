@@ -13,14 +13,12 @@ public sealed partial class TicketDocumentReader
     private const string ReportSuffix = "_report.md";
 
     private readonly ITrackingReader _reader;
-    private readonly string _runtimeRoot;
-    private readonly string _mailRoot;
+    private readonly MailPathResolver _mailPaths;
 
     public TicketDocumentReader(ITrackingReader reader, string runtimeRoot)
     {
         _reader = reader;
-        _runtimeRoot = Path.GetFullPath(runtimeRoot);
-        _mailRoot = Path.TrimEndingDirectorySeparator(Path.Combine(_runtimeRoot, "MAIL"));
+        _mailPaths = new MailPathResolver(runtimeRoot);
     }
 
     /// <summary>Reads the documents of <paramref name="ticketId"/>.</summary>
@@ -39,7 +37,7 @@ public sealed partial class TicketDocumentReader
         }
 
         string role = ModelNames.ToText(ticket.Role);
-        string? ticketFile = ticket.TicketPath is null ? null : ResolveInsideMail(ticket.TicketPath);
+        string? ticketFile = _mailPaths.ResolveExistingFile(ticket.TicketPath);
         string? reportFile = FindReport(ticket.TicketId, role);
         return DocumentsResult.Found(new TicketDocuments(
             ticket.TicketId,
@@ -47,17 +45,17 @@ public sealed partial class TicketDocumentReader
             ticket.Name,
             ModelNames.ToText(ticket.State),
             ticketFile is not null,
-            ticketFile is null ? null : RelativeToRoot(ticketFile),
+            ticketFile is null ? null : _mailPaths.RelativeToRoot(ticketFile),
             ticketFile is null ? null : File.ReadAllText(ticketFile),
             reportFile is not null,
-            reportFile is null ? null : RelativeToRoot(reportFile),
+            reportFile is null ? null : _mailPaths.RelativeToRoot(reportFile),
             reportFile is null ? null : File.ReadAllText(reportFile)));
     }
 
     /// <summary>The newest <c>MAIL/&lt;ROLE&gt;/OUT/&lt;TicketId&gt;_*_&lt;ROLE&gt;_*_report.md</c>; the time in its name is its own.</summary>
     private string? FindReport(string ticketId, string role)
     {
-        string directory = Path.Combine(_mailRoot, role, "OUT");
+        string directory = Path.Combine(_mailPaths.MailRoot, role, "OUT");
         if (!Directory.Exists(directory))
         {
             return null;
@@ -65,22 +63,11 @@ public sealed partial class TicketDocumentReader
 
         return Directory.EnumerateFiles(directory, $"{ticketId}_*{ReportSuffix}")
             .Where(file => Path.GetFileName(file).Contains($"_{role}_", StringComparison.Ordinal))
-            .Select(ResolveInsideMail)
+            .Select(_mailPaths.ResolveExistingFile)
             .OfType<string>()
             .OrderBy(file => file, StringComparer.Ordinal)
             .LastOrDefault();
     }
-
-    /// <summary>The full path of an existing file under <c>MAIL/</c>; <c>null</c> if the file is missing or lies elsewhere.</summary>
-    private string? ResolveInsideMail(string path)
-    {
-        string full = Path.GetFullPath(Path.Combine(_runtimeRoot, path));
-        StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        bool inside = full.StartsWith(_mailRoot + Path.DirectorySeparatorChar, comparison);
-        return inside && File.Exists(full) ? full : null;
-    }
-
-    private string RelativeToRoot(string fullPath) => Path.GetRelativePath(_runtimeRoot, fullPath).Replace('\\', '/');
 
     [GeneratedRegex("^T[0-9]{4}$")]
     private static partial Regex TicketIdPattern();

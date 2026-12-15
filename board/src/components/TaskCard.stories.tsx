@@ -35,7 +35,7 @@ export const Blocked: Story = {
 
 export const InReview: Story = { args: { task: task({ id: 3, externalId: null, title: 'Import of the old ticket index', state: 'IN_REVIEW', updatedAt: ago(28 * HOUR) }) } };
 
-/** Done: a chequered flag, no age frame. */
+/** Done: emerald-gold flag and lively emerald tone, no age frame. */
 export const Done: Story = {
   args: { task: task({ id: 7, externalId: null, title: 'Probe trials in the CLI', state: 'DONE', updatedAt: ago(5 * DAY + 4 * HOUR) }), openTicketCount: 0 },
 };

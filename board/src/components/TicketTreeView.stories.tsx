@@ -1,0 +1,178 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { BoardTicket, TicketLink } from '../model';
+import { DAY, HOUR, NOW, ago, task, ticket } from '../sample';
+import { TicketTreeView } from './TicketTreeView';
+
+const meta = {
+  title: 'Board/TicketTreeView',
+  component: TicketTreeView,
+  parameters: { layout: 'fullscreen' },
+  args: {
+    task: task({ id: 4, externalId: 'GF-42', title: 'Task dependency tree & viewer links', state: 'IN_PROGRESS', updatedAt: ago(2 * HOUR) }),
+    tickets: [],
+    links: [],
+    now: NOW,
+    onOpenTicket: () => undefined,
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ padding: 20, maxWidth: 1260, margin: '0 auto' }}>
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof TicketTreeView>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const link = (
+  from: string,
+  to: string,
+  strength: 'strong' | 'weak' = 'strong',
+  direction: 'back' | 'forward' = 'back',
+  sections: string[] = ['RequiredReads'],
+): TicketLink => ({ from, to, strength, direction, sections });
+
+/** Pure downward tree with zero merges, zero cycles, and collapsible DONE branches. */
+export const CleanTree: Story = {
+  args: {
+    task: task({ id: 10, externalId: 'GF-10', title: 'Full-text search index (clean tree)', state: 'IN_PROGRESS', updatedAt: ago(4 * HOUR) }),
+    tickets: [
+      ticket({ ticketId: 'T0101', taskId: 10, role: 'ANALYST', name: 'search-spec', state: 'DONE', outcome: 'Compared FTS5 tokenizers and ranking weights.' }),
+      ticket({ ticketId: 'T0102', taskId: 10, role: 'CODER', name: 'fts-schema', state: 'DONE', outcome: 'Added virtual FTS5 table and triggers.' }),
+      ticket({ ticketId: 'T0103', taskId: 10, role: 'ANALYST', name: 'rank-weights', state: 'DONE', outcome: 'Selected BM25 weights for Russian and IDs.' }),
+      ticket({ ticketId: 'T0104', taskId: 10, role: 'CODER', name: 'fts-query', state: 'DONE', outcome: 'Implemented search_tickets query handler.' }),
+      ticket({ ticketId: 'T0105', taskId: 10, role: 'CODER', name: 'board-search-ui', state: 'IN_PROGRESS', updatedAt: ago(2 * DAY), outcome: null }),
+      ticket({ ticketId: 'T0106', taskId: 10, role: 'TESTER', name: 'fts-smoke', state: 'DONE', outcome: 'Verified Cyrillic and Txxxx queries.' }),
+      ticket({ ticketId: 'T0107', taskId: 10, role: 'TESTER', name: 'fts-perf', state: 'CANCELLED', outcome: 'Superseded by smoke suite.' }),
+      ticket({ ticketId: 'T0108', taskId: 10, role: 'REVIEWER', name: 'fts-review', state: 'DONE', outcome: 'Approved SQL parameterization.' }),
+      ticket({ ticketId: 'T0109', taskId: 10, role: 'TESTER', name: 'ui-search-e2e', state: 'NEW', updatedAt: ago(30), outcome: null }),
+      ticket({ ticketId: 'T0110', taskId: 10, role: 'CODER', name: 'fts-docs', state: 'DONE', outcome: 'Documented search_tickets usage.' }),
+      ticket({ ticketId: 'T0111', taskId: 10, role: 'REVIEWER', name: 'fts-docs-review', state: 'DONE', outcome: 'Approved README examples.' }),
+    ],
+    links: [
+      link('T0101', 'T0102'),
+      link('T0101', 'T0103'),
+      link('T0102', 'T0104'),
+      link('T0102', 'T0105'),
+      link('T0103', 'T0110', 'weak'),
+      link('T0110', 'T0111', 'strong'),
+      link('T0104', 'T0106'),
+      link('T0104', 'T0107', 'weak'),
+      link('T0104', 'T0108'),
+      link('T0105', 'T0109'),
+      // Transitive shortcut (hidden unless "Transitive links" is checked):
+      link('T0101', 'T0104', 'weak'),
+    ],
+  },
+};
+
+const mergeTickets: BoardTicket[] = [
+  ticket({ ticketId: 'T0050', taskId: 4, role: 'ANALYST', name: 'board-links-research', state: 'DONE', outcome: 'Analyzed lab and cryptan-one ticket mentions.' }),
+  ticket({ ticketId: 'T0051', taskId: 4, role: 'ANALYST', name: 'board-layout-algos', state: 'DONE', outcome: 'Recommended zero-dep layered layout + fan wrap.' }),
+  ticket({ ticketId: 'T0052', taskId: 4, role: 'CODER', name: 'board-link-index', state: 'DONE', outcome: 'Added TicketLinkIndex and links in GET /api/board.' }),
+  ticket({ ticketId: 'T0053', taskId: 4, role: 'CODER', name: 'board-tree-ui', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR), outcome: null }),
+  ticket({ ticketId: 'T0054', taskId: 4, role: 'TESTER', name: 'board-tree-smoke', state: 'REJECTED', outcome: 'Found overlap on cycle label; returned for fix.' }),
+  ticket({ ticketId: 'T0055', taskId: 4, role: 'CODER', name: 'board-tree-fix', state: 'IN_PROGRESS', updatedAt: ago(4 * DAY), outcome: null }),
+  ticket({ ticketId: 'T0056', taskId: 4, role: 'REVIEWER', name: 'board-tree-review', state: 'NEW', updatedAt: ago(20), outcome: null }),
+];
+
+const externalTicket = ticket({
+  ticketId: 'T0076',
+  taskId: 3,
+  role: 'CODER',
+  name: 'board-ticket-viewer',
+  state: 'DONE',
+  outcome: 'Modal ticket and report viewer.',
+});
+
+/** Tree with cross-links (amber dashed), a forward/cycle link (coral arc), REJECTED ticket, and external task chip. */
+export const MergesAndCycle: Story = {
+  args: {
+    task: task({ id: 4, externalId: 'GF-44', title: 'Task tree with merges, cycle & cross-task ref', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR) }),
+    tickets: mergeTickets,
+    allTicketsById: new Map<string, BoardTicket>([...mergeTickets, externalTicket].map((t) => [t.ticketId, t])),
+    links: [
+      link('T0050', 'T0051'),
+      link('T0050', 'T0052'),
+      link('T0051', 'T0053'),
+      link('T0052', 'T0053'), // 2nd parent -> amber dashed cross-link
+      link('T0053', 'T0054'),
+      link('T0054', 'T0055'),
+      link('T0055', 'T0054', 'weak', 'forward', ['Inputs']), // cycle / forward edge -> coral arc
+      link('T0053', 'T0056'),
+      link('T0055', 'T0056'), // 2nd parent -> amber dashed cross-link
+      link('T0076', 'T0053', 'weak'), // external task #3 mention -> chip on T0053
+    ],
+  },
+};
+
+/** Wide fan of 7 single-parent children automatically packed into a 3-column grid with comb edges. */
+export const WideFanWrapped: Story = {
+  args: {
+    task: task({ id: 12, externalId: 'GF-99', title: 'Wide fan (7 children wrapped into 3 columns)', state: 'IN_PROGRESS', updatedAt: ago(1 * DAY) }),
+    tickets: [
+      ticket({ ticketId: 'T0200', taskId: 12, role: 'ANALYST', name: 'platform-audit', state: 'DONE', outcome: 'Split migration into 7 parallel modules.' }),
+      ticket({ ticketId: 'T0201', taskId: 12, role: 'CODER', name: 'mod-auth', state: 'DONE', outcome: 'Migrated auth token middleware.' }),
+      ticket({ ticketId: 'T0202', taskId: 12, role: 'CODER', name: 'mod-cache', state: 'DONE', outcome: 'Switched to MemoryCache options.' }),
+      ticket({ ticketId: 'T0203', taskId: 12, role: 'CODER', name: 'mod-logging', state: 'DONE', outcome: 'Unified structured log scopes.' }),
+      ticket({ ticketId: 'T0204', taskId: 12, role: 'CODER', name: 'mod-metrics', state: 'DONE', outcome: 'Exported request counters.' }),
+      ticket({ ticketId: 'T0205', taskId: 12, role: 'CODER', name: 'mod-storage', state: 'DONE', outcome: 'Updated SQLite busy timeout.' }),
+      ticket({ ticketId: 'T0206', taskId: 12, role: 'CODER', name: 'mod-hooks', state: 'IN_PROGRESS', updatedAt: ago(3 * HOUR), outcome: null }),
+      ticket({ ticketId: 'T0207', taskId: 12, role: 'CODER', name: 'mod-cli', state: 'NEW', updatedAt: ago(15 * DAY), outcome: null }),
+      ticket({ ticketId: 'T0208', taskId: 12, role: 'TESTER', name: 'hooks-e2e', state: 'NEW', updatedAt: ago(45), outcome: null }),
+      ticket({ ticketId: 'T0209', taskId: 12, role: 'REVIEWER', name: 'cli-review', state: 'NEW', updatedAt: ago(45), outcome: null }),
+    ],
+    links: [
+      link('T0200', 'T0201'),
+      link('T0200', 'T0202'),
+      link('T0200', 'T0203'),
+      link('T0200', 'T0204'),
+      link('T0200', 'T0205'),
+      link('T0200', 'T0206'),
+      link('T0200', 'T0207'),
+      link('T0206', 'T0208'),
+      link('T0207', 'T0209'),
+    ],
+  },
+};
+
+const longChainTickets: BoardTicket[] = Array.from({ length: 20 }, (_, idx) => {
+  const num = 301 + idx;
+  const ticketId = `T${String(num).padStart(4, '0')}`;
+  const roles = ['ANALYST', 'CODER', 'TESTER', 'REVIEWER'] as const;
+  const role = roles[idx % roles.length];
+  const state = idx < 18 ? 'DONE' : idx === 18 ? 'IN_PROGRESS' : 'NEW';
+  return ticket({
+    ticketId,
+    taskId: 15,
+    role,
+    name: `step-${String(idx + 1).padStart(2, '0')}`,
+    state,
+    updatedAt: state === 'IN_PROGRESS' ? ago(2 * HOUR) : state === 'NEW' ? ago(20) : ago((20 - idx) * HOUR),
+    outcome: state === 'DONE' ? `Completed pipeline stage ${idx + 1}.` : null,
+  });
+});
+
+const longChainLinks: TicketLink[] = Array.from({ length: 19 }, (_, idx) =>
+  link(`T${String(301 + idx).padStart(4, '0')}`, `T${String(302 + idx).padStart(4, '0')}`),
+);
+
+/** Linear chain of 20 tickets to visually verify Fit scaling below 25% without clipping bottom cards. */
+export const LongChain: Story = {
+  args: {
+    task: task({ id: 15, externalId: 'GF-120', title: 'Long linear chain (20 levels for Fit)', state: 'IN_PROGRESS', updatedAt: ago(2 * HOUR) }),
+    tickets: longChainTickets,
+    links: longChainLinks,
+  },
+};
+
+/** Task without tickets yet. */
+export const EmptyTask: Story = {
+  args: {
+    task: task({ id: 20, externalId: null, title: 'Fresh task without tickets', state: 'NEW', updatedAt: ago(15) }),
+    tickets: [],
+    links: [],
+  },
+};

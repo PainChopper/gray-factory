@@ -1,0 +1,1048 @@
+import type { LinkDirection, LinkStrength, TicketLink, TicketState } from '../model';
+
+export interface LayoutTicketNodeInput {
+  id: string;
+  state: TicketState;
+  width?: number;
+  height?: number;
+}
+
+export interface LayoutTicketEdgeInput {
+  from: string;
+  to: string;
+  strength: LinkStrength;
+  direction: LinkDirection;
+  sections: readonly string[];
+}
+
+export interface LayoutTicketGraphOptions {
+  cardWidth?: number;
+  cardHeight?: number;
+  gapX?: number;
+  rankGap?: number;
+  fanWrapThreshold?: number;
+  fanColumns?: number;
+  showTransitive?: boolean;
+  collapsedBranchRoots?: ReadonlySet<string>;
+}
+
+export type LayoutEdgeKind = 'tree' | 'cross' | 'cycle' | 'transitive';
+
+export interface LayoutPositionedNode {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rank: number;
+  primaryParentId: string | null;
+  directParentIds: string[];
+  isMerge: boolean;
+  hasCycle: boolean;
+  isRoot: boolean;
+  collapsibleDoneCount: number;
+  collapsedCount: number;
+}
+
+export interface LayoutRoutedEdge {
+  id: string;
+  from: string;
+  to: string;
+  kind: LayoutEdgeKind;
+  strength: LinkStrength;
+  sections: string[];
+  path: string;
+  labelPos?: { x: number; y: number };
+}
+
+export interface TicketLayoutStats {
+  directEdgeCount: number;
+  crossEdgeCount: number;
+  cycleEdgeCount: number;
+  transitiveEdgeCount: number;
+  mergeNodeCount: number;
+  cycleNodeIds: string[];
+  mergeNodeIds: string[];
+  wrappedFanCount: number;
+}
+
+export interface TicketLayoutResult {
+  nodes: LayoutPositionedNode[];
+  edges: LayoutRoutedEdge[];
+  rootIds: string[];
+  width: number;
+  height: number;
+  stats: TicketLayoutStats;
+}
+
+interface InternalNode {
+  id: string;
+  num: number;
+  state: TicketState;
+  w: number;
+  h: number;
+  x: number;
+  y: number;
+  isDummy: boolean;
+  bary: number;
+}
+
+interface InternalEdge {
+  from: string;
+  to: string;
+  strength: LinkStrength;
+  direction: LinkDirection;
+  sections: string[];
+  transitive: boolean;
+  kind: LayoutEdgeKind;
+}
+
+interface FanGroup {
+  parentId: string | null;
+  rank: number;
+  kids: InternalNode[];
+  cols: number;
+  colCardW: number;
+  gridW: number;
+  gridStartX: number;
+  extraRightW: number;
+  rowHeights: number[];
+  rowOffsets: number[];
+  totalHeight: number;
+  gutterX: number;
+}
+
+interface PackBlock {
+  desiredX: number;
+  width: number;
+  gapAfter: number;
+}
+
+/** Projects desired X positions onto non-overlapping intervals with minimum squared displacement (PAVA). */
+function packOptimalX(blocks: readonly PackBlock[]): number[] {
+  const n = blocks.length;
+  if (n === 0) return [];
+  const offsets: number[] = new Array(n);
+  offsets[0] = 0;
+  for (let i = 1; i < n; i++) {
+    offsets[i] = offsets[i - 1] + blocks[i - 1].width + blocks[i - 1].gapAfter;
+  }
+
+  const pools: Array<{ sumZ: number; count: number; start: number; end: number }> = [];
+  for (let i = 0; i < n; i++) {
+    const z = blocks[i].desiredX - offsets[i];
+    pools.push({ sumZ: z, count: 1, start: i, end: i });
+    while (pools.length >= 2) {
+      const last = pools[pools.length - 1];
+      const prev = pools[pools.length - 2];
+      if (prev.sumZ / prev.count > last.sumZ / last.count) {
+        prev.sumZ += last.sumZ;
+        prev.count += last.count;
+        prev.end = last.end;
+        pools.pop();
+      } else {
+        break;
+      }
+    }
+  }
+
+  const result: number[] = new Array(n);
+  for (const pool of pools) {
+    const u = pool.sumZ / pool.count;
+    for (let i = pool.start; i <= pool.end; i++) {
+      result[i] = u + offsets[i];
+    }
+  }
+  return result;
+}
+
+const DEFAULT_CARD_W = 220;
+const DEFAULT_CARD_H = 114;
+const DEFAULT_GAP_X = 24;
+const DEFAULT_RANK_GAP = 54;
+const FAN_GAP_X = 20;
+const FAN_GAP_Y = 26;
+const FAN_GUTTER = 18;
+const DUMMY_W = 16;
+const DUMMY_GAP = 14;
+const PAD_X = 34;
+const PAD_Y = 24;
+
+export function ticketNumber(id: string): number {
+  const digits = Number.parseInt(id.slice(1), 10);
+  return Number.isNaN(digits) ? 0 : digits;
+}
+
+/** Deterministic structural key for caching layout across 5-second auto-refreshes without node jumps. */
+export function computeLayoutStructuralKey(
+  nodes: readonly LayoutTicketNodeInput[],
+  links: readonly TicketLink[],
+  options: Pick<LayoutTicketGraphOptions, 'showTransitive' | 'collapsedBranchRoots'> = {},
+): string {
+  const nodeIds = new Set(nodes.map((n) => n.id));
+  const nodePart = [...nodes]
+    .sort((a, b) => ticketNumber(a.id) - ticketNumber(b.id) || a.id.localeCompare(b.id))
+    .map((n) => `${n.id}:${n.state === 'DONE' ? 'D' : 'O'}:${n.width ?? ''}:${n.height ?? ''}`)
+    .join(',');
+  const edgePart = links
+    .filter((l) => l.from !== l.to && nodeIds.has(l.from) && nodeIds.has(l.to))
+    .map((l) => `${l.from}>${l.to}:${l.strength[0]}:${l.direction[0]}`)
+    .sort()
+    .join(',');
+  const collapsedPart = options.collapsedBranchRoots ? [...options.collapsedBranchRoots].sort().join(',') : '';
+  return `${nodePart}|${edgePart}|${options.showTransitive ? 'T' : 'F'}|${collapsedPart}`;
+}
+
+/**
+ * Isolated layered layout engine for a task's ticket graph (zero external dependencies).
+ * Replacing the internal implementation with `@dagrejs/dagre` requires edits only in this file.
+ */
+export function layoutTicketGraph(
+  inputNodes: readonly LayoutTicketNodeInput[],
+  inputEdges: readonly LayoutTicketEdgeInput[],
+  options: LayoutTicketGraphOptions = {},
+): TicketLayoutResult {
+  const cardW = options.cardWidth ?? DEFAULT_CARD_W;
+  const cardH = options.cardHeight ?? DEFAULT_CARD_H;
+  const gapX = options.gapX ?? DEFAULT_GAP_X;
+  const rankGap = options.rankGap ?? DEFAULT_RANK_GAP;
+  const fanThreshold = options.fanWrapThreshold ?? 5;
+  const fanCols = options.fanColumns ?? 3;
+  const showTransitive = options.showTransitive ?? false;
+  const collapsedRoots = options.collapsedBranchRoots ?? new Set<string>();
+
+  if (inputNodes.length === 0) {
+    return {
+      nodes: [],
+      edges: [],
+      rootIds: [],
+      width: cardW + PAD_X * 2,
+      height: PAD_Y * 2,
+      stats: {
+        directEdgeCount: 0,
+        crossEdgeCount: 0,
+        cycleEdgeCount: 0,
+        transitiveEdgeCount: 0,
+        mergeNodeCount: 0,
+        cycleNodeIds: [],
+        mergeNodeIds: [],
+        wrappedFanCount: 0,
+      },
+    };
+  }
+
+  const allNodeMap = new Map<string, LayoutTicketNodeInput>();
+  for (const n of inputNodes) {
+    allNodeMap.set(n.id, n);
+  }
+
+  // 1. Scope edges to the task's tickets and separate forward/cycle edges from chronological back edges.
+  const backEdges: InternalEdge[] = [];
+  const cycleEdges: InternalEdge[] = [];
+  const seenBack = new Set<string>();
+  const seenCycle = new Set<string>();
+
+  for (const raw of inputEdges) {
+    if (raw.from === raw.to || !allNodeMap.has(raw.from) || !allNodeMap.has(raw.to)) {
+      continue;
+    }
+    const isForwardCycle = raw.direction === 'forward' || ticketNumber(raw.from) >= ticketNumber(raw.to);
+    const key = `${raw.from}->${raw.to}`;
+    if (isForwardCycle) {
+      if (!seenCycle.has(key)) {
+        seenCycle.add(key);
+        cycleEdges.push({
+          from: raw.from,
+          to: raw.to,
+          strength: raw.strength,
+          direction: raw.direction,
+          sections: [...raw.sections],
+          transitive: false,
+          kind: 'cycle',
+        });
+      }
+    } else if (!seenBack.has(key)) {
+      seenBack.add(key);
+      backEdges.push({
+        from: raw.from,
+        to: raw.to,
+        strength: raw.strength,
+        direction: raw.direction,
+        sections: [...raw.sections],
+        transitive: false,
+        kind: 'tree',
+      });
+    }
+  }
+
+  // 2. Transitive reduction on the back-edge DAG.
+  const rawAdj = new Map<string, string[]>();
+  for (const n of inputNodes) rawAdj.set(n.id, []);
+  for (const e of backEdges) rawAdj.get(e.from)!.push(e.to);
+
+  const canReachViaOther = (start: string, target: string): boolean => {
+    const stack: string[] = [];
+    const visited = new Set<string>();
+    for (const next of rawAdj.get(start) ?? []) {
+      if (next !== target) {
+        stack.push(next);
+        visited.add(next);
+      }
+    }
+    while (stack.length > 0) {
+      const cur = stack.pop()!;
+      if (cur === target) return true;
+      for (const next of rawAdj.get(cur) ?? []) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          stack.push(next);
+        }
+      }
+    }
+    return false;
+  };
+
+  let transitiveEdgeCount = 0;
+  for (const e of backEdges) {
+    if (canReachViaOther(e.from, e.to)) {
+      e.transitive = true;
+      e.kind = 'transitive';
+      transitiveEdgeCount++;
+    }
+  }
+  const directBackEdges = backEdges.filter((e) => !e.transitive);
+
+  // 3. Compute exclusively-owned, self-contained DONE subtrees for manual collapsing (never auto-collapsed).
+  const fullDirectParents = new Map<string, string[]>();
+  const fullDirectChildren = new Map<string, string[]>();
+  for (const n of inputNodes) {
+    fullDirectParents.set(n.id, []);
+    fullDirectChildren.set(n.id, []);
+  }
+  for (const e of directBackEdges) {
+    fullDirectParents.get(e.to)!.push(e.from);
+    fullDirectChildren.get(e.from)!.push(e.to);
+  }
+
+  const collapsibleMap = new Map<string, Set<string>>();
+  for (const root of inputNodes) {
+    const owned = new Set<string>([root.id]);
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const candidate of inputNodes) {
+        if (owned.has(candidate.id)) continue;
+        const parents = fullDirectParents.get(candidate.id)!;
+        if (parents.length > 0 && parents.every((p) => owned.has(p))) {
+          owned.add(candidate.id);
+          grew = true;
+        }
+      }
+    }
+    owned.delete(root.id);
+    if (
+      owned.size > 0 &&
+      [...owned].every(
+        (id) =>
+          allNodeMap.get(id)?.state === 'DONE' &&
+          (fullDirectChildren.get(id) ?? []).every((child) => owned.has(child)),
+      )
+    ) {
+      collapsibleMap.set(root.id, owned);
+    }
+  }
+
+  const hiddenIds = new Set<string>();
+  const collapsedCountByRoot = new Map<string, number>();
+  for (const rootId of collapsedRoots) {
+    const sub = collapsibleMap.get(rootId);
+    if (sub && sub.size > 0) {
+      collapsedCountByRoot.set(rootId, sub.size);
+      for (const id of sub) hiddenIds.add(id);
+    }
+  }
+
+  // Filter visible nodes and edges.
+  const visibleNodes: InternalNode[] = inputNodes
+    .filter((n) => !hiddenIds.has(n.id))
+    .map((n) => ({
+      id: n.id,
+      num: ticketNumber(n.id),
+      state: n.state,
+      w: n.width ?? cardW,
+      h: n.height ?? cardH,
+      x: 0,
+      y: 0,
+      isDummy: false,
+      bary: 0,
+    }));
+
+  const byId = new Map<string, InternalNode>(visibleNodes.map((n) => [n.id, n]));
+  const visibleDirect = directBackEdges.filter((e) => byId.has(e.from) && byId.has(e.to));
+  const visibleTransitive = showTransitive ? backEdges.filter((e) => e.transitive && byId.has(e.from) && byId.has(e.to)) : [];
+  const visibleCycles = cycleEdges.filter((e) => byId.has(e.from) && byId.has(e.to));
+
+  // 4. Longest-path rank assignment + slack tightening on visible direct DAG.
+  const rank = new Map<string, number>();
+  const inDeg = new Map<string, number>();
+  const outAdj = new Map<string, string[]>();
+  const inEdges = new Map<string, InternalEdge[]>();
+  for (const n of visibleNodes) {
+    rank.set(n.id, 0);
+    inDeg.set(n.id, 0);
+    outAdj.set(n.id, []);
+    inEdges.set(n.id, []);
+  }
+  for (const e of visibleDirect) {
+    outAdj.get(e.from)!.push(e.to);
+    inEdges.get(e.to)!.push(e);
+    inDeg.set(e.to, inDeg.get(e.to)! + 1);
+  }
+
+  const queue = visibleNodes
+    .filter((n) => inDeg.get(n.id) === 0)
+    .sort((a, b) => a.num - b.num)
+    .map((n) => n.id);
+  const topoOrder: string[] = [];
+  while (queue.length > 0) {
+    const u = queue.shift()!;
+    topoOrder.push(u);
+    const uRank = rank.get(u)!;
+    for (const v of outAdj.get(u)!) {
+      if (rank.get(v)! < uRank + 1) rank.set(v, uRank + 1);
+      const nextDeg = inDeg.get(v)! - 1;
+      inDeg.set(v, nextDeg);
+      if (nextDeg === 0) queue.push(v);
+    }
+  }
+  for (let i = topoOrder.length - 1; i >= 0; i--) {
+    const u = topoOrder[i];
+    const children = outAdj.get(u)!;
+    if (children.length > 0 && inEdges.get(u)!.length > 0) {
+      const minChildRank = Math.min(...children.map((v) => rank.get(v)!));
+      if (rank.get(u)! < minChildRank - 1) rank.set(u, minChildRank - 1);
+    }
+  }
+  const minRank = Math.min(...visibleNodes.map((n) => rank.get(n.id)!));
+  let maxRank = 0;
+  for (const n of visibleNodes) {
+    const normalized = rank.get(n.id)! - minRank;
+    rank.set(n.id, normalized);
+    if (normalized > maxRank) maxRank = normalized;
+  }
+
+  // 5. Choose primary parent per node; mark secondary parents as amber cross-edges.
+  const primaryParent = new Map<string, string | null>();
+  const mergeNodeIds: string[] = [];
+  let crossEdgeCount = 0;
+  for (const n of visibleNodes) {
+    const inc = inEdges.get(n.id)!;
+    if (inc.length === 0) {
+      primaryParent.set(n.id, null);
+      continue;
+    }
+    inc.sort((a, b) => {
+      const sa = a.strength === 'strong' ? 1 : 0;
+      const sb = b.strength === 'strong' ? 1 : 0;
+      if (sa !== sb) return sb - sa;
+      return rank.get(b.from)! - rank.get(a.from)! || ticketNumber(b.from) - ticketNumber(a.from);
+    });
+    primaryParent.set(n.id, inc[0].from);
+    inc[0].kind = 'tree';
+    if (inc.length >= 2) {
+      mergeNodeIds.push(n.id);
+      for (let i = 1; i < inc.length; i++) {
+        inc[i].kind = 'cross';
+        crossEdgeCount++;
+      }
+    }
+  }
+
+  // 6. Insert dummy nodes for multi-rank edges, then run barycenter + adjacent transpose crossing reduction.
+  const layerItems: InternalNode[][] = Array.from({ length: maxRank + 1 }, () => []);
+  for (const n of visibleNodes) layerItems[rank.get(n.id)!].push(n);
+
+  const edgeChains: Array<{ orig: InternalEdge; items: InternalNode[] }> = [];
+  const predsOf = new Map<string, InternalNode[]>();
+  const succsOf = new Map<string, InternalNode[]>();
+  const registerSeg = (a: InternalNode, b: InternalNode) => {
+    const ps = predsOf.get(b.id);
+    if (ps) ps.push(a);
+    else predsOf.set(b.id, [a]);
+    const ss = succsOf.get(a.id);
+    if (ss) ss.push(b);
+    else succsOf.set(a.id, [b]);
+  };
+
+  let dummySeq = 0;
+  const transitiveDummyPred = new Map<string, InternalNode>();
+  const transitiveOut = new Set<string>();
+  for (const e of [...visibleDirect, ...visibleTransitive]) {
+    if (e.transitive) transitiveOut.add(e.from);
+    const r1 = rank.get(e.from)!;
+    const r2 = rank.get(e.to)!;
+    const chain: InternalNode[] = [byId.get(e.from)!];
+    for (let r = r1 + 1; r < r2; r++) {
+      const dNode: InternalNode = {
+        id: `__d${dummySeq++}`,
+        num: 900_000 + dummySeq,
+        state: 'DONE',
+        w: DUMMY_W,
+        h: 10,
+        x: 0,
+        y: 0,
+        isDummy: true,
+        bary: 0,
+      };
+      layerItems[r].push(dNode);
+      if (e.transitive) transitiveDummyPred.set(dNode.id, chain[chain.length - 1]);
+      chain.push(dNode);
+    }
+    chain.push(byId.get(e.to)!);
+    edgeChains.push({ orig: e, items: chain });
+    if (!e.transitive) {
+      for (let i = 0; i < chain.length - 1; i++) registerSeg(chain[i], chain[i + 1]);
+    }
+  }
+
+  // Initial BFS ordering keeps subtrees untangled before sweeps.
+  const bfsOrder = new Map<string, number>();
+  let bfsSeq = 0;
+  const bfsQ = visibleNodes.filter((n) => rank.get(n.id) === 0).sort((a, b) => a.num - b.num);
+  const bfsSeen = new Set<string>(bfsQ.map((n) => n.id));
+  while (bfsQ.length > 0) {
+    const cur = bfsQ.shift()!;
+    bfsOrder.set(cur.id, bfsSeq++);
+    const children = (outAdj.get(cur.id) ?? []).map((id) => byId.get(id)!).sort((a, b) => a.num - b.num);
+    for (const ch of children) {
+      if (!bfsSeen.has(ch.id)) {
+        bfsSeen.add(ch.id);
+        bfsQ.push(ch);
+      }
+    }
+  }
+  for (const arr of layerItems) {
+    arr.sort((a, b) => (bfsOrder.get(a.id) ?? a.num) - (bfsOrder.get(b.id) ?? b.num));
+  }
+
+  const layerPos = (arr: readonly InternalNode[]): Map<string, number> => {
+    const m = new Map<string, number>();
+    arr.forEach((it, idx) => m.set(it.id, idx));
+    return m;
+  };
+
+  const countCrossings = (upper: readonly InternalNode[], lower: readonly InternalNode[]): number => {
+    const uPos = layerPos(upper);
+    const lPos = layerPos(lower);
+    const segs: Array<[number, number]> = [];
+    for (const u of upper) {
+      for (const v of succsOf.get(u.id) ?? []) {
+        const lv = lPos.get(v.id);
+        if (lv !== undefined) segs.push([uPos.get(u.id)!, lv]);
+      }
+    }
+    let cr = 0;
+    for (let i = 0; i < segs.length; i++) {
+      for (let j = i + 1; j < segs.length; j++) {
+        if ((segs[i][0] < segs[j][0] && segs[i][1] > segs[j][1]) || (segs[i][0] > segs[j][0] && segs[i][1] < segs[j][1])) {
+          cr++;
+        }
+      }
+    }
+    return cr;
+  };
+
+  const totalCrossings = (): number => {
+    let sum = 0;
+    for (let r = 0; r < maxRank; r++) sum += countCrossings(layerItems[r], layerItems[r + 1]);
+    return sum;
+  };
+
+  let bestOrder = layerItems.map((arr) => [...arr]);
+  let bestCross = totalCrossings();
+
+  for (let sweep = 0; sweep < 10; sweep++) {
+    if (sweep % 2 === 0) {
+      for (let r = 1; r <= maxRank; r++) {
+        const prev = layerPos(layerItems[r - 1]);
+        layerItems[r].forEach((it, idx) => {
+          const ps = predsOf.get(it.id);
+          it.bary = ps && ps.length > 0 ? ps.reduce((s, p) => s + (prev.get(p.id) ?? 0), 0) / ps.length : idx;
+        });
+        layerItems[r].sort((a, b) => a.bary - b.bary || a.num - b.num);
+      }
+    } else {
+      for (let r = maxRank - 1; r >= 0; r--) {
+        const next = layerPos(layerItems[r + 1]);
+        const curLen = Math.max(1, layerItems[r].length);
+        const nextLen = Math.max(1, layerItems[r + 1].length);
+        layerItems[r].forEach((it, idx) => {
+          const ss = succsOf.get(it.id);
+          it.bary = ss && ss.length > 0 ? ss.reduce((s, p) => s + (next.get(p.id) ?? 0), 0) / ss.length : (idx / curLen) * nextLen;
+        });
+        layerItems[r].sort((a, b) => a.bary - b.bary || a.num - b.num);
+      }
+    }
+
+    for (let r = 0; r <= maxRank; r++) {
+      const arr = layerItems[r];
+      let improved = true;
+      while (improved) {
+        improved = false;
+        for (let i = 0; i < arr.length - 1; i++) {
+          const before =
+            (r > 0 ? countCrossings(layerItems[r - 1], arr) : 0) + (r < maxRank ? countCrossings(arr, layerItems[r + 1]) : 0);
+          [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]];
+          const after =
+            (r > 0 ? countCrossings(layerItems[r - 1], arr) : 0) + (r < maxRank ? countCrossings(arr, layerItems[r + 1]) : 0);
+          if (after < before) improved = true;
+          else [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]];
+        }
+      }
+    }
+
+    const cNow = totalCrossings();
+    if (cNow < bestCross) {
+      bestCross = cNow;
+      bestOrder = layerItems.map((arr) => [...arr]);
+    }
+  }
+  for (let r = 0; r <= maxRank; r++) layerItems[r] = bestOrder[r];
+
+  // 7. Symmetric X assignment without rightward drift.
+  for (const arr of layerItems) {
+    const totalW = arr.reduce((s, it, idx) => s + it.w + (idx > 0 ? (arr[idx - 1].isDummy || it.isDummy ? DUMMY_GAP : gapX) : 0), 0);
+    let curX = -totalW / 2;
+    arr.forEach((it, idx) => {
+      if (idx > 0) curX += arr[idx - 1].isDummy || it.isDummy ? DUMMY_GAP : gapX;
+      it.x = curX;
+      curX += it.w;
+    });
+  }
+
+  const packSymmetric = (arr: InternalNode[]) => {
+    if (arr.length <= 1) return;
+    const mid = Math.floor(arr.length / 2);
+    for (let i = mid; i < arr.length - 1; i++) {
+      const g = arr[i].isDummy || arr[i + 1].isDummy ? DUMMY_GAP : gapX;
+      if (arr[i + 1].x < arr[i].x + arr[i].w + g) arr[i + 1].x = arr[i].x + arr[i].w + g;
+    }
+    for (let i = mid; i > 0; i--) {
+      const g = arr[i - 1].isDummy || arr[i].isDummy ? DUMMY_GAP : gapX;
+      if (arr[i - 1].x + arr[i - 1].w + g > arr[i].x) arr[i - 1].x = arr[i].x - g - arr[i - 1].w;
+    }
+    for (let i = 0; i < arr.length - 1; i++) {
+      const g = arr[i].isDummy || arr[i + 1].isDummy ? DUMMY_GAP : gapX;
+      if (arr[i + 1].x < arr[i].x + arr[i].w + g) arr[i + 1].x = arr[i].x + arr[i].w + g;
+    }
+  };
+
+  const relaxLayer = (arr: InternalNode[], neighbors: Map<string, InternalNode[]>) => {
+    for (const it of arr) {
+      const ns = neighbors.get(it.id);
+      if (!ns || ns.length === 0) continue;
+      const target = ns.reduce((s, n) => s + (n.x + n.w / 2), 0) / ns.length;
+      it.x = it.x * 0.2 + (target - it.w / 2) * 0.8;
+    }
+    packSymmetric(arr);
+  };
+
+  for (let pass = 0; pass < 6; pass++) {
+    for (let r = 1; r <= maxRank; r++) relaxLayer(layerItems[r], predsOf);
+    for (let r = maxRank - 1; r >= 0; r--) relaxLayer(layerItems[r], succsOf);
+  }
+
+  // 8. Detect wide fans (>=5 single-parent children on one layer) and pack them into 3 columns.
+  const fanGroups: FanGroup[] = [];
+  const wrappedInfo = new Map<string, { fg: FanGroup; row: number; col: number }>();
+
+  const tryRegisterFan = (parentId: string | null, targetRank: number, candidates: InternalNode[]) => {
+    const eligible = candidates.filter((c) => (outAdj.get(c.id)?.length ?? 0) <= 1);
+    if (eligible.length < fanThreshold) return;
+    // Place leaves (0 outgoing) on upper rows and continuing nodes on the bottom row.
+    eligible.sort((a, b) => (outAdj.get(a.id)?.length ?? 0) - (outAdj.get(b.id)?.length ?? 0) || a.num - b.num);
+    const cols = Math.min(fanCols, eligible.length);
+    const colCardW = Math.max(cardW, ...eligible.map((k) => k.w));
+    const gridW = cols * colCardW + (cols - 1) * FAN_GAP_X;
+    const rowCount = Math.ceil(eligible.length / cols);
+    const rowHeights: number[] = [];
+    const rowOffsets: number[] = [];
+    let accY = 0;
+    for (let row = 0; row < rowCount; row++) {
+      const slice = eligible.slice(row * cols, (row + 1) * cols);
+      const rh = Math.max(...slice.map((k) => k.h));
+      rowHeights.push(rh);
+      rowOffsets.push(accY);
+      accY += rh + (row < rowCount - 1 ? FAN_GAP_Y : 0);
+    }
+    const fg: FanGroup = {
+      parentId,
+      rank: targetRank,
+      kids: eligible,
+      cols,
+      colCardW,
+      gridW,
+      gridStartX: 0,
+      extraRightW: 0,
+      rowHeights,
+      rowOffsets,
+      totalHeight: accY,
+      gutterX: 0,
+    };
+    fanGroups.push(fg);
+    eligible.forEach((k, idx) => wrappedInfo.set(k.id, { fg, row: Math.floor(idx / cols), col: idx % cols }));
+  };
+
+  // Virtual Task Root fan on rank 0.
+  const rank0Roots = visibleNodes.filter((n) => rank.get(n.id) === 0 && inEdges.get(n.id)!.length === 0);
+  tryRegisterFan(null, 0, rank0Roots);
+
+  // Per-parent ticket fans.
+  for (const parent of visibleNodes) {
+    const targetRank = rank.get(parent.id)! + 1;
+    const singleParentKids = (outAdj.get(parent.id) ?? [])
+      .map((id) => byId.get(id)!)
+      .filter((c) => rank.get(c.id) === targetRank && inEdges.get(c.id)!.length === 1);
+    tryRegisterFan(parent.id, targetRank, singleParentKids);
+  }
+
+  // Assign vertical inter-column bypass lanes for wrapped fan nodes blocked by another card directly below them.
+  const bypassLaneRelX = new Map<string, number>();
+  for (const fg of fanGroups) {
+    const maxRowInCol = new Map<number, number>();
+    const colBlocked = new Map<number, Array<{ node: InternalNode; row: number }>>();
+    for (const k of fg.kids) {
+      const info = wrappedInfo.get(k.id)!;
+      const prevMax = maxRowInCol.get(info.col) ?? -1;
+      if (info.row > prevMax) maxRowInCol.set(info.col, info.row);
+    }
+    for (const k of fg.kids) {
+      const info = wrappedInfo.get(k.id)!;
+      const maxR = maxRowInCol.get(info.col) ?? info.row;
+      if (info.row < maxR && ((outAdj.get(k.id)?.length ?? 0) > 0 || transitiveOut.has(k.id))) {
+        const list = colBlocked.get(info.col) ?? [];
+        list.push({ node: k, row: info.row });
+        colBlocked.set(info.col, list);
+      }
+    }
+    for (const [col, list] of colBlocked) {
+      // Bottom-most blocked row takes the leftmost lane inside the gap so downward exits never cross.
+      list.sort((a, b) => b.row - a.row);
+      const colRight = col * (fg.colCardW + FAN_GAP_X) + fg.colCardW;
+      const gapMid = colRight + FAN_GAP_X / 2;
+      const count = list.length;
+      const step = count <= 1 ? 0 : Math.min(5, 12 / (count - 1));
+      list.forEach((entry, idx) => {
+        const relX = gapMid - ((count - 1) * step) / 2 + idx * step;
+        bypassLaneRelX.set(entry.node.id, relX);
+        if (col === fg.cols - 1) {
+          fg.extraRightW = Math.max(fg.extraRightW, relX - fg.gridW + 6);
+        }
+      });
+    }
+  }
+
+  const getExitAnchorX = (node: InternalNode): number => {
+    const relLane = bypassLaneRelX.get(node.id);
+    if (relLane !== undefined) {
+      const info = wrappedInfo.get(node.id);
+      if (info) return info.fg.gridStartX + relLane;
+    }
+    return node.x + node.w / 2;
+  };
+
+  // Re-pack layers starting from the earliest wrapped fan and propagate actual post-wrap X coordinates downward.
+  if (fanGroups.length > 0) {
+    const firstFanRank = Math.min(...fanGroups.map((fg) => fg.rank));
+    for (let r = firstFanRank; r <= maxRank; r++) {
+      const oldIdx = new Map<string, number>(layerItems[r].map((it, idx) => [it.id, idx]));
+      const desiredCenterOf = (it: InternalNode): number => {
+        if (r > 0) {
+          const ps = predsOf.get(it.id);
+          if (ps && ps.length > 0) {
+            return ps.reduce((s, p) => s + getExitAnchorX(p), 0) / ps.length;
+          }
+          if (it.isDummy) {
+            const dp = transitiveDummyPred.get(it.id);
+            if (dp) return getExitAnchorX(dp);
+          }
+        }
+        return it.x + it.w / 2;
+      };
+
+      const fansHere = fanGroups.filter((fg) => fg.rank === r);
+      if (fansHere.length === 0) {
+        const arr = layerItems[r];
+        const centerMap = new Map<string, number>(arr.map((it) => [it.id, desiredCenterOf(it)]));
+        arr.sort((a, b) => centerMap.get(a.id)! - centerMap.get(b.id)! || oldIdx.get(a.id)! - oldIdx.get(b.id)!);
+        const packBlocks: PackBlock[] = arr.map((it, i) => ({
+          desiredX: centerMap.get(it.id)! - it.w / 2,
+          width: it.w,
+          gapAfter: i < arr.length - 1 ? (arr[i].isDummy || arr[i + 1].isDummy ? DUMMY_GAP : gapX) : 0,
+        }));
+        const xs = packOptimalX(packBlocks);
+        arr.forEach((it, i) => {
+          it.x = xs[i];
+        });
+        continue;
+      }
+
+      type LayerBlock =
+        | { kind: 'single'; item: InternalNode; desiredX: number; desiredCenter: number; width: number; isDummy: boolean; orderKey: number }
+        | { kind: 'fan'; fg: FanGroup; desiredX: number; desiredCenter: number; width: number; isDummy: boolean; orderKey: number };
+
+      const blocks: LayerBlock[] = [];
+      for (const it of layerItems[r]) {
+        if (wrappedInfo.has(it.id)) continue;
+        const dc = desiredCenterOf(it);
+        blocks.push({
+          kind: 'single',
+          item: it,
+          desiredX: dc - it.w / 2,
+          desiredCenter: dc,
+          width: it.w,
+          isDummy: it.isDummy,
+          orderKey: oldIdx.get(it.id)!,
+        });
+      }
+      for (const fg of fansHere) {
+        const anchorCenter = fg.parentId
+          ? getExitAnchorX(byId.get(fg.parentId)!)
+          : fg.kids.reduce((s, k) => s + k.x + k.w / 2, 0) / fg.kids.length;
+        const orderKey = Math.min(...fg.kids.map((k) => oldIdx.get(k.id) ?? 0));
+        blocks.push({
+          kind: 'fan',
+          fg,
+          desiredX: anchorCenter - fg.gridW / 2 - FAN_GUTTER,
+          desiredCenter: anchorCenter,
+          width: fg.gridW + FAN_GUTTER + fg.extraRightW,
+          isDummy: false,
+          orderKey,
+        });
+      }
+
+      blocks.sort((a, b) => a.desiredCenter - b.desiredCenter || a.orderKey - b.orderKey);
+      const packBlocks: PackBlock[] = blocks.map((b, i) => ({
+        desiredX: b.desiredX,
+        width: b.width,
+        gapAfter: i < blocks.length - 1 ? (blocks[i].isDummy || blocks[i + 1].isDummy ? DUMMY_GAP : gapX) : 0,
+      }));
+      const xs = packOptimalX(packBlocks);
+
+      blocks.forEach((block, i) => {
+        if (block.kind === 'single') {
+          block.item.x = xs[i];
+        } else {
+          block.fg.gutterX = xs[i] + 4;
+          block.fg.gridStartX = xs[i] + FAN_GUTTER;
+          block.fg.kids.forEach((k, idx) => {
+            const col = idx % block.fg.cols;
+            k.x = block.fg.gridStartX + col * (block.fg.colCardW + FAN_GAP_X) + (block.fg.colCardW - k.w) / 2;
+          });
+        }
+      });
+    }
+  }
+
+  // Normalize X across all items and fan gutters.
+  const allItems = layerItems.flat();
+  const minX = Math.min(...allItems.map((it) => it.x), ...fanGroups.map((fg) => fg.gutterX));
+  const shiftX = PAD_X - minX;
+  for (const it of allItems) it.x += shiftX;
+  for (const fg of fanGroups) {
+    fg.gutterX += shiftX;
+    fg.gridStartX += shiftX;
+  }
+
+  // 9. Compute Y per layer (respecting multi-row wrapped fan heights).
+  const layerY: number[] = [];
+  const layerMaxH: number[] = [];
+  for (let r = 0; r <= maxRank; r++) {
+    const real = layerItems[r].filter((it) => !it.isDummy);
+    let maxH = real.length > 0 ? Math.max(...real.map((n) => n.h)) : 40;
+    for (const fg of fanGroups) {
+      if (fg.rank === r) maxH = Math.max(maxH, fg.totalHeight);
+    }
+    layerMaxH[r] = maxH;
+    layerY[r] = r === 0 ? PAD_Y : layerY[r - 1] + layerMaxH[r - 1] + rankGap;
+  }
+
+  for (let r = 0; r <= maxRank; r++) {
+    for (const it of layerItems[r]) {
+      const wrapped = wrappedInfo.get(it.id);
+      if (wrapped) {
+        it.y = layerY[r] + wrapped.fg.rowOffsets[wrapped.row];
+      } else {
+        it.y = it.isDummy ? layerY[r] + layerMaxH[r] * 0.5 : layerY[r];
+      }
+    }
+  }
+
+  // 10. Route edges cleanly (comb/bus-bar for wrapped fan rows >= 1, bypass lanes for blocked upper fan nodes, cubic Beziers for standard/dummy chains, right lane for cycles).
+  const routedEdges: LayoutRoutedEdge[] = [];
+  for (const ch of edgeChains) {
+    const e = ch.orig;
+    const dstWrap = wrappedInfo.get(e.to);
+    const srcWrap = wrappedInfo.get(e.from);
+    const srcRelLane = bypassLaneRelX.get(e.from);
+
+    let fanExit: { x: number; belowFanY: number; prefix: string } | null = null;
+    if (srcWrap) {
+      const parent = byId.get(e.from)!;
+      const px = parent.x + parent.w / 2;
+      const py = parent.y + parent.h;
+      const belowFanY = layerY[srcWrap.fg.rank] + srcWrap.fg.totalHeight + 12;
+      if (srcRelLane !== undefined) {
+        const laneX = srcWrap.fg.gridStartX + srcRelLane;
+        const rowEndY = layerY[srcWrap.fg.rank] + srcWrap.fg.rowOffsets[srcWrap.row] + srcWrap.fg.rowHeights[srcWrap.row];
+        const exitY = rowEndY + 6;
+        fanExit = {
+          x: laneX,
+          belowFanY,
+          prefix: `M ${px} ${py} L ${px} ${exitY} L ${laneX} ${exitY}`,
+        };
+      } else {
+        fanExit = {
+          x: px,
+          belowFanY,
+          prefix: `M ${px} ${py}`,
+        };
+      }
+    }
+
+    if (dstWrap && dstWrap.fg.parentId === e.from && !e.transitive) {
+      const parent = byId.get(e.from)!;
+      const child = byId.get(e.to)!;
+      const px = parent.x + parent.w / 2;
+      const py = parent.y + parent.h;
+      const cx = child.x + child.w / 2;
+      const cy = child.y;
+      const topBusY = layerY[dstWrap.fg.rank] - 20;
+      const startPrefix = fanExit ? `${fanExit.prefix} L ${fanExit.x} ${topBusY}` : `M ${px} ${py} L ${px} ${topBusY}`;
+
+      let path: string;
+      if (dstWrap.row === 0) {
+        path = `${startPrefix} L ${cx} ${topBusY} L ${cx} ${cy}`;
+      } else {
+        const rowBusY = cy - FAN_GAP_Y / 2;
+        const gx = dstWrap.fg.gutterX;
+        path = `${startPrefix} L ${gx} ${topBusY} L ${gx} ${rowBusY} L ${cx} ${rowBusY} L ${cx} ${cy}`;
+      }
+      routedEdges.push({
+        id: `${e.from}->${e.to}:${e.kind}`,
+        from: e.from,
+        to: e.to,
+        kind: e.kind,
+        strength: e.strength,
+        sections: e.sections,
+        path,
+      });
+      continue;
+    }
+
+    const pts = ch.items.map((it, idx) => {
+      if (idx === 0) return { x: it.x + it.w / 2, y: it.y + it.h };
+      if (idx === ch.items.length - 1) return { x: it.x + it.w / 2, y: it.y };
+      return { x: it.x + it.w / 2, y: it.y };
+    });
+    let d: string;
+    let startIdx = 0;
+    if (fanExit) {
+      const b = pts[1];
+      const dy = Math.max(16, (b.y - fanExit.belowFanY) * 0.52);
+      d = `${fanExit.prefix} L ${fanExit.x} ${fanExit.belowFanY} C ${fanExit.x} ${fanExit.belowFanY + dy}, ${b.x} ${b.y - dy}, ${b.x} ${b.y}`;
+      startIdx = 1;
+    } else {
+      d = `M ${pts[0].x} ${pts[0].y}`;
+    }
+    for (let i = startIdx; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const dy = Math.max(20, (b.y - a.y) * 0.52);
+      d += ` C ${a.x} ${a.y + dy}, ${b.x} ${b.y - dy}, ${b.x} ${b.y}`;
+    }
+    routedEdges.push({
+      id: `${e.from}->${e.to}:${e.kind}`,
+      from: e.from,
+      to: e.to,
+      kind: e.kind,
+      strength: e.strength,
+      sections: e.sections,
+      path: d,
+    });
+  }
+
+  const rightMostNodeX = Math.max(
+    ...visibleNodes.map((n) => n.x + n.w),
+    ...fanGroups.map((fg) => fg.gridStartX + fg.gridW + fg.extraRightW),
+  );
+  const cycleNodeSet = new Set<string>();
+  let maxArcX = rightMostNodeX;
+
+  visibleCycles.forEach((e, idx) => {
+    cycleNodeSet.add(e.from);
+    cycleNodeSet.add(e.to);
+    const u = byId.get(e.from)!;
+    const v = byId.get(e.to)!;
+    const p0 = { x: u.x + u.w, y: u.y + u.h * 0.45 };
+    const p3 = { x: v.x + v.w, y: v.y + v.h * 0.35 };
+    const arcX = rightMostNodeX + 46 + idx * 24;
+    if (arcX > maxArcX) maxArcX = arcX;
+    const path = `M ${p0.x} ${p0.y} C ${arcX} ${p0.y}, ${arcX} ${p3.y}, ${p3.x} ${p3.y}`;
+    routedEdges.push({
+      id: `${e.from}->${e.to}:cycle`,
+      from: e.from,
+      to: e.to,
+      kind: 'cycle',
+      strength: e.strength,
+      sections: e.sections,
+      path,
+      labelPos: { x: arcX + 8, y: (p0.y + p3.y) / 2 },
+    });
+  });
+
+  // 11. Finalize nodes and bounding box.
+  const positionedNodes: LayoutPositionedNode[] = visibleNodes.map((n) => {
+    const directParentIds = inEdges.get(n.id)!.map((e) => e.from);
+    const collapsibleDoneCount = collapsibleMap.get(n.id)?.size ?? 0;
+    const collapsedCount = collapsedCountByRoot.get(n.id) ?? 0;
+    return {
+      id: n.id,
+      x: n.x,
+      y: n.y,
+      width: n.w,
+      height: n.h,
+      rank: rank.get(n.id)!,
+      primaryParentId: primaryParent.get(n.id) ?? null,
+      directParentIds,
+      isMerge: directParentIds.length >= 2,
+      hasCycle: cycleNodeSet.has(n.id),
+      isRoot: directParentIds.length === 0,
+      collapsibleDoneCount,
+      collapsedCount,
+    };
+  });
+
+  const rootIds = positionedNodes.filter((n) => n.isRoot).map((n) => n.id);
+  const maxY = Math.max(...positionedNodes.map((n) => n.y + n.height));
+  const width = Math.max(rightMostNodeX + PAD_X, visibleCycles.length > 0 ? maxArcX + 86 : 0);
+  const height = maxY + PAD_Y;
+
+  return {
+    nodes: positionedNodes,
+    edges: routedEdges,
+    rootIds,
+    width,
+    height,
+    stats: {
+      directEdgeCount: visibleDirect.length,
+      crossEdgeCount,
+      cycleEdgeCount: visibleCycles.length,
+      transitiveEdgeCount,
+      mergeNodeCount: mergeNodeIds.length,
+      cycleNodeIds: [...cycleNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
+      mergeNodeIds: mergeNodeIds.sort((a, b) => ticketNumber(a) - ticketNumber(b)),
+      wrappedFanCount: fanGroups.length,
+    },
+  };
+}

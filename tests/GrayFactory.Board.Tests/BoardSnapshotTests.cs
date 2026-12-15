@@ -100,6 +100,69 @@ public sealed class BoardSnapshotTests
 
         Assert.Empty(snapshot.GetProperty("tasks").EnumerateArray());
         Assert.Empty(snapshot.GetProperty("tickets").EnumerateArray());
+        Assert.Empty(snapshot.GetProperty("links").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Snapshot_includes_links_extracted_from_ticket_statements_in_camel_case_json()
+    {
+        await using BoardHarness board = await BoardHarness.StartAsync();
+        board.CreateTicket(TicketRole.Analyst, "seed", TicketState.Done);
+        TicketRecord second = board.CreateTicket(TicketRole.Coder, "consumer", TicketState.InProgress);
+        TicketRecord third = board.CreateTicket(TicketRole.Tester, "verifier", TicketState.InProgress);
+        board.CreateTicket(TicketRole.Reviewer, "unrelated", TicketState.InProgress);
+
+        string seedReportPath = Path.Combine(board.Directory, "MAIL/ANALYST/OUT/T0001_20261215-0001_ANALYST_seed_report.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(seedReportPath)!);
+        await File.WriteAllTextAsync(seedReportPath, "Retrospective mention of T0004 must not create a link.");
+
+        await File.WriteAllTextAsync(
+            Path.Combine(board.Directory, second.TicketPath!),
+            """
+            # `T0002` — Consumer
+
+            ## Summary
+
+            - Report MAIL/ANALYST/OUT/T0001_20261215-0001_ANALYST_seed_report.md
+            - Coordination with T0003
+
+            ```text
+            T0004
+            ```
+
+            ## Scope
+
+            - Входит: T0001
+            - Не входит: T0004
+
+            ## WriteAllowlist
+
+            - T0004
+
+            ## Outputs
+
+            - T0004
+            """);
+
+        await File.WriteAllTextAsync(
+            Path.Combine(board.Directory, third.TicketPath!),
+            """
+            # T0003 — Verifier
+
+            ## Steps
+
+            - Verify T0001 and T0002 and ignore T9999
+            """);
+
+        JsonElement snapshot = await GetSnapshotAsync(board);
+
+        JsonElement[] links = [.. snapshot.GetProperty("links").EnumerateArray()];
+        Assert.Equal(4, links.Length);
+
+        AssertLink(links[0], "T0001", "T0002", "strong", "back", ["Summary", "Scope"]);
+        AssertLink(links[1], "T0003", "T0002", "strong", "forward", ["Summary"]);
+        AssertLink(links[2], "T0001", "T0003", "weak", "back", ["Steps"]);
+        AssertLink(links[3], "T0002", "T0003", "weak", "back", ["Steps"]);
     }
 
     [Fact]
@@ -149,6 +212,22 @@ public sealed class BoardSnapshotTests
     }
 
     private static string Key(TaskRecord task) => task.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private static void AssertLink(
+        JsonElement link,
+        string expectedFrom,
+        string expectedTo,
+        string expectedStrength,
+        string expectedDirection,
+        string[] expectedSections)
+    {
+        Assert.Equal(expectedFrom, link.GetProperty("from").GetString());
+        Assert.Equal(expectedTo, link.GetProperty("to").GetString());
+        Assert.Equal(expectedStrength, link.GetProperty("strength").GetString());
+        Assert.Equal(expectedDirection, link.GetProperty("direction").GetString());
+        string[] actualSections = [.. link.GetProperty("sections").EnumerateArray().Select(section => section.GetString()!)];
+        Assert.Equal(expectedSections, actualSections);
+    }
 
     private static async Task<JsonElement> GetSnapshotAsync(BoardHarness board) =>
         await board.Client.GetFromJsonAsync<JsonElement>("/api/board");

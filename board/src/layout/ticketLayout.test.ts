@@ -1,0 +1,280 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { TicketLink } from '../model';
+import {
+  computeLayoutStructuralKey,
+  layoutTicketGraph,
+  type LayoutPositionedNode,
+  type LayoutTicketEdgeInput,
+  type LayoutTicketNodeInput,
+} from './ticketLayout.ts';
+
+function node(id: string, state: LayoutTicketNodeInput['state'] = 'DONE'): LayoutTicketNodeInput {
+  return { id, state, width: 220, height: 132 };
+}
+
+function edge(
+  from: string,
+  to: string,
+  strength: LayoutTicketEdgeInput['strength'] = 'strong',
+  direction: LayoutTicketEdgeInput['direction'] = 'back',
+  sections: string[] = ['RequiredReads'],
+): TicketLink {
+  return { from, to, strength, direction, sections };
+}
+
+function centerX(n: LayoutPositionedNode): number {
+  return n.x + n.width / 2;
+}
+
+function byIdMap(nodes: readonly LayoutPositionedNode[]): Map<string, LayoutPositionedNode> {
+  return new Map(nodes.map((n) => [n.id, n]));
+}
+
+function assertNoNodeOverlaps(nodes: readonly LayoutPositionedNode[]): void {
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i];
+      const b = nodes[j];
+      const separated =
+        a.x + a.width <= b.x + 1e-6 ||
+        b.x + b.width <= a.x + 1e-6 ||
+        a.y + a.height <= b.y + 1e-6 ||
+        b.y + b.height <= a.y + 1e-6;
+      assert.ok(separated, `Nodes ${a.id} and ${b.id} overlap`);
+    }
+  }
+}
+
+test('WideFanWrapped aligns T0208 under T0206 and T0209 under T0207 with zero crossings or overlaps', () => {
+  const nodes: LayoutTicketNodeInput[] = [
+    node('T0200', 'DONE'),
+    node('T0201', 'DONE'),
+    node('T0202', 'DONE'),
+    node('T0203', 'DONE'),
+    node('T0204', 'DONE'),
+    node('T0205', 'DONE'),
+    node('T0206', 'IN_PROGRESS'),
+    node('T0207', 'NEW'),
+    node('T0208', 'NEW'),
+    node('T0209', 'NEW'),
+  ];
+  const edges: LayoutTicketEdgeInput[] = [
+    edge('T0200', 'T0201'),
+    edge('T0200', 'T0202'),
+    edge('T0200', 'T0203'),
+    edge('T0200', 'T0204'),
+    edge('T0200', 'T0205'),
+    edge('T0200', 'T0206'),
+    edge('T0200', 'T0207'),
+    edge('T0206', 'T0208'),
+    edge('T0207', 'T0209'),
+  ];
+
+  const result = layoutTicketGraph(nodes, edges, { cardWidth: 220, cardHeight: 132 });
+  const map = byIdMap(result.nodes);
+
+  assert.strictEqual(result.stats.wrappedFanCount, 1);
+  assertNoNodeOverlaps(result.nodes);
+
+  const t0206 = map.get('T0206')!;
+  const t0207 = map.get('T0207')!;
+  const t0208 = map.get('T0208')!;
+  const t0209 = map.get('T0209')!;
+
+  assert.ok(t0207.x < t0206.x, `Expected T0207.x (${t0207.x}) < T0206.x (${t0206.x})`);
+  assert.ok(Math.abs(centerX(t0209) - centerX(t0207)) < 1e-6, 'T0209 center must align with T0207 center');
+  assert.ok(Math.abs(centerX(t0208) - centerX(t0206)) < 1e-6, 'T0208 center must align with T0206 center');
+  assert.ok(t0209.x + t0209.width < t0208.x, 'Downward child edges T0207->T0209 and T0206->T0208 must not cross');
+
+  // Verify no crossings among rank-2 outgoing edges from layer 1 to layer 2.
+  const childEdges = result.edges.filter((e) => e.to === 'T0208' || e.to === 'T0209');
+  assert.strictEqual(childEdges.length, 2);
+  let crossings = 0;
+  for (let i = 0; i < childEdges.length; i++) {
+    for (let j = i + 1; j < childEdges.length; j++) {
+      const e1 = childEdges[i];
+      const e2 = childEdges[j];
+      const u1 = centerX(map.get(e1.from)!);
+      const v1 = centerX(map.get(e1.to)!);
+      const u2 = centerX(map.get(e2.from)!);
+      const v2 = centerX(map.get(e2.to)!);
+      if ((u1 < u2 && v1 > v2) || (u1 > u2 && v1 < v2)) crossings++;
+    }
+  }
+  assert.strictEqual(crossings, 0);
+});
+
+test('20-ticket linear chain assigns 20 strictly descending ranks and consistent vertical geometry', () => {
+  const nodes: LayoutTicketNodeInput[] = Array.from({ length: 20 }, (_, i) =>
+    node(`T${String(301 + i).padStart(4, '0')}`, i < 18 ? 'DONE' : i === 18 ? 'IN_PROGRESS' : 'NEW'),
+  );
+  const edges: LayoutTicketEdgeInput[] = Array.from({ length: 19 }, (_, i) =>
+    edge(`T${String(301 + i).padStart(4, '0')}`, `T${String(302 + i).padStart(4, '0')}`),
+  );
+
+  const result = layoutTicketGraph(nodes, edges, { cardWidth: 220, cardHeight: 132 });
+  const map = byIdMap(result.nodes);
+
+  assert.strictEqual(result.nodes.length, 20);
+  assert.strictEqual(result.edges.length, 19);
+  assert.deepStrictEqual(result.rootIds, ['T0301']);
+  assert.strictEqual(result.stats.directEdgeCount, 19);
+  assert.strictEqual(result.stats.crossEdgeCount, 0);
+  assert.strictEqual(result.stats.cycleEdgeCount, 0);
+  assert.strictEqual(result.stats.transitiveEdgeCount, 0);
+  assert.strictEqual(result.height, 20 * 132 + 19 * 54 + 24 * 2);
+
+  const baseX = map.get('T0301')!.x;
+  for (let i = 0; i < 20; i++) {
+    const cur = map.get(`T${String(301 + i).padStart(4, '0')}`)!;
+    assert.strictEqual(cur.rank, i);
+    assert.strictEqual(cur.x, baseX);
+    if (i > 0) {
+      const prev = map.get(`T${String(300 + i).padStart(4, '0')}`)!;
+      assert.ok(cur.y > prev.y);
+    }
+  }
+});
+
+test('transitive reduction hides redundant shortcut by default and reveals it with showTransitive', () => {
+  const nodes = [node('T0001'), node('T0002'), node('T0003')];
+  const edges = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0001', 'T0003', 'weak')];
+
+  const hidden = layoutTicketGraph(nodes, edges, { showTransitive: false });
+  assert.strictEqual(hidden.stats.transitiveEdgeCount, 1);
+  assert.strictEqual(hidden.stats.directEdgeCount, 2);
+  assert.strictEqual(hidden.stats.crossEdgeCount, 0);
+  assert.strictEqual(hidden.edges.length, 2);
+  assert.ok(!hidden.edges.some((e) => e.from === 'T0001' && e.to === 'T0003'));
+
+  const t3Hidden = byIdMap(hidden.nodes).get('T0003')!;
+  assert.strictEqual(t3Hidden.isMerge, false);
+  assert.deepStrictEqual(t3Hidden.directParentIds, ['T0002']);
+
+  const shown = layoutTicketGraph(nodes, edges, { showTransitive: true });
+  assert.strictEqual(shown.edges.length, 3);
+  const shortcut = shown.edges.find((e) => e.from === 'T0001' && e.to === 'T0003');
+  assert.ok(shortcut);
+  assert.strictEqual(shortcut.kind, 'transitive');
+});
+
+test('cycles and forward mentions are separated into cycle arcs without breaking rank order', () => {
+  const nodes = [node('T0001'), node('T0002', 'REJECTED'), node('T0003', 'IN_PROGRESS')];
+  const edges = [
+    edge('T0001', 'T0002'),
+    edge('T0002', 'T0003'),
+    edge('T0003', 'T0002', 'weak', 'forward', ['Inputs']),
+  ];
+
+  const result = layoutTicketGraph(nodes, edges);
+  const map = byIdMap(result.nodes);
+
+  assert.strictEqual(result.stats.cycleEdgeCount, 1);
+  assert.deepStrictEqual(result.stats.cycleNodeIds, ['T0002', 'T0003']);
+  assert.strictEqual(map.get('T0001')!.hasCycle, false);
+  assert.strictEqual(map.get('T0002')!.hasCycle, true);
+  assert.strictEqual(map.get('T0003')!.hasCycle, true);
+  assert.ok(map.get('T0001')!.rank < map.get('T0002')!.rank);
+  assert.ok(map.get('T0002')!.rank < map.get('T0003')!.rank);
+
+  const cycleEdge = result.edges.find((e) => e.kind === 'cycle');
+  assert.ok(cycleEdge);
+  assert.strictEqual(cycleEdge.from, 'T0003');
+  assert.strictEqual(cycleEdge.to, 'T0002');
+  assert.ok(cycleEdge.labelPos && cycleEdge.labelPos.x > map.get('T0003')!.x + map.get('T0003')!.width);
+});
+
+test('manual collapsing hides self-contained DONE subtrees while forbidding breaking active or shared paths', () => {
+  const closedNodes = [node('T0101', 'DONE'), node('T0102', 'DONE'), node('T0103', 'DONE'), node('T0104', 'DONE')];
+  const closedEdges = [edge('T0101', 'T0102'), edge('T0102', 'T0103'), edge('T0102', 'T0104')];
+
+  const expanded = layoutTicketGraph(closedNodes, closedEdges);
+  const expRoot = byIdMap(expanded.nodes).get('T0101')!;
+  assert.strictEqual(expRoot.collapsibleDoneCount, 3);
+  assert.strictEqual(expRoot.collapsedCount, 0);
+
+  const collapsed = layoutTicketGraph(closedNodes, closedEdges, {
+    collapsedBranchRoots: new Set(['T0101']),
+  });
+  assert.deepStrictEqual(
+    collapsed.nodes.map((n) => n.id),
+    ['T0101'],
+  );
+  assert.strictEqual(collapsed.nodes[0].collapsedCount, 3);
+  assert.strictEqual(collapsed.edges.length, 0);
+
+  // Active non-DONE descendant inside subtree cannot be collapsed.
+  const activeDescNodes = [node('T0101', 'DONE'), node('T0102', 'DONE'), node('T0103', 'IN_PROGRESS')];
+  const activeDescEdges = [edge('T0101', 'T0102'), edge('T0102', 'T0103')];
+  const activeBlocked = layoutTicketGraph(activeDescNodes, activeDescEdges, {
+    collapsedBranchRoots: new Set(['T0101']),
+  });
+  assert.strictEqual(activeBlocked.nodes.length, 3);
+  assert.strictEqual(byIdMap(activeBlocked.nodes).get('T0101')!.collapsibleDoneCount, 0);
+  assert.strictEqual(byIdMap(activeBlocked.nodes).get('T0101')!.collapsedCount, 0);
+
+  // DONE child shared with an external active parent cannot be collapsed under T0101.
+  const sharedChildNodes = [
+    node('T0100', 'IN_PROGRESS'),
+    node('T0101', 'DONE'),
+    node('T0102', 'DONE'),
+    node('T0103', 'DONE'),
+  ];
+  const sharedChildEdges = [edge('T0100', 'T0102'), edge('T0101', 'T0102'), edge('T0102', 'T0103')];
+  const sharedBlocked = layoutTicketGraph(sharedChildNodes, sharedChildEdges, {
+    collapsedBranchRoots: new Set(['T0101']),
+  });
+  assert.strictEqual(sharedBlocked.nodes.length, 4);
+  assert.strictEqual(byIdMap(sharedBlocked.nodes).get('T0101')!.collapsibleDoneCount, 0);
+
+  // DONE subtree with outgoing edge to an external active merge ticket cannot be collapsed either.
+  const escapeNodes = [
+    node('T0100', 'DONE'),
+    node('T0101', 'DONE'),
+    node('T0102', 'DONE'),
+    node('T0104', 'IN_PROGRESS'),
+  ];
+  const escapeEdges = [edge('T0101', 'T0102'), edge('T0102', 'T0104'), edge('T0100', 'T0104')];
+  const escapeBlocked = layoutTicketGraph(escapeNodes, escapeEdges, {
+    collapsedBranchRoots: new Set(['T0101']),
+  });
+  assert.strictEqual(escapeBlocked.nodes.length, 4);
+  assert.strictEqual(byIdMap(escapeBlocked.nodes).get('T0101')!.collapsibleDoneCount, 0);
+});
+
+test('empty task returns empty layout with positive dimensions and zeroed stats', () => {
+  const result = layoutTicketGraph([], []);
+
+  assert.deepStrictEqual(result.nodes, []);
+  assert.deepStrictEqual(result.edges, []);
+  assert.deepStrictEqual(result.rootIds, []);
+  assert.ok(result.width > 0);
+  assert.ok(result.height > 0);
+  assert.deepStrictEqual(result.stats, {
+    directEdgeCount: 0,
+    crossEdgeCount: 0,
+    cycleEdgeCount: 0,
+    transitiveEdgeCount: 0,
+    mergeNodeCount: 0,
+    cycleNodeIds: [],
+    mergeNodeIds: [],
+    wrappedFanCount: 0,
+  });
+});
+
+test('computeLayoutStructuralKey is invariant across non-DONE state transitions and changes on DONE/collapse', () => {
+  const baseNodes = [node('T0001', 'DONE'), node('T0002', 'NEW')];
+  const inProgressNodes = [node('T0001', 'DONE'), node('T0002', 'IN_PROGRESS')];
+  const doneNodes = [node('T0001', 'DONE'), node('T0002', 'DONE')];
+  const edges = [edge('T0001', 'T0002')];
+
+  const kNew = computeLayoutStructuralKey(baseNodes, edges);
+  const kInProgress = computeLayoutStructuralKey(inProgressNodes, edges);
+  const kDone = computeLayoutStructuralKey(doneNodes, edges);
+  const kCollapsed = computeLayoutStructuralKey(doneNodes, edges, { collapsedBranchRoots: new Set(['T0001']) });
+
+  assert.strictEqual(kNew, kInProgress);
+  assert.notStrictEqual(kInProgress, kDone);
+  assert.notStrictEqual(kDone, kCollapsed);
+});

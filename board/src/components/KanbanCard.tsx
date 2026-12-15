@@ -1,7 +1,7 @@
 import { ageStep, formatAge } from '../age';
 import { isOpenTicket, type BoardTicket } from '../model';
-import { DoneFlag } from './DoneFlag';
 import { RolePlate } from './RolePlate';
+import { StateIcon } from './StateIcon';
 
 interface KanbanCardProps {
   ticket: BoardTicket;
@@ -30,8 +30,8 @@ export function KanbanCard({ ticket, now, onOpen }: KanbanCardProps) {
       }}
     >
       <div className="card-top">
+        <StateIcon state={ticket.state} size={15} title={ticket.state} />
         <span className="num">{ticket.ticketId}</span>
-        {ticket.state === 'DONE' && <DoneFlag />}
         <span className="card-role">
           <RolePlate role={ticket.role} />
         </span>

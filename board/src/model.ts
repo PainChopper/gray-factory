@@ -1,10 +1,23 @@
 export const TASK_STATES = ['NEW', 'IN_PROGRESS', 'PAUSED', 'BLOCKED', 'IN_REVIEW', 'DONE', 'CANCELLED'] as const;
 export const TICKET_STATES = ['NEW', 'IN_PROGRESS', 'DONE', 'REJECTED', 'CANCELLED'] as const;
+export const ALL_STATES = ['NEW', 'IN_PROGRESS', 'IN_REVIEW', 'PAUSED', 'BLOCKED', 'DONE', 'REJECTED', 'CANCELLED'] as const;
 export const ROLES = ['ANALYST', 'CODER', 'TESTER', 'REVIEWER'] as const;
 
 export type TaskState = (typeof TASK_STATES)[number];
 export type TicketState = (typeof TICKET_STATES)[number];
+export type ItemState = (typeof ALL_STATES)[number];
 export type Role = (typeof ROLES)[number];
+export type LinkStrength = 'strong' | 'weak';
+export type LinkDirection = 'back' | 'forward';
+
+/** A directed mention from a referenced ticket (`from`) to the ticket whose statement mentions it (`to`). */
+export interface TicketLink {
+  from: string;
+  to: string;
+  strength: LinkStrength;
+  direction: LinkDirection;
+  sections: string[];
+}
 
 /** A task as `/api/board` returns it. */
 export interface BoardTask {
@@ -37,6 +50,7 @@ export interface BoardSnapshot {
   tasks: BoardTask[];
   tickets: BoardTicket[];
   ticketsByTask: Record<string, string[]>;
+  links: TicketLink[];
 }
 
 export function isOpenTicket(ticket: BoardTicket): boolean {

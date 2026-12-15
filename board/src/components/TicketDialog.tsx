@@ -1,10 +1,17 @@
-import { useEffect, useState } from 'react';
-import type { BoardTicket, TicketDocuments } from '../model';
-import { Markdown } from './Markdown';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ticketNumber } from '../layout/ticketLayout';
+import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
+import { Markdown, type DocumentTab } from './Markdown';
 import { RolePlate } from './RolePlate';
+import { StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
 
-export type DialogTab = 'ticket' | 'report';
+export type DialogTab = DocumentTab;
+
+export interface TicketHistoryEntry {
+  ticketId: string;
+  tab: DialogTab;
+}
 
 interface TicketDialogProps {
   ticket: BoardTicket;
@@ -16,9 +23,25 @@ interface TicketDialogProps {
   onClose: () => void;
   initialTab?: DialogTab;
   initialFullScreen?: boolean;
+  /** Optional controlled active tab (used with navigation history). */
+  tab?: DialogTab;
+  onTabChange?: (tab: DialogTab) => void;
+  /** Navigation trail up to the current ticket (last element is current). */
+  history?: readonly TicketHistoryEntry[];
+  canGoBack?: boolean;
+  onGoBack?: () => void;
+  onSelectHistory?: (index: number) => void;
+  /** Called when a clickable `Txxxx` link inside Markdown or the relation strip is clicked. */
+  onNavigateTicket?: (ticketId: string, tab: DialogTab) => void;
+  /** All known tickets on the board for validating and decorating `Txxxx` links. */
+  ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
+  /** All ticket links from the snapshot for the `Depends on / Referenced by` strip. */
+  links?: readonly TicketLink[];
 }
 
-/** A modal window over the board with the ticket and its report, read only; it can fill the screen and go back. */
+const MAX_VISIBLE_CRUMBS = 5;
+
+/** A modal window over the board with the ticket and its report, read only; supports clickable `Txxxx` links and Back history. */
 export function TicketDialog({
   ticket,
   documents,
@@ -27,19 +50,67 @@ export function TicketDialog({
   onClose,
   initialTab = 'ticket',
   initialFullScreen = false,
+  tab: controlledTab,
+  onTabChange,
+  history,
+  canGoBack = false,
+  onGoBack,
+  onSelectHistory,
+  onNavigateTicket,
+  ticketsByNumber,
+  links = [],
 }: TicketDialogProps) {
-  const [tab, setTab] = useState<DialogTab>(initialTab);
+  const [uncontrolledTab, setUncontrolledTab] = useState<DialogTab>(initialTab);
   const [fullScreen, setFullScreen] = useState(initialFullScreen);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  const activeTab = controlledTab ?? uncontrolledTab;
+  const setTab = (next: DialogTab) => {
+    if (onTabChange) onTabChange(next);
+    else setUncontrolledTab(next);
+  };
+
+  useEffect(() => {
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = 0;
+    }
+  }, [ticket.ticketId, activeTab]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose();
+      } else if (event.altKey && event.key === 'ArrowLeft' && canGoBack && onGoBack) {
+        event.preventDefault();
+        onGoBack();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, canGoBack, onGoBack]);
+
+  const { dependsOn, referencedBy } = useMemo(() => {
+    const depMap = new Map<string, TicketLink>();
+    const refMap = new Map<string, TicketLink>();
+    for (const link of links) {
+      if (link.to === ticket.ticketId && link.from !== ticket.ticketId && !depMap.has(link.from)) {
+        depMap.set(link.from, link);
+      }
+      if (link.from === ticket.ticketId && link.to !== ticket.ticketId && !refMap.has(link.to)) {
+        refMap.set(link.to, link);
+      }
+    }
+    const sortById = (ids: TicketLink[], pick: (l: TicketLink) => string) =>
+      ids.sort((a, b) => ticketNumber(pick(a)) - ticketNumber(pick(b)));
+    return {
+      dependsOn: sortById([...depMap.values()], (l) => l.from),
+      referencedBy: sortById([...refMap.values()], (l) => l.to),
+    };
+  }, [links, ticket.ticketId]);
+
+  const showNav = Boolean((history && history.length > 0) || canGoBack);
+  const crumbOffset = history && history.length > MAX_VISIBLE_CRUMBS ? history.length - MAX_VISIBLE_CRUMBS : 0;
+  const visibleCrumbs = history ? history.slice(crumbOffset) : [];
 
   return (
     <div className="backdrop" onClick={(event) => event.target === event.currentTarget && onClose()}>
@@ -50,6 +121,46 @@ export function TicketDialog({
         aria-label={`${ticket.ticketId} ${ticket.name}`}
         data-role={ticket.role}
       >
+        {showNav && (
+          <nav className="dlg-nav" aria-label="Ticket navigation history">
+            <button
+              type="button"
+              className="btn ghost dlg-btn"
+              disabled={!canGoBack || !onGoBack}
+              title={'Back (Alt+\u2190)'}
+              onClick={onGoBack}
+            >
+              &larr; Back
+            </button>
+            {visibleCrumbs.length > 0 && (
+              <div className="crumbs">
+                {crumbOffset > 0 && <span className="muted">&hellip; &rsaquo;</span>}
+                {visibleCrumbs.map((entry, idx) => {
+                  const realIndex = crumbOffset + idx;
+                  const isCurrent = idx === visibleCrumbs.length - 1;
+                  return (
+                    <span key={`${realIndex}:${entry.ticketId}`} className="crumb-item">
+                      {idx > 0 && <span className="crumb-sep">&rsaquo;</span>}
+                      {isCurrent ? (
+                        <span className="crumb cur">{entry.ticketId}</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="crumb"
+                          onClick={() => onSelectHistory?.(realIndex)}
+                          title={`Jump back to ${entry.ticketId}`}
+                        >
+                          {entry.ticketId}
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </nav>
+        )}
+
         <header className="dlg-head">
           <div className="dlg-title">
             <span className="num">{ticket.ticketId}</span> <span className="dlg-name">{ticket.name}</span>
@@ -72,23 +183,61 @@ export function TicketDialog({
             &times;
           </button>
         </header>
+
+        {(dependsOn.length > 0 || referencedBy.length > 0) && (
+          <div className="rel-strip">
+            {dependsOn.length > 0 && (
+              <div className="rel-grp">
+                <span className="rel-lbl">Depends on:</span>
+                {dependsOn.map((link) => (
+                  <RelationChip
+                    key={`dep:${link.from}`}
+                    ticketId={link.from}
+                    link={link}
+                    target={ticketsByNumber?.get(link.from)}
+                    onNavigate={onNavigateTicket}
+                  />
+                ))}
+              </div>
+            )}
+            {referencedBy.length > 0 && (
+              <div className="rel-grp">
+                <span className="rel-lbl">Referenced by:</span>
+                {referencedBy.map((link) => (
+                  <RelationChip
+                    key={`ref:${link.to}`}
+                    ticketId={link.to}
+                    link={link}
+                    target={ticketsByNumber?.get(link.to)}
+                    onNavigate={onNavigateTicket}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'ticket'} className="tab" onClick={() => setTab('ticket')}>
+          <button type="button" role="tab" aria-selected={activeTab === 'ticket'} className="tab" onClick={() => setTab('ticket')}>
             Ticket
           </button>
-          <button type="button" role="tab" aria-selected={tab === 'report'} className="tab" onClick={() => setTab('report')}>
+          <button type="button" role="tab" aria-selected={activeTab === 'report'} className="tab" onClick={() => setTab('report')}>
             Report
           </button>
         </div>
-        <div className="dlg-body" role="tabpanel">
+
+        <div ref={bodyRef} className="dlg-body" role="tabpanel">
           {error !== null && <div className="error">Cannot read the files: {error}</div>}
           {error === null && (loading || documents === null) && <div className="empty">Loading&hellip;</div>}
           {error === null && !loading && documents !== null && (
             <DocumentView
-              present={tab === 'ticket' ? documents.hasTicket : documents.hasReport}
-              path={tab === 'ticket' ? documents.ticketPath : documents.reportPath}
-              text={tab === 'ticket' ? documents.ticketText : documents.reportText}
-              missing={tab === 'ticket' ? 'The ticket file was not found.' : 'No report yet.'}
+              present={activeTab === 'ticket' ? documents.hasTicket : documents.hasReport}
+              path={activeTab === 'ticket' ? documents.ticketPath : documents.reportPath}
+              text={activeTab === 'ticket' ? documents.ticketText : documents.reportText}
+              missing={activeTab === 'ticket' ? 'The ticket file was not found.' : 'No report yet.'}
+              currentTicketId={ticket.ticketId}
+              ticketsByNumber={ticketsByNumber}
+              onNavigateTicket={onNavigateTicket}
             />
           )}
         </div>
@@ -97,14 +246,69 @@ export function TicketDialog({
   );
 }
 
-function DocumentView({ present, path, text, missing }: { present: boolean; path: string | null; text: string | null; missing: string }) {
+function RelationChip({
+  ticketId,
+  link,
+  target,
+  onNavigate,
+}: {
+  ticketId: string;
+  link: TicketLink;
+  target?: BoardTicket;
+  onNavigate?: (ticketId: string, tab: DialogTab) => void;
+}) {
+  const tipParts = [ticketId];
+  if (target) tipParts.push(target.role, target.name, target.state);
+  if (link.sections.length > 0) tipParts.push(`sections: ${link.sections.join(', ')}`);
+  if (link.direction === 'forward') tipParts.push('cycle / forward link');
+  const isCycle = link.direction === 'forward';
+
+  return (
+    <button
+      type="button"
+      className={isCycle ? 'tlink tlink-cycle' : 'tlink'}
+      data-st={target?.state}
+      disabled={!onNavigate}
+      title={tipParts.join(' \u00b7 ')}
+      onClick={() => onNavigate?.(ticketId, 'ticket')}
+    >
+      {target && <StateIcon state={target.state} size={12} />}
+      <span>{ticketId}</span>
+      {isCycle && <span aria-label="cycle">&#x21BB;</span>}
+    </button>
+  );
+}
+
+function DocumentView({
+  present,
+  path,
+  text,
+  missing,
+  currentTicketId,
+  ticketsByNumber,
+  onNavigateTicket,
+}: {
+  present: boolean;
+  path: string | null;
+  text: string | null;
+  missing: string;
+  currentTicketId: string;
+  ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
+  onNavigateTicket?: (ticketId: string, tab: DialogTab) => void;
+}) {
   if (!present || text === null) {
     return <div className="empty">{missing}</div>;
   }
   return (
     <>
       {path && <div className="doc-path">{path}</div>}
-      <Markdown text={text} />
+      <Markdown
+        text={text}
+        documentPath={path}
+        currentTicketId={currentTicketId}
+        ticketsByNumber={ticketsByNumber}
+        onOpenTicket={onNavigateTicket}
+      />
     </>
   );
 }
