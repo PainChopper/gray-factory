@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\GrayFactory.Mcp.Hook\GrayFactory.Mcp.Hook.csproj" />
+    <ProjectReference Include="..\..\hooks\anthropic-hook\GrayFactory.Mcp.Hook.csproj" />
   </ItemGroup>
 
 </Project>

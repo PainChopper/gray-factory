@@ -43,18 +43,38 @@ public sealed class SqliteTrackingStore : ITrackingStore
         }
 
         // Pooling is off so that the file is released as soon as each call ends.
-        string connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = fullPath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            ForeignKeys = true,
-            Pooling = false,
-            DefaultTimeout = LockTimeoutSeconds,
-        }.ToString();
-
+        string connectionString = BuildConnectionString(fullPath, SqliteOpenMode.ReadWriteCreate);
         SqliteTrackingStore store = new(connectionString);
         store.Deploy(fullPath);
         store.SwitchToWriteAheadLog();
+        return store;
+    }
+
+    /// <summary>
+    /// Opens an existing store on <paramref name="databasePath"/> without creating the file, applying migrations, or
+    /// modifying <c>SchemaVersions</c> or the journal mode.
+    /// </summary>
+    /// <exception cref="DirectoryNotFoundException">The directory of the database file does not exist.</exception>
+    /// <exception cref="FileNotFoundException">The database file does not exist.</exception>
+    /// <exception cref="DatabaseSchemaTooNewException">A newer version of the server has upgraded the database.</exception>
+    /// <exception cref="DatabaseSchemaTooOldException">The database has an older or uninitialized schema.</exception>
+    public static SqliteTrackingStore OpenExisting(string databasePath)
+    {
+        string fullPath = Path.GetFullPath(databasePath);
+        string directory = Path.GetDirectoryName(fullPath)!;
+        if (!Directory.Exists(directory))
+        {
+            throw new DirectoryNotFoundException($"The directory of the database '{fullPath}' does not exist.");
+        }
+
+        if (!File.Exists(fullPath))
+        {
+            throw new FileNotFoundException($"The database '{fullPath}' does not exist.", fullPath);
+        }
+
+        string connectionString = BuildConnectionString(fullPath, SqliteOpenMode.ReadWrite);
+        SqliteTrackingStore store = new(connectionString);
+        store.VerifyExistingSchema(fullPath);
         return store;
     }
 
@@ -159,12 +179,7 @@ public sealed class SqliteTrackingStore : ITrackingStore
         // It is begun in SQL rather than with BeginTransaction: the provider would then require every DbUp command to
         // carry the transaction object. If anything below throws, closing the connection rolls the transaction back.
         connection.Execute("BEGIN IMMEDIATE");
-        UpgradeEngine upgrader = DeployChanges.To
-            .SqliteDatabase(new SharedConnection(connection))
-            .WithScriptsEmbeddedInAssembly(typeof(SqliteTrackingStore).Assembly)
-            .WithoutTransaction()
-            .LogToNowhere()
-            .Build();
+        UpgradeEngine upgrader = CreateUpgrader(connection);
 
         List<string> unknownScripts = upgrader.GetExecutedButNotDiscoveredScripts();
         if (unknownScripts.Count > 0)
@@ -182,6 +197,53 @@ public sealed class SqliteTrackingStore : ITrackingStore
 
         connection.Execute("COMMIT");
     }
+
+    private void VerifyExistingSchema(string fullPath)
+    {
+        using SqliteConnection connection = OpenConnection();
+        UpgradeEngine upgrader = CreateUpgrader(connection);
+        List<string> expectedScripts = [.. upgrader.GetDiscoveredScripts().Select(script => script.Name)];
+
+        bool hasSchemaVersions = connection.ExecuteScalar<long>(
+            "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'SchemaVersions')") == 1;
+        if (!hasSchemaVersions)
+        {
+            throw new DatabaseSchemaTooOldException(fullPath, []);
+        }
+
+        List<string> executedScripts = [.. connection.Query<string>("SELECT ScriptName FROM SchemaVersions ORDER BY ScriptName")];
+        HashSet<string> expectedSet = [.. expectedScripts];
+        List<string> unknownScripts = [.. executedScripts.Where(name => !expectedSet.Contains(name))];
+        if (unknownScripts.Count > 0)
+        {
+            throw new DatabaseSchemaTooNewException(fullPath, unknownScripts);
+        }
+
+        HashSet<string> executedSet = [.. executedScripts];
+        List<string> missingScripts = [.. expectedScripts.Where(name => !executedSet.Contains(name))];
+        if (missingScripts.Count > 0)
+        {
+            throw new DatabaseSchemaTooOldException(fullPath, missingScripts);
+        }
+    }
+
+    private static UpgradeEngine CreateUpgrader(SqliteConnection connection) =>
+        DeployChanges.To
+            .SqliteDatabase(new SharedConnection(connection))
+            .WithScriptsEmbeddedInAssembly(typeof(SqliteTrackingStore).Assembly)
+            .WithoutTransaction()
+            .LogToNowhere()
+            .Build();
+
+    private static string BuildConnectionString(string fullPath, SqliteOpenMode mode) =>
+        new SqliteConnectionStringBuilder
+        {
+            DataSource = fullPath,
+            Mode = mode,
+            ForeignKeys = true,
+            Pooling = false,
+            DefaultTimeout = LockTimeoutSeconds,
+        }.ToString();
 
     /// <summary>
     /// Switches the file to WAL: readers and the writer then do not wait for each other. The mode is kept in the file.

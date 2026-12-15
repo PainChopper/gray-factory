@@ -1,0 +1,6 @@
+{
+  "name": "gray-factory",
+  "displayName": "Gray Factory MCP",
+  "version": "1.0.0",
+  "description": "Gray Factory ticket server and PreToolUse hook for Antigravity."
+}

@@ -28,10 +28,10 @@ public static class ServerOptions
                     probeTool.Probe,
                     ReadingTool(
                         "probe",
-                        "Reports the process ID, the SHA-256 of the startup CLAUDE_CODE_SESSION_ID, or null if there is none, and the agent ID of this call as the hook set it (main for the main chat), or null if the hook did not run. Takes no arguments and changes nothing. Has no rejection codes.")),
+                        "Reports the process ID, the client slug and SHA-256 session hash of this call (from the hook or, when the hook did not pass a client, from the startup CLAUDE_CODE_SESSION_ID), and the agent ID of this call as the hook set it (main for the main chat), or null if the hook did not run. Takes no arguments and changes nothing. Has no rejection codes.")),
                 McpServerTool.Create(
                     read.ShowTicket,
-                    ReadingTool("show_ticket", "Shows the ticket with the given number, for example T0049: role, name, state, outcome and file path. "
+                    ReadingTool("show_ticket", "Shows the ticket with the given number, for example T0049: role, name, state, outcome, file path, creator client and creator session hash. "
                         + "Rejections: INVALID_ARGUMENT (malformed number), NOT_FOUND.")),
                 McpServerTool.Create(
                     read.ListTickets,

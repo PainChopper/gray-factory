@@ -84,7 +84,7 @@ public sealed class ServerStartupTests : IDisposable
     {
         SqliteTrackingStore.Open(_runtime.DefaultDatabasePath);
         using TemporaryDatabase database = new(_runtime.DefaultDatabasePath);
-        database.RecordAppliedScript("GrayFactory.Tracking.Sqlite.Scripts.0002_FromNewerServer.sql");
+        database.RecordAppliedScript("GrayFactory.Tracking.Sqlite.Scripts.0003_FromNewerServer.sql");
 
         ServerRun run = await RunAsync("--runtime-root", _runtime.DirectoryPath);
 

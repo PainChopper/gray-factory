@@ -11,14 +11,14 @@ if (!BoardArguments.TryParse(args, out BoardArguments? arguments, out string? er
 SqliteTrackingStore store;
 try
 {
-    store = SqliteTrackingStore.Open(arguments.DatabasePath);
+    store = SqliteTrackingStore.OpenExisting(arguments.DatabasePath);
 }
-catch (DatabaseSchemaTooNewException exception)
+catch (Exception exception) when (exception is DatabaseSchemaTooNewException or DatabaseSchemaTooOldException)
 {
     await Console.Error.WriteLineAsync(exception.Message);
     return 2;
 }
-catch (Exception exception) when (exception is SqliteException or InvalidOperationException)
+catch (Exception exception) when (exception is SqliteException or InvalidOperationException or IOException)
 {
     await Console.Error.WriteLineAsync($"Cannot open the database '{arguments.DatabasePath}': {exception.Message}");
     return 2;

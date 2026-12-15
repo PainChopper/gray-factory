@@ -183,6 +183,37 @@ public sealed class DatabaseConstraintTests : IDisposable
         Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
     }
 
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData("claude-code", SessionB, true)]
+    [InlineData("antigravity", null, true)]
+    [InlineData("a", SessionB, true)]
+    [InlineData("client-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789-abcdefgh", SessionB, true)]
+    [InlineData("", SessionB, false)]
+    [InlineData("Claude", SessionB, false)]
+    [InlineData("claude_code", SessionB, false)]
+    [InlineData("claude code", SessionB, false)]
+    [InlineData("client-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789-abcdefghi", SessionB, false)]
+    [InlineData("antigravity", SessionUpper, false)]
+    [InlineData("antigravity", "abc", false)]
+    [InlineData("antigravity", "", false)]
+    [InlineData("antigravity", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg", false)]
+    public void DirectInsert_TicketCreatorFields_CheckedByDatabase(string? client, string? sessionId, bool accepted)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO Tickets (TaskId, Role, Name, State, TicketPath, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId)
+            VALUES (NULL, 'CODER', $name, 'NEW', NULL,
+                    '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z', $client, $sessionId)
+            """;
+        command.Parameters.AddWithValue("$name", $"creator-check-{Guid.NewGuid():N}");
+        command.Parameters.AddWithValue("$client", (object?)client ?? DBNull.Value);
+        command.Parameters.AddWithValue("$sessionId", (object?)sessionId ?? DBNull.Value);
+
+        Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
+    }
+
     private bool TryInsertTask(string title, string? externalId, string state = "NEW")
     {
         using SqliteConnection connection = _harness.Database.Open();

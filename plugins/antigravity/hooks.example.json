@@ -1,0 +1,16 @@
+{
+  "gray-factory-agent-id": {
+    "PreToolUse": [
+      {
+        "matcher": "^call_mcp_tool$|gray-factory",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "D:/path/to/anti-gravity-hook/GrayFactory.AntiGravityHook.exe",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

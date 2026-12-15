@@ -29,9 +29,15 @@ public sealed class CallJournal
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(databasePath))!, "calls");
 
     /// <summary>Appends one line for a finished call.</summary>
-    public void Append(string? sessionHash, string? agentId, string tool, IDictionary<string, JsonElement>? arguments, CallOutcome outcome)
+    public void Append(
+        string? client,
+        string? sessionHash,
+        string? agentId,
+        string tool,
+        IDictionary<string, JsonElement>? arguments,
+        CallOutcome outcome)
     {
-        CallLine line = new(_time.GetUtcNow(), sessionHash, agentId, tool, arguments, outcome);
+        CallLine line = new(_time.GetUtcNow(), client, sessionHash, agentId, tool, arguments, outcome);
         string text = JsonSerializer.Serialize(line, JsonSerializerOptions.Web) + "\n";
         try
         {
@@ -49,6 +55,7 @@ public sealed class CallJournal
 
     private sealed record CallLine(
         DateTimeOffset Time,
+        string? Client,
         string? SessionHash,
         string? AgentId,
         string Tool,

@@ -6,12 +6,15 @@ namespace GrayFactory.Mcp.Hook.Tests;
 
 public sealed class AgentIdHookTests
 {
+    public const string SharedVectorInput = "gray-factory-session-тест-é-01";
+    public const string SharedVectorSha256 = "96a1c9ab5c1647ce6d0fc64d3fda88c13c473358665fbfdc9c41240d924b358f";
+
     private const string MainChatInput = """
-        {"session_id":"s","hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__show_task","tool_input":{"taskId":7,"note":"é \"q\"","nested":{"a":[1,2.50,null]}},"tool_use_id":"t"}
+        {"session_id":"gray-factory-session-тест-é-01","hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__show_task","tool_input":{"taskId":7,"note":"é \"q\"","nested":{"a":[1,2.50,null]}},"tool_use_id":"t"}
         """;
 
     [Fact]
-    public void BuildReply_MainChatInput_SetsAgentIdToMainAndAllows()
+    public void BuildReply_MainChatInput_SetsAgentIdClientAndSha256SessionHashAndAllows()
     {
         Assert.True(AgentIdHook.TryBuildReply(MainChatInput, out string? reply, out string? error));
         Assert.Null(error);
@@ -21,7 +24,10 @@ public sealed class AgentIdHookTests
         JsonElement specific = output.GetProperty("hookSpecificOutput");
         Assert.Equal("PreToolUse", specific.GetProperty("hookEventName").GetString());
         Assert.Equal("allow", specific.GetProperty("permissionDecision").GetString());
-        Assert.Equal("main", specific.GetProperty("updatedInput").GetProperty("agentId").GetString());
+        JsonElement updated = specific.GetProperty("updatedInput");
+        Assert.Equal("main", updated.GetProperty("agentId").GetString());
+        Assert.Equal("claude-code", updated.GetProperty("client").GetString());
+        Assert.Equal(SharedVectorSha256, updated.GetProperty("sessionHash").GetString());
     }
 
     [Theory]
@@ -33,19 +39,39 @@ public sealed class AgentIdHookTests
     {
         Assert.True(AgentIdHook.TryBuildReply(input, out string? reply, out _));
 
-        Assert.Equal(expected, UpdatedInput(reply).GetProperty("agentId").GetString());
+        JsonElement updated = UpdatedInput(reply);
+        Assert.Equal(expected, updated.GetProperty("agentId").GetString());
+        Assert.Equal("claude-code", updated.GetProperty("client").GetString());
+    }
+
+    [Theory]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{"text":"x"}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","session_id":null,"tool_input":{"text":"x"}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","session_id":"","tool_input":{"text":"x"}}""")]
+    public void BuildReply_MissingNullOrEmptySessionId_SetsSessionHashToNull(string input)
+    {
+        Assert.True(AgentIdHook.TryBuildReply(input, out string? reply, out _));
+
+        JsonElement updated = UpdatedInput(reply);
+        Assert.Equal("claude-code", updated.GetProperty("client").GetString());
+        Assert.True(updated.TryGetProperty("sessionHash", out JsonElement sessionHash));
+        Assert.Equal(JsonValueKind.Null, sessionHash.ValueKind);
     }
 
     [Fact]
-    public void BuildReply_ModelPassedItsOwnAgentId_ItIsOverwritten()
+    public void BuildReply_ModelPassedSpoofedHiddenFields_AllThreeAreOverwritten()
     {
-        const string input = """{"hook_event_name":"PreToolUse","tool_input":{"text":"x","agentId":"model-claims-this"}}""";
+        const string input = """
+            {"hook_event_name":"PreToolUse","session_id":"gray-factory-session-тест-é-01","tool_input":{"text":"x","agentId":"model-claims-this","client":"antigravity","sessionHash":"0000000000000000000000000000000000000000000000000000000000000000"}}
+            """;
 
         Assert.True(AgentIdHook.TryBuildReply(input, out string? reply, out _));
 
         JsonElement updated = UpdatedInput(reply);
         Assert.Equal("main", updated.GetProperty("agentId").GetString());
-        Assert.Equal(["text", "agentId"], updated.EnumerateObject().Select(property => property.Name));
+        Assert.Equal("claude-code", updated.GetProperty("client").GetString());
+        Assert.Equal(SharedVectorSha256, updated.GetProperty("sessionHash").GetString());
+        Assert.Equal(["text", "agentId", "client", "sessionHash"], updated.EnumerateObject().Select(property => property.Name));
     }
 
     [Fact]
@@ -56,15 +82,17 @@ public sealed class AgentIdHookTests
         JsonObject updated = JsonNode.Parse(UpdatedInput(reply).GetRawText())!.AsObject();
         JsonObject original = JsonNode.Parse(MainChatInput)!["tool_input"]!.AsObject();
         updated.Remove("agentId");
+        updated.Remove("client");
+        updated.Remove("sessionHash");
         Assert.True(JsonNode.DeepEquals(original, updated), updated.ToJsonString());
     }
 
     [Fact]
-    public void BuildReply_NoArguments_ReturnsOnlyAgentId()
+    public void BuildReply_NoArguments_ReturnsOnlyHiddenHookFields()
     {
         Assert.True(AgentIdHook.TryBuildReply("""{"hook_event_name":"PreToolUse","tool_input":{}}""", out string? reply, out _));
 
-        Assert.Equal("""{"agentId":"main"}""", UpdatedInput(reply).GetRawText());
+        Assert.Equal("""{"agentId":"main","client":"claude-code","sessionHash":null}""", UpdatedInput(reply).GetRawText());
     }
 
     [Theory]
@@ -77,7 +105,11 @@ public sealed class AgentIdHookTests
     [InlineData("""{"hook_event_name":"PreToolUse"}""")]
     [InlineData("""{"hook_event_name":"PreToolUse","tool_input":"text"}""")]
     [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"agent_id":42}""")]
-    public void BuildReply_InputIsNotAPreToolUseEventWithArguments_IsRefused(string input)
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"session_id":42}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"session_id":true}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"session_id":{}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"session_id":[]}""")]
+    public void BuildReply_InputIsNotValidPreToolUseEventWithStrings_IsRefused(string input)
     {
         Assert.False(AgentIdHook.TryBuildReply(input, out string? reply, out string? error));
 

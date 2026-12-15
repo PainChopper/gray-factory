@@ -33,6 +33,12 @@ public sealed class ServerHarness : IAsyncDisposable
     /// </summary>
     public string? AgentId { get; set; } = "main";
 
+    /// <summary>Optional <c>client</c> added to every call unless overridden by call arguments.</summary>
+    public string? Client { get; set; }
+
+    /// <summary>Optional <c>sessionHash</c> added to every call unless overridden by call arguments.</summary>
+    public string? SessionHash { get; set; }
+
     /// <summary>The directory of the call journal; the harness deletes it on dispose unless the test named it.</summary>
     public string CallsDirectory { get; }
 
@@ -124,6 +130,16 @@ public sealed class ServerHarness : IAsyncDisposable
         if (AgentId is not null)
         {
             raw.TryAdd("agentId", JsonSerializer.SerializeToElement(AgentId));
+        }
+
+        if (Client is not null)
+        {
+            raw.TryAdd("client", JsonSerializer.SerializeToElement(Client));
+        }
+
+        if (SessionHash is not null)
+        {
+            raw.TryAdd("sessionHash", JsonSerializer.SerializeToElement(SessionHash));
         }
 
         CallToolResult result = await _client.CallToolAsync(new CallToolRequestParams { Name = tool, Arguments = raw });

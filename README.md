@@ -1,49 +1,70 @@
 # Gray Factory MCP server
 
-A stdio MCP server built on `ModelContextProtocol.Core` 2.4.1 and `Microsoft.Data.Sqlite` for .NET 10. Each client
-session runs its own server process. The process opens the project database, runs the commands of the tracking core
-(`GrayFactory.Tracking`, `GrayFactory.Tracking.Sqlite`) and offers twelve tools: one for diagnostics,
-six that read tasks and tickets for every role, and five that change them, which only the main chat of the lead may
-call. The target client is Claude Code CLI. The solution has two programs: the server (`GrayFactory.Mcp.Server`) and the
-hook of the client (`GrayFactory.Mcp.Hook`, see [Agent hook](#agent-hook)).
+A stdio MCP server built on `ModelContextProtocol.Core` 2.4.1 and `Microsoft.Data.Sqlite` for .NET 10.
+The server opens the project database, runs the commands of the tracking core (`GrayFactory.Tracking`,
+`GrayFactory.Tracking.Sqlite`) and offers twelve tools: one for diagnostics, six that read tasks and tickets for every
+role, and five that change them, which only the main chat of the lead may call. Supported clients are Claude Code
+(CLI / Desktop) and Antigravity. The solution includes the MCP server (`GrayFactory.Mcp.Server`), the read-only board
+host (`GrayFactory.Board`), and two separate `PreToolUse` C# hooks under `hooks/` (`GrayFactory.Mcp.Hook` in
+`hooks/anthropic-hook/` and `GrayFactory.AntiGravityHook` in `hooks/anti-gravity-hook/`), plus example Antigravity
+plugin configuration in `plugins/antigravity/`.
 
-The session hash is SHA-256 (lowercase hex) of the UTF-8 bytes of the value. There is either a hash or nothing: an
-unset or empty variable gives no hash. Raw identifier values are never returned, logged or kept.
+The session hash is SHA-256 (lowercase hex, 64 characters) of the UTF-8 bytes of the value. There is either a hash or
+nothing: an unset or empty variable gives no hash. Raw identifier values are never returned, logged or kept.
 
-The server reads exactly one environment variable, `CLAUDE_CODE_SESSION_ID`, once at startup, in `Program.cs`. Its
-hash identifies the chat (the session hash of the process). The changing tools pass it to the core, which stores it
-as the session of the command; if the process has no hash, they store nothing in its place and still work.
+At startup (`Program.cs`), the server reads `CLAUDE_CODE_SESSION_ID` once as a fallback hash. On every tool call, the
+server resolves `(agentId, client, sessionHash)` from hidden hook arguments (`agentId`, `client`, `sessionHash`):
+- If the hook sent a valid `client` (`1..64` chars from `[a-z0-9-]`), `CLAUDE_CODE_SESSION_ID` is **not** used, even
+  if `sessionHash` is `null` or invalid.
+- If the hook did not send a valid `client` (for example an older hook or unhooked call), non-empty
+  `CLAUDE_CODE_SESSION_ID` yields the pair `("claude-code", sha256(env))`; otherwise `(null, null)`.
+- Invalid `client` or `sessionHash` values are converted to `null` and never written to the database or call journal.
+- MCP `ClientInfo` is never used as a fallback.
+
+The changing tools pass the effective `sessionHash` to the tracking core (recording `Tasks.ClaimedInSessionId`,
+`Tickets.CreatedInSessionId`, and `Journal.SessionId`), and `get_or_create_ticket` also stores the effective `client` in
+`Tickets.CreatedByClient` when creating a new ticket.
 
 ## `probe`
 
 Takes no model arguments. Returned fields:
 
 - `processId` - the process ID of the server.
-- `claudeCodeSessionId` - the hash of the `CLAUDE_CODE_SESSION_ID` environment variable, read once at process start, as
-  a string, or `null` if there is none.
+- `client` - the effective client slug of this call (e.g. `claude-code` or `antigravity`), or `null` if unknown.
+- `sessionHash` - the effective 64-hex SHA-256 session hash of this call, or `null` if unknown.
 - `agentId` - the agent ID of this very call as the hook set it: `main` for the main chat, another string for a subagent,
   or `null` if the call carries none, that is, the hook did not run. It shows whether the hook works.
 
-## Agent hook
+## Agent hooks
 
 A subagent works in the process of the main chat and has its hash of the session, so the hash cannot tell them apart.
-The hook `GrayFactory.Mcp.Hook` is a `PreToolUse` command hook of Claude Code. It reads the hook input from standard
-input and writes the reply to standard output: `permissionDecision` `allow` and `updatedInput`, the arguments of the
-call as the model sent them plus the field `agentId`. The value is the `agent_id` of the input, which only a subagent has,
-or `main` if there is none or it is empty; the field is overwritten whatever the model sent. An input that is not a
-`PreToolUse` event with `tool_input` (or has an `agent_id` that is not a string) gets a message on standard error, exit
-code 1 and nothing on standard output. The hook writes no files, reads no environment and has no packages.
+And in Antigravity, one long-lived MCP server process may serve multiple chats, so per-call `(client, sessionHash)`
+must come from the `PreToolUse` hook.
 
-No tool declares `agentId`, so the model does not see it; the server reads it from the raw arguments of the call, in one
-place. `main` is the main chat, the lead. Any other non-empty string is a subagent. No field, an empty one or a field that
-is not a string means the hook did not run. The five changing tools run only for the main chat; a subagent and a call
-without the field get `LEAD_REQUIRED` in the ordinary answer of the tool, the core is not called and nothing is written.
-`LEAD_REQUIRED` is a code of the server, not of the core. The reading tools and `probe` work for everyone. The server does
-not check which agent holds which task or ticket.
+No tool declares `agentId`, `client`, or `sessionHash` in its `inputSchema`, so the model does not see them; the server
+reads them from the raw arguments of the call in one shared place (`HookArguments`). `main` is the main chat, the lead.
+Any other non-empty string is a subagent. No `agentId`, an empty one, or a non-string means the hook did not run. The
+five changing tools run only for the main chat; a subagent and a call without `agentId=main` get `LEAD_REQUIRED` in the
+ordinary answer of the tool, the core is not called and nothing is written. `LEAD_REQUIRED` is a code of the server,
+not of the core. The reading tools and `probe` work for everyone. The server does not check which agent holds which
+task or ticket.
 
-Publish the hook with `dotnet publish src/GrayFactory.Mcp.Hook -c Release --self-contained false -o <output-dir>` and
-connect it in the `.claude/settings.json` of the project. The matcher selects the tools of the server (`gray-factory`
-is the name the server has in `.mcp.json`):
+### Claude Code (`hooks/anthropic-hook`)
+
+`GrayFactory.Mcp.Hook` (`hooks/anthropic-hook/`) is a `PreToolUse` command hook of Claude Code. It reads the hook input
+from standard input and writes the reply to standard output: `permissionDecision` `allow` and `updatedInput`, the
+arguments of the call as the model sent them plus three fields (forcefully overwritten whatever the model sent):
+
+- `agentId` — the `agent_id` of the input, or `main` if absent or empty.
+- `client` — always `"claude-code"`.
+- `sessionHash` — lowercase hex SHA-256 of UTF-8 `session_id`, or `null` if `session_id` is absent or empty.
+
+An input that is not a `PreToolUse` event with `tool_input`, or has a non-string `agent_id` or `session_id`, writes an
+error to standard error, exits with code 1 and writes nothing to standard output. The hook writes no files, reads no
+environment and has no NuGet dependencies.
+
+Publish the hook with `dotnet publish hooks/anthropic-hook -c Release --self-contained false -o <output-dir>` and
+connect it in `.claude/settings.json`:
 
 ```json
 {
@@ -60,7 +81,27 @@ is the name the server has in `.mcp.json`):
 }
 ```
 
-Without the hook every changing call is refused with `LEAD_REQUIRED` and the explanation to check that the hook is connected.
+### Antigravity (`hooks/anti-gravity-hook` and `plugins/antigravity`)
+
+`GrayFactory.AntiGravityHook` (`hooks/anti-gravity-hook/`) is a `PreToolUse` command hook for Antigravity, built solely
+on .NET BCL (`System.Text.Json`, `System.Security.Cryptography.SHA256`). It holds the list of 12 server tools in one
+place (`PreToolUseHook.cs`) and injects `agentId: "main"`, `client: "antigravity"`, and `sessionHash` (SHA-256 of UTF-8
+`conversationId`, or `null` if absent, empty, or non-string) **only** for Gray Factory MCP calls:
+
+- `call_mcp_tool` when `ServerName` matches `/(?:^|[_-])gray-factory$/` and `ToolName` is one of the 12 server tools
+  (injected into `overwrite.Arguments`, preserving other arguments and overwriting any spoofed hidden fields).
+- Direct eager calls when `toolCall.name` contains a `gray-factory` server segment before one of the 12 server tool
+  names (`/(?:^|[_-])gray-factory[_-]+([a-z_]+)$/`). Bare names like `probe` or foreign servers are never modified.
+
+Foreign tools return `{"decision":"allow"}` without `overwrite`. Invalid JSON on standard input writes a reason to
+standard error (never echoing raw `conversationId`) while still returning `{"decision":"allow"}` with exit code 0.
+
+`plugins/antigravity/` provides template plugin files (`plugin.json`, `hooks.example.json` using matcher
+`"^call_mcp_tool$|gray-factory"` without duplicating tool names, and `mcp_config.example.json`). Publish the hook with
+`dotnet publish hooks/anti-gravity-hook -c Release --self-contained false -o <output-dir>`.
+
+Without a connected hook, every changing call is refused with `LEAD_REQUIRED` and the explanation to check that the
+hook is connected.
 
 ## Call journal
 
@@ -69,10 +110,12 @@ default); the directory is created on the first call. The file is named `<start 
 ID>.jsonl`. After every call of any of the twelve tools, successful or not, the process appends one JSON line:
 
 - `time` - the time of the line, UTC.
-- `sessionHash` - the session hash of the process, or `null`. The raw session ID is never written.
+- `client` - the effective client slug of the call, or `null`.
+- `sessionHash` - the effective session hash of the call, or `null`. The raw session ID is never written.
 - `agentId` - the agent ID of the call, or `null` if the hook did not run.
 - `tool` - the name of the tool.
-- `arguments` - the arguments of the call as the model sent them, without `agentId`.
+- `arguments` - the arguments of the call as the model sent them, with `agentId`, `client`, and `sessionHash` stripped
+  (including on `LEAD_REQUIRED` refusals and even when their values were invalid).
 - `outcome` - `{"result":"success"}`, `{"result":"rejected","code":"..."}` for a code of the core or `LEAD_REQUIRED`, or
   `{"result":"error","message":"..."}` for a failed call.
 
@@ -113,9 +156,9 @@ Reading tools, for all roles:
 - `show_task` (`taskId`) - the task. Rejections: `NOT_FOUND`.
 - `list_tasks` (`state`) - the tasks in a state. Rejections: `INVALID_ARGUMENT`.
 
-Changing tools, for the main chat of the lead only: a subagent and a call without the agent ID get `LEAD_REQUIRED` with
-an explanation (see [Agent hook](#agent-hook)). They work with or without a session hash. Each journal line carries the session hash of this
-process as a lowercase hexadecimal string, or nothing if the process has none. A task is taken into work by moving it
+Changing tools, for the main chat of the lead only: a subagent and a call without `agentId=main` get `LEAD_REQUIRED` with
+an explanation (see [Agent hooks](#agent-hooks)). They work with or without a session hash. Each journal line carries the effective
+session hash of the call as a lowercase hexadecimal string, or nothing if unknown. A task is taken into work by moving it
 from `NEW` to `IN_PROGRESS` with `change_task_state`: that move stores the hash of the session that made it in
 `claimedInSessionId` of the task, and no later move changes it. A task that is already `IN_PROGRESS` cannot be taken
 again, so the second of two leads gets `INVALID_TRANSITION` with the current task. The server does not check that the
@@ -131,7 +174,10 @@ session that changes a task is the one that took it.
   separators or characters that are not allowed in a file name. The server builds the path
   `MAIL/<ROLE>/IN/<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<name>.md` relative to the runtime root, with the creation time in
   local time, and returns it as `ticketPath`: for a new ticket the path to write the statement to, for a published one
-  the registered path. Only tickets that are not closed (`NEW`, `IN_PROGRESS`) are looked at: the same role, task and
+  the registered path. When a new ticket is created, `createdByClient` and `createdInSessionId` on `TicketView` (and
+  `Tickets.CreatedByClient` / `Tickets.CreatedInSessionId` in SQLite) record the effective client and session hash of
+  the call; existing, published, closed, pre-0002, and imported tickets never have these fields altered. Only tickets
+  that are not closed (`NEW`, `IN_PROGRESS`) are looked at: the same role, task and
   name return the same ticket and path; a closed ticket (`DONE`, `REJECTED`, `CANCELLED`) with that name does not count,
   and a new ticket with a new number is created. Rejections: `INVALID_ARGUMENT` (the explanation says what is wrong
   with the name), `ROLE_MISMATCH`, `NOT_FOUND` (no such task). The database issues the ticket number; the 10000th ticket
@@ -144,8 +190,13 @@ session that changes a task is the one that took it.
 
 ## Storage
 
-One SQLite file shared by all server processes of a project: the tasks, tickets and journal of the tracking core. The core
-opens the file on a new or an existing file, switches it to WAL and applies its schema scripts when the server starts.
+One SQLite file shared by all server processes of a project: the tasks, tickets (`Tickets` includes `CreatedByClient`
+and `CreatedInSessionId` added by DbUp migration `0002_AddTicketCreatorSession.sql`) and journal of the tracking core.
+**Only `GrayFactory.Mcp.Server` (`SqliteTrackingStore.Open`) applies schema migrations** and switches the database to
+WAL on startup. `GrayFactory.Board` opens an existing database without running migrations
+(`SqliteTrackingStore.OpenExisting`): if the database is missing or its `SchemaVersions` is older or newer than this
+build expects, the board prints an error (telling the operator to upgrade via the MCP server when the schema is older)
+and exits with code 2 without modifying the database or `SchemaVersions`.
 
 Every call opens its own connection (pooling off) and waits up to 30 seconds for a lock held by another process. If the
 database has a newer schema than this build knows, the server does not start. The server writes no files other than the
@@ -205,7 +256,9 @@ dotnet test GrayFactory.Mcp.slnx -c Release --no-build
 
 ```
 dotnet publish src/GrayFactory.Mcp.Server -c Release --self-contained false -o <output-dir>
-dotnet publish src/GrayFactory.Mcp.Hook -c Release --self-contained false -o <hook-output-dir>
+dotnet publish hooks/anthropic-hook -c Release --self-contained false -o <hook-output-dir>
+dotnet publish hooks/anti-gravity-hook -c Release --self-contained false -o <antigravity-hook-output-dir>
+dotnet publish src/GrayFactory.Board -c Release --self-contained false -o <board-output-dir>
 ```
 
 ## Run

@@ -47,8 +47,8 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public void InsertNumberedTicket(TicketRecord ticket)
     {
         const string sql = """
-            INSERT INTO Tickets (Number, TaskId, Role, Name, State, Outcome, TicketPath, CreatedAt, UpdatedAt)
-            VALUES ($number, $taskId, $role, $name, $state, $outcome, $ticketPath, $createdAt, $updatedAt)
+            INSERT INTO Tickets (Number, TaskId, Role, Name, State, Outcome, TicketPath, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId)
+            VALUES ($number, $taskId, $role, $name, $state, $outcome, $ticketPath, $createdAt, $updatedAt, $createdByClient, $createdInSessionId)
             """;
         connection.Execute(sql, new
         {
@@ -61,6 +61,8 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             ticketPath = ticket.TicketPath,
             createdAt = StoredTime.Format(ticket.CreatedAt),
             updatedAt = StoredTime.Format(ticket.UpdatedAt),
+            createdByClient = ticket.CreatedByClient,
+            createdInSessionId = ticket.CreatedInSessionId,
         }, transaction);
     }
 
@@ -86,8 +88,8 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public TicketRecord InsertTicket(TicketRecord ticket)
     {
         const string sql = """
-            INSERT INTO Tickets (TaskId, Role, Name, State, Outcome, TicketPath, CreatedAt, UpdatedAt)
-            VALUES ($taskId, $role, $name, $state, $outcome, $ticketPath, $createdAt, $updatedAt)
+            INSERT INTO Tickets (TaskId, Role, Name, State, Outcome, TicketPath, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId)
+            VALUES ($taskId, $role, $name, $state, $outcome, $ticketPath, $createdAt, $updatedAt, $createdByClient, $createdInSessionId)
             RETURNING Number
             """;
         long number = connection.ExecuteScalar<long>(sql, new
@@ -100,6 +102,8 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             ticketPath = ticket.TicketPath,
             createdAt = StoredTime.Format(ticket.CreatedAt),
             updatedAt = StoredTime.Format(ticket.UpdatedAt),
+            createdByClient = ticket.CreatedByClient,
+            createdInSessionId = ticket.CreatedInSessionId,
         }, transaction);
         return ticket with { Number = checked((int)number) };
     }

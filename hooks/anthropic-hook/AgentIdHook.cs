@@ -1,24 +1,33 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace GrayFactory.Mcp.Hook;
 
 /// <summary>
-/// The pure part of the Claude Code <c>PreToolUse</c> hook: turns the hook input into the reply that adds the
-/// <c>agentId</c> argument to the tool call.
+/// The pure part of the Claude Code <c>PreToolUse</c> hook: turns the hook input into the reply that sets the
+/// <c>agentId</c>, <c>client</c> and <c>sessionHash</c> arguments of the tool call.
 /// </summary>
 public static class AgentIdHook
 {
     /// <summary>The value of <c>agentId</c> for the main chat, which has no <c>agent_id</c> in the hook input.</summary>
     public const string MainAgentId = "main";
 
+    /// <summary>The value of <c>client</c> added by this Claude Code hook.</summary>
+    public const string Client = "claude-code";
+
     private const string EventName = "PreToolUse";
-    private const string ArgumentName = "agentId";
+    private const string AgentIdArgumentName = "agentId";
+    private const string ClientArgumentName = "client";
+    private const string SessionHashArgumentName = "sessionHash";
 
     /// <summary>
     /// Reads the hook input and builds the reply: the tool arguments as the model sent them, with <c>agentId</c> set to
-    /// the <c>agent_id</c> of the input or to <see cref="MainAgentId"/>. The field is overwritten whatever the model sent.
+    /// the <c>agent_id</c> of the input or to <see cref="MainAgentId"/>, <c>client</c> set to <see cref="Client"/>, and
+    /// <c>sessionHash</c> set to the lowercase hex SHA-256 of <c>session_id</c> (or <c>null</c> if absent/empty). All
+    /// three fields are overwritten whatever the model sent.
     /// </summary>
     /// <param name="input">The JSON the client writes to the hook.</param>
     /// <param name="reply">The JSON the hook writes back; <c>null</c> if the input is not usable.</param>
@@ -61,8 +70,16 @@ public static class AgentIdHook
             return false;
         }
 
+        if (!TryReadSessionHash(inputObject["session_id"], out string? sessionHash))
+        {
+            error = "The session_id of the hook input is not a string.";
+            return false;
+        }
+
         JsonObject updatedInput = (JsonObject)toolInput.DeepClone();
-        updatedInput[ArgumentName] = agentId;
+        updatedInput[AgentIdArgumentName] = agentId;
+        updatedInput[ClientArgumentName] = Client;
+        updatedInput[SessionHashArgumentName] = sessionHash;
         JsonObject output = new()
         {
             ["hookSpecificOutput"] = new JsonObject
@@ -93,6 +110,26 @@ public static class AgentIdHook
         }
 
         agentId = string.IsNullOrEmpty(text) ? MainAgentId : text;
+        return true;
+    }
+
+    /// <summary>No <c>session_id</c>, a null or an empty one yields <c>null</c>; anything but a string is refused.</summary>
+    private static bool TryReadSessionHash(JsonNode? node, out string? sessionHash)
+    {
+        sessionHash = null;
+        if (node is null)
+        {
+            return true;
+        }
+
+        if (node is not JsonValue value || !value.TryGetValue(out string? text))
+        {
+            return false;
+        }
+
+        sessionHash = string.IsNullOrEmpty(text)
+            ? null
+            : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
         return true;
     }
 }

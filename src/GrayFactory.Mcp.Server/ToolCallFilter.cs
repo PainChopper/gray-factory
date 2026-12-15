@@ -8,12 +8,12 @@ using ModelContextProtocol.Server;
 namespace GrayFactory.Mcp.Server;
 
 /// <summary>
-/// The one place at the entrance of every tool call: reads the agent ID from the raw arguments, refuses the changing
-/// tools to everyone but the main chat, and writes the call journal line after the call.
+/// The one place at the entrance of every tool call: reads the hidden hook fields from the raw arguments, refuses the
+/// changing tools to everyone but the main chat, and writes the call journal line after the call.
 /// </summary>
-/// <param name="sessionHash">SHA-256 of the startup session ID, or <c>null</c> if there is none.</param>
+/// <param name="startupSessionHash">SHA-256 of the startup session ID, or <c>null</c> if there is none.</param>
 /// <param name="journal">The call journal of this process.</param>
-internal sealed class ToolCallFilter(string? sessionHash, CallJournal journal)
+internal sealed class ToolCallFilter(string? startupSessionHash, CallJournal journal)
 {
     public McpRequestHandler<CallToolRequestParams, CallToolResult> Wrap(McpRequestHandler<CallToolRequestParams, CallToolResult> next) =>
         async (context, cancellationToken) =>
@@ -24,15 +24,21 @@ internal sealed class ToolCallFilter(string? sessionHash, CallJournal journal)
             }
 
             IDictionary<string, JsonElement>? arguments = context.Params?.Arguments;
-            string? agentId = AgentIdArgument.Read(arguments);
+            HookCallIdentity identity = HookArguments.Read(arguments, startupSessionHash);
             Dictionary<string, JsonElement>? loggedArguments = arguments is null ? null : new(arguments);
-            loggedArguments?.Remove(AgentIdArgument.Name);
+            HookArguments.StripFrom(loggedArguments);
             string toolName = tool.ProtocolTool.Name;
 
-            if (tool.ProtocolTool.Annotations?.ReadOnlyHint != true && agentId != AgentIdArgument.Main)
+            if (tool.ProtocolTool.Annotations?.ReadOnlyHint != true && identity.AgentId != HookArguments.MainAgentId)
             {
-                journal.Append(sessionHash, agentId, toolName, loggedArguments, CallOutcome.Rejected(ServerRejectionCodes.LeadRequired));
-                return Refusal(tool, agentId);
+                journal.Append(
+                    identity.Client,
+                    identity.SessionHash,
+                    identity.AgentId,
+                    toolName,
+                    loggedArguments,
+                    CallOutcome.Rejected(ServerRejectionCodes.LeadRequired));
+                return Refusal(tool, identity.AgentId);
             }
 
             CallToolResult result;
@@ -42,11 +48,17 @@ internal sealed class ToolCallFilter(string? sessionHash, CallJournal journal)
             }
             catch (Exception exception)
             {
-                journal.Append(sessionHash, agentId, toolName, loggedArguments, CallOutcome.Failed(exception.Message));
+                journal.Append(
+                    identity.Client,
+                    identity.SessionHash,
+                    identity.AgentId,
+                    toolName,
+                    loggedArguments,
+                    CallOutcome.Failed(exception.Message));
                 throw;
             }
 
-            journal.Append(sessionHash, agentId, toolName, loggedArguments, OutcomeOf(result));
+            journal.Append(identity.Client, identity.SessionHash, identity.AgentId, toolName, loggedArguments, OutcomeOf(result));
             return result;
         };
 

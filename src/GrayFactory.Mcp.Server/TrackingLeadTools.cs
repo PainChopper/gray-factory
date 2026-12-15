@@ -1,22 +1,27 @@
 using System.ComponentModel;
 using GrayFactory.Tracking;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 
 namespace GrayFactory.Mcp.Server;
 
 /// <summary>
-/// The tools that change tasks and tickets, for leads. Each command carries the session hash of this process, or
-/// nothing if the process has none; the tools work in both cases.
+/// The tools that change tasks and tickets, for leads. Each command carries the effective session hash resolved from
+/// the hook arguments (or the startup <c>CLAUDE_CODE_SESSION_ID</c> when the hook provided no client); the tools work
+/// with or without a session hash.
 /// </summary>
-/// <param name="sessionHash">SHA-256 of the startup value of CLAUDE_CODE_SESSION_ID, or <c>null</c> if there is none; the raw value is not kept.</param>
+/// <param name="startupSessionHash">SHA-256 of the startup value of CLAUDE_CODE_SESSION_ID, or <c>null</c> if there is none; the raw value is not kept.</param>
 /// <param name="runner">Executes the commands of the tracking core.</param>
-public sealed class TrackingLeadTools(string? sessionHash, CommandRunner runner)
+public sealed class TrackingLeadTools(string? startupSessionHash, CommandRunner runner)
 {
     public ToolResponse<TaskView> GetOrCreateTask(
+        RequestContext<CallToolRequestParams> context,
         [Description("Title of the task; it identifies the task until the task is closed.")] string title,
         [Description("Number of the task in an external tracker, if there is one. Stored only when the task is created.")] string? externalId = null) =>
-        Run(new GetOrCreateTask(sessionHash, title, externalId), TaskView.From);
+        Run(new GetOrCreateTask(SessionHashOf(context), title, externalId), TaskView.From);
 
     public ToolResponse<TaskView> ChangeTaskState(
+        RequestContext<CallToolRequestParams> context,
         [Description("Task number.")] int taskId,
         [Description("The state to move to: NEW, IN_PROGRESS, PAUSED, BLOCKED, IN_REVIEW, DONE or CANCELLED.")] string newState)
     {
@@ -25,10 +30,11 @@ public sealed class TrackingLeadTools(string? sessionHash, CommandRunner runner)
             return ToolResponse<TaskView>.Rejected(RejectionCodes.InvalidArgument, rejection);
         }
 
-        return Run(new ChangeTaskState(sessionHash, taskId, state), TaskView.From);
+        return Run(new ChangeTaskState(SessionHashOf(context), taskId, state), TaskView.From);
     }
 
     public IssuedTicketResponse GetOrCreateTicket(
+        RequestContext<CallToolRequestParams> context,
         [Description("Role the ticket is addressed to: ANALYST, CODER, TESTER or REVIEWER.")] string role,
         [Description("Short name of the ticket, the last part of its file name, for example server-rename. It has no spaces, path separators or characters that are not allowed in a file name. "
             + "Together with the task it identifies the ticket until the ticket is closed.")] string name,
@@ -39,11 +45,13 @@ public sealed class TrackingLeadTools(string? sessionHash, CommandRunner runner)
             return new IssuedTicketResponse(null, null, RejectionCodes.InvalidArgument, rejection);
         }
 
-        GetOrCreateTicket command = new(sessionHash, parsedRole, name, taskId);
+        HookCallIdentity identity = HookArguments.Read(context.Params?.Arguments, startupSessionHash);
+        GetOrCreateTicket command = new(identity.SessionHash, parsedRole, name, taskId, identity.Client);
         return IssuedTicketResponse.From(DatabaseCalls.Run(() => runner.Execute(command)));
     }
 
     public ToolResponse<TicketView> CommitTicket(
+        RequestContext<CallToolRequestParams> context,
         [Description("Ticket number in the form T0049.")] string ticket)
     {
         if (!ModelArguments.TryTicketNumber(ticket, out int number, out string? rejection))
@@ -51,10 +59,11 @@ public sealed class TrackingLeadTools(string? sessionHash, CommandRunner runner)
             return ToolResponse<TicketView>.Rejected(RejectionCodes.InvalidArgument, rejection);
         }
 
-        return Run(new CommitTicket(sessionHash, number), TicketView.From);
+        return Run(new CommitTicket(SessionHashOf(context), number), TicketView.From);
     }
 
     public ToolResponse<TicketView> ChangeTicketState(
+        RequestContext<CallToolRequestParams> context,
         [Description("Ticket number in the form T0049.")] string ticket,
         [Description("The state to move to: NEW, IN_PROGRESS, DONE, REJECTED or CANCELLED.")] string newState,
         [Description("Short outcome to record; leave it out to keep the current one.")] string? outcome = null)
@@ -65,8 +74,11 @@ public sealed class TrackingLeadTools(string? sessionHash, CommandRunner runner)
             return ToolResponse<TicketView>.Rejected(RejectionCodes.InvalidArgument, rejection);
         }
 
-        return Run(new ChangeTicketState(sessionHash, number, state, outcome), TicketView.From);
+        return Run(new ChangeTicketState(SessionHashOf(context), number, state, outcome), TicketView.From);
     }
+
+    private string? SessionHashOf(RequestContext<CallToolRequestParams> context) =>
+        HookArguments.Read(context.Params?.Arguments, startupSessionHash).SessionHash;
 
     private ToolResponse<TView> Run<TRecord, TView>(TrackingCommand<TRecord> command, Func<TRecord, TView> toView)
         where TRecord : class

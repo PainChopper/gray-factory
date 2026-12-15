@@ -47,13 +47,13 @@ public sealed class TicketIndexImporterTests : IDisposable
         Assert.Equal(
             [
                 new TicketRecord(1, null, TicketRole.Coder, "import-index", TicketState.InProgress, null,
-                    "MAIL/CODER/IN/" + CoderFile, new DateTimeOffset(2026, 12, 14, 13, 8, 0, TimeSpan.Zero), importedAt),
+                    "MAIL/CODER/IN/" + CoderFile, new DateTimeOffset(2026, 12, 14, 13, 8, 0, TimeSpan.Zero), importedAt, null, null),
                 new TicketRecord(2, null, TicketRole.Analyst, "choose-stack", TicketState.Done, "Chose C# — and SQLite · done.",
-                    "MAIL/ANALYST/IN/T0002_20261201-0030_ANALYST_choose-stack.md", new DateTimeOffset(2026, 11, 30, 21, 30, 0, TimeSpan.Zero), importedAt),
+                    "MAIL/ANALYST/IN/T0002_20261201-0030_ANALYST_choose-stack.md", new DateTimeOffset(2026, 11, 30, 21, 30, 0, TimeSpan.Zero), importedAt, null, null),
                 new TicketRecord(3, 1, TicketRole.Reviewer, "review.v2", TicketState.Rejected, "Needs changes.",
-                    "MAIL/REVIEWER/IN/T0003_20261202-1000_REVIEWER_review.v2.md", new DateTimeOffset(2026, 12, 2, 7, 0, 0, TimeSpan.Zero), importedAt),
+                    "MAIL/REVIEWER/IN/T0003_20261202-1000_REVIEWER_review.v2.md", new DateTimeOffset(2026, 12, 2, 7, 0, 0, TimeSpan.Zero), importedAt, null, null),
                 new TicketRecord(4, 2, TicketRole.Tester, "walkthrough", TicketState.Cancelled, "Not needed.",
-                    "MAIL/TESTER/IN/T0004_20261203-1100_TESTER_walkthrough.md", new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero), importedAt),
+                    "MAIL/TESTER/IN/T0004_20261203-1100_TESTER_walkthrough.md", new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero), importedAt, null, null),
             ],
             Enumerable.Range(1, 4).Select(number => _harness.Store.FindTicket(number)));
     }

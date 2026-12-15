@@ -162,7 +162,7 @@ public sealed class TicketIndexImporter
 
         string? outcome = entry.Section == IndexSection.History && entry.Text.Length > 0 ? entry.Text : null;
         string? path = state == TicketState.New ? null : $"MAIL/{ModelNames.ToText(role)}/IN/{fileName}";
-        return new TicketRecord(number, null, role, name, state, outcome, path, createdAt, now);
+        return new TicketRecord(number, null, role, name, state, outcome, path, createdAt, now, null, null);
     }
 
     /// <summary>The name of the only file of the ticket in <c>MAIL/&lt;ROLE&gt;/IN/</c>; adds a problem and gives <c>null</c> if there is none or several.</summary>

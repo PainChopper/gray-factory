@@ -8,8 +8,6 @@ namespace GrayFactory.Tracking;
 /// </summary>
 public sealed class CommandRunner
 {
-    private const int SessionIdLength = 64;
-
     private readonly ITrackingStore _store;
     private readonly CommandContext _context;
 
@@ -42,10 +40,10 @@ public sealed class CommandRunner
     {
         ArgumentNullException.ThrowIfNull(command);
         string? sessionId = command.SessionId;
-        return sessionId is not null && (sessionId.Length != SessionIdLength || !sessionId.All(char.IsAsciiHexDigitLower))
+        return sessionId is not null && !TrackingIdentifiers.IsValidSessionHash(sessionId)
             ? CommandResult<TRecord>.Rejected(
                 RejectionCodes.InvalidArgument,
-                $"The session ID '{sessionId}' is not a SHA-256 hash: it must be {SessionIdLength} lowercase hexadecimal characters.")
+                $"The session ID '{sessionId}' is not a SHA-256 hash: it must be {TrackingIdentifiers.SessionHashLength} lowercase hexadecimal characters.")
             : _store.Write(transaction => command.Execute(transaction, _context));
     }
 }

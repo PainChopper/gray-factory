@@ -12,7 +12,9 @@ public sealed record TicketView(
     string? Outcome,
     string? TicketPath,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    string? CreatedByClient,
+    string? CreatedInSessionId)
 {
     public static TicketView From(TicketRecord ticket) =>
         new(
@@ -24,5 +26,7 @@ public sealed record TicketView(
             ticket.Outcome,
             ticket.TicketPath,
             ticket.CreatedAt,
-            ticket.UpdatedAt);
+            ticket.UpdatedAt,
+            ticket.CreatedByClient,
+            ticket.CreatedInSessionId);
 }

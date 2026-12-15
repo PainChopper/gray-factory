@@ -47,6 +47,7 @@ public sealed class CallJournalTests : IDisposable
             ["2026-12-14T07:51:09+00:00", "2026-12-14T07:51:10+00:00", "2026-12-14T07:51:11+00:00", "2026-12-14T07:51:12+00:00", "2026-12-14T07:51:13+00:00"],
             lines.Select(line => line.GetProperty("time").GetString()));
         Assert.Equal(["main", "main", SubagentId, null, null], lines.Select(line => line.GetProperty("agentId").GetString()));
+        Assert.All(lines, line => Assert.Equal("claude-code", line.GetProperty("client").GetString()));
         Assert.All(lines, line => Assert.Equal(Sha256Hex(SessionId), line.GetProperty("sessionHash").GetString()));
         Assert.Equal("""{"title":"Journal"}""", lines[0].GetProperty("arguments").GetRawText());
         Assert.Equal($$"""{"taskId":{{task.Id}},"newState":"DONE"}""", lines[1].GetProperty("arguments").GetRawText());
@@ -97,13 +98,48 @@ public sealed class CallJournalTests : IDisposable
     }
 
     [Fact]
-    public async Task Calls_ProcessWithoutSessionId_WritesNullSessionHash()
+    public async Task Calls_ProcessWithoutSessionId_WritesNullClientAndSessionHash()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath, null, _time, _runtime.DirectoryPath);
 
         await harness.ProbeAsync();
 
-        Assert.Equal(JsonValueKind.Null, (await ReadLinesAsync(harness)).Single().GetProperty("sessionHash").ValueKind);
+        JsonElement line = (await ReadLinesAsync(harness)).Single();
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("client").ValueKind);
+        Assert.Equal(JsonValueKind.Null, line.GetProperty("sessionHash").ValueKind);
+    }
+
+    [Fact]
+    public async Task Calls_HiddenFieldsStrippedFromArgumentsAndInvalidClientOrSessionHashBecomeNull()
+    {
+        string validHash = Sha256Hex("agy-session-1");
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath, null, _time, _runtime.DirectoryPath);
+        harness.Client = "antigravity";
+        harness.SessionHash = validHash;
+        await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Agy task"));
+
+        harness.AgentId = null;
+        harness.Client = null;
+        harness.SessionHash = null;
+        await harness.CallRawAsync(
+            "get_or_create_task",
+            ("title", "Refused"),
+            ("agentId", 123),
+            ("client", "BAD_CLIENT"),
+            ("sessionHash", "not-hex"));
+
+        JsonElement[] lines = await ReadLinesAsync(harness);
+        Assert.Equal(2, lines.Length);
+
+        Assert.Equal("antigravity", lines[0].GetProperty("client").GetString());
+        Assert.Equal(validHash, lines[0].GetProperty("sessionHash").GetString());
+        Assert.Equal("""{"title":"Agy task"}""", lines[0].GetProperty("arguments").GetRawText());
+
+        Assert.Equal(JsonValueKind.Null, lines[1].GetProperty("client").ValueKind);
+        Assert.Equal(JsonValueKind.Null, lines[1].GetProperty("sessionHash").ValueKind);
+        Assert.Equal(JsonValueKind.Null, lines[1].GetProperty("agentId").ValueKind);
+        Assert.Equal("""{"title":"Refused"}""", lines[1].GetProperty("arguments").GetRawText());
+        Assert.Equal(ServerRejectionCodes.LeadRequired, lines[1].GetProperty("outcome").GetProperty("code").GetString());
     }
 
     [Fact]

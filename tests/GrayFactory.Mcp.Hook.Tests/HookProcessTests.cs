@@ -11,22 +11,27 @@ public sealed class HookProcessTests
     private static readonly TimeSpan ProcessLimit = TimeSpan.FromMinutes(2);
 
     [Fact]
-    public async Task Run_SubagentInput_WritesTheReplyAndExitsWithCode0()
+    public async Task Run_SubagentInputWithSharedVectorSession_WritesReplyAndExitsWithCode0()
     {
-        HookRun run = await RunAsync("""{"hook_event_name":"PreToolUse","agent_id":"a5efec01921e00626","tool_input":{"text":"é"}}""");
+        string input = $$$"""{"hook_event_name":"PreToolUse","agent_id":"a5efec01921e00626","session_id":"{{{AgentIdHookTests.SharedVectorInput}}}","tool_input":{"text":"é"}}""";
+        HookRun run = await RunAsync(input);
 
         Assert.Equal(0, run.ExitCode);
         Assert.Equal(string.Empty, run.Error);
         JsonElement specific = JsonDocument.Parse(run.Output).RootElement.GetProperty("hookSpecificOutput");
         Assert.Equal("allow", specific.GetProperty("permissionDecision").GetString());
-        Assert.Equal("é", specific.GetProperty("updatedInput").GetProperty("text").GetString());
-        Assert.Equal("a5efec01921e00626", specific.GetProperty("updatedInput").GetProperty("agentId").GetString());
+        JsonElement updated = specific.GetProperty("updatedInput");
+        Assert.Equal("é", updated.GetProperty("text").GetString());
+        Assert.Equal("a5efec01921e00626", updated.GetProperty("agentId").GetString());
+        Assert.Equal("claude-code", updated.GetProperty("client").GetString());
+        Assert.Equal(AgentIdHookTests.SharedVectorSha256, updated.GetProperty("sessionHash").GetString());
     }
 
     [Theory]
     [InlineData("")]
     [InlineData("not json")]
     [InlineData("""{"hook_event_name":"PostToolUse","tool_input":{}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","session_id":42,"tool_input":{}}""")]
     public async Task Run_UnusableInput_WritesAMessageToStderrAndNothingToStdoutAndExitsWithCode1(string input)
     {
         HookRun run = await RunAsync(input);

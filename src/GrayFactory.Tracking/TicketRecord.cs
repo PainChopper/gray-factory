@@ -15,6 +15,8 @@ namespace GrayFactory.Tracking;
 /// </param>
 /// <param name="CreatedAt">Creation time, UTC.</param>
 /// <param name="UpdatedAt">Time of the last change, UTC.</param>
+/// <param name="CreatedByClient">Client slug of the session that created the ticket; <c>null</c> if unknown or imported.</param>
+/// <param name="CreatedInSessionId">SHA-256 hash of the session that created the ticket; <c>null</c> if unknown or imported.</param>
 public sealed record TicketRecord(
     int Number,
     int? TaskId,
@@ -24,7 +26,9 @@ public sealed record TicketRecord(
     string? Outcome,
     string? TicketPath,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    string? CreatedByClient = null,
+    string? CreatedInSessionId = null)
 {
     /// <summary>The number as written in text, for example <c>T0024</c>.</summary>
     public string TicketId => FormatTicketId(Number);

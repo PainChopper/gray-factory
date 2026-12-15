@@ -75,16 +75,19 @@ public sealed class ToolCatalogTests : IDisposable
         Assert.Equal(["name", "role", "taskId"], PropertiesOf(tools["get_or_create_ticket"]).Order(StringComparer.Ordinal));
     }
 
-    /// <summary>The hook adds <c>agentId</c> behind the model's back: no tool may declare it, or the model would see and fill it.</summary>
+    /// <summary>The hooks add <c>agentId</c>, <c>client</c> and <c>sessionHash</c> behind the model's back: no tool may declare them, or the model would see and fill them.</summary>
     [Fact]
-    public async Task Catalog_NoToolDeclaresAgentId()
+    public async Task Catalog_NoToolDeclaresHiddenHookArguments()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath);
 
         var tools = await harness.ListToolsAsync();
 
         Assert.All(tools, tool => Assert.DoesNotContain(PropertiesOf(tool), name => name.Contains("agent", StringComparison.OrdinalIgnoreCase)));
+        Assert.All(tools, tool => Assert.DoesNotContain(PropertiesOf(tool), name => name is "client" or "sessionHash" or "context"));
         Assert.All(tools, tool => Assert.DoesNotContain("agentId", tool.ProtocolTool.InputSchema.GetRawText(), StringComparison.OrdinalIgnoreCase));
+        Assert.All(tools, tool => Assert.DoesNotContain("\"client\"", tool.ProtocolTool.InputSchema.GetRawText(), StringComparison.OrdinalIgnoreCase));
+        Assert.All(tools, tool => Assert.DoesNotContain("sessionHash", tool.ProtocolTool.InputSchema.GetRawText(), StringComparison.OrdinalIgnoreCase));
     }
 
     private static IEnumerable<string?> RequiredOf(ModelContextProtocol.Client.McpClientTool tool) =>

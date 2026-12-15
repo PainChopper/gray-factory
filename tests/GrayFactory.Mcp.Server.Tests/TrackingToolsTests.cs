@@ -26,6 +26,7 @@ public sealed class TrackingToolsTests : IDisposable
     {
         await using var harness = await StartAsync(sessionId);
         string? expectedSession = sessionId is null ? null : Sha256Hex(sessionId);
+        string? expectedClient = sessionId is null ? null : "claude-code";
 
         TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Core in server"), ("externalId", "GF-7")));
         Assert.Equal(("Core in server", "GF-7", "NEW", null), (task.Title, task.ExternalId, task.State, task.ClaimedInSessionId));
@@ -37,7 +38,7 @@ public sealed class TrackingToolsTests : IDisposable
             "get_or_create_ticket", ("role", "CODER"), ("name", "server-core"), ("taskId", task.Id));
         TicketView ticket = issued.Record!;
         Assert.Null(issued.RejectionCode);
-        Assert.Equal(("CODER", "NEW", null), (ticket.Role, ticket.State, ticket.TicketPath));
+        Assert.Equal(("CODER", "NEW", null, expectedClient, expectedSession), (ticket.Role, ticket.State, ticket.TicketPath, ticket.CreatedByClient, ticket.CreatedInSessionId));
         Assert.Matches("^T[0-9]{4}$", ticket.TicketId);
         Assert.StartsWith($"MAIL/CODER/IN/{ticket.TicketId}_", issued.TicketPath, StringComparison.Ordinal);
         Assert.EndsWith("_CODER_server-core.md", issued.TicketPath, StringComparison.Ordinal);
@@ -326,6 +327,77 @@ public sealed class TrackingToolsTests : IDisposable
         string error = await harness.CallErrorAsync("show_ticket", ("ticket", "T0001"));
 
         Assert.Contains("The tracking database failed the call", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HookClientAndSessionHash_WrittenAcrossTasksTicketsAndJournal_AndCreatorStaysImmutable()
+    {
+        string hashA = Sha256Hex("antigravity-chat-1");
+        string hashB = Sha256Hex("claude-chat-2");
+        await using var harness = await StartAsync(sessionId: null);
+        harness.Client = "antigravity";
+        harness.SessionHash = hashA;
+
+        TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Antigravity task")));
+        task = Record(await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", task.Id), ("newState", "IN_PROGRESS")));
+        Assert.Equal(hashA, task.ClaimedInSessionId);
+
+        IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>(
+            "get_or_create_ticket", ("role", "CODER"), ("name", "from-agy"), ("taskId", task.Id));
+        Assert.Equal(("antigravity", hashA), (issued.Record!.CreatedByClient, issued.Record.CreatedInSessionId));
+
+        harness.Client = "claude-code";
+        harness.SessionHash = hashB;
+        IssuedTicketResponse repeated = await harness.CallAsync<IssuedTicketResponse>(
+            "get_or_create_ticket", ("role", "CODER"), ("name", "from-agy"), ("taskId", task.Id));
+        Assert.Equal(("antigravity", hashA), (repeated.Record!.CreatedByClient, repeated.Record.CreatedInSessionId));
+
+        _runtime.WriteFile(issued.TicketPath!, "# ticket");
+        TicketView committed = Record(await harness.CallAsync<ToolResponse<TicketView>>("commit_ticket", ("ticket", issued.Record.TicketId)));
+        Assert.Equal(("antigravity", hashA), (committed.CreatedByClient, committed.CreatedInSessionId));
+
+        TicketView done = Record(await harness.CallAsync<ToolResponse<TicketView>>(
+            "change_ticket_state", ("ticket", issued.Record.TicketId), ("newState", "DONE"), ("outcome", "ok")));
+        Assert.Equal(("antigravity", hashA), (done.CreatedByClient, done.CreatedInSessionId));
+        Assert.Equal([hashA, hashA, hashA, hashB, hashB], _database.ReadJournalSessionIds());
+    }
+
+    [Fact]
+    public async Task HookProvidesClientWithoutSessionHash_EnvFallbackIsNotUsedAndInvalidValuesBecomeNull()
+    {
+        await using var harness = await StartAsync(sessionId: SessionId);
+        harness.Client = "antigravity";
+        harness.SessionHash = "not-a-valid-sha256";
+
+        TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "No env fallback")));
+        task = Record(await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", task.Id), ("newState", "IN_PROGRESS")));
+        IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>(
+            "get_or_create_ticket", ("role", "CODER"), ("name", "no-hash"));
+
+        Assert.Null(task.ClaimedInSessionId);
+        Assert.Equal(("antigravity", (string?)null), (issued.Record!.CreatedByClient, issued.Record.CreatedInSessionId));
+        Assert.Equal([null, null, null], _database.ReadJournalSessionIds());
+    }
+
+    [Fact]
+    public async Task HookProvidesInvalidClient_FallsBackToEnvPairOrNullWhenEnvMissing()
+    {
+        await using var withEnv = await StartAsync(sessionId: SessionId);
+        withEnv.Client = "BAD_CLIENT";
+        withEnv.SessionHash = Sha256Hex("rogue");
+
+        IssuedTicketResponse fromEnv = await withEnv.CallAsync<IssuedTicketResponse>(
+            "get_or_create_ticket", ("role", "CODER"), ("name", "env-fallback"));
+        Assert.Equal(("claude-code", Sha256Hex(SessionId)), (fromEnv.Record!.CreatedByClient, fromEnv.Record.CreatedInSessionId));
+
+        using TemporaryDatabase secondDb = new();
+        await using var withoutEnv = await ServerHarness.StartAsync(secondDb.FilePath, null, _time, _runtime.DirectoryPath);
+        withoutEnv.Client = "";
+        withoutEnv.SessionHash = Sha256Hex("rogue");
+
+        IssuedTicketResponse noEnv = await withoutEnv.CallAsync<IssuedTicketResponse>(
+            "get_or_create_ticket", ("role", "CODER"), ("name", "no-env"));
+        Assert.Equal(((string?)null, (string?)null), (noEnv.Record!.CreatedByClient, noEnv.Record.CreatedInSessionId));
     }
 
     private sealed record RejectionOnly(string? RejectionCode, string? Rejection);
