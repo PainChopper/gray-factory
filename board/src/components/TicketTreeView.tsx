@@ -25,6 +25,8 @@ export interface TicketTreeViewProps {
   allTicketsById?: ReadonlyMap<string, BoardTicket>;
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
+  /** The panel fills the browser window: the whole tree is fitted on the way in, the opening view on the way out. */
+  fullScreen?: boolean;
 }
 
 interface ExternalRef {
@@ -40,7 +42,7 @@ const CARD_H = 132;
 const ROOT_TOP = 16;
 const ROOT_GAP = 46;
 
-export function TicketTreeView({ task, tickets, links, allTicketsById, now, onOpenTicket }: TicketTreeViewProps) {
+export function TicketTreeView({ task, tickets, links, allTicketsById, now, onOpenTicket, fullScreen = false }: TicketTreeViewProps) {
   const [showTransitive, setShowTransitive] = useState(false);
   const [collapsedRoots, setCollapsedRoots] = useState<Set<string>>(() => new Set());
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -172,7 +174,11 @@ export function TicketTreeView({ task, tickets, links, allTicketsById, now, onOp
     [canvasWidth, canvasHeight, rootBottomX],
   );
 
-  const fitInitialView = useCallback(() => applyViewportFit(computeInitialView), [applyViewportFit]);
+  // A tree mounted inside the expanded panel (switching back from Kanban) opens fitted whole, as on Fit.
+  const fitInitialView = useCallback(
+    () => applyViewportFit(fullScreen ? computeFitView : computeInitialView),
+    [applyViewportFit, fullScreen],
+  );
   const fitToViewport = useCallback(() => applyViewportFit(computeFitView), [applyViewportFit]);
 
   // Fit automatically on mount, task switch, or initial root height measurement (never reset after pan/zoom, Fit, or 5-second auto-refresh).
@@ -188,6 +194,17 @@ export function TicketTreeView({ task, tickets, links, allTicketsById, now, onOp
       }
     }
   }, [task.id, rootHeight, fitInitialView]);
+
+  // Entering or leaving the expanded panel: the viewport has just changed size, so fit again (state kept, tree not remounted).
+  const wasFullScreenRef = useRef(fullScreen);
+  useLayoutEffect(() => {
+    if (wasFullScreenRef.current === fullScreen) return;
+    wasFullScreenRef.current = fullScreen;
+    userAdjustedViewRef.current = fullScreen;
+    if (applyViewportFit(fullScreen ? computeFitView : computeInitialView)) {
+      fittedStateRef.current = { taskId: task.id, rootHeight };
+    }
+  }, [fullScreen, applyViewportFit, task.id, rootHeight]);
 
   const zoomAt = useCallback((factor: number, clientX?: number, clientY?: number) => {
     userAdjustedViewRef.current = true;

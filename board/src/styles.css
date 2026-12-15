@@ -116,6 +116,17 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .mode-btn:hover{color:var(--ink)}
 .mode-btn.active{background:#1c514e;border-color:var(--accent);color:#eafffd}
 
+/* task panel expanded to the whole browser window (below the ticket window, .backdrop z-index 10) */
+.d-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.under.full{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;border:0;border-radius:0;padding:14px 20px;overflow:hidden}
+.under.full>*{flex:none}
+.under.full .d-head{margin-bottom:10px}
+.under.full .tree-shell{flex:1 1 0;min-height:0}
+.under.full .tree-viewport{flex:1 1 0;min-height:0;resize:none}
+.under.full .kanban{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr);overflow-y:hidden}
+.under.full .kcol{display:flex;flex-direction:column;min-height:0}
+.under.full .kcol-body{flex:1 1 0;min-height:0;max-height:none}
+
 /* role plates: the role name on a coloured plate, the same four colours everywhere */
 [data-role=ANALYST]{--rc:var(--r-ANALYST)}[data-role=CODER]{--rc:var(--r-CODER)}
 [data-role=TESTER]{--rc:var(--r-TESTER)}[data-role=REVIEWER]{--rc:var(--r-REVIEWER)}

@@ -214,16 +214,15 @@ export function App() {
                 })}
               </div>
             </div>
-            <section className="under">
-              <TaskDetail
-                task={selectedTask}
-                tickets={selectedTask ? ticketsOf(selectedTask.id) : []}
-                links={links}
-                allTicketsById={ticketsByNumber}
-                now={now}
-                onOpenTicket={openTicket}
-              />
-            </section>
+            <TaskDetail
+              task={selectedTask}
+              tickets={selectedTask ? ticketsOf(selectedTask.id) : []}
+              links={links}
+              allTicketsById={ticketsByNumber}
+              now={now}
+              onOpenTicket={openTicket}
+              ticketDialogOpen={openedTicket !== null}
+            />
           </>
         )}
       </main>

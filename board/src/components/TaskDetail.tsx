@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatAge, formatMoment } from '../age';
 import type { BoardTask, BoardTicket, TicketLink } from '../model';
 import type { DocumentTab } from './Markdown';
@@ -16,6 +16,9 @@ interface TaskDetailProps {
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
   initialMode?: TaskViewMode;
+  initialFullScreen?: boolean;
+  /** A ticket window is open over the panel: `Esc` then belongs to it and does not collapse the panel. */
+  ticketDialogOpen?: boolean;
 }
 
 /** The selected task: its header, Tree | Kanban switcher (Tree by default), and ticket view, read only. */
@@ -27,15 +30,60 @@ export function TaskDetail({
   now,
   onOpenTicket,
   initialMode = 'tree',
+  initialFullScreen = false,
+  ticketDialogOpen = false,
 }: TaskDetailProps) {
   const [mode, setMode] = useState<TaskViewMode>(initialMode);
+  const [fullScreenRequested, setFullScreenRequested] = useState(initialFullScreen);
+  const hasTask = task !== null;
+  const fullScreen = fullScreenRequested && hasTask;
+
+  // The expanded view is dropped when the selected task is gone from the board.
+  useEffect(() => {
+    if (!hasTask) setFullScreenRequested(false);
+  }, [hasTask]);
+
+  // `Esc` collapses the panel, unless a ticket window is open over it: that window takes the key first.
+  useEffect(() => {
+    if (!fullScreen || ticketDialogOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFullScreenRequested(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullScreen, ticketDialogOpen]);
+
+  // The expanded panel leaves the flow, the page gets shorter and the browser clamps its scroll: the position is put back on the way out.
+  const savedScrollRef = useRef<number | null>(null);
+  const wasFullScreenRef = useRef(fullScreen);
+  useLayoutEffect(() => {
+    if (wasFullScreenRef.current && !fullScreen && savedScrollRef.current !== null) {
+      window.scrollTo(0, savedScrollRef.current);
+    }
+    wasFullScreenRef.current = fullScreen;
+  }, [fullScreen]);
+
+  // The page under the expanded panel does not scroll.
+  useEffect(() => {
+    if (!fullScreen) return;
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => {
+      root.style.overflow = previous;
+    };
+  }, [fullScreen]);
 
   if (task === null) {
-    return <div className="empty">Select a task above to see its tickets</div>;
+    return (
+      <section className="under">
+        <div className="empty">Select a task above to see its tickets</div>
+      </section>
+    );
   }
 
   return (
-    <>
+    <section className={fullScreen ? 'under full' : 'under'}>
       <div className="d-head">
         <div>
           <div className="d-title">
@@ -50,22 +98,36 @@ export function TaskDetail({
             {task.claimedInSessionId && <span className="age">taken by session {task.claimedInSessionId.slice(0, 8)}</span>}
           </div>
         </div>
-        <div className="mode-switch" role="group" aria-label="Task view mode">
+        <div className="d-tools">
+          <div className="mode-switch" role="group" aria-label="Task view mode">
+            <button
+              type="button"
+              className={mode === 'tree' ? 'mode-btn active' : 'mode-btn'}
+              aria-pressed={mode === 'tree'}
+              onClick={() => setMode('tree')}
+            >
+              Tree
+            </button>
+            <button
+              type="button"
+              className={mode === 'kanban' ? 'mode-btn active' : 'mode-btn'}
+              aria-pressed={mode === 'kanban'}
+              onClick={() => setMode('kanban')}
+            >
+              Kanban
+            </button>
+          </div>
           <button
             type="button"
-            className={mode === 'tree' ? 'mode-btn active' : 'mode-btn'}
-            aria-pressed={mode === 'tree'}
-            onClick={() => setMode('tree')}
+            className="btn ghost dlg-btn"
+            aria-pressed={fullScreen}
+            title={fullScreen ? 'Back to the page (Esc)' : 'Expand the task to the whole window'}
+            onClick={() => {
+              if (!fullScreen) savedScrollRef.current = window.scrollY;
+              setFullScreenRequested(!fullScreen);
+            }}
           >
-            Tree
-          </button>
-          <button
-            type="button"
-            className={mode === 'kanban' ? 'mode-btn active' : 'mode-btn'}
-            aria-pressed={mode === 'kanban'}
-            onClick={() => setMode('kanban')}
-          >
-            Kanban
+            {fullScreen ? 'Exit full screen' : 'Full screen'}
           </button>
         </div>
       </div>
@@ -78,6 +140,7 @@ export function TaskDetail({
           allTicketsById={allTicketsById}
           now={now}
           onOpenTicket={onOpenTicket}
+          fullScreen={fullScreen}
         />
       ) : (
         <>
@@ -87,6 +150,6 @@ export function TaskDetail({
           <TicketKanban tickets={tickets} now={now} onOpen={onOpenTicket} />
         </>
       )}
-    </>
+    </section>
   );
 }
