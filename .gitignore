@@ -5,3 +5,9 @@ obj/
 .vscode/
 *.user
 *.suo
+
+# board page
+node_modules/
+dist/
+storybook-static/
+src/GrayFactory.Board/wwwroot/

@@ -1,0 +1,24 @@
+using GrayFactory.Tracking;
+
+namespace GrayFactory.Board;
+
+/// <summary>Builds the snapshot of the board from the read side of the tracking storage; it changes nothing.</summary>
+public sealed class BoardSnapshotReader(ITrackingReader reader, TimeProvider timeProvider, string databasePath)
+{
+    public BoardSnapshot Read()
+    {
+        DateTimeOffset generatedAt = timeProvider.GetUtcNow();
+        List<BoardTask> tasks = [.. Enum.GetValues<TaskState>()
+            .SelectMany(reader.ListTasks)
+            .OrderBy(task => task.Id)
+            .Select(BoardTask.From)];
+        List<BoardTicket> tickets = [.. Enum.GetValues<TicketState>()
+            .SelectMany(state => reader.ListTickets(null, state))
+            .OrderBy(ticket => ticket.Number)
+            .Select(BoardTicket.From)];
+        Dictionary<string, IReadOnlyList<string>> ticketsByTask = tasks.ToDictionary(
+            task => task.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            task => (IReadOnlyList<string>)[.. reader.ListTicketsByTask(task.Id).Select(ticket => ticket.TicketId)]);
+        return new BoardSnapshot(databasePath, generatedAt, tasks, tickets, ticketsByTask);
+    }
+}

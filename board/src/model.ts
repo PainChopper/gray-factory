@@ -1,0 +1,44 @@
+export const TASK_STATES = ['NEW', 'IN_PROGRESS', 'PAUSED', 'BLOCKED', 'IN_REVIEW', 'DONE', 'CANCELLED'] as const;
+export const TICKET_STATES = ['NEW', 'IN_PROGRESS', 'DONE', 'REJECTED', 'CANCELLED'] as const;
+export const ROLES = ['ANALYST', 'CODER', 'TESTER', 'REVIEWER'] as const;
+
+export type TaskState = (typeof TASK_STATES)[number];
+export type TicketState = (typeof TICKET_STATES)[number];
+export type Role = (typeof ROLES)[number];
+
+/** A task as `/api/board` returns it. */
+export interface BoardTask {
+  id: number;
+  externalId: string | null;
+  title: string;
+  claimedInSessionId: string | null;
+  state: TaskState;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A ticket as `/api/board` returns it. */
+export interface BoardTicket {
+  ticketId: string;
+  taskId: number | null;
+  role: Role;
+  name: string;
+  state: TicketState;
+  outcome: string | null;
+  ticketPath: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The answer of `GET /api/board`. */
+export interface BoardSnapshot {
+  databasePath: string;
+  generatedAt: string;
+  tasks: BoardTask[];
+  tickets: BoardTicket[];
+  ticketsByTask: Record<string, string[]>;
+}
+
+export function isOpenTicket(ticket: BoardTicket): boolean {
+  return ticket.state === 'NEW' || ticket.state === 'IN_PROGRESS';
+}
