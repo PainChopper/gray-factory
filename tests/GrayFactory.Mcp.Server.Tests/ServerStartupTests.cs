@@ -96,7 +96,7 @@ public sealed class ServerStartupTests : IDisposable
     public async Task Start_ImportIndex_LoadsTheIndexPrintsTheOutcomeAndEndsWithoutTheProtocol()
     {
         _runtime.WriteFile("MAIL/CODER/IN/T0007_20261214-1608_CODER_import.md", "# ticket");
-        string index = WriteIndex("## History", "- · T0007 · CODER · DONE — Done.");
+        string index = WriteIndex("## History", "- Imported task · T0007 · CODER · DONE — Done.");
         string database = Path.Combine(_runtime.DirectoryPath, "imported.db");
         string[] requests =
         [
@@ -106,9 +106,11 @@ public sealed class ServerStartupTests : IDisposable
         ServerRun run = await RunAsync(requests, 0, "--runtime-root", _runtime.DirectoryPath, "--db", database, "--import-index", index);
 
         Assert.Equal(0, run.ExitCode);
-        Assert.Equal($"Imported 1 tickets. The highest number is T0007; the next ticket will be T0008.{Environment.NewLine}", run.Output);
+        Assert.Equal($"Imported 1 tickets. The highest number is T0007; the next ticket will be T0008.{Environment.NewLine}Created 1 tasks.{Environment.NewLine}", run.Output);
         Assert.Equal(string.Empty, run.Error);
-        Assert.Equal(7, SqliteTrackingStore.Open(database).ListTickets(null, TicketState.Done).Single().Number);
+        TicketRecord ticket = SqliteTrackingStore.Open(database).ListTickets(null, TicketState.Done).Single();
+        Assert.Equal(7, ticket.Number);
+        Assert.Equal("Imported task", SqliteTrackingStore.Open(database).FindTask(ticket.TaskId!.Value)!.Title);
         Assert.False(Directory.Exists(Path.Combine(_runtime.DirectoryPath, "calls")));
     }
 

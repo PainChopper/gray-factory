@@ -158,8 +158,8 @@ alone, so a direct write to the database that bypasses the server is not blocked
 
 ### Importing the old ticket index
 
-A project that moves from the Markdown index `00_STATE.md` to the server loads its ticket history once, so that the
-numbering goes on. The same executable runs in a one-time mode instead of the protocol:
+A project that moves from the Markdown index `00_STATE.md` to the server loads its ticket history, with the tasks the
+index names, once, so that the numbering goes on. The same executable runs in a one-time mode instead of the protocol:
 
 ```
 GrayFactory.Mcp.Server.exe --runtime-root D:/path/to/runtime [--db D:/path/to/state.db] --import-index D:/path/to/runtime/00_STATE.md
@@ -178,15 +178,19 @@ It is a command, not a tool: the list of tools does not change.
   without a time, come the ticket name and the creation time (local time; midnight for the older form) and from its
   position the ticket path, which keeps the file name as it is. A `NEW` ticket gets no path, as the schema requires; the path the server computes
   for it is the path of its file. The text of a `History` record is the outcome; for an `Active` record there is none.
-  Each ticket gets one `CREATED` line in the change journal, without a session hash. All records are stored in one
-  transaction or none is. The next ticket gets the number after the highest loaded one.
-- What is not loaded. Tasks: the index has none, so the tickets have no task, and the output names the tickets whose
-  record had a non-empty `<Task>`.
+  Each ticket and each task gets one `CREATED` line in the change journal, without a session hash. All tasks and records
+  are stored in one transaction or none is. The next ticket gets the number after the highest loaded one.
+- Tasks. Each different non-empty `<Task>`, compared exactly, case included and without the backticks, becomes one task
+  titled with it, and the tickets of its records belong to it; a record with an empty `<Task>`, with `-` or in the older
+  form has no task, and its ticket is loaded alone. The task has no external ID and no session hash. It is `IN_PROGRESS`
+  while any of its tickets is `NEW` or `IN_PROGRESS` and `DONE` otherwise, so a closed history arrives as closed tasks.
+  It is created at the earliest creation time of its tickets and updated at the time of the import. Tasks are numbered by
+  that creation time, and by the lowest ticket number when the times are equal.
 - Problems. A line that cannot be read, an unknown role or state, a number that is not `T` and four digits from `T0001`
   to `T9999` or that repeats, a missing or ambiguous ticket file, a file name that does not match the format or has a name
-  that is not allowed, two tickets that are not closed with one name, a database that is not empty, an index with no
+  that is not allowed, two tickets that are not closed with one name in one task or with one name and no task, a database that is not empty, an index with no
   records. All problems are listed at once as `line N: ticket TNNNN: what is wrong`, and nothing is stored.
-- Exit codes. 0: loaded, the output gives the number of tickets, the highest number and the next number. 1: rejected,
+- Exit codes. 0: loaded, the output gives the number of tickets, the highest number, the next number and the number of tasks created. 1: rejected,
   the reasons are on stderr and the database is unchanged. 2: start-up errors as for an ordinary start, and also
   `--import-index` without a value or with a file that does not exist or cannot be read.
 

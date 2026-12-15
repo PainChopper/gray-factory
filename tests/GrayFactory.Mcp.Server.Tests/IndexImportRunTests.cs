@@ -12,7 +12,7 @@ public sealed class IndexImportRunTests : IDisposable
     public void Dispose() => _runtime.Dispose();
 
     [Fact]
-    public void Run_ValidIndex_PrintsCountHighestAndNextNumberAndTicketsWithATask()
+    public void Run_ValidIndex_PrintsCountHighestAndNextNumberAndNumberOfTasksCreated()
     {
         WriteTicketFile("CODER", "T0005_20261214-1608_CODER_import.md");
         WriteTicketFile("TESTER", "T0030_20261214-1609_TESTER_check.md");
@@ -26,19 +26,20 @@ public sealed class IndexImportRunTests : IDisposable
         Assert.Equal(0, run.ExitCode);
         Assert.Equal(
             $"Imported 3 tickets. The highest number is T0031; the next ticket will be T0032.{Environment.NewLine}"
-            + $"2 records named a task; the tickets were stored without it: T0030, T0031.{Environment.NewLine}",
+            + $"Created 1 tasks.{Environment.NewLine}",
             run.Output);
         Assert.Equal(string.Empty, run.Error);
     }
 
     [Fact]
-    public void Run_NoRecordNamesATask_DoesNotMentionTasks()
+    public void Run_NoRecordNamesATask_ReportsZeroTasksCreated()
     {
         WriteTicketFile("CODER", "T0001_20261214-1608_CODER_import.md");
 
         ImportRun run = Run(WriteIndex("## History", "- · T0001 · CODER · DONE — Done."));
 
-        Assert.Equal($"Imported 1 tickets. The highest number is T0001; the next ticket will be T0002.{Environment.NewLine}", run.Output);
+        Assert.Equal($"Imported 1 tickets. The highest number is T0001; the next ticket will be T0002.{Environment.NewLine}"
+            + $"Created 0 tasks.{Environment.NewLine}", run.Output);
     }
 
     [Fact]

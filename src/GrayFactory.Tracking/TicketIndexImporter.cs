@@ -3,8 +3,8 @@ using System.Globalization;
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// Loads the history of the old ticket index <c>00_STATE.md</c> into an empty store, once, when a project moves to
-/// the server: every record keeps its number, so the numbering goes on after the highest one. Everything is stored in
+/// Loads the history of the old ticket index <c>00_STATE.md</c>, with the tasks it names, into an empty store, once, when a project moves to
+/// the server: every ticket keeps its number, so the numbering goes on after the highest one. Everything is stored in
 /// one transaction or nothing is, and all the problems of the index are reported together.
 /// </summary>
 /// <remarks>
@@ -12,12 +12,17 @@ namespace GrayFactory.Tracking;
 /// by the start of its name <c>&lt;TicketId&gt;_</c>; the name of the ticket and its creation time (local time, as
 /// the server writes it) come from the file name, and its path from the position of the file. A new ticket stays
 /// without a path, as the schema requires; the path the server computes for it is the path of its file. The text of a
-/// record in <c>History</c> becomes the outcome. Tickets are stored without a task: the task field of a record is
-/// not kept. Each stored ticket gets one journal line of creation in the state it was stored in, without a session.
+/// record in <c>History</c> becomes the outcome. Each different non-empty task field, compared exactly, becomes one
+/// task titled with it, and its tickets belong to it; a field that is empty or is <c>-</c> means no task. A task is
+/// <see cref="TaskState.InProgress"/> while any of its tickets is not closed and <see cref="TaskState.Done"/>
+/// otherwise; it is created when its earliest ticket was, the tasks are numbered by that time and then by the lowest
+/// ticket number. Each stored task and ticket gets one journal line of creation in the state it was stored in,
+/// without a session.
 /// </remarks>
 public sealed class TicketIndexImporter
 {
     private const int HighestNumber = 9999;
+    private const string NoTask = "-";
 
     private readonly ITrackingStore _store;
     private readonly TimeProvider _timeProvider;
@@ -82,18 +87,40 @@ public sealed class TicketIndexImporter
                 return IndexImportResult.Rejected([.. found.OrderBy(problem => problem.Line ?? 0)]);
             }
 
-            foreach (TicketRecord ticket in records.Select(record => record.Ticket).OrderBy(ticket => ticket.Number))
+            Dictionary<string, int> taskIds = StoreTasks(transaction, records, now);
+            foreach ((IndexEntry entry, TicketRecord ticket) in records.OrderBy(record => record.Ticket.Number))
             {
-                transaction.InsertNumberedTicket(ticket);
-                transaction.AppendJournalLine(null, JournalEvent.Created, null, ticket);
+                TicketRecord stored = HasTask(entry) ? ticket with { TaskId = taskIds[entry.Task] } : ticket;
+                transaction.InsertNumberedTicket(stored);
+                transaction.AppendJournalLine(null, JournalEvent.Created, null, stored);
             }
 
-            return IndexImportResult.Succeeded(
-                records.Count,
-                records.Max(record => record.Ticket.Number),
-                [.. records.Where(record => record.Entry.Task.Length > 0).Select(record => record.Ticket.TicketId).Order(StringComparer.Ordinal)]);
+            return IndexImportResult.Succeeded(records.Count, records.Max(record => record.Ticket.Number), taskIds.Count);
         });
     }
+
+    /// <summary>Stores a task for each different task field, in the order of its numbers, and gives the number of each by its field.</summary>
+    private static Dictionary<string, int> StoreTasks(
+        ITrackingTransaction transaction, List<(IndexEntry Entry, TicketRecord Ticket)> records, DateTimeOffset now)
+    {
+        Dictionary<string, int> taskIds = [];
+        IEnumerable<IGrouping<string, (IndexEntry Entry, TicketRecord Ticket)>> groups = records
+            .Where(record => HasTask(record.Entry))
+            .GroupBy(record => record.Entry.Task, StringComparer.Ordinal)
+            .OrderBy(group => group.Min(record => record.Ticket.CreatedAt))
+            .ThenBy(group => group.Min(record => record.Ticket.Number));
+        foreach (IGrouping<string, (IndexEntry Entry, TicketRecord Ticket)> group in groups)
+        {
+            TaskState state = group.Any(record => record.Ticket.State is TicketState.New or TicketState.InProgress) ? TaskState.InProgress : TaskState.Done;
+            TaskRecord task = transaction.InsertTask(new TaskRecord(0, null, group.Key, null, state, group.Min(record => record.Ticket.CreatedAt), now));
+            transaction.AppendJournalLine(null, JournalEvent.Created, null, task);
+            taskIds.Add(group.Key, task.Id);
+        }
+
+        return taskIds;
+    }
+
+    private static bool HasTask(IndexEntry entry) => entry.Task.Length > 0 && entry.Task != NoTask;
 
     /// <summary>Builds the ticket of a record; adds a problem for everything wrong in it and then gives no ticket.</summary>
     private TicketRecord? ToTicket(IndexEntry entry, DateTimeOffset now, List<IndexProblem> problems)
@@ -165,8 +192,8 @@ public sealed class TicketIndexImporter
     }
 
     /// <summary>
-    /// Finds a number that repeats and two tickets that are not closed with one name, which the unique indexes of
-    /// the schema would refuse. The later line of the two is the problem.
+    /// Finds a number that repeats and two tickets that are not closed with one name in one task, or with one name and
+    /// no task, which the unique indexes of the schema would refuse. The later line of the two is the problem.
     /// </summary>
     private static void CheckUniqueness(
         List<IndexEntry> entries, List<(IndexEntry Entry, TicketRecord Ticket)> records, List<IndexProblem> problems)
@@ -180,13 +207,15 @@ public sealed class TicketIndexImporter
             }
         }
 
-        Dictionary<string, TicketRecord> openByName = [];
+        Dictionary<(string Task, string Name), TicketRecord> openByName = [];
         foreach ((IndexEntry entry, TicketRecord ticket) in records.Where(record => record.Ticket.State is TicketState.New or TicketState.InProgress))
         {
-            if (!openByName.TryAdd(ticket.Name, ticket))
+            string task = HasTask(entry) ? entry.Task : string.Empty;
+            if (!openByName.TryAdd((task, ticket.Name), ticket))
             {
+                string inTask = task.Length > 0 ? $" in the task '{task}'" : string.Empty;
                 problems.Add(new IndexProblem(
-                    entry.Line, ticket.TicketId, $"the ticket is not closed and has the name '{ticket.Name}', like the ticket {openByName[ticket.Name].TicketId}, which is not closed either."));
+                    entry.Line, ticket.TicketId, $"the ticket is not closed and has the name '{ticket.Name}', like the ticket {openByName[(task, ticket.Name)].TicketId}, which is not closed either{inTask}."));
             }
         }
     }

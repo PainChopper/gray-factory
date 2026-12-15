@@ -42,7 +42,7 @@ public sealed class TicketIndexImporterTests : IDisposable
         Assert.True(result.IsImported, string.Join(Environment.NewLine, result.Problems));
         Assert.Equal(4, result.Imported);
         Assert.Equal(4, result.HighestNumber);
-        Assert.Equal(["T0003", "T0004"], result.TicketsWithTask);
+        Assert.Equal(2, result.TasksCreated);
         DateTimeOffset importedAt = Start;
         Assert.Equal(
             [
@@ -50,13 +50,12 @@ public sealed class TicketIndexImporterTests : IDisposable
                     "MAIL/CODER/IN/" + CoderFile, new DateTimeOffset(2026, 12, 14, 13, 8, 0, TimeSpan.Zero), importedAt),
                 new TicketRecord(2, null, TicketRole.Analyst, "choose-stack", TicketState.Done, "Chose C# — and SQLite · done.",
                     "MAIL/ANALYST/IN/T0002_20261201-0030_ANALYST_choose-stack.md", new DateTimeOffset(2026, 11, 30, 21, 30, 0, TimeSpan.Zero), importedAt),
-                new TicketRecord(3, null, TicketRole.Reviewer, "review.v2", TicketState.Rejected, "Needs changes.",
+                new TicketRecord(3, 1, TicketRole.Reviewer, "review.v2", TicketState.Rejected, "Needs changes.",
                     "MAIL/REVIEWER/IN/T0003_20261202-1000_REVIEWER_review.v2.md", new DateTimeOffset(2026, 12, 2, 7, 0, 0, TimeSpan.Zero), importedAt),
-                new TicketRecord(4, null, TicketRole.Tester, "walkthrough", TicketState.Cancelled, "Not needed.",
+                new TicketRecord(4, 2, TicketRole.Tester, "walkthrough", TicketState.Cancelled, "Not needed.",
                     "MAIL/TESTER/IN/T0004_20261203-1100_TESTER_walkthrough.md", new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero), importedAt),
             ],
             Enumerable.Range(1, 4).Select(number => _harness.Store.FindTicket(number)));
-        Assert.All(Enum.GetValues<TaskState>(), state => Assert.Empty(_harness.Store.ListTasks(state)));
     }
 
     /// <summary>The older template has no task field: such a record is a record with an empty task.</summary>
@@ -71,7 +70,8 @@ public sealed class TicketIndexImporterTests : IDisposable
 
         Assert.True(result.IsImported, string.Join(Environment.NewLine, result.Problems));
         Assert.Equal(2, result.Imported);
-        Assert.Empty(result.TicketsWithTask);
+        Assert.Equal(0, result.TasksCreated);
+        Assert.All(Enum.GetValues<TaskState>(), state => Assert.Empty(_harness.Store.ListTasks(state)));
         Assert.Equal(["first", "second"], Enumerable.Range(1, 2).Select(number => _harness.Store.FindTicket(number)!.Name));
         Assert.Equal("Chose.", _harness.Store.FindTicket(2)!.Outcome);
     }
@@ -105,7 +105,8 @@ public sealed class TicketIndexImporterTests : IDisposable
 
         Assert.True(result.IsImported, string.Join(Environment.NewLine, result.Problems));
         Assert.Equal(3, result.Imported);
-        Assert.Equal(["T0003"], result.TicketsWithTask);
+        Assert.Equal(1, result.TasksCreated);
+        Assert.Equal([null, null, 1], Enumerable.Range(1, 3).Select(number => _harness.Store.FindTicket(number)!.TaskId));
     }
 
     [Fact]
@@ -160,6 +161,138 @@ public sealed class TicketIndexImporterTests : IDisposable
         Assert.Null(stored.TicketPath);
         Assert.Equal("MAIL/CODER/IN/T0005_20261214-1608_CODER_waiting.md", published.TicketPath);
         Assert.Equal(TicketState.InProgress, published.State);
+    }
+
+    /// <summary>One task per different non-empty task field, compared exactly; backticks do not count, "-" and an empty field mean no task.</summary>
+    [Fact]
+    public void Import_TaskFields_CreateOneTaskPerDifferentNonEmptyValueAndLinkTheirTickets()
+    {
+        WriteFile("CODER", "T0001_20261201-1000_CODER_a.md");
+        WriteFile("CODER", "T0002_20261201-1001_CODER_b.md");
+        WriteFile("CODER", "T0003_20261201-1002_CODER_c.md");
+        WriteFile("CODER", "T0004_20261201-1003_CODER_d.md");
+        WriteFile("CODER", "T0005_20261201-1004_CODER_e.md");
+        WriteFile("CODER", "T0006_20261201-1005_CODER_f.md");
+        WriteFile("CODER", "T0007_20261201-1006_CODER_g.md");
+
+        IndexImportResult result = Importer().Import(Index(
+            "## History",
+            "- `Alpha` · T0001 · CODER · DONE — a",
+            "- Alpha · T0002 · CODER · DONE — b",
+            "- alpha · T0003 · CODER · DONE — c",
+            "- Alpha  beta · T0004 · CODER · DONE — d",
+            "- - · T0005 · CODER · DONE — e",
+            "- · T0006 · CODER · DONE — f",
+            "- T0007 · CODER · DONE — g"));
+
+        Assert.True(result.IsImported, string.Join(Environment.NewLine, result.Problems));
+        Assert.Equal(3, result.TasksCreated);
+        Assert.Equal(["Alpha", "alpha", "Alpha  beta"], AllTasks().Select(task => task.Title));
+        Assert.Equal([1, 1, 2, 3, null, null, null], Enumerable.Range(1, 7).Select(number => _harness.Store.FindTicket(number)!.TaskId));
+    }
+
+    /// <summary>The title is the field, the external ID and the session are empty, creation is the earliest ticket, update is the import.</summary>
+    [Fact]
+    public void Import_Task_HasTheTitleNoExternalIdNoSessionTheEarliestTicketCreationAndTheImportTime()
+    {
+        WriteFile("CODER", "T0001_20261205-1000_CODER_later.md");
+        WriteFile("CODER", "T0002_20261201-1000_CODER_earlier.md");
+
+        Assert.True(Importer().Import(Index("## History", "- GF-1 · T0001 · CODER · DONE — a", "- GF-1 · T0002 · CODER · DONE — b")).IsImported);
+
+        Assert.Equal(
+            [new TaskRecord(1, null, "GF-1", null, TaskState.Done, new DateTimeOffset(2026, 12, 1, 7, 0, 0, TimeSpan.Zero), Start)],
+            AllTasks());
+    }
+
+    [Theory]
+    [InlineData(new[] { "DONE", "DONE" }, TaskState.Done)]
+    [InlineData(new[] { "DONE", "REJECTED", "CANCELLED" }, TaskState.Done)]
+    [InlineData(new[] { "DONE", "IN_PROGRESS" }, TaskState.InProgress)]
+    [InlineData(new[] { "NEW", "DONE" }, TaskState.InProgress)]
+    [InlineData(new[] { "NEW" }, TaskState.InProgress)]
+    public void Import_Task_IsInProgressWhileAnyTicketIsNotClosedAndDoneOtherwise(string[] ticketStates, TaskState expected)
+    {
+        List<string> records = [];
+        for (int index = 0; index < ticketStates.Length; index++)
+        {
+            string number = $"T{index + 1:D4}";
+            WriteFile("CODER", $"{number}_20261201-100{index}_CODER_ticket{index}.md");
+            records.Add($"- Task · {number} · CODER · {ticketStates[index]} — text");
+        }
+
+        Assert.True(Importer().Import(Index(["## Active", .. records])).IsImported);
+
+        Assert.Equal([expected], AllTasks().Select(task => task.State));
+    }
+
+    /// <summary>The board orders tasks by number, so the numbers follow creation time and then the lowest ticket number.</summary>
+    [Fact]
+    public void Import_Tasks_AreNumberedByCreationTimeThenByTheLowestTicketNumber()
+    {
+        WriteFile("CODER", "T0001_20261203-1000_CODER_a.md");
+        WriteFile("CODER", "T0002_20261201-1000_CODER_b.md");
+        WriteFile("CODER", "T0003_20261202-1000_CODER_c.md");
+        WriteFile("CODER", "T0004_20261202-1000_CODER_d.md");
+        WriteFile("CODER", "T0005_20261201-1000_CODER_e.md");
+
+        Assert.True(Importer().Import(Index(
+            "## History",
+            "- Late · T0001 · CODER · DONE — a",
+            "- First · T0002 · CODER · DONE — b",
+            "- SameTimeHighNumber · T0004 · CODER · DONE — d",
+            "- SameTimeLowNumber · T0003 · CODER · DONE — c",
+            "- First · T0005 · CODER · DONE — e")).IsImported);
+
+        Assert.Equal(["First", "SameTimeLowNumber", "SameTimeHighNumber", "Late"], AllTasks().Select(task => task.Title));
+        Assert.Equal([4, 1, 2, 3, 1], Enumerable.Range(1, 5).Select(number => _harness.Store.FindTicket(number)!.TaskId));
+    }
+
+    [Fact]
+    public void Import_TasksAndTickets_WriteOneCreationLineEachTasksFirst()
+    {
+        WriteFile("CODER", "T0002_20261201-1000_CODER_second.md");
+        WriteFile("CODER", "T0001_20261201-1001_CODER_first.md");
+        WriteFile("CODER", "T0003_20261201-1002_CODER_third.md");
+
+        Assert.True(Importer().Import(Index(
+            "## Active", "- Open task · T0001 · CODER · IN_PROGRESS — goal",
+            "## History", "- Closed task · T0002 · CODER · DONE — Passed.", "- · T0003 · CODER · DONE — Alone.")).IsImported);
+
+        const string at = "2026-12-13T17:52:00.0000000Z";
+        Assert.Equal(
+            [
+                new JournalRow(1, at, null, "CREATED", "TASK", 1, null, "DONE", null, null),
+                new JournalRow(2, at, null, "CREATED", "TASK", 2, null, "IN_PROGRESS", null, null),
+                new JournalRow(3, at, null, "CREATED", "TICKET", 1, null, "IN_PROGRESS", null, "MAIL/CODER/IN/T0001_20261201-1001_CODER_first.md"),
+                new JournalRow(4, at, null, "CREATED", "TICKET", 2, null, "DONE", "Passed.", "MAIL/CODER/IN/T0002_20261201-1000_CODER_second.md"),
+                new JournalRow(5, at, null, "CREATED", "TICKET", 3, null, "DONE", "Alone.", "MAIL/CODER/IN/T0003_20261201-1002_CODER_third.md"),
+            ],
+            _harness.Database.ReadJournal());
+    }
+
+    /// <summary>The unique indexes of the schema are per task: the same name of a ticket not closed is a problem only inside one task or among the tickets without a task.</summary>
+    [Theory]
+    [InlineData("Task", "Task", false)]
+    [InlineData("", "", false)]
+    [InlineData("Task", "Other", true)]
+    [InlineData("Task", "", true)]
+    public void Import_TwoTicketsNotClosedWithOneName_AreRejectedOnlyInOneTaskOrWithoutATask(string firstTask, string secondTask, bool accepted)
+    {
+        WriteFile("CODER", "T0001_20261201-1000_CODER_same.md");
+        WriteFile("TESTER", "T0002_20261201-1001_TESTER_same.md");
+
+        IndexImportResult result = Importer().Import(Index("## Active", $"- {firstTask} · T0001 · CODER · NEW — a", $"- {secondTask} · T0002 · TESTER · IN_PROGRESS — b"));
+
+        Assert.True(accepted == result.IsImported, string.Join(Environment.NewLine, result.Problems));
+        if (!accepted)
+        {
+            string inTask = firstTask.Length > 0 ? $" in the task '{firstTask}'" : string.Empty;
+            Assert.Equal(
+                [$"line 3: ticket T0002: the ticket is not closed and has the name 'same', like the ticket T0001, which is not closed either{inTask}."],
+                result.Problems.Select(problem => problem.ToString()));
+            AssertDatabaseEmpty();
+        }
     }
 
     public static TheoryData<string, string[], string> ProblemRecords => new()
@@ -339,13 +472,13 @@ public sealed class TicketIndexImporterTests : IDisposable
         Assert.StartsWith("line 2: ", result.Problems[1].ToString(), StringComparison.Ordinal);
     }
 
-    /// <summary>One transaction: when the journal line of the last ticket cannot be written, the earlier tickets are not kept either.</summary>
+    /// <summary>One transaction: when the journal line of the last ticket cannot be written, the tasks and the earlier tickets are not kept either.</summary>
     [Fact]
     public void Import_WriteFailsHalfWay_StoresNothing()
     {
         WriteFile("CODER", "T0001_20261201-1000_CODER_first.md");
         WriteFile("CODER", "T0002_20261201-1001_CODER_second.md");
-        string index = Index("## History", "- · T0001 · CODER · DONE — a", "- · T0002 · CODER · DONE — b");
+        string index = Index("## History", "- Task · T0001 · CODER · DONE — a", "- Task · T0002 · CODER · DONE — b");
         _harness.Database.BreakJournal();
 
         Assert.Throws<SqliteException>(() => Importer().Import(index));
@@ -386,9 +519,14 @@ public sealed class TicketIndexImporterTests : IDisposable
 
     private void AssertDatabaseEmpty()
     {
+        Assert.Empty(AllTasks());
         Assert.Equal(0, _harness.Database.CountTickets());
         Assert.Empty(_harness.Database.ReadJournal());
     }
+
+    /// <summary>Every stored task in the order of its number.</summary>
+    private List<TaskRecord> AllTasks() =>
+        [.. Enum.GetValues<TaskState>().SelectMany(state => _harness.Store.ListTasks(state)).OrderBy(task => task.Id)];
 
     private void WriteFile(string role, string fileName)
     {

@@ -5,7 +5,7 @@ using GrayFactory.Tracking;
 namespace GrayFactory.Mcp.Server;
 
 /// <summary>
-/// The one-time import mode of the server, <c>--import-index</c>: loads the old ticket index into the database, prints
+/// The one-time import mode of the server, <c>--import-index</c>: loads the old ticket index, with the tasks it names, into the database, prints
 /// the outcome and ends without starting the protocol. Exit code 0: loaded; 1: the index was rejected and nothing was
 /// stored; 2: the index file could not be read.
 /// </summary>
@@ -39,13 +39,7 @@ public static class IndexImportRun
         output.WriteLine(string.Create(
             CultureInfo.InvariantCulture,
             $"Imported {result.Imported} tickets. The highest number is {TicketRecord.FormatTicketId(result.HighestNumber)}; the next ticket will be {TicketRecord.FormatTicketId(result.HighestNumber + 1)}."));
-        if (result.TicketsWithTask.Count > 0)
-        {
-            output.WriteLine(string.Create(
-                CultureInfo.InvariantCulture,
-                $"{result.TicketsWithTask.Count} records named a task; the tickets were stored without it: {string.Join(", ", result.TicketsWithTask)}."));
-        }
-
+        output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Created {result.TasksCreated} tasks."));
         return 0;
     }
 }
