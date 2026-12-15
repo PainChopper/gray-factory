@@ -57,6 +57,12 @@ export function isOpenTicket(ticket: BoardTicket): boolean {
   return ticket.state === 'NEW' || ticket.state === 'IN_PROGRESS';
 }
 
+/** Closed lanes show the latest first: newer `updatedAt` on top, and the larger number when the times are equal. Other lanes keep the incoming order. Returns a new array. */
+export function orderLaneTasks(state: TaskState, tasks: BoardTask[]): BoardTask[] {
+  if (state !== 'DONE' && state !== 'CANCELLED') return tasks.slice();
+  return tasks.slice().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || b.id - a.id);
+}
+
 /** The answer of `GET /api/tickets/{ticketId}/documents`: the two files of a ticket; a missing file is `null` text and a false flag. */
 export interface TicketDocuments {
   ticketId: string;

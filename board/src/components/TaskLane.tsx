@@ -1,5 +1,5 @@
 import type { BoardTask, BoardTicket, TaskState } from '../model';
-import { isOpenTicket } from '../model';
+import { isOpenTicket, orderLaneTasks } from '../model';
 import { StatePill } from './StatePill';
 import { TaskCard } from './TaskCard';
 
@@ -24,7 +24,7 @@ export function TaskLane({ state, tasks, ticketsOf, now, selectedTaskId, onSelec
         {tasks.length === 0 ? (
           <div className="empty">No tasks</div>
         ) : (
-          tasks.map((task) => {
+          orderLaneTasks(state, tasks).map((task) => {
             const tickets = ticketsOf(task.id);
             return (
               <TaskCard

@@ -57,6 +57,7 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 /* task columns and cards */
 .lane{background:#1a2024;padding:12px;min-height:150px;min-width:0;border:1px solid var(--line);border-radius:var(--radius)}
 .lane-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.lane-body{max-height:420px;overflow-y:auto;padding-right:2px}
 .card{background:var(--card);border:1px solid transparent;border-radius:var(--radius);padding:9px 10px;margin-bottom:8px;cursor:pointer;box-shadow:0 1px 0 #00000040;transition:border-color .14s,box-shadow .14s,opacity .14s}
 .card-top{display:flex;gap:6px;align-items:center;margin-bottom:3px}
 .card-title{font-weight:600;margin-bottom:5px;overflow-wrap:anywhere}
