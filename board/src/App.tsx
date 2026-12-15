@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchBoard, fetchDocuments } from './api';
 import { AgeLegend } from './components/AgeLegend';
 import { RoleBox } from './components/RoleBox';
@@ -17,26 +17,40 @@ export function App() {
   const [documents, setDocuments] = useState<TicketDocuments | null>(null);
   const [documentsError, setDocumentsError] = useState<string | null>(null);
 
-  const refresh = useCallback(async (signal?: AbortSignal) => {
+  const requestInFlight = useRef(false);
+
+  // Reads the board; a new request is not started while the previous one is still running.
+  const refresh = useCallback(async () => {
+    if (requestInFlight.current) {
+      return;
+    }
+    requestInFlight.current = true;
     setLoading(true);
     try {
-      setSnapshot(await fetchBoard(signal));
+      setSnapshot(await fetchBoard());
       setError(null);
     } catch (failure) {
-      if (!signal?.aborted) {
-        setError(failure instanceof Error ? failure.message : String(failure));
-      }
+      setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
-      if (!signal?.aborted) {
-        setLoading(false);
-      }
+      requestInFlight.current = false;
+      setLoading(false);
     }
   }, []);
 
+  // Polls the board every 5 s while the tab is visible, and reads it at once when the tab becomes visible again.
   useEffect(() => {
-    const controller = new AbortController();
-    void refresh(controller.signal);
-    return () => controller.abort();
+    const poll = () => {
+      if (document.visibilityState === 'visible') {
+        void refresh();
+      }
+    };
+    poll();
+    const timer = window.setInterval(poll, 5000);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', poll);
+    };
   }, [refresh]);
 
   const ticketsByNumber = useMemo(
@@ -86,6 +100,7 @@ export function App() {
               <b>Database:</b> <code>{snapshot.databasePath}</code> &middot; read {formatMoment(snapshot.generatedAt)}
             </>
           )}
+          {error !== null && <span className="stale-mark"> &middot; last update failed, data may be out of date</span>}
         </span>
         <button type="button" className="btn ghost" disabled={loading} onClick={() => void refresh()}>
           {loading ? 'Loading\u2026' : 'Refresh'}
