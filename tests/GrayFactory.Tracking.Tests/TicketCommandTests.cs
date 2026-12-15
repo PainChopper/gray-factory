@@ -357,13 +357,20 @@ public sealed class TicketCommandTests : IDisposable
         Assert.Equal(("antigravity", SessionA), (repeated.Ticket.CreatedByClient, repeated.Ticket.CreatedInSessionId));
 
         _harness.WriteStatement(issued);
-        TicketRecord committed = _harness.Execute(new CommitTicket(SessionB, issued.Ticket.Number));
+        TicketRecord committed = _harness.Execute(new CommitTicket(SessionB, issued.Ticket.Number, "claude-code"));
         Assert.Equal(("antigravity", SessionA), (committed.CreatedByClient, committed.CreatedInSessionId));
 
-        TicketRecord done = _harness.Execute(new ChangeTicketState(SessionC, issued.Ticket.Number, TicketState.Done, "Accepted"));
+        TicketRecord done = _harness.Execute(new ChangeTicketState(SessionC, issued.Ticket.Number, TicketState.Done, "Accepted", "codex"));
         Assert.Equal(("antigravity", SessionA), (done.CreatedByClient, done.CreatedInSessionId));
         TicketRecord stored = _harness.Store.FindTicket(issued.Ticket.Number)!;
         Assert.Equal(("antigravity", SessionA), (stored.CreatedByClient, stored.CreatedInSessionId));
+        Assert.Equal(
+            [
+                ("CREATED", "antigravity", SessionA),
+                ("PUBLISHED", "claude-code", SessionB),
+                ("STATE_CHANGED", "codex", SessionC),
+            ],
+            _harness.Database.ReadJournal().Select(row => (row.Event, row.Client, row.SessionId)));
     }
 
     [Theory]
@@ -372,16 +379,28 @@ public sealed class TicketCommandTests : IDisposable
     [InlineData("claude_code")]
     [InlineData("claude code")]
     [InlineData("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0")]
-    public void GetOrCreateTicket_InvalidCreatedByClient_RejectedWithInvalidArgumentAndNothingStored(string client)
+    public void TicketCommands_InvalidClient_RejectedWithInvalidArgumentAndNothingStored(string client)
     {
-        CommandResult<IssuedTicket> result = _harness.Runner.Execute(
-            new GetOrCreateTicket(SessionA, TicketRole.Coder, "bad-client", null, client));
+        IssuedTicket issued = _harness.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "valid-ticket", null, "antigravity"));
+        _harness.WriteStatement(issued);
+        int journalCount = _harness.Database.ReadJournal().Count;
 
-        Assert.False(result.IsExecuted);
-        Assert.Equal(RejectionCodes.InvalidArgument, result.RejectionCode);
-        Assert.Null(result.Record);
-        Assert.Equal(0, _harness.Database.CountTickets());
-        Assert.Empty(_harness.Database.ReadJournal());
+        CommandResult<IssuedTicket> createRejected = _harness.Runner.Execute(
+            new GetOrCreateTicket(SessionA, TicketRole.Coder, "bad-client", null, client));
+        CommandResult<TicketRecord> commitRejected = _harness.Runner.Execute(
+            new CommitTicket(SessionB, issued.Ticket.Number, client));
+        CommandResult<TicketRecord> stateRejected = _harness.Runner.Execute(
+            new ChangeTicketState(SessionB, issued.Ticket.Number, TicketState.Cancelled, null, client));
+
+        Assert.False(createRejected.IsExecuted);
+        Assert.Equal(RejectionCodes.InvalidArgument, createRejected.RejectionCode);
+        Assert.Null(createRejected.Record);
+        Assert.False(commitRejected.IsExecuted);
+        Assert.Equal(RejectionCodes.InvalidArgument, commitRejected.RejectionCode);
+        Assert.False(stateRejected.IsExecuted);
+        Assert.Equal(RejectionCodes.InvalidArgument, stateRejected.RejectionCode);
+        Assert.Equal(1, _harness.Database.CountTickets());
+        Assert.Equal(journalCount, _harness.Database.ReadJournal().Count);
     }
 
     /// <summary>Takes a new ticket to <paramref name="state"/> through the commands.</summary>

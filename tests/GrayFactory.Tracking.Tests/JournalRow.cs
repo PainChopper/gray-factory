@@ -5,6 +5,7 @@ public sealed record JournalRow(
     long Id,
     string At,
     string? SessionId,
+    string? Client,
     string Event,
     string Entity,
     long EntityKey,

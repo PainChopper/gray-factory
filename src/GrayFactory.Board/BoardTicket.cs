@@ -12,9 +12,13 @@ public sealed record BoardTicket(
     string? Outcome,
     string? TicketPath,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    string? CreatedByClient = null,
+    string? CreatedInSessionId = null,
+    string? LastMovedByClient = null,
+    string? LastMovedInSessionId = null)
 {
-    public static BoardTicket From(TicketRecord ticket) =>
+    public static BoardTicket From(TicketRecord ticket, EntityLastActivity? lastActivity = null) =>
         new(
             ticket.TicketId,
             ticket.TaskId,
@@ -24,5 +28,9 @@ public sealed record BoardTicket(
             ticket.Outcome,
             ticket.TicketPath,
             ticket.CreatedAt,
-            ticket.UpdatedAt);
+            ticket.UpdatedAt,
+            ticket.CreatedByClient,
+            ticket.CreatedInSessionId,
+            lastActivity?.Client,
+            lastActivity?.SessionId);
 }

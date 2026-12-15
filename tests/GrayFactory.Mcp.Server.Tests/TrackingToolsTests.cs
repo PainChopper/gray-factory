@@ -29,10 +29,12 @@ public sealed class TrackingToolsTests : IDisposable
         string? expectedClient = sessionId is null ? null : "claude-code";
 
         TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Core in server"), ("externalId", "GF-7")));
-        Assert.Equal(("Core in server", "GF-7", "NEW", null), (task.Title, task.ExternalId, task.State, task.ClaimedInSessionId));
+        Assert.Equal(("Core in server", "GF-7", "NEW", expectedClient, expectedSession, (string?)null, (string?)null),
+            (task.Title, task.ExternalId, task.State, task.CreatedByClient, task.CreatedInSessionId, task.ClaimedByClient, task.ClaimedInSessionId));
 
         task = Record(await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", task.Id), ("newState", "IN_PROGRESS")));
-        Assert.Equal(("IN_PROGRESS", expectedSession), (task.State, task.ClaimedInSessionId));
+        Assert.Equal(("IN_PROGRESS", expectedClient, expectedSession, expectedClient, expectedSession),
+            (task.State, task.CreatedByClient, task.CreatedInSessionId, task.ClaimedByClient, task.ClaimedInSessionId));
 
         IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>(
             "get_or_create_ticket", ("role", "CODER"), ("name", "server-core"), ("taskId", task.Id));
@@ -66,7 +68,8 @@ public sealed class TrackingToolsTests : IDisposable
             "change_task_state", ("taskId", task.Id), ("newState", "IN_REVIEW")));
         task = Record(await harness.CallAsync<ToolResponse<TaskView>>(
             "change_task_state", ("taskId", task.Id), ("newState", "DONE")));
-        Assert.Equal(("DONE", expectedSession), (task.State, task.ClaimedInSessionId));
+        Assert.Equal(("DONE", expectedClient, expectedSession, expectedClient, expectedSession),
+            (task.State, task.CreatedByClient, task.CreatedInSessionId, task.ClaimedByClient, task.ClaimedInSessionId));
 
         Assert.Equal(ticket, Record(await harness.CallAsync<ToolResponse<TicketView>>("show_ticket", ("ticket", ticket.TicketId))));
         Assert.Equal([ticket], (await harness.CallAsync<ListResponse<TicketView>>("list_tickets", ("role", "CODER"), ("state", "DONE"))).Items);
@@ -77,6 +80,7 @@ public sealed class TrackingToolsTests : IDisposable
         Assert.Empty((await harness.CallAsync<ListResponse<TaskView>>("list_tasks", ("state", "NEW"))).Items);
 
         Assert.Equal(Enumerable.Repeat(expectedSession, 7), _database.ReadJournalSessionIds());
+        Assert.Equal(Enumerable.Repeat(expectedClient, 7), _database.ReadJournalEntries().Select(entry => entry.Client));
         if (sessionId is not null)
         {
             Assert.DoesNotContain(harness.ReplyTexts, text => text.Contains(sessionId, StringComparison.Ordinal));
@@ -330,18 +334,38 @@ public sealed class TrackingToolsTests : IDisposable
     }
 
     [Fact]
-    public async Task HookClientAndSessionHash_WrittenAcrossTasksTicketsAndJournal_AndCreatorStaysImmutable()
+    public async Task HookClientAndSessionHash_WrittenAcrossTasksTicketsAndJournal_AndCreatorAndClaimerStayImmutable()
     {
         string hashA = Sha256Hex("antigravity-chat-1");
         string hashB = Sha256Hex("claude-chat-2");
+        string hashC = Sha256Hex("codex-chat-3");
         await using var harness = await StartAsync(sessionId: null);
         harness.Client = "antigravity";
         harness.SessionHash = hashA;
 
         TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Antigravity task")));
-        task = Record(await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", task.Id), ("newState", "IN_PROGRESS")));
-        Assert.Equal(hashA, task.ClaimedInSessionId);
+        Assert.Equal(("antigravity", hashA, (string?)null, (string?)null),
+            (task.CreatedByClient, task.CreatedInSessionId, task.ClaimedByClient, task.ClaimedInSessionId));
 
+        harness.Client = "claude-code";
+        harness.SessionHash = hashB;
+        task = Record(await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", task.Id), ("newState", "IN_PROGRESS")));
+        Assert.Equal(("antigravity", hashA, "claude-code", hashB),
+            (task.CreatedByClient, task.CreatedInSessionId, task.ClaimedByClient, task.ClaimedInSessionId));
+
+        harness.Client = "codex";
+        harness.SessionHash = hashC;
+        task = Record(await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", task.Id), ("newState", "IN_REVIEW")));
+        Assert.Equal(("antigravity", hashA, "claude-code", hashB),
+            (task.CreatedByClient, task.CreatedInSessionId, task.ClaimedByClient, task.ClaimedInSessionId));
+
+        TaskView shownTask = Record(await harness.CallAsync<ToolResponse<TaskView>>("show_task", ("taskId", task.Id)));
+        TaskView listedTask = Assert.Single((await harness.CallAsync<ListResponse<TaskView>>("list_tasks", ("state", "IN_REVIEW"))).Items);
+        Assert.Equal(task, shownTask);
+        Assert.Equal(task, listedTask);
+
+        harness.Client = "antigravity";
+        harness.SessionHash = hashA;
         IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>(
             "get_or_create_ticket", ("role", "CODER"), ("name", "from-agy"), ("taskId", task.Id));
         Assert.Equal(("antigravity", hashA), (issued.Record!.CreatedByClient, issued.Record.CreatedInSessionId));
@@ -356,10 +380,22 @@ public sealed class TrackingToolsTests : IDisposable
         TicketView committed = Record(await harness.CallAsync<ToolResponse<TicketView>>("commit_ticket", ("ticket", issued.Record.TicketId)));
         Assert.Equal(("antigravity", hashA), (committed.CreatedByClient, committed.CreatedInSessionId));
 
+        harness.Client = "codex";
+        harness.SessionHash = hashC;
         TicketView done = Record(await harness.CallAsync<ToolResponse<TicketView>>(
             "change_ticket_state", ("ticket", issued.Record.TicketId), ("newState", "DONE"), ("outcome", "ok")));
         Assert.Equal(("antigravity", hashA), (done.CreatedByClient, done.CreatedInSessionId));
-        Assert.Equal([hashA, hashA, hashA, hashB, hashB], _database.ReadJournalSessionIds());
+
+        Assert.Equal(
+            [
+                ("antigravity", hashA, "CREATED", "TASK", (long)task.Id),
+                ("claude-code", hashB, "STATE_CHANGED", "TASK", (long)task.Id),
+                ("codex", hashC, "STATE_CHANGED", "TASK", (long)task.Id),
+                ("antigravity", hashA, "CREATED", "TICKET", 1L),
+                ("claude-code", hashB, "PUBLISHED", "TICKET", 1L),
+                ("codex", hashC, "STATE_CHANGED", "TICKET", 1L),
+            ],
+            _database.ReadJournalEntries());
     }
 
     [Fact]
@@ -374,9 +410,16 @@ public sealed class TrackingToolsTests : IDisposable
         IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>(
             "get_or_create_ticket", ("role", "CODER"), ("name", "no-hash"));
 
-        Assert.Null(task.ClaimedInSessionId);
+        Assert.Equal(("antigravity", (string?)null, "antigravity", (string?)null),
+            (task.CreatedByClient, task.CreatedInSessionId, task.ClaimedByClient, task.ClaimedInSessionId));
         Assert.Equal(("antigravity", (string?)null), (issued.Record!.CreatedByClient, issued.Record.CreatedInSessionId));
-        Assert.Equal([null, null, null], _database.ReadJournalSessionIds());
+        Assert.Equal(
+            [
+                ("antigravity", (string?)null, "CREATED", "TASK", (long)task.Id),
+                ("antigravity", (string?)null, "STATE_CHANGED", "TASK", (long)task.Id),
+                ("antigravity", (string?)null, "CREATED", "TICKET", 1L),
+            ],
+            _database.ReadJournalEntries());
     }
 
     [Fact]

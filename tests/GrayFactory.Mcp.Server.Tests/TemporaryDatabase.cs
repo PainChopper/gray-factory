@@ -51,6 +51,27 @@ public sealed class TemporaryDatabase(string? filePath = null) : IDisposable
         return sessionIds;
     }
 
+    /// <summary>Reads the client, session hash, event, and entity of every journal line in order of <c>Id</c>.</summary>
+    public IReadOnlyList<(string? Client, string? SessionId, string Event, string Entity, long EntityKey)> ReadJournalEntries()
+    {
+        using SqliteConnection connection = Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "SELECT Client, SessionId, Event, Entity, EntityKey FROM Journal ORDER BY Id";
+        using SqliteDataReader reader = command.ExecuteReader();
+        List<(string?, string?, string, string, long)> entries = [];
+        while (reader.Read())
+        {
+            entries.Add((
+                reader.IsDBNull(0) ? null : reader.GetString(0),
+                reader.IsDBNull(1) ? null : reader.GetString(1),
+                reader.GetString(2),
+                reader.GetString(3),
+                reader.GetInt64(4)));
+        }
+
+        return entries;
+    }
+
     public void Dispose()
     {
         foreach (string suffix in new[] { "", "-wal", "-shm" })

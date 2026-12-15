@@ -4,7 +4,20 @@ import { orderLaneTasks } from './model.ts';
 import type { BoardTask, TaskState } from './model.ts';
 
 function laneTask(id: number, state: TaskState, updatedAt: string): BoardTask {
-  return { id, externalId: null, title: `Task ${id}`, claimedInSessionId: null, state, createdAt: updatedAt, updatedAt };
+  return {
+    id,
+    externalId: null,
+    title: `Task ${id}`,
+    claimedInSessionId: null,
+    state,
+    createdAt: updatedAt,
+    updatedAt,
+    createdByClient: null,
+    createdInSessionId: null,
+    claimedByClient: null,
+    lastMovedByClient: null,
+    lastMovedInSessionId: null,
+  };
 }
 
 const ids = (tasks: BoardTask[]) => tasks.map((task) => task.id);

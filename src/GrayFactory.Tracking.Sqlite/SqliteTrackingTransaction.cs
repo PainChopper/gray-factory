@@ -7,8 +7,8 @@ namespace GrayFactory.Tracking.Sqlite;
 internal sealed class SqliteTrackingTransaction(SqliteConnection connection, SqliteTransaction transaction) : ITrackingTransaction
 {
     private const string InsertJournalLine = """
-        INSERT INTO Journal (At, SessionId, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath)
-        VALUES ($at, $sessionId, $event, $entity, $entityKey, $stateBefore, $stateAfter, $outcome, $ticketPath)
+        INSERT INTO Journal (At, SessionId, Client, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath)
+        VALUES ($at, $sessionId, $client, $event, $entity, $entityKey, $stateBefore, $stateAfter, $outcome, $ticketPath)
         """;
 
     public TaskRecord? FindTask(int id) =>
@@ -69,8 +69,8 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public TaskRecord InsertTask(TaskRecord task)
     {
         const string sql = """
-            INSERT INTO Tasks (ExternalId, Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt)
-            VALUES ($externalId, $title, $claimedInSessionId, $state, $createdAt, $updatedAt)
+            INSERT INTO Tasks (ExternalId, Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId, ClaimedByClient)
+            VALUES ($externalId, $title, $claimedInSessionId, $state, $createdAt, $updatedAt, $createdByClient, $createdInSessionId, $claimedByClient)
             RETURNING Id
             """;
         long id = connection.ExecuteScalar<long>(sql, new
@@ -81,6 +81,9 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             state = ModelNames.ToText(task.State),
             createdAt = StoredTime.Format(task.CreatedAt),
             updatedAt = StoredTime.Format(task.UpdatedAt),
+            createdByClient = task.CreatedByClient,
+            createdInSessionId = task.CreatedInSessionId,
+            claimedByClient = task.ClaimedByClient,
         }, transaction);
         return task with { Id = checked((int)id) };
     }
@@ -111,12 +114,13 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public void UpdateTask(TaskRecord task)
     {
         const string sql = """
-            UPDATE Tasks SET ClaimedInSessionId = $claimedInSessionId, State = $state, UpdatedAt = $updatedAt
+            UPDATE Tasks SET ClaimedInSessionId = $claimedInSessionId, ClaimedByClient = $claimedByClient, State = $state, UpdatedAt = $updatedAt
             WHERE Id = $id
             """;
         connection.Execute(sql, new
         {
             claimedInSessionId = task.ClaimedInSessionId,
+            claimedByClient = task.ClaimedByClient,
             state = ModelNames.ToText(task.State),
             updatedAt = StoredTime.Format(task.UpdatedAt),
             id = task.Id,
@@ -139,11 +143,12 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
         }, transaction);
     }
 
-    public void AppendJournalLine(string? sessionId, JournalEvent journalEvent, TaskRecord? before, TaskRecord after) =>
+    public void AppendJournalLine(string? sessionId, string? client, JournalEvent journalEvent, TaskRecord? before, TaskRecord after) =>
         connection.Execute(InsertJournalLine, new
         {
             at = StoredTime.Format(after.UpdatedAt),
             sessionId,
+            client,
             @event = ModelNames.ToText(journalEvent),
             entity = "TASK",
             entityKey = after.Id,
@@ -153,11 +158,12 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             ticketPath = (string?)null,
         }, transaction);
 
-    public void AppendJournalLine(string? sessionId, JournalEvent journalEvent, TicketRecord? before, TicketRecord after) =>
+    public void AppendJournalLine(string? sessionId, string? client, JournalEvent journalEvent, TicketRecord? before, TicketRecord after) =>
         connection.Execute(InsertJournalLine, new
         {
             at = StoredTime.Format(after.UpdatedAt),
             sessionId,
+            client,
             @event = ModelNames.ToText(journalEvent),
             entity = "TICKET",
             entityKey = after.Number,

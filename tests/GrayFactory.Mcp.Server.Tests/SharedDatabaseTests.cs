@@ -45,6 +45,8 @@ public sealed class SharedDatabaseTests : IDisposable
 
         Assert.Null(moved.RejectionCode);
         Assert.Equal("IN_REVIEW", moved.Record!.State);
+        Assert.Equal("claude-code", moved.Record.CreatedByClient);
+        Assert.Equal("claude-code", moved.Record.ClaimedByClient);
         Assert.Equal(Sha256Hex("session-a"), moved.Record.ClaimedInSessionId);
         Assert.Equal([Sha256Hex("session-a"), Sha256Hex("session-a"), Sha256Hex("session-b")], _database.ReadJournalSessionIds());
     }

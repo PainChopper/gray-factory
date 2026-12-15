@@ -6,9 +6,9 @@ using ModelContextProtocol.Server;
 namespace GrayFactory.Mcp.Server;
 
 /// <summary>
-/// The tools that change tasks and tickets, for leads. Each command carries the effective session hash resolved from
-/// the hook arguments (or the startup <c>CLAUDE_CODE_SESSION_ID</c> when the hook provided no client); the tools work
-/// with or without a session hash.
+/// The tools that change tasks and tickets, for leads. Each command carries the effective client slug and session hash
+/// resolved from the hook arguments (or the startup <c>CLAUDE_CODE_SESSION_ID</c> when the hook provided no client);
+/// the tools work with or without a client or session hash.
 /// </summary>
 /// <param name="startupSessionHash">SHA-256 of the startup value of CLAUDE_CODE_SESSION_ID, or <c>null</c> if there is none; the raw value is not kept.</param>
 /// <param name="runner">Executes the commands of the tracking core.</param>
@@ -17,8 +17,11 @@ public sealed class TrackingLeadTools(string? startupSessionHash, CommandRunner 
     public ToolResponse<TaskView> GetOrCreateTask(
         RequestContext<CallToolRequestParams> context,
         [Description("Title of the task; it identifies the task until the task is closed.")] string title,
-        [Description("Number of the task in an external tracker, if there is one. Stored only when the task is created.")] string? externalId = null) =>
-        Run(new GetOrCreateTask(SessionHashOf(context), title, externalId), TaskView.From);
+        [Description("Number of the task in an external tracker, if there is one. Stored only when the task is created.")] string? externalId = null)
+    {
+        HookCallIdentity identity = IdentityOf(context);
+        return Run(new GetOrCreateTask(identity.SessionHash, title, externalId, identity.Client), TaskView.From);
+    }
 
     public ToolResponse<TaskView> ChangeTaskState(
         RequestContext<CallToolRequestParams> context,
@@ -30,7 +33,8 @@ public sealed class TrackingLeadTools(string? startupSessionHash, CommandRunner 
             return ToolResponse<TaskView>.Rejected(RejectionCodes.InvalidArgument, rejection);
         }
 
-        return Run(new ChangeTaskState(SessionHashOf(context), taskId, state), TaskView.From);
+        HookCallIdentity identity = IdentityOf(context);
+        return Run(new ChangeTaskState(identity.SessionHash, taskId, state, identity.Client), TaskView.From);
     }
 
     public IssuedTicketResponse GetOrCreateTicket(
@@ -45,7 +49,7 @@ public sealed class TrackingLeadTools(string? startupSessionHash, CommandRunner 
             return new IssuedTicketResponse(null, null, RejectionCodes.InvalidArgument, rejection);
         }
 
-        HookCallIdentity identity = HookArguments.Read(context.Params?.Arguments, startupSessionHash);
+        HookCallIdentity identity = IdentityOf(context);
         GetOrCreateTicket command = new(identity.SessionHash, parsedRole, name, taskId, identity.Client);
         return IssuedTicketResponse.From(DatabaseCalls.Run(() => runner.Execute(command)));
     }
@@ -59,7 +63,8 @@ public sealed class TrackingLeadTools(string? startupSessionHash, CommandRunner 
             return ToolResponse<TicketView>.Rejected(RejectionCodes.InvalidArgument, rejection);
         }
 
-        return Run(new CommitTicket(SessionHashOf(context), number), TicketView.From);
+        HookCallIdentity identity = IdentityOf(context);
+        return Run(new CommitTicket(identity.SessionHash, number, identity.Client), TicketView.From);
     }
 
     public ToolResponse<TicketView> ChangeTicketState(
@@ -74,11 +79,12 @@ public sealed class TrackingLeadTools(string? startupSessionHash, CommandRunner 
             return ToolResponse<TicketView>.Rejected(RejectionCodes.InvalidArgument, rejection);
         }
 
-        return Run(new ChangeTicketState(SessionHashOf(context), number, state, outcome), TicketView.From);
+        HookCallIdentity identity = IdentityOf(context);
+        return Run(new ChangeTicketState(identity.SessionHash, number, state, outcome, identity.Client), TicketView.From);
     }
 
-    private string? SessionHashOf(RequestContext<CallToolRequestParams> context) =>
-        HookArguments.Read(context.Params?.Arguments, startupSessionHash).SessionHash;
+    private HookCallIdentity IdentityOf(RequestContext<CallToolRequestParams> context) =>
+        HookArguments.Read(context.Params?.Arguments, startupSessionHash);
 
     private ToolResponse<TView> Run<TRecord, TView>(TrackingCommand<TRecord> command, Func<TRecord, TView> toView)
         where TRecord : class

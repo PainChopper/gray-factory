@@ -48,7 +48,7 @@ public static class ServerOptions
                         + EmptyWithCode)),
                 McpServerTool.Create(
                     read.ShowTask,
-                    ReadingTool("show_task", "Shows the task with the given number: title, external number, the hash of the session that took it into work and state. Rejections: NOT_FOUND.")),
+                    ReadingTool("show_task", "Shows the task with the given number: title, external number, creator client and creator session hash, claiming client and claiming session hash, and state. Rejections: NOT_FOUND.")),
                 McpServerTool.Create(
                     read.ListTasks,
                     ReadingTool("list_tasks", "Lists the tasks that are in a state, ordered by number. Rejections: INVALID_ARGUMENT (unknown state)."
@@ -65,7 +65,7 @@ public static class ServerOptions
                     lead.ChangeTaskState,
                     ChangingTool(
                         "change_task_state",
-                        "Moves a task to another state along an allowed transition. Moving a NEW task to IN_PROGRESS takes it into work and stores the hash of this session in the task; "
+                        "Moves a task to another state along an allowed transition. Moving a NEW task to IN_PROGRESS takes it into work and stores the client slug and session hash of this call in the task; "
                         + "a task that is already IN_PROGRESS cannot be taken again. "
                         + "Rejections: INVALID_ARGUMENT (unknown state), NOT_FOUND, INVALID_TRANSITION (the answer carries the current task and lists the allowed states), LEAD_REQUIRED." + LeadOnly,
                         idempotent: false)),

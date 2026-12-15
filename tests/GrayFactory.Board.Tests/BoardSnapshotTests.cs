@@ -73,9 +73,14 @@ public sealed class BoardSnapshotTests
     public async Task Snapshot_carries_the_fields_the_page_needs_and_the_path_of_the_database()
     {
         await using BoardHarness board = await BoardHarness.StartAsync();
-        TaskRecord task = board.Execute(new GetOrCreateTask(BoardHarness.Session, "with outside number", "GF-40"));
-        board.Execute(new ChangeTaskState(BoardHarness.Session, task.Id, TaskState.InProgress));
-        board.CreateTicket(TicketRole.Coder, "published", TicketState.Done, task.Id);
+        TaskRecord task = board.Execute(new GetOrCreateTask(BoardHarness.Session, "with outside number", "GF-40", "claude-code"));
+        board.Execute(new ChangeTaskState(BoardHarness.Session, task.Id, TaskState.InProgress, "claude-code"));
+        IssuedTicket issued = board.Execute(new GetOrCreateTicket(BoardHarness.Session, TicketRole.Coder, "published", task.Id, "claude-code"));
+        string ticketPath = Path.Combine(board.Directory, issued.TicketPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(ticketPath)!);
+        await File.WriteAllTextAsync(ticketPath, issued.Ticket.TicketId);
+        board.Execute(new CommitTicket(BoardHarness.Session, issued.Ticket.Number, "claude-code"));
+        board.Execute(new ChangeTicketState(BoardHarness.Session, issued.Ticket.Number, TicketState.Done, "outcome", "claude-code"));
 
         JsonElement snapshot = await GetSnapshotAsync(board);
 
@@ -83,12 +88,102 @@ public sealed class BoardSnapshotTests
         Assert.True(snapshot.TryGetProperty("generatedAt", out _));
         JsonElement taskJson = snapshot.GetProperty("tasks")[0];
         Assert.Equal("GF-40", taskJson.GetProperty("externalId").GetString());
+        Assert.Equal("claude-code", taskJson.GetProperty("createdByClient").GetString());
+        Assert.Equal(BoardHarness.Session, taskJson.GetProperty("createdInSessionId").GetString());
+        Assert.Equal("claude-code", taskJson.GetProperty("claimedByClient").GetString());
         Assert.Equal(BoardHarness.Session, taskJson.GetProperty("claimedInSessionId").GetString());
+        Assert.Equal("claude-code", taskJson.GetProperty("lastMovedByClient").GetString());
+        Assert.Equal(BoardHarness.Session, taskJson.GetProperty("lastMovedInSessionId").GetString());
         Assert.True(taskJson.TryGetProperty("createdAt", out _));
         Assert.True(taskJson.TryGetProperty("updatedAt", out _));
         JsonElement ticketJson = snapshot.GetProperty("tickets")[0];
         Assert.Equal("outcome", ticketJson.GetProperty("outcome").GetString());
         Assert.StartsWith("MAIL/CODER/IN/T0001_", ticketJson.GetProperty("ticketPath").GetString());
+        Assert.Equal("claude-code", ticketJson.GetProperty("createdByClient").GetString());
+        Assert.Equal(BoardHarness.Session, ticketJson.GetProperty("createdInSessionId").GetString());
+        Assert.Equal("claude-code", ticketJson.GetProperty("lastMovedByClient").GetString());
+        Assert.Equal(BoardHarness.Session, ticketJson.GetProperty("lastMovedInSessionId").GetString());
+    }
+
+    [Fact]
+    public async Task Snapshot_tracks_client_handoffs_and_keeps_null_for_legacy_or_unmarked_entries()
+    {
+        const string sessionA = BoardHarness.Session;
+        const string sessionB = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+        const string sessionC = "a1a1a1a1a1a1a1a1b2b2b2b2b2b2b2b2c3c3c3c3c3c3c3c3d4d4d4d4d4d4d4d4";
+
+        await using BoardHarness board = await BoardHarness.StartAsync();
+
+        // Handoff task: antigravity creates -> claude-code claims -> codex moves to IN_REVIEW
+        TaskRecord handoffTask = board.Execute(new GetOrCreateTask(sessionA, "Handoff task", null, "antigravity"));
+        board.Execute(new ChangeTaskState(sessionB, handoffTask.Id, TaskState.InProgress, "claude-code"));
+        board.Execute(new ChangeTaskState(sessionC, handoffTask.Id, TaskState.InReview, "codex"));
+
+        // Handoff ticket: antigravity creates -> claude-code publishes & closes
+        IssuedTicket handoffTicket = board.Execute(
+            new GetOrCreateTicket(sessionA, TicketRole.Coder, "handoff-ticket", handoffTask.Id, "antigravity"));
+        string fullPath = Path.Combine(board.Directory, handoffTicket.TicketPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        await File.WriteAllTextAsync(fullPath, handoffTicket.Ticket.TicketId);
+        board.Execute(new CommitTicket(sessionB, handoffTicket.Ticket.Number, "claude-code"));
+        board.Execute(new ChangeTicketState(sessionB, handoffTicket.Ticket.Number, TicketState.Done, "Accepted", "claude-code"));
+
+        // Unmarked task & ticket (simulating imported / pre-0003 rows with NULL client & session)
+        TaskRecord unmarkedTask = board.Execute(new GetOrCreateTask(null, "Unmarked task", null, null));
+        board.Execute(new GetOrCreateTicket(null, TicketRole.Analyst, "unmarked-ticket", unmarkedTask.Id, null));
+
+        // Direct SQL task & ticket without any Journal row
+        using (Microsoft.Data.Sqlite.SqliteConnection connection = new($"Data Source={board.DatabasePath};Pooling=False"))
+        {
+            await connection.OpenAsync();
+            await using Microsoft.Data.Sqlite.SqliteCommand command = connection.CreateCommand();
+            command.CommandText = """
+                INSERT INTO Tasks (Title, State, CreatedAt, UpdatedAt)
+                VALUES ('Direct task without journal', 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z');
+                INSERT INTO Tickets (TaskId, Role, Name, State, CreatedAt, UpdatedAt)
+                VALUES (NULL, 'TESTER', 'direct-without-journal', 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z');
+                """;
+            await command.ExecuteNonQueryAsync();
+        }
+
+        JsonElement snapshot = await GetSnapshotAsync(board);
+        JsonElement[] tasks = [.. snapshot.GetProperty("tasks").EnumerateArray()];
+        JsonElement[] tickets = [.. snapshot.GetProperty("tickets").EnumerateArray()];
+
+        Assert.Equal(3, tasks.Length);
+        Assert.Equal(3, tickets.Length);
+
+        JsonElement handoffTaskJson = tasks[0];
+        Assert.Equal("antigravity", handoffTaskJson.GetProperty("createdByClient").GetString());
+        Assert.Equal(sessionA, handoffTaskJson.GetProperty("createdInSessionId").GetString());
+        Assert.Equal("claude-code", handoffTaskJson.GetProperty("claimedByClient").GetString());
+        Assert.Equal(sessionB, handoffTaskJson.GetProperty("claimedInSessionId").GetString());
+        Assert.Equal("codex", handoffTaskJson.GetProperty("lastMovedByClient").GetString());
+        Assert.Equal(sessionC, handoffTaskJson.GetProperty("lastMovedInSessionId").GetString());
+
+        JsonElement handoffTicketJson = tickets[0];
+        Assert.Equal("antigravity", handoffTicketJson.GetProperty("createdByClient").GetString());
+        Assert.Equal(sessionA, handoffTicketJson.GetProperty("createdInSessionId").GetString());
+        Assert.Equal("claude-code", handoffTicketJson.GetProperty("lastMovedByClient").GetString());
+        Assert.Equal(sessionB, handoffTicketJson.GetProperty("lastMovedInSessionId").GetString());
+
+        foreach (JsonElement nullTask in new[] { tasks[1], tasks[2] })
+        {
+            Assert.Equal(JsonValueKind.Null, nullTask.GetProperty("createdByClient").ValueKind);
+            Assert.Equal(JsonValueKind.Null, nullTask.GetProperty("createdInSessionId").ValueKind);
+            Assert.Equal(JsonValueKind.Null, nullTask.GetProperty("claimedByClient").ValueKind);
+            Assert.Equal(JsonValueKind.Null, nullTask.GetProperty("claimedInSessionId").ValueKind);
+            Assert.Equal(JsonValueKind.Null, nullTask.GetProperty("lastMovedByClient").ValueKind);
+            Assert.Equal(JsonValueKind.Null, nullTask.GetProperty("lastMovedInSessionId").ValueKind);
+        }
+
+        foreach (JsonElement nullTicket in new[] { tickets[1], tickets[2] })
+        {
+            Assert.Equal(JsonValueKind.Null, nullTicket.GetProperty("createdByClient").ValueKind);
+            Assert.Equal(JsonValueKind.Null, nullTicket.GetProperty("createdInSessionId").ValueKind);
+            Assert.Equal(JsonValueKind.Null, nullTicket.GetProperty("lastMovedByClient").ValueKind);
+            Assert.Equal(JsonValueKind.Null, nullTicket.GetProperty("lastMovedInSessionId").ValueKind);
+        }
     }
 
     [Fact]

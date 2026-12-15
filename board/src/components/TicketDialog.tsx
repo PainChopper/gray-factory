@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { hasClientActivity, resolveTicketClientActivity } from '../clientActivity';
 import { ticketNumber } from '../layout/ticketLayout';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
+import { ClientTrail } from './ClientTrail';
 import { Markdown, type DocumentTab } from './Markdown';
 import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
@@ -111,6 +113,7 @@ export function TicketDialog({
   const showNav = Boolean((history && history.length > 0) || canGoBack);
   const crumbOffset = history && history.length > MAX_VISIBLE_CRUMBS ? history.length - MAX_VISIBLE_CRUMBS : 0;
   const visibleCrumbs = history ? history.slice(crumbOffset) : [];
+  const ticketActivity = resolveTicketClientActivity(ticket);
 
   return (
     <div className="backdrop" onClick={(event) => event.target === event.currentTarget && onClose()}>
@@ -183,6 +186,13 @@ export function TicketDialog({
             &times;
           </button>
         </header>
+
+        {hasClientActivity(ticketActivity) && (
+          <div className="dlg-cli-strip">
+            <span className="rel-lbl">Client &amp; session:</span>
+            <ClientTrail activity={ticketActivity} />
+          </div>
+        )}
 
         {(dependsOn.length > 0 || referencedBy.length > 0) && (
           <div className="rel-strip">

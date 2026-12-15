@@ -9,6 +9,8 @@ namespace GrayFactory.Board.Tests;
 public sealed class BoardStartupTests : IDisposable
 {
     private const string SchemaScript0001 = "GrayFactory.Tracking.Sqlite.Scripts.0001_CreateSchema.sql";
+    private const string SchemaScript0002 = "GrayFactory.Tracking.Sqlite.Scripts.0002_AddTicketCreatorSession.sql";
+    private const string SchemaScript0003 = "GrayFactory.Tracking.Sqlite.Scripts.0003_AddTaskAndJournalClient.sql";
     private static readonly TimeSpan ProcessLimit = TimeSpan.FromMinutes(2);
 
     private readonly string _directory = Directory.CreateDirectory(
@@ -21,20 +23,55 @@ public sealed class BoardStartupTests : IDisposable
     [Fact]
     public async Task Start_DatabaseAt0001_ExitsWithCode2AndDoesNotMigrateOrModifySchemaVersions()
     {
-        CreateDatabaseAt0001();
+        CreateDatabaseAt(SchemaScript0001);
         IReadOnlyList<string> versionsBefore = await ReadSchemaVersionsAsync();
-        IReadOnlyList<string> columnsBefore = await ReadTicketColumnNamesAsync();
+        IReadOnlyList<string> taskColumnsBefore = await ReadColumnNamesAsync("Tasks");
+        IReadOnlyList<string> ticketColumnsBefore = await ReadColumnNamesAsync("Tickets");
+        IReadOnlyList<string> journalColumnsBefore = await ReadColumnNamesAsync("Journal");
         byte[] bytesBefore = await File.ReadAllBytesAsync(DatabasePath);
 
         BoardRun run = await RunAsync("--runtime-root", _directory);
 
         Assert.Equal(2, run.ExitCode);
         Assert.Contains("older schema", run.Error, StringComparison.Ordinal);
+        Assert.Contains(SchemaScript0002, run.Error, StringComparison.Ordinal);
+        Assert.Contains(SchemaScript0003, run.Error, StringComparison.Ordinal);
         Assert.Contains("MCP server", run.Error, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(versionsBefore, await ReadSchemaVersionsAsync());
-        Assert.Equal(columnsBefore, await ReadTicketColumnNamesAsync());
-        Assert.DoesNotContain("CreatedByClient", columnsBefore);
-        Assert.DoesNotContain("CreatedInSessionId", columnsBefore);
+        Assert.Equal(taskColumnsBefore, await ReadColumnNamesAsync("Tasks"));
+        Assert.Equal(ticketColumnsBefore, await ReadColumnNamesAsync("Tickets"));
+        Assert.Equal(journalColumnsBefore, await ReadColumnNamesAsync("Journal"));
+        Assert.DoesNotContain("CreatedByClient", ticketColumnsBefore);
+        Assert.DoesNotContain("CreatedInSessionId", ticketColumnsBefore);
+        Assert.DoesNotContain("CreatedByClient", taskColumnsBefore);
+        Assert.DoesNotContain("ClaimedByClient", taskColumnsBefore);
+        Assert.DoesNotContain("Client", journalColumnsBefore);
+        Assert.Equal(bytesBefore, await File.ReadAllBytesAsync(DatabasePath));
+    }
+
+    [Fact]
+    public async Task Start_DatabaseAt0002_ExitsWithCode2AndDoesNotMigrateOrModifySchemaVersions()
+    {
+        CreateDatabaseAt(SchemaScript0001, SchemaScript0002);
+        IReadOnlyList<string> versionsBefore = await ReadSchemaVersionsAsync();
+        IReadOnlyList<string> taskColumnsBefore = await ReadColumnNamesAsync("Tasks");
+        IReadOnlyList<string> journalColumnsBefore = await ReadColumnNamesAsync("Journal");
+        byte[] bytesBefore = await File.ReadAllBytesAsync(DatabasePath);
+
+        BoardRun run = await RunAsync("--runtime-root", _directory);
+
+        Assert.Equal(2, run.ExitCode);
+        Assert.Contains("older schema", run.Error, StringComparison.Ordinal);
+        Assert.Contains(SchemaScript0003, run.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain(SchemaScript0002, run.Error, StringComparison.Ordinal);
+        Assert.Contains("MCP server", run.Error, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(versionsBefore, await ReadSchemaVersionsAsync());
+        Assert.Equal(taskColumnsBefore, await ReadColumnNamesAsync("Tasks"));
+        Assert.Equal(journalColumnsBefore, await ReadColumnNamesAsync("Journal"));
+        Assert.DoesNotContain("CreatedByClient", taskColumnsBefore);
+        Assert.DoesNotContain("CreatedInSessionId", taskColumnsBefore);
+        Assert.DoesNotContain("ClaimedByClient", taskColumnsBefore);
+        Assert.DoesNotContain("Client", journalColumnsBefore);
         Assert.Equal(bytesBefore, await File.ReadAllBytesAsync(DatabasePath));
     }
 
@@ -67,7 +104,7 @@ public sealed class BoardStartupTests : IDisposable
     public async Task Start_DatabaseNewerThanBuild_ExitsWithCode2AndLeavesSchemaVersionsUntouched()
     {
         SqliteTrackingStore.Open(DatabasePath);
-        const string NewerScript = "GrayFactory.Tracking.Sqlite.Scripts.0003_FromNewerServer.sql";
+        const string NewerScript = "GrayFactory.Tracking.Sqlite.Scripts.0004_FromNewerServer.sql";
         await using (SqliteConnection connection = await OpenReadWriteAsync())
         await using (SqliteCommand command = connection.CreateCommand())
         {
@@ -99,7 +136,7 @@ public sealed class BoardStartupTests : IDisposable
         Assert.False(File.Exists(DatabasePath));
     }
 
-    private void CreateDatabaseAt0001()
+    private void CreateDatabaseAt(params string[] scripts)
     {
         string connectionString = new SqliteConnectionStringBuilder
         {
@@ -108,9 +145,10 @@ public sealed class BoardStartupTests : IDisposable
             ForeignKeys = true,
             Pooling = false,
         }.ToString();
+        HashSet<string> allowed = [.. scripts];
         var upgrade = DeployChanges.To
             .SqliteDatabase(connectionString)
-            .WithScriptsEmbeddedInAssembly(typeof(SqliteTrackingStore).Assembly, name => name == SchemaScript0001)
+            .WithScriptsEmbeddedInAssembly(typeof(SqliteTrackingStore).Assembly, allowed.Contains)
             .LogToNowhere()
             .Build()
             .PerformUpgrade();
@@ -144,16 +182,17 @@ public sealed class BoardStartupTests : IDisposable
         return versions;
     }
 
-    private async Task<IReadOnlyList<string>> ReadTicketColumnNamesAsync()
+    private async Task<IReadOnlyList<string>> ReadColumnNamesAsync(string tableName)
     {
         await using SqliteConnection connection = await OpenReadWriteAsync();
         await using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "PRAGMA table_info(Tickets)";
+        command.CommandText = "SELECT name FROM pragma_table_info($tableName)";
+        command.Parameters.AddWithValue("$tableName", tableName);
         await using SqliteDataReader reader = await command.ExecuteReaderAsync();
         List<string> columns = [];
         while (await reader.ReadAsync())
         {
-            columns.Add(reader.GetString(1));
+            columns.Add(reader.GetString(0));
         }
 
         return columns;

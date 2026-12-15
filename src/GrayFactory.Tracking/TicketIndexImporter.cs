@@ -92,7 +92,7 @@ public sealed class TicketIndexImporter
             {
                 TicketRecord stored = HasTask(entry) ? ticket with { TaskId = taskIds[entry.Task] } : ticket;
                 transaction.InsertNumberedTicket(stored);
-                transaction.AppendJournalLine(null, JournalEvent.Created, null, stored);
+                transaction.AppendJournalLine(null, null, JournalEvent.Created, null, stored);
             }
 
             return IndexImportResult.Succeeded(records.Count, records.Max(record => record.Ticket.Number), taskIds.Count);
@@ -112,8 +112,9 @@ public sealed class TicketIndexImporter
         foreach (IGrouping<string, (IndexEntry Entry, TicketRecord Ticket)> group in groups)
         {
             TaskState state = group.Any(record => record.Ticket.State is TicketState.New or TicketState.InProgress) ? TaskState.InProgress : TaskState.Done;
-            TaskRecord task = transaction.InsertTask(new TaskRecord(0, null, group.Key, null, state, group.Min(record => record.Ticket.CreatedAt), now));
-            transaction.AppendJournalLine(null, JournalEvent.Created, null, task);
+            TaskRecord task = transaction.InsertTask(
+                new TaskRecord(0, null, group.Key, null, state, group.Min(record => record.Ticket.CreatedAt), now, null, null, null));
+            transaction.AppendJournalLine(null, null, JournalEvent.Created, null, task);
             taskIds.Add(group.Key, task.Id);
         }
 

@@ -12,23 +12,16 @@ namespace GrayFactory.Tracking;
 /// <param name="Role">The role the ticket is addressed to.</param>
 /// <param name="Name">Short name of the ticket, the last part of its file name.</param>
 /// <param name="TaskId">The task the ticket belongs to, if any.</param>
-/// <param name="CreatedByClient">Client slug of the session creating the ticket; stored only when a new ticket is created.</param>
+/// <param name="Client">Client slug of the session creating the ticket; stored in the journal and on a newly created ticket.</param>
 public sealed record GetOrCreateTicket(
     string? SessionId,
     TicketRole Role,
     string Name,
     int? TaskId = null,
-    string? CreatedByClient = null) : TrackingCommand<IssuedTicket>(SessionId)
+    string? Client = null) : TrackingCommand<IssuedTicket>(SessionId, Client)
 {
     internal override CommandResult<IssuedTicket> Execute(ITrackingTransaction transaction, CommandContext context)
     {
-        if (CreatedByClient is not null && !TrackingIdentifiers.IsValidClient(CreatedByClient))
-        {
-            return CommandResult<IssuedTicket>.Rejected(
-                RejectionCodes.InvalidArgument,
-                $"The client '{CreatedByClient}' is not valid: it must be 1 to {TrackingIdentifiers.MaxClientLength} lowercase ASCII letters, digits or hyphens.");
-        }
-
         string name = Name?.Trim() ?? string.Empty;
         if (TicketFileName.Validate(name) is string problem)
         {
@@ -54,8 +47,8 @@ public sealed record GetOrCreateTicket(
 
         DateTimeOffset now = context.TimeProvider.GetUtcNow();
         TicketRecord ticket = transaction.InsertTicket(
-            new TicketRecord(0, TaskId, Role, name, TicketState.New, null, null, now, now, CreatedByClient, SessionId));
-        transaction.AppendJournalLine(SessionId, JournalEvent.Created, null, ticket);
+            new TicketRecord(0, TaskId, Role, name, TicketState.New, null, null, now, now, Client, SessionId));
+        transaction.AppendJournalLine(SessionId, Client, JournalEvent.Created, null, ticket);
         return CommandResult<IssuedTicket>.Executed(Issue(ticket, context));
     }
 

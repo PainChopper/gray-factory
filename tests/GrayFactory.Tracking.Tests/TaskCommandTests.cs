@@ -11,13 +11,17 @@ public sealed class TaskCommandTests : IDisposable
     [Fact]
     public void GetOrCreateTask_NewTitle_StoresTrimmedTitleWithoutSessionOfTheTask()
     {
-        CommandResult<TaskRecord> result = _harness.Runner.Execute(new GetOrCreateTask(SessionA, "  Ядро сервера\t", "GF-1"));
+        CommandResult<TaskRecord> result = _harness.Runner.Execute(new GetOrCreateTask(SessionA, "  Ядро сервера\t", "GF-1", "antigravity"));
 
-        TaskRecord expected = new(1, "GF-1", "Ядро сервера", null, TaskState.New, TrackingHarness.Start, TrackingHarness.Start);
+        TaskRecord expected = new(
+            1, "GF-1", "Ядро сервера", null, TaskState.New, TrackingHarness.Start, TrackingHarness.Start,
+            "antigravity", SessionA, null);
         Assert.Null(result.RejectionCode);
         Assert.Null(result.Rejection);
         Assert.Equal(expected, result.Record);
         Assert.Equal(expected, _harness.Store.FindTask(1));
+        JournalRow journal = Assert.Single(_harness.Database.ReadJournal());
+        Assert.Equal(("antigravity", SessionA), (journal.Client, journal.SessionId));
     }
 
     [Theory]
@@ -144,7 +148,9 @@ public sealed class TaskCommandTests : IDisposable
         TaskRecord again = _harness.Execute(new GetOrCreateTask(SessionB, "Task", "GF-2"));
         TaskRecord taken = _harness.Execute(new ChangeTaskState(SessionB, again.Id, TaskState.InProgress));
 
-        TaskRecord expected = new(2, "GF-2", "Task", null, TaskState.New, TrackingHarness.Start.AddHours(1), TrackingHarness.Start.AddHours(1));
+        TaskRecord expected = new(
+            2, "GF-2", "Task", null, TaskState.New, TrackingHarness.Start.AddHours(1), TrackingHarness.Start.AddHours(1),
+            null, SessionB, null);
         Assert.Equal(expected, again);
         Assert.Equal((TaskState.InProgress, SessionB), (taken.State, taken.ClaimedInSessionId));
         Assert.Equal(closed, _harness.Store.FindTask(closed.Id));
@@ -258,6 +264,65 @@ public sealed class TaskCommandTests : IDisposable
         Assert.Equal("INVALID_TRANSITION", result.RejectionCode);
         Assert.Equal("Task 1 cannot move from NEW to PAUSED. From NEW the task can move to IN_PROGRESS, CANCELLED.", result.Rejection);
         Assert.Equal(created, result.Record);
+    }
+
+    [Fact]
+    public void TaskLifecycle_CreatedClaimedAndMovedByDifferentClients_PreservesCreatorAndClaimerAndJournalsEveryClient()
+    {
+        TaskRecord created = _harness.Execute(new GetOrCreateTask(SessionA, "Handoff task", "GF-10", "antigravity"));
+        Assert.Equal(("antigravity", SessionA, (string?)null, (string?)null),
+            (created.CreatedByClient, created.CreatedInSessionId, created.ClaimedByClient, created.ClaimedInSessionId));
+
+        TaskRecord repeated = _harness.Execute(new GetOrCreateTask(SessionB, "Handoff task", "GF-99", "claude-code"));
+        Assert.Equal(created, repeated);
+
+        _harness.Clock.Advance(TimeSpan.FromMinutes(5));
+        TaskRecord claimed = _harness.Execute(new ChangeTaskState(SessionB, created.Id, TaskState.InProgress, "claude-code"));
+        Assert.Equal(("antigravity", SessionA, "claude-code", SessionB),
+            (claimed.CreatedByClient, claimed.CreatedInSessionId, claimed.ClaimedByClient, claimed.ClaimedInSessionId));
+
+        _harness.Clock.Advance(TimeSpan.FromMinutes(5));
+        TaskRecord inReview = _harness.Execute(new ChangeTaskState(SessionC, created.Id, TaskState.InReview, "codex"));
+        _harness.Clock.Advance(TimeSpan.FromMinutes(5));
+        TaskRecord done = _harness.Execute(new ChangeTaskState(SessionC, created.Id, TaskState.Done, "codex"));
+
+        Assert.Equal(("antigravity", SessionA, "claude-code", SessionB),
+            (inReview.CreatedByClient, inReview.CreatedInSessionId, inReview.ClaimedByClient, inReview.ClaimedInSessionId));
+        Assert.Equal(("antigravity", SessionA, "claude-code", SessionB),
+            (done.CreatedByClient, done.CreatedInSessionId, done.ClaimedByClient, done.ClaimedInSessionId));
+        Assert.Equal(done, _harness.Store.FindTask(created.Id));
+
+        IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
+        Assert.Equal(
+            [
+                ("CREATED", "antigravity", SessionA),
+                ("STATE_CHANGED", "claude-code", SessionB),
+                ("STATE_CHANGED", "codex", SessionC),
+                ("STATE_CHANGED", "codex", SessionC),
+            ],
+            journal.Select(row => (row.Event, row.Client, row.SessionId)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Claude")]
+    [InlineData("claude_code")]
+    [InlineData("claude code")]
+    [InlineData("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0")]
+    public void TaskCommands_InvalidClientSlug_RejectedWithInvalidArgumentAndNothingStored(string client)
+    {
+        TaskRecord existing = _harness.Execute(new GetOrCreateTask(SessionA, "Existing", null, "antigravity"));
+        int journalCount = _harness.Database.ReadJournal().Count;
+
+        CommandResult<TaskRecord> createResult = _harness.Runner.Execute(new GetOrCreateTask(SessionB, "Another", null, client));
+        CommandResult<TaskRecord> moveResult = _harness.Runner.Execute(new ChangeTaskState(SessionB, existing.Id, TaskState.InProgress, client));
+
+        Assert.False(createResult.IsExecuted);
+        Assert.Equal(RejectionCodes.InvalidArgument, createResult.RejectionCode);
+        Assert.False(moveResult.IsExecuted);
+        Assert.Equal(RejectionCodes.InvalidArgument, moveResult.RejectionCode);
+        Assert.Equal(existing, _harness.Store.FindTask(existing.Id));
+        Assert.Equal(journalCount, _harness.Database.ReadJournal().Count);
     }
 
     /// <summary>Moves a new task to <paramref name="state"/> along allowed transitions and returns it as stored.</summary>

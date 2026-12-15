@@ -10,7 +10,11 @@ namespace GrayFactory.Tracking;
 /// SHA-256 hash of the session the command comes from, as 64 lowercase hexadecimal characters; <c>null</c> if the
 /// session is unknown. The journal records it.
 /// </param>
-public abstract record TrackingCommand<TRecord>(string? SessionId)
+/// <param name="Client">
+/// Client slug of the session the command comes from (<c>1..64</c> chars from <c>[a-z0-9-]</c>); <c>null</c> if
+/// unknown. The journal records it.
+/// </param>
+public abstract record TrackingCommand<TRecord>(string? SessionId, string? Client = null)
     where TRecord : class
 {
     /// <summary>

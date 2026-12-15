@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatAge, formatMoment } from '../age';
+import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
 import type { BoardTask, BoardTicket, TicketLink } from '../model';
+import { ClientTrail } from './ClientTrail';
 import type { DocumentTab } from './Markdown';
 import { StatePill } from './StatePill';
 import { TicketKanban } from './TicketKanban';
@@ -82,6 +84,8 @@ export function TaskDetail({
     );
   }
 
+  const taskActivity = resolveTaskClientActivity(task);
+
   return (
     <section className={fullScreen ? 'under full' : 'under'}>
       <div className="d-head">
@@ -95,8 +99,12 @@ export function TaskDetail({
             <span className="age">
               in state {formatAge(task.updatedAt, now)} &middot; created {formatMoment(task.createdAt)}
             </span>
-            {task.claimedInSessionId && <span className="age">taken by session {task.claimedInSessionId.slice(0, 8)}</span>}
           </div>
+          {hasClientActivity(taskActivity) && (
+            <div className="d-sub">
+              <ClientTrail activity={taskActivity} />
+            </div>
+          )}
         </div>
         <div className="d-tools">
           <div className="mode-switch" role="group" aria-label="Task view mode">

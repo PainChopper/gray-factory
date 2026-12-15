@@ -40,10 +40,21 @@ public sealed class CommandRunner
     {
         ArgumentNullException.ThrowIfNull(command);
         string? sessionId = command.SessionId;
-        return sessionId is not null && !TrackingIdentifiers.IsValidSessionHash(sessionId)
-            ? CommandResult<TRecord>.Rejected(
+        if (sessionId is not null && !TrackingIdentifiers.IsValidSessionHash(sessionId))
+        {
+            return CommandResult<TRecord>.Rejected(
                 RejectionCodes.InvalidArgument,
-                $"The session ID '{sessionId}' is not a SHA-256 hash: it must be {TrackingIdentifiers.SessionHashLength} lowercase hexadecimal characters.")
-            : _store.Write(transaction => command.Execute(transaction, _context));
+                $"The session ID '{sessionId}' is not a SHA-256 hash: it must be {TrackingIdentifiers.SessionHashLength} lowercase hexadecimal characters.");
+        }
+
+        string? client = command.Client;
+        if (client is not null && !TrackingIdentifiers.IsValidClient(client))
+        {
+            return CommandResult<TRecord>.Rejected(
+                RejectionCodes.InvalidArgument,
+                $"The client '{client}' is not valid: it must be 1 to {TrackingIdentifiers.MaxClientLength} lowercase ASCII letters, digits or hyphens.");
+        }
+
+        return _store.Write(transaction => command.Execute(transaction, _context));
     }
 }

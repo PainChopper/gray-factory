@@ -9,11 +9,13 @@ namespace GrayFactory.Tracking;
 /// <param name="Number">The ticket number.</param>
 /// <param name="TargetState">The state to move the ticket to.</param>
 /// <param name="Outcome">Short outcome to record; <c>null</c> keeps the current one.</param>
+/// <param name="Client">Client slug of the session the command comes from.</param>
 public sealed record ChangeTicketState(
     string? SessionId,
     int Number,
     TicketState TargetState,
-    string? Outcome = null) : TrackingCommand<TicketRecord>(SessionId)
+    string? Outcome = null,
+    string? Client = null) : TrackingCommand<TicketRecord>(SessionId, Client)
 {
     internal override CommandResult<TicketRecord> Execute(ITrackingTransaction transaction, CommandContext context)
     {
@@ -44,7 +46,7 @@ public sealed record ChangeTicketState(
             Outcome = Outcome ?? ticket.Outcome,
             UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
-        return TicketChange.Save(transaction, SessionId, JournalEvent.StateChanged, ticket, changed);
+        return TicketChange.Save(transaction, SessionId, Client, JournalEvent.StateChanged, ticket, changed);
     }
 
     /// <summary>The states this command can move a ticket to from <paramref name="from"/>, taken from the transition rules.</summary>

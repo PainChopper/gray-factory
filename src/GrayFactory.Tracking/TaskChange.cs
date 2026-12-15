@@ -8,10 +8,10 @@ internal static class TaskChange
 
     /// <summary>Writes the changed task and its journal line.</summary>
     public static CommandResult<TaskRecord> Save(
-        ITrackingTransaction transaction, string? sessionId, JournalEvent journalEvent, TaskRecord current, TaskRecord changed)
+        ITrackingTransaction transaction, string? sessionId, string? client, JournalEvent journalEvent, TaskRecord current, TaskRecord changed)
     {
         transaction.UpdateTask(changed);
-        transaction.AppendJournalLine(sessionId, journalEvent, current, changed);
+        transaction.AppendJournalLine(sessionId, client, journalEvent, current, changed);
         return CommandResult<TaskRecord>.Executed(changed);
     }
 }

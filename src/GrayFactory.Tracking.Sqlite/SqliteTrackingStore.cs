@@ -151,6 +151,40 @@ public sealed class SqliteTrackingStore : ITrackingStore
             .ToList();
     }
 
+    public LastActivities ReadLastActivities()
+    {
+        const string sql = """
+            SELECT j.Entity, j.EntityKey, j.Client, j.SessionId
+            FROM Journal AS j
+            INNER JOIN (
+                SELECT MAX(Id) AS MaxId
+                FROM Journal
+                GROUP BY Entity, EntityKey
+            ) AS latest ON j.Id = latest.MaxId
+            """;
+        using SqliteConnection connection = OpenConnection();
+        Dictionary<int, EntityLastActivity> tasks = [];
+        Dictionary<int, EntityLastActivity> tickets = [];
+        foreach (LastActivityRow row in connection.Query<LastActivityRow>(sql, buffered: false))
+        {
+            EntityLastActivity activity = new(row.Client, row.SessionId);
+            int key = checked((int)row.EntityKey);
+            switch (row.Entity)
+            {
+                case "TASK":
+                    tasks[key] = activity;
+                    break;
+                case "TICKET":
+                    tickets[key] = activity;
+                    break;
+                default:
+                    throw new FormatException($"Unknown journal entity '{row.Entity}'.");
+            }
+        }
+
+        return new LastActivities(tasks, tickets);
+    }
+
     /// <inheritdoc/>
     /// <remarks>
     /// The transaction is immediate: it takes the write lock at the start, so the reads inside it see the state

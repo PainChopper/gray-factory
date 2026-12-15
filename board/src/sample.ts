@@ -20,6 +20,11 @@ export function task(overrides: Partial<BoardTask> = {}): BoardTask {
     state: 'IN_PROGRESS',
     createdAt: ago(3 * HOUR),
     updatedAt: ago(3 * HOUR),
+    createdByClient: null,
+    createdInSessionId: null,
+    claimedByClient: null,
+    lastMovedByClient: null,
+    lastMovedInSessionId: null,
     ...overrides,
   };
 }
@@ -35,6 +40,10 @@ export function ticket(overrides: Partial<BoardTicket> = {}): BoardTicket {
     ticketPath: 'MAIL/CODER/IN/T0060_20261214-2000_CODER_board-skeleton.md',
     createdAt: ago(HOUR),
     updatedAt: ago(HOUR),
+    createdByClient: null,
+    createdInSessionId: null,
+    lastMovedByClient: null,
+    lastMovedInSessionId: null,
     ...overrides,
   };
 }

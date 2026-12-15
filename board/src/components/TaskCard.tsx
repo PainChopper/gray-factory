@@ -1,5 +1,7 @@
 import { ageStep, formatAge } from '../age';
+import { resolveTaskClientActivity } from '../clientActivity';
 import type { BoardTask } from '../model';
+import { ClientIndicator } from './ClientIndicator';
 import { StateIcon } from './StateIcon';
 
 interface TaskCardProps {
@@ -14,6 +16,7 @@ interface TaskCardProps {
 
 export function TaskCard({ task, ticketCount, openTicketCount, now, selected = false, onSelect }: TaskCardProps) {
   const select = () => onSelect?.(task.id);
+  const clientActivity = resolveTaskClientActivity(task);
   return (
     <div
       className={selected ? 'card sel' : 'card'}
@@ -34,6 +37,13 @@ export function TaskCard({ task, ticketCount, openTicketCount, now, selected = f
         <StateIcon state={task.state} size={15} title={task.state} />
         <span className="num">#{task.id}</span>
         {task.externalId && <span className="ext">{task.externalId}</span>}
+        <ClientIndicator
+          activity={clientActivity}
+          size={14}
+          title={`Task #${task.id}`}
+          subtitle={task.state}
+          className="card-cli-top"
+        />
       </div>
       <div className="card-title">{task.title}</div>
       <div className="card-meta">

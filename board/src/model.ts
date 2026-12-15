@@ -28,6 +28,11 @@ export interface BoardTask {
   state: TaskState;
   createdAt: string;
   updatedAt: string;
+  createdByClient: string | null;
+  createdInSessionId: string | null;
+  claimedByClient: string | null;
+  lastMovedByClient: string | null;
+  lastMovedInSessionId: string | null;
 }
 
 /** A ticket as `/api/board` returns it. */
@@ -41,6 +46,10 @@ export interface BoardTicket {
   ticketPath: string | null;
   createdAt: string;
   updatedAt: string;
+  createdByClient: string | null;
+  createdInSessionId: string | null;
+  lastMovedByClient: string | null;
+  lastMovedInSessionId: string | null;
 }
 
 /** The answer of `GET /api/board`. */

@@ -8,10 +8,10 @@ internal static class TicketChange
 
     /// <summary>Writes the changed ticket and its journal line.</summary>
     public static CommandResult<TicketRecord> Save(
-        ITrackingTransaction transaction, string? sessionId, JournalEvent journalEvent, TicketRecord current, TicketRecord changed)
+        ITrackingTransaction transaction, string? sessionId, string? client, JournalEvent journalEvent, TicketRecord current, TicketRecord changed)
     {
         transaction.UpdateTicket(changed);
-        transaction.AppendJournalLine(sessionId, journalEvent, current, changed);
+        transaction.AppendJournalLine(sessionId, client, journalEvent, current, changed);
         return CommandResult<TicketRecord>.Executed(changed);
     }
 }

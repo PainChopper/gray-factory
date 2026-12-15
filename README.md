@@ -21,9 +21,11 @@ server resolves `(agentId, client, sessionHash)` from hidden hook arguments (`ag
 - Invalid `client` or `sessionHash` values are converted to `null` and never written to the database or call journal.
 - MCP `ClientInfo` is never used as a fallback.
 
-The changing tools pass the effective `sessionHash` to the tracking core (recording `Tasks.ClaimedInSessionId`,
-`Tickets.CreatedInSessionId`, and `Journal.SessionId`), and `get_or_create_ticket` also stores the effective `client` in
-`Tickets.CreatedByClient` when creating a new ticket.
+The five changing tools pass both the effective `client` and `sessionHash` to the tracking core: every executed change
+records `Journal.Client` and `Journal.SessionId`, `get_or_create_task` records `Tasks.CreatedByClient` and
+`Tasks.CreatedInSessionId` when creating a new task, `change_task_state` records `Tasks.ClaimedByClient` and
+`Tasks.ClaimedInSessionId` when taking a task into work (`NEW -> IN_PROGRESS`), and `get_or_create_ticket` records
+`Tickets.CreatedByClient` and `Tickets.CreatedInSessionId` when creating a new ticket.
 
 ## `probe`
 
@@ -157,17 +159,21 @@ Reading tools, for all roles:
 - `list_tasks` (`state`) - the tasks in a state. Rejections: `INVALID_ARGUMENT`.
 
 Changing tools, for the main chat of the lead only: a subagent and a call without `agentId=main` get `LEAD_REQUIRED` with
-an explanation (see [Agent hooks](#agent-hooks)). They work with or without a session hash. Each journal line carries the effective
-session hash of the call as a lowercase hexadecimal string, or nothing if unknown. A task is taken into work by moving it
-from `NEW` to `IN_PROGRESS` with `change_task_state`: that move stores the hash of the session that made it in
-`claimedInSessionId` of the task, and no later move changes it. A task that is already `IN_PROGRESS` cannot be taken
-again, so the second of two leads gets `INVALID_TRANSITION` with the current task. The server does not check that the
-session that changes a task is the one that took it.
+an explanation (see [Agent hooks](#agent-hooks)). They work with or without a client or session hash. Each journal line
+carries the effective client slug and session hash of the call, or nothing if unknown. A task is taken into work by
+moving it from `NEW` to `IN_PROGRESS` with `change_task_state`: that move stores the client slug and session hash of the
+call in `claimedByClient` and `claimedInSessionId` of `TaskView` (and `Tasks.ClaimedByClient` /
+`Tasks.ClaimedInSessionId` in SQLite), and no later move changes them. A task that is already `IN_PROGRESS` cannot be
+taken again, so the second of two leads gets `INVALID_TRANSITION` with the current task. The server does not check that
+the session that changes a task is the one that took it.
 
 - `get_or_create_task` (`title`, optional `externalId`) - only tasks that are not closed (any state except `DONE` and
   `CANCELLED`) are looked at: the same title returns the task as it is, whatever `externalId` the call carries; a closed
   task with that title does not count, and a new task with a new number is created. The external number is stored only
-  when the task is created and is not unique. Rejections: `INVALID_ARGUMENT`.
+  when the task is created and is not unique. When a new task is created, `createdByClient` and `createdInSessionId` on
+  `TaskView` (and `Tasks.CreatedByClient` / `Tasks.CreatedInSessionId` in SQLite) record the effective client and
+  session hash of the call; existing, closed, pre-0003, and imported tasks never have these fields altered. Rejections:
+  `INVALID_ARGUMENT`.
 - `change_task_state` (`taskId`, `newState`). Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`, `INVALID_TRANSITION`.
 - `get_or_create_ticket` (`role`, `name`, optional `taskId`) - answers `{ "record", "ticketPath", ... }`. The name is
   the last part of the ticket file name, for example `server-rename`: not empty after trimming, with no spaces, path
@@ -190,8 +196,10 @@ session that changes a task is the one that took it.
 
 ## Storage
 
-One SQLite file shared by all server processes of a project: the tasks, tickets (`Tickets` includes `CreatedByClient`
-and `CreatedInSessionId` added by DbUp migration `0002_AddTicketCreatorSession.sql`) and journal of the tracking core.
+One SQLite file shared by all server processes of a project: the tasks, tickets, and journal of the tracking core.
+DbUp migration `0002_AddTicketCreatorSession.sql` adds `Tickets.CreatedByClient` and `Tickets.CreatedInSessionId`, and
+`0003_AddTaskAndJournalClient.sql` adds `Tasks.CreatedByClient`, `Tasks.CreatedInSessionId`, `Tasks.ClaimedByClient`,
+`Journal.Client`, and the covering index `Journal_Entity_Id (Entity, EntityKey, Id)`.
 **Only `GrayFactory.Mcp.Server` (`SqliteTrackingStore.Open`) applies schema migrations** and switches the database to
 WAL on startup. `GrayFactory.Board` opens an existing database without running migrations
 (`SqliteTrackingStore.OpenExisting`): if the database is missing or its `SchemaVersions` is older or newer than this
@@ -229,11 +237,11 @@ It is a command, not a tool: the list of tools does not change.
   without a time, come the ticket name and the creation time (local time; midnight for the older form) and from its
   position the ticket path, which keeps the file name as it is. A `NEW` ticket gets no path, as the schema requires; the path the server computes
   for it is the path of its file. The text of a `History` record is the outcome; for an `Active` record there is none.
-  Each ticket and each task gets one `CREATED` line in the change journal, without a session hash. All tasks and records
+  Each ticket and each task gets one `CREATED` line in the change journal, without a client or session hash. All tasks and records
   are stored in one transaction or none is. The next ticket gets the number after the highest loaded one.
 - Tasks. Each different non-empty `<Task>`, compared exactly, case included and without the backticks, becomes one task
   titled with it, and the tickets of its records belong to it; a record with an empty `<Task>`, with `-` or in the older
-  form has no task, and its ticket is loaded alone. The task has no external ID and no session hash. It is `IN_PROGRESS`
+  form has no task, and its ticket is loaded alone. The task has no external ID, no creator client/session, and no claiming client/session. It is `IN_PROGRESS`
   while any of its tickets is `NEW` or `IN_PROGRESS` and `DONE` otherwise, so a closed history arrives as closed tasks.
   It is created at the earliest creation time of its tickets and updated at the time of the import. Tasks are numbered by
   that creation time, and by the lowest ticket number when the times are equal.

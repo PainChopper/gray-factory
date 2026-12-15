@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ageStep, formatAge } from '../age';
+import { resolveTaskClientActivity, resolveTicketClientActivity } from '../clientActivity';
 import { computeLayoutStructuralKey, layoutTicketGraph, ticketNumber, type TicketLayoutResult } from '../layout/ticketLayout';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TicketLink } from '../model';
+import { ClientIndicator } from './ClientIndicator';
 import type { DocumentTab } from './Markdown';
 import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
@@ -372,6 +374,8 @@ export function TicketTreeView({ task, tickets, links, allTicketsById, now, onOp
     });
   }, [layout.nodes, graphOffsetX, graphOffsetY, rootBottomX, rootBottomY]);
 
+  const taskClientActivity = useMemo(() => resolveTaskClientActivity(task), [task]);
+
   return (
     <div className="tree-shell">
       <div className="tree-toolbar">
@@ -506,6 +510,13 @@ export function TicketTreeView({ task, tickets, links, allTicketsById, now, onOp
               <span className="tr-title">{task.title}</span>
               <StatePill state={task.state} iconSize={13} />
               {task.externalId && <span className="ext">{task.externalId}</span>}
+              <ClientIndicator
+                activity={taskClientActivity}
+                size={14}
+                title={`Task #${task.id}`}
+                subtitle={task.state}
+                className="tr-cli"
+              />
             </div>
             <div className="tr-stats">
               <span className="stat-pill">
@@ -552,6 +563,9 @@ export function TicketTreeView({ task, tickets, links, allTicketsById, now, onOp
               if (!ticket) return null;
               const isDim = highlight.active && !highlight.nodes.has(node.id);
               const extRefs = externalRefsByTicket.get(node.id) ?? [];
+              const ticketActivity = resolveTicketClientActivity(ticket);
+              const hasBadges = node.isMerge || node.hasCycle || node.collapsibleDoneCount > 0 || extRefs.length > 0;
+              const hasClient = ticketActivity.leadClient !== null;
               const classNames = ['tree-node', 'node-card'];
               if (node.hasCycle) classNames.push('warn-cycle');
               if (node.isMerge) classNames.push('warn-merge');
@@ -602,60 +616,73 @@ export function TicketTreeView({ task, tickets, links, allTicketsById, now, onOp
                       <div className="n-out">in state {formatAge(ticket.updatedAt, now)}</div>
                     )
                   )}
-                  {(node.isMerge || node.hasCycle || node.collapsibleDoneCount > 0 || extRefs.length > 0) && (
-                    <div className="n-badges">
-                      {node.isMerge && (
-                        <span className="chip warn" title={`Direct parents: ${node.directParentIds.join(', ')}`}>
-                          &#x2442; {node.directParentIds.length}
-                        </span>
+                  {(hasBadges || hasClient) && (
+                    <div className="n-foot">
+                      {hasBadges ? (
+                        <div className="n-badges">
+                          {node.isMerge && (
+                            <span className="chip warn" title={`Direct parents: ${node.directParentIds.join(', ')}`}>
+                              &#x2442; {node.directParentIds.length}
+                            </span>
+                          )}
+                          {node.hasCycle && (
+                            <span className="chip cyc" title="Forward / cycle mention detected">
+                              &#x21BB; cycle
+                            </span>
+                          )}
+                          {node.collapsibleDoneCount > 0 && (
+                            <button
+                              type="button"
+                              className={`chip branch-btn${node.collapsedCount > 0 ? ' is-collapsed' : ''}`}
+                              title={
+                                node.collapsedCount > 0
+                                  ? `Expand ${node.collapsedCount} hidden DONE tickets`
+                                  : `Collapse ${node.collapsibleDoneCount} DONE tickets below`
+                              }
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                toggleCollapseBranch(node.id);
+                              }}
+                            >
+                              {node.collapsedCount > 0 ? `\u25b8 +${node.collapsedCount} DONE` : `\u25be \u2212${node.collapsibleDoneCount} DONE`}
+                            </button>
+                          )}
+                          {extRefs.slice(0, 2).map((ref) => {
+                            const targetTaskLabel = ref.target?.taskId !== null && ref.target?.taskId !== undefined ? `#${ref.target.taskId}: ` : '';
+                            const arrow = ref.direction === 'out' ? '\u2197' : '\u2199';
+                            const label = `${arrow} ${targetTaskLabel}${ref.ticketId}`;
+                            return (
+                              <button
+                                key={ref.ticketId}
+                                type="button"
+                                className="chip ext-link"
+                                disabled={!ref.target || !onOpenTicket}
+                                title={
+                                  ref.target
+                                    ? `${ref.ticketId} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`
+                                    : `External ticket ${ref.ticketId}`
+                                }
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  if (ref.target) onOpenTicket?.(ref.target);
+                                }}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                          {extRefs.length > 2 && <span className="chip">+{extRefs.length - 2} ext</span>}
+                        </div>
+                      ) : (
+                        <span />
                       )}
-                      {node.hasCycle && (
-                        <span className="chip cyc" title="Forward / cycle mention detected">
-                          &#x21BB; cycle
-                        </span>
-                      )}
-                      {node.collapsibleDoneCount > 0 && (
-                        <button
-                          type="button"
-                          className={`chip branch-btn${node.collapsedCount > 0 ? ' is-collapsed' : ''}`}
-                          title={
-                            node.collapsedCount > 0
-                              ? `Expand ${node.collapsedCount} hidden DONE tickets`
-                              : `Collapse ${node.collapsibleDoneCount} DONE tickets below`
-                          }
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            toggleCollapseBranch(node.id);
-                          }}
-                        >
-                          {node.collapsedCount > 0 ? `\u25b8 +${node.collapsedCount} DONE` : `\u25be \u2212${node.collapsibleDoneCount} DONE`}
-                        </button>
-                      )}
-                      {extRefs.slice(0, 2).map((ref) => {
-                        const targetTaskLabel = ref.target?.taskId !== null && ref.target?.taskId !== undefined ? `#${ref.target.taskId}: ` : '';
-                        const arrow = ref.direction === 'out' ? '\u2197' : '\u2199';
-                        const label = `${arrow} ${targetTaskLabel}${ref.ticketId}`;
-                        return (
-                          <button
-                            key={ref.ticketId}
-                            type="button"
-                            className="chip ext-link"
-                            disabled={!ref.target || !onOpenTicket}
-                            title={
-                              ref.target
-                                ? `${ref.ticketId} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`
-                                : `External ticket ${ref.ticketId}`
-                            }
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              if (ref.target) onOpenTicket?.(ref.target);
-                            }}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
-                      {extRefs.length > 2 && <span className="chip">+{extRefs.length - 2} ext</span>}
+                      <ClientIndicator
+                        activity={ticketActivity}
+                        size={13}
+                        title={`Ticket ${ticket.ticketId}`}
+                        subtitle={ticket.role}
+                        className="n-cli"
+                      />
                     </div>
                   )}
                 </div>

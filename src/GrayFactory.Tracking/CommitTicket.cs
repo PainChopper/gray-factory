@@ -8,8 +8,9 @@ namespace GrayFactory.Tracking;
 /// </summary>
 /// <param name="SessionId">The session the command comes from.</param>
 /// <param name="Number">The ticket number.</param>
-public sealed record CommitTicket(string? SessionId, int Number)
-    : TrackingCommand<TicketRecord>(SessionId)
+/// <param name="Client">Client slug of the session the command comes from.</param>
+public sealed record CommitTicket(string? SessionId, int Number, string? Client = null)
+    : TrackingCommand<TicketRecord>(SessionId, Client)
 {
     internal override CommandResult<TicketRecord> Execute(ITrackingTransaction transaction, CommandContext context)
     {
@@ -42,6 +43,6 @@ public sealed record CommitTicket(string? SessionId, int Number)
             TicketPath = ticketPath,
             UpdatedAt = context.TimeProvider.GetUtcNow(),
         };
-        return TicketChange.Save(transaction, SessionId, JournalEvent.Published, ticket, published);
+        return TicketChange.Save(transaction, SessionId, Client, JournalEvent.Published, ticket, published);
     }
 }

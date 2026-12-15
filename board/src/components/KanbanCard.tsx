@@ -1,5 +1,7 @@
 import { ageStep, formatAge } from '../age';
+import { resolveTicketClientActivity } from '../clientActivity';
 import { isOpenTicket, type BoardTicket } from '../model';
+import { ClientIndicator } from './ClientIndicator';
 import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
 
@@ -13,6 +15,10 @@ interface KanbanCardProps {
 /** A ticket as a card of the task's kanban: number, name, role plate and the time in state. */
 export function KanbanCard({ ticket, now, onOpen }: KanbanCardProps) {
   const open = () => onOpen?.(ticket);
+  const clientActivity = resolveTicketClientActivity(ticket);
+  const isOpen = isOpenTicket(ticket);
+  const hasClient = clientActivity.leadClient !== null;
+
   return (
     <div
       className={onOpen ? 'card row-click' : 'card'}
@@ -37,11 +43,20 @@ export function KanbanCard({ ticket, now, onOpen }: KanbanCardProps) {
         </span>
       </div>
       <div className="card-title">{ticket.name}</div>
-      {isOpenTicket(ticket) && (
-        <div className="card-meta">
-          <span className="age" title="Time since the last change of state">
-            in state {formatAge(ticket.updatedAt, now)}
-          </span>
+      {(isOpen || hasClient) && (
+        <div className={isOpen ? 'card-meta' : 'card-meta card-meta-compact'}>
+          {isOpen && (
+            <span className="age" title="Time since the last change of state">
+              in state {formatAge(ticket.updatedAt, now)}
+            </span>
+          )}
+          <ClientIndicator
+            activity={clientActivity}
+            size={13}
+            title={`Ticket ${ticket.ticketId}`}
+            subtitle={ticket.role}
+            className="card-cli-meta"
+          />
         </div>
       )}
     </div>

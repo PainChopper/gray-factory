@@ -141,9 +141,9 @@ public sealed class TicketIndexImporterTests : IDisposable
         const string at = "2026-12-13T17:52:00.0000000Z";
         Assert.Equal(
             [
-                new JournalRow(1, at, null, "CREATED", "TICKET", 1, null, "IN_PROGRESS", null, "MAIL/CODER/IN/T0001_20261201-1001_CODER_first.md"),
-                new JournalRow(2, at, null, "CREATED", "TICKET", 2, null, "DONE", "Passed.", "MAIL/TESTER/IN/T0002_20261201-1002_TESTER_second.md"),
-                new JournalRow(3, at, null, "CREATED", "TICKET", 3, null, "NEW", null, null),
+                new JournalRow(1, at, null, null, "CREATED", "TICKET", 1, null, "IN_PROGRESS", null, "MAIL/CODER/IN/T0001_20261201-1001_CODER_first.md"),
+                new JournalRow(2, at, null, null, "CREATED", "TICKET", 2, null, "DONE", "Passed.", "MAIL/TESTER/IN/T0002_20261201-1002_TESTER_second.md"),
+                new JournalRow(3, at, null, null, "CREATED", "TICKET", 3, null, "NEW", null, null),
             ],
             _harness.Database.ReadJournal());
     }
@@ -201,7 +201,7 @@ public sealed class TicketIndexImporterTests : IDisposable
         Assert.True(Importer().Import(Index("## History", "- GF-1 · T0001 · CODER · DONE — a", "- GF-1 · T0002 · CODER · DONE — b")).IsImported);
 
         Assert.Equal(
-            [new TaskRecord(1, null, "GF-1", null, TaskState.Done, new DateTimeOffset(2026, 12, 1, 7, 0, 0, TimeSpan.Zero), Start)],
+            [new TaskRecord(1, null, "GF-1", null, TaskState.Done, new DateTimeOffset(2026, 12, 1, 7, 0, 0, TimeSpan.Zero), Start, null, null, null)],
             AllTasks());
     }
 
@@ -262,11 +262,11 @@ public sealed class TicketIndexImporterTests : IDisposable
         const string at = "2026-12-13T17:52:00.0000000Z";
         Assert.Equal(
             [
-                new JournalRow(1, at, null, "CREATED", "TASK", 1, null, "DONE", null, null),
-                new JournalRow(2, at, null, "CREATED", "TASK", 2, null, "IN_PROGRESS", null, null),
-                new JournalRow(3, at, null, "CREATED", "TICKET", 1, null, "IN_PROGRESS", null, "MAIL/CODER/IN/T0001_20261201-1001_CODER_first.md"),
-                new JournalRow(4, at, null, "CREATED", "TICKET", 2, null, "DONE", "Passed.", "MAIL/CODER/IN/T0002_20261201-1000_CODER_second.md"),
-                new JournalRow(5, at, null, "CREATED", "TICKET", 3, null, "DONE", "Alone.", "MAIL/CODER/IN/T0003_20261201-1002_CODER_third.md"),
+                new JournalRow(1, at, null, null, "CREATED", "TASK", 1, null, "DONE", null, null),
+                new JournalRow(2, at, null, null, "CREATED", "TASK", 2, null, "IN_PROGRESS", null, null),
+                new JournalRow(3, at, null, null, "CREATED", "TICKET", 1, null, "IN_PROGRESS", null, "MAIL/CODER/IN/T0001_20261201-1001_CODER_first.md"),
+                new JournalRow(4, at, null, null, "CREATED", "TICKET", 2, null, "DONE", "Passed.", "MAIL/CODER/IN/T0002_20261201-1000_CODER_second.md"),
+                new JournalRow(5, at, null, null, "CREATED", "TICKET", 3, null, "DONE", "Alone.", "MAIL/CODER/IN/T0003_20261201-1002_CODER_third.md"),
             ],
             _harness.Database.ReadJournal());
     }

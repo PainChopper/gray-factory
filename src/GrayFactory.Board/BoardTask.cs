@@ -10,8 +10,25 @@ public sealed record BoardTask(
     string? ClaimedInSessionId,
     string State,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    string? CreatedByClient = null,
+    string? CreatedInSessionId = null,
+    string? ClaimedByClient = null,
+    string? LastMovedByClient = null,
+    string? LastMovedInSessionId = null)
 {
-    public static BoardTask From(TaskRecord task) =>
-        new(task.Id, task.ExternalId, task.Title, task.ClaimedInSessionId, ModelNames.ToText(task.State), task.CreatedAt, task.UpdatedAt);
+    public static BoardTask From(TaskRecord task, EntityLastActivity? lastActivity = null) =>
+        new(
+            task.Id,
+            task.ExternalId,
+            task.Title,
+            task.ClaimedInSessionId,
+            ModelNames.ToText(task.State),
+            task.CreatedAt,
+            task.UpdatedAt,
+            task.CreatedByClient,
+            task.CreatedInSessionId,
+            task.ClaimedByClient,
+            lastActivity?.Client,
+            lastActivity?.SessionId);
 }

@@ -13,7 +13,9 @@ namespace GrayFactory.Tracking;
 /// Number of the task in an external tracker; <c>null</c>, empty or white space if there is none. A given number is
 /// trimmed and stored trimmed when the task is created. It is not unique and not checked against an existing task.
 /// </param>
-public sealed record GetOrCreateTask(string? SessionId, string Title, string? ExternalId = null) : TrackingCommand<TaskRecord>(SessionId)
+/// <param name="Client">Client slug of the session the command comes from; stored when a new task is created and in the journal.</param>
+public sealed record GetOrCreateTask(string? SessionId, string Title, string? ExternalId = null, string? Client = null)
+    : TrackingCommand<TaskRecord>(SessionId, Client)
 {
     internal override CommandResult<TaskRecord> Execute(ITrackingTransaction transaction, CommandContext context)
     {
@@ -31,8 +33,9 @@ public sealed record GetOrCreateTask(string? SessionId, string Title, string? Ex
 
         string? externalId = string.IsNullOrWhiteSpace(ExternalId) ? null : ExternalId.Trim();
         DateTimeOffset now = context.TimeProvider.GetUtcNow();
-        TaskRecord task = transaction.InsertTask(new TaskRecord(0, externalId, title, null, TaskState.New, now, now));
-        transaction.AppendJournalLine(SessionId, JournalEvent.Created, null, task);
+        TaskRecord task = transaction.InsertTask(
+            new TaskRecord(0, externalId, title, null, TaskState.New, now, now, Client, SessionId, null));
+        transaction.AppendJournalLine(SessionId, Client, JournalEvent.Created, null, task);
         return CommandResult<TaskRecord>.Executed(task);
     }
 }

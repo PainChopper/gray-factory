@@ -111,7 +111,7 @@ public sealed class TemporaryDatabase : IDisposable
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            SELECT Id, At, SessionId, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath
+            SELECT Id, At, SessionId, Client, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath
             FROM Journal ORDER BY Id
             """;
         using SqliteDataReader reader = command.ExecuteReader();
@@ -119,8 +119,9 @@ public sealed class TemporaryDatabase : IDisposable
         while (reader.Read())
         {
             lines.Add(new JournalRow(
-                reader.GetInt64(0), reader.GetString(1), NullableText(reader, 2), reader.GetString(3), reader.GetString(4),
-                reader.GetInt64(5), NullableText(reader, 6), reader.GetString(7), NullableText(reader, 8), NullableText(reader, 9)));
+                reader.GetInt64(0), reader.GetString(1), NullableText(reader, 2), NullableText(reader, 3),
+                reader.GetString(4), reader.GetString(5), reader.GetInt64(6), NullableText(reader, 7),
+                reader.GetString(8), NullableText(reader, 9), NullableText(reader, 10)));
         }
 
         return lines;

@@ -15,24 +15,24 @@ public sealed class JournalTests : IDisposable
     [Fact]
     public void ExecutedChanges_EachWriteOneLineWithTheChange()
     {
-        ExecuteThenTick(new GetOrCreateTask(SessionA, "Task"));
-        ExecuteThenTick(new ChangeTaskState(SessionB, 1, TaskState.InProgress));
-        ExecuteThenTick(new ChangeTaskState(SessionB, 1, TaskState.Paused));
-        IssuedTicket issued = ExecuteThenTick(new GetOrCreateTicket(SessionB, TicketRole.Coder, "ticket", 1));
+        ExecuteThenTick(new GetOrCreateTask(SessionA, "Task", null, "antigravity"));
+        ExecuteThenTick(new ChangeTaskState(SessionB, 1, TaskState.InProgress, "claude-code"));
+        ExecuteThenTick(new ChangeTaskState(SessionB, 1, TaskState.Paused, "claude-code"));
+        IssuedTicket issued = ExecuteThenTick(new GetOrCreateTicket(SessionB, TicketRole.Coder, "ticket", 1, "claude-code"));
         _harness.WriteStatement(issued);
-        ExecuteThenTick(new CommitTicket(SessionC, 1));
-        ExecuteThenTick(new ChangeTicketState(SessionC, 1, TicketState.Done, "Accepted"));
+        ExecuteThenTick(new CommitTicket(SessionC, 1, "codex"));
+        ExecuteThenTick(new ChangeTicketState(SessionC, 1, TicketState.Done, "Accepted", "codex"));
         ExecuteThenTick(new GetOrCreateTask(null, "Task from an unknown session"));
 
         Assert.Equal(
             [
-                new JournalRow(1, "2026-12-13T17:52:00.0000000Z", SessionA, "CREATED", "TASK", 1, null, "NEW", null, null),
-                new JournalRow(2, "2026-12-13T17:53:00.0000000Z", SessionB, "STATE_CHANGED", "TASK", 1, "NEW", "IN_PROGRESS", null, null),
-                new JournalRow(3, "2026-12-13T17:54:00.0000000Z", SessionB, "STATE_CHANGED", "TASK", 1, "IN_PROGRESS", "PAUSED", null, null),
-                new JournalRow(4, "2026-12-13T17:55:00.0000000Z", SessionB, "CREATED", "TICKET", 1, null, "NEW", null, null),
-                new JournalRow(5, "2026-12-13T17:56:00.0000000Z", SessionC, "PUBLISHED", "TICKET", 1, "NEW", "IN_PROGRESS", null, TicketPath),
-                new JournalRow(6, "2026-12-13T17:57:00.0000000Z", SessionC, "STATE_CHANGED", "TICKET", 1, "IN_PROGRESS", "DONE", "Accepted", TicketPath),
-                new JournalRow(7, "2026-12-13T17:58:00.0000000Z", null, "CREATED", "TASK", 2, null, "NEW", null, null),
+                new JournalRow(1, "2026-12-13T17:52:00.0000000Z", SessionA, "antigravity", "CREATED", "TASK", 1, null, "NEW", null, null),
+                new JournalRow(2, "2026-12-13T17:53:00.0000000Z", SessionB, "claude-code", "STATE_CHANGED", "TASK", 1, "NEW", "IN_PROGRESS", null, null),
+                new JournalRow(3, "2026-12-13T17:54:00.0000000Z", SessionB, "claude-code", "STATE_CHANGED", "TASK", 1, "IN_PROGRESS", "PAUSED", null, null),
+                new JournalRow(4, "2026-12-13T17:55:00.0000000Z", SessionB, "claude-code", "CREATED", "TICKET", 1, null, "NEW", null, null),
+                new JournalRow(5, "2026-12-13T17:56:00.0000000Z", SessionC, "codex", "PUBLISHED", "TICKET", 1, "NEW", "IN_PROGRESS", null, TicketPath),
+                new JournalRow(6, "2026-12-13T17:57:00.0000000Z", SessionC, "codex", "STATE_CHANGED", "TICKET", 1, "IN_PROGRESS", "DONE", "Accepted", TicketPath),
+                new JournalRow(7, "2026-12-13T17:58:00.0000000Z", null, null, "CREATED", "TASK", 2, null, "NEW", null, null),
             ],
             _harness.Database.ReadJournal());
     }

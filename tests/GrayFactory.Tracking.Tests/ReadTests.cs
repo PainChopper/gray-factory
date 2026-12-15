@@ -120,6 +120,43 @@ public sealed class ReadTests : IDisposable
         Assert.Equal(expectedNumbers, found.Select(ticket => ticket.Number));
     }
 
+    [Fact]
+    public void ReadLastActivities_EmptyJournal_ReturnsEmptyDictionaries()
+    {
+        LastActivities activities = _harness.Store.ReadLastActivities();
+
+        Assert.Empty(activities.Tasks);
+        Assert.Empty(activities.Tickets);
+    }
+
+    [Fact]
+    public void ReadLastActivities_MultipleMovesAcrossClientsAndNullLegacy_ReturnsLatestByMaxIdPerEntity()
+    {
+        TaskRecord task1 = _harness.Execute(new GetOrCreateTask(SessionA, "Task 1", null, "antigravity"));
+        _harness.Execute(new ChangeTaskState(SessionB, task1.Id, TaskState.InProgress, "claude-code"));
+        _harness.Execute(new ChangeTaskState(SessionC, task1.Id, TaskState.InReview, "codex"));
+
+        TaskRecord task2 = _harness.Execute(new GetOrCreateTask(null, "Legacy style task", null, null));
+        int directTaskId = _harness.Database.InsertTask(TaskState.New, null);
+
+        IssuedTicket ticket1 = _harness.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "t1", task1.Id, "antigravity"));
+        _harness.WriteStatement(ticket1);
+        _harness.Execute(new CommitTicket(SessionB, ticket1.Ticket.Number, "claude-code"));
+        _harness.Execute(new ChangeTicketState(SessionC, ticket1.Ticket.Number, TicketState.Done, "ok", "codex"));
+
+        IssuedTicket ticket2 = _harness.Execute(new GetOrCreateTicket(SessionB, TicketRole.Tester, "t2", task1.Id, "claude-code"));
+        int directTicketNumber = _harness.Database.InsertTicket(TicketState.New);
+
+        LastActivities activities = _harness.Store.ReadLastActivities();
+
+        Assert.Equal(new EntityLastActivity("codex", SessionC), activities.Tasks[task1.Id]);
+        Assert.Equal(new EntityLastActivity(null, null), activities.Tasks[task2.Id]);
+        Assert.False(activities.Tasks.ContainsKey(directTaskId));
+        Assert.Equal(new EntityLastActivity("codex", SessionC), activities.Tickets[ticket1.Ticket.Number]);
+        Assert.Equal(new EntityLastActivity("claude-code", SessionB), activities.Tickets[ticket2.Ticket.Number]);
+        Assert.False(activities.Tickets.ContainsKey(directTicketNumber));
+    }
+
     /// <summary>Stores <paramref name="ticket"/> as it is, past the command rules and without a journal line; returns it with the number the database issued.</summary>
     private TicketRecord InsertTicket(TicketRecord ticket) =>
         _harness.Store.Write(transaction => transaction.InsertTicket(ticket));

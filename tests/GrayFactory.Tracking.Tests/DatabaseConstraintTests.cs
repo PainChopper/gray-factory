@@ -214,6 +214,69 @@ public sealed class DatabaseConstraintTests : IDisposable
         Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
     }
 
+    [Theory]
+    [InlineData(null, null, null, true)]
+    [InlineData("antigravity", SessionB, "claude-code", true)]
+    [InlineData("a", null, "codex", true)]
+    [InlineData("client-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789-abcdefgh", SessionB, "client-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789-abcdefgh", true)]
+    [InlineData("", SessionB, null, false)]
+    [InlineData("Antigravity", SessionB, null, false)]
+    [InlineData("anti_gravity", SessionB, null, false)]
+    [InlineData("anti gravity", SessionB, null, false)]
+    [InlineData("client-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789-abcdefghi", SessionB, null, false)]
+    [InlineData("antigravity", SessionUpper, null, false)]
+    [InlineData("antigravity", "abc", null, false)]
+    [InlineData("antigravity", "", null, false)]
+    [InlineData("antigravity", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdeg", null, false)]
+    [InlineData(null, null, "", false)]
+    [InlineData(null, null, "Claude", false)]
+    [InlineData(null, null, "claude_code", false)]
+    [InlineData(null, null, "claude code", false)]
+    [InlineData(null, null, "client-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789-abcdefghi", false)]
+    public void DirectInsert_TaskClientAndCreatorSessionFields_CheckedByDatabase(
+        string? createdByClient, string? createdInSessionId, string? claimedByClient, bool accepted)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO Tasks (Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId, ClaimedByClient)
+            VALUES ($title, NULL, 'IN_PROGRESS', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z',
+                    $createdByClient, $createdInSessionId, $claimedByClient)
+            """;
+        command.Parameters.AddWithValue("$title", $"task-client-check-{Guid.NewGuid():N}");
+        command.Parameters.AddWithValue("$createdByClient", (object?)createdByClient ?? DBNull.Value);
+        command.Parameters.AddWithValue("$createdInSessionId", (object?)createdInSessionId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$claimedByClient", (object?)claimedByClient ?? DBNull.Value);
+
+        Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("claude-code", true)]
+    [InlineData("antigravity", true)]
+    [InlineData("codex", true)]
+    [InlineData("a", true)]
+    [InlineData("client-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789-abcdefgh", true)]
+    [InlineData("", false)]
+    [InlineData("Claude", false)]
+    [InlineData("claude_code", false)]
+    [InlineData("claude code", false)]
+    [InlineData("client-0123456789-abcdefghijklmnopqrstuvwxyz-0123456789-abcdefghi", false)]
+    public void DirectInsert_JournalClient_CheckedByDatabase(string? client, bool accepted)
+    {
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO Journal (At, SessionId, Client, Event, Entity, EntityKey, StateAfter)
+            VALUES ('2026-12-13T00:00:00.0000000Z', $sessionId, $client, 'CREATED', 'TASK', 1, 'NEW')
+            """;
+        command.Parameters.AddWithValue("$sessionId", SessionB);
+        command.Parameters.AddWithValue("$client", (object?)client ?? DBNull.Value);
+
+        Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
+    }
+
     private bool TryInsertTask(string title, string? externalId, string state = "NEW")
     {
         using SqliteConnection connection = _harness.Database.Open();

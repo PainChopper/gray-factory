@@ -39,7 +39,7 @@ public interface ITrackingTransaction
     /// <summary>Stores a new ticket and returns it with the number the store issued; <see cref="TicketRecord.Number"/> of the argument is ignored.</summary>
     TicketRecord InsertTicket(TicketRecord ticket);
 
-    /// <summary>Writes the claiming session, state and update time of <paramref name="task"/>.</summary>
+    /// <summary>Writes the claiming session, claiming client, state and update time of <paramref name="task"/>.</summary>
     void UpdateTask(TaskRecord task);
 
     /// <summary>Writes the state, outcome, path and update time of <paramref name="ticket"/>.</summary>
@@ -50,18 +50,20 @@ public interface ITrackingTransaction
     /// of <paramref name="after"/>.
     /// </summary>
     /// <param name="sessionId">The session the command came from; <c>null</c> if unknown.</param>
+    /// <param name="client">The client slug the command came from; <c>null</c> if unknown.</param>
     /// <param name="journalEvent">What the command did.</param>
     /// <param name="before">The task before the change; <c>null</c> for a new task.</param>
     /// <param name="after">The task after the change.</param>
-    void AppendJournalLine(string? sessionId, JournalEvent journalEvent, TaskRecord? before, TaskRecord after);
+    void AppendJournalLine(string? sessionId, string? client, JournalEvent journalEvent, TaskRecord? before, TaskRecord after);
 
     /// <summary>
     /// Appends the journal line of a change to a ticket. The line is timed by <see cref="TicketRecord.UpdatedAt"/>
     /// of <paramref name="after"/>.
     /// </summary>
     /// <param name="sessionId">The session the command came from; <c>null</c> if unknown.</param>
+    /// <param name="client">The client slug the command came from; <c>null</c> if unknown.</param>
     /// <param name="journalEvent">What the command did.</param>
     /// <param name="before">The ticket before the change; <c>null</c> for a new ticket.</param>
     /// <param name="after">The ticket after the change.</param>
-    void AppendJournalLine(string? sessionId, JournalEvent journalEvent, TicketRecord? before, TicketRecord after);
+    void AppendJournalLine(string? sessionId, string? client, JournalEvent journalEvent, TicketRecord? before, TicketRecord after);
 }

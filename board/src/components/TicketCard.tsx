@@ -1,5 +1,7 @@
 import { ageStep, formatAge } from '../age';
+import { resolveTicketClientActivity } from '../clientActivity';
 import type { BoardTicket } from '../model';
+import { ClientIndicator } from './ClientIndicator';
 import { StatePill } from './StatePill';
 
 interface TicketCardProps {
@@ -12,6 +14,7 @@ interface TicketCardProps {
 /** An open ticket in its role's box: number, name, state, the task and the time in state. */
 export function TicketCard({ ticket, now, onOpen }: TicketCardProps) {
   const open = () => onOpen?.(ticket);
+  const clientActivity = resolveTicketClientActivity(ticket);
   return (
     <div
       className={onOpen ? 'role-item row-click' : 'role-item'}
@@ -30,6 +33,12 @@ export function TicketCard({ ticket, now, onOpen }: TicketCardProps) {
       <span className="num">{ticket.ticketId}</span>
       <span className="nm">{ticket.name}</span>
       <StatePill state={ticket.state} />
+      <ClientIndicator
+        activity={clientActivity}
+        size={13}
+        title={`Ticket ${ticket.ticketId}`}
+        subtitle={ticket.role}
+      />
       <span className="age">
         {ticket.taskId !== null && <>task #{ticket.taskId} &middot; </>}
         {formatAge(ticket.updatedAt, now)}
