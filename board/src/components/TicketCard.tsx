@@ -5,12 +5,28 @@ import { StatePill } from './StatePill';
 interface TicketCardProps {
   ticket: BoardTicket;
   now: string;
+  /** Called when the ticket is clicked or opened from the keyboard. */
+  onOpen?: (ticket: BoardTicket) => void;
 }
 
 /** An open ticket in its role's box: number, name, state, the task and the time in state. */
-export function TicketCard({ ticket, now }: TicketCardProps) {
+export function TicketCard({ ticket, now, onOpen }: TicketCardProps) {
+  const open = () => onOpen?.(ticket);
   return (
-    <div className="role-item" data-role={ticket.role} data-age={ageStep(ticket.state, ticket.updatedAt, now)}>
+    <div
+      className={onOpen ? 'role-item row-click' : 'role-item'}
+      data-role={ticket.role}
+      data-age={ageStep(ticket.state, ticket.updatedAt, now)}
+      role={onOpen ? 'button' : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onClick={open}
+      onKeyDown={(event) => {
+        if (onOpen && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          open();
+        }
+      }}
+    >
       <span className="num">{ticket.ticketId}</span>
       <span className="nm">{ticket.name}</span>
       <StatePill state={ticket.state} />

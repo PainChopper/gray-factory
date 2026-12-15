@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { fetchBoard } from './api';
+import { fetchBoard, fetchDocuments } from './api';
 import { AgeLegend } from './components/AgeLegend';
 import { RoleBox } from './components/RoleBox';
 import { TaskDetail } from './components/TaskDetail';
+import { TicketDialog } from './components/TicketDialog';
 import { TaskLane } from './components/TaskLane';
 import { UnassignedTickets } from './components/UnassignedTickets';
 import { formatMoment } from './age';
-import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTicket } from './model';
+import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTicket, type TicketDocuments } from './model';
 
 export function App() {
   const [snapshot, setSnapshot] = useState<BoardSnapshot | null>(null);
@@ -14,6 +15,9 @@ export function App() {
   const [loading, setLoading] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
   const [showClosed, setShowClosed] = useState(false);
+  const [openTicketId, setOpenTicketId] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<TicketDocuments | null>(null);
+  const [documentsError, setDocumentsError] = useState<string | null>(null);
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
@@ -47,6 +51,29 @@ export function App() {
     [snapshot, ticketsByNumber],
   );
 
+  const openTicket = useCallback((ticket: BoardTicket) => setOpenTicketId(ticket.ticketId), []);
+  const closeTicket = useCallback(() => setOpenTicketId(null), []);
+
+  useEffect(() => {
+    setDocuments(null);
+    setDocumentsError(null);
+    if (openTicketId === null) {
+      return;
+    }
+    const controller = new AbortController();
+    fetchDocuments(openTicketId, controller.signal).then(
+      setDocuments,
+      (failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setDocumentsError(failure instanceof Error ? failure.message : String(failure));
+        }
+      },
+    );
+    return () => controller.abort();
+  }, [openTicketId]);
+
+  const openedTicket = openTicketId === null ? null : (ticketsByNumber.get(openTicketId) ?? null);
+
   const now = snapshot?.generatedAt ?? new Date().toISOString();
   const tickets = snapshot?.tickets ?? [];
   const selectedTask = snapshot?.tasks.find((task) => task.id === selectedTaskId) ?? null;
@@ -75,7 +102,7 @@ export function App() {
               <h2 className="h">Open tickets by role</h2>
               <div id="roles">
                 {ROLES.map((role) => (
-                  <RoleBox key={role} role={role} tickets={tickets.filter((ticket) => ticket.role === role && isOpenTicket(ticket))} now={now} />
+                  <RoleBox key={role} role={role} tickets={tickets.filter((ticket) => ticket.role === role && isOpenTicket(ticket))} now={now} onOpen={openTicket} />
                 ))}
               </div>
             </div>
@@ -97,7 +124,7 @@ export function App() {
             </div>
             <div className="under">
               <section>
-                <TaskDetail task={selectedTask} tickets={selectedTask ? ticketsOf(selectedTask.id) : []} now={now} />
+                <TaskDetail task={selectedTask} tickets={selectedTask ? ticketsOf(selectedTask.id) : []} now={now} onOpenTicket={openTicket} />
               </section>
               <section>
                 <UnassignedTickets
@@ -105,12 +132,16 @@ export function App() {
                   now={now}
                   showClosed={showClosed}
                   onShowClosedChange={setShowClosed}
+                  onOpenTicket={openTicket}
                 />
               </section>
             </div>
           </>
         )}
       </main>
+      {openedTicket && (
+        <TicketDialog key={openedTicket.ticketId} ticket={openedTicket} documents={documents} error={documentsError} onClose={closeTicket} />
+      )}
     </>
   );
 }

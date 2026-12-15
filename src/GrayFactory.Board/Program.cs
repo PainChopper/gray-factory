@@ -2,8 +2,6 @@ using GrayFactory.Board;
 using GrayFactory.Tracking.Sqlite;
 using Microsoft.Data.Sqlite;
 
-const string Url = "http://127.0.0.1:5180";
-
 if (!BoardArguments.TryParse(args, out BoardArguments? arguments, out string? error))
 {
     await Console.Error.WriteLineAsync(error);
@@ -26,6 +24,6 @@ catch (Exception exception) when (exception is SqliteException or InvalidOperati
     return 2;
 }
 
-WebApplication app = BoardHost.Build(store, arguments.DatabasePath, Path.Combine(AppContext.BaseDirectory, "wwwroot"), Url, TimeProvider.System);
+WebApplication app = BoardHost.Build(store, arguments.DatabasePath, arguments.RuntimeRoot, Path.Combine(AppContext.BaseDirectory, "wwwroot"), string.Create(System.Globalization.CultureInfo.InvariantCulture, $"http://127.0.0.1:{arguments.Port}"), TimeProvider.System);
 await app.RunAsync();
 return 0;

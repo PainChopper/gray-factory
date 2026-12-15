@@ -7,9 +7,10 @@ interface UnassignedTicketsProps {
   now: string;
   showClosed: boolean;
   onShowClosedChange: (showClosed: boolean) => void;
+  onOpenTicket?: (ticket: BoardTicket) => void;
 }
 
-export function UnassignedTickets({ tickets, now, showClosed, onShowClosedChange }: UnassignedTicketsProps) {
+export function UnassignedTickets({ tickets, now, showClosed, onShowClosedChange, onOpenTicket }: UnassignedTicketsProps) {
   const shown = showClosed ? tickets : tickets.filter(isOpenTicket);
   return (
     <>
@@ -19,7 +20,7 @@ export function UnassignedTickets({ tickets, now, showClosed, onShowClosedChange
           <input type="checkbox" checked={showClosed} onChange={(event) => onShowClosedChange(event.target.checked)} /> Show closed
         </label>
       </h3>
-      <TicketTable tickets={shown} now={now} />
+      <TicketTable tickets={shown} now={now} onOpen={onOpenTicket} />
     </>
   );
 }

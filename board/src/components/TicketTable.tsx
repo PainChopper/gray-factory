@@ -4,10 +4,11 @@ import { TicketRow } from './TicketRow';
 interface TicketTableProps {
   tickets: BoardTicket[];
   now: string;
+  onOpen?: (ticket: BoardTicket) => void;
 }
 
 /** Tickets as a table: the open ones first, then by number, newest first. */
-export function TicketTable({ tickets, now }: TicketTableProps) {
+export function TicketTable({ tickets, now, onOpen }: TicketTableProps) {
   if (tickets.length === 0) {
     return <div className="empty">No tickets</div>;
   }
@@ -27,7 +28,7 @@ export function TicketTable({ tickets, now }: TicketTableProps) {
       </thead>
       <tbody>
         {sorted.map((ticket) => (
-          <TicketRow key={ticket.ticketId} ticket={ticket} now={now} />
+          <TicketRow key={ticket.ticketId} ticket={ticket} now={now} onOpen={onOpen} />
         ))}
       </tbody>
     </table>

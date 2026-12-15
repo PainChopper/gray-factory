@@ -94,3 +94,39 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .card.sel .card-meta,.card.sel .age,.card.sel .tcount{color:#d6efec}
 .card.sel .ext{color:#d6efec;border-color:#9fd6d0}
 .card[data-st="CANCELLED"].sel{opacity:.85}
+
+/* ticket dialog: a modal window over the dimmed board that can fill the screen */
+.row-click{cursor:pointer}
+.trow.row-click:hover td,.role-item.row-click:hover{background:#ffffff0d}
+.backdrop{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:28px;z-index:10}
+.dialog{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:var(--radius);box-shadow:0 24px 60px #000c;
+  width:min(920px,100%);height:min(780px,100%);display:flex;flex-direction:column;overflow:hidden}
+.dialog.full{width:100%;height:100%;border-radius:0}
+.backdrop:has(.dialog.full){padding:0}
+.dlg-head{display:flex;gap:10px;align-items:flex-start;padding:14px 18px 10px}
+.dlg-title{flex:1;font-size:1.15em;font-weight:700}
+.dlg-name{font-weight:600}
+.dlg-sub{display:flex;gap:10px;align-items:center;margin-top:5px;font-size:.78em;font-weight:400}
+.dlg-btn{padding:4px 10px}
+.tabs{display:flex;gap:4px;padding:0 18px;border-bottom:1px solid var(--line)}
+.tab{font:inherit;cursor:pointer;color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px}
+.tab[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.dlg-body{flex:1;overflow:auto;padding:16px 22px}
+.doc-path{font-family:var(--mono);font-size:.8em;color:var(--muted);margin-bottom:12px}
+
+/* rendered markdown, close to GitHub */
+.md{line-height:1.55;max-width:100%;overflow-wrap:anywhere}
+.md h1,.md h2{border-bottom:1px solid var(--line);padding-bottom:.3em}
+.md h1,.md h2,.md h3,.md h4{margin:1.3em 0 .6em;line-height:1.25}
+.md h1:first-child{margin-top:0}
+.md code{background:#ffffff14;padding:.15em .4em;border-radius:6px}
+.md pre{background:#12161a;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto}
+.md pre code{background:none;padding:0}
+.md table{border-collapse:collapse;display:block;overflow:auto;margin:.8em 0}
+.md th,.md td{border:1px solid var(--line);padding:6px 12px;text-align:left}
+.md tr:nth-child(2n) td{background:#ffffff08}
+.md th{font-weight:600;background:#ffffff0d}
+.md blockquote{margin:.8em 0;padding:0 1em;color:var(--muted);border-left:4px solid var(--line)}
+.md a{color:var(--accent)}
+.md hr{border:0;border-top:1px solid var(--line)}
+.md li+li{margin-top:.2em}

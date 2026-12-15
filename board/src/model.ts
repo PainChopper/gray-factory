@@ -42,3 +42,17 @@ export interface BoardSnapshot {
 export function isOpenTicket(ticket: BoardTicket): boolean {
   return ticket.state === 'NEW' || ticket.state === 'IN_PROGRESS';
 }
+
+/** The answer of `GET /api/tickets/{ticketId}/documents`: the two files of a ticket; a missing file is `null` text and a false flag. */
+export interface TicketDocuments {
+  ticketId: string;
+  role: Role;
+  name: string;
+  state: TicketState;
+  hasTicket: boolean;
+  ticketPath: string | null;
+  ticketText: string | null;
+  hasReport: boolean;
+  reportPath: string | null;
+  reportText: string | null;
+}

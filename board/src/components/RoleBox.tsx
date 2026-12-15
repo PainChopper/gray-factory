@@ -6,9 +6,10 @@ interface RoleBoxProps {
   /** The open tickets of this role. */
   tickets: BoardTicket[];
   now: string;
+  onOpen?: (ticket: BoardTicket) => void;
 }
 
-export function RoleBox({ role, tickets, now }: RoleBoxProps) {
+export function RoleBox({ role, tickets, now, onOpen }: RoleBoxProps) {
   // New tickets first, then the ones in work; the newest first within a state.
   const sorted = [...tickets].sort((a, b) => b.state.localeCompare(a.state) || b.ticketId.localeCompare(a.ticketId));
   return (
@@ -20,7 +21,7 @@ export function RoleBox({ role, tickets, now }: RoleBoxProps) {
       {sorted.length === 0 ? (
         <div className="empty">No open tickets</div>
       ) : (
-        sorted.map((ticket) => <TicketCard key={ticket.ticketId} ticket={ticket} now={now} />)
+        sorted.map((ticket) => <TicketCard key={ticket.ticketId} ticket={ticket} now={now} onOpen={onOpen} />)
       )}
     </div>
   );

@@ -46,7 +46,7 @@ public sealed class BoardHarness : IAsyncDisposable
         System.IO.Directory.CreateDirectory(Path.Combine(directory, "wwwroot"));
         string databasePath = Path.Combine(directory, "state.db");
         SqliteTrackingStore store = SqliteTrackingStore.Open(databasePath);
-        WebApplication app = BoardHost.Build(store, databasePath, Path.Combine(directory, "wwwroot"), "http://127.0.0.1:0", TimeProvider.System);
+        WebApplication app = BoardHost.Build(store, databasePath, directory, Path.Combine(directory, "wwwroot"), "http://127.0.0.1:0", TimeProvider.System);
         await app.StartAsync();
         string address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
         return new BoardHarness(directory, store, app, address);

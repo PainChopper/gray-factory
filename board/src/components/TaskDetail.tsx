@@ -7,10 +7,11 @@ interface TaskDetailProps {
   task: BoardTask | null;
   tickets: BoardTicket[];
   now: string;
+  onOpenTicket?: (ticket: BoardTicket) => void;
 }
 
 /** The selected task and its tickets, read only. */
-export function TaskDetail({ task, tickets, now }: TaskDetailProps) {
+export function TaskDetail({ task, tickets, now, onOpenTicket }: TaskDetailProps) {
   if (task === null) {
     return <div className="empty">Select a task</div>;
   }
@@ -34,7 +35,7 @@ export function TaskDetail({ task, tickets, now }: TaskDetailProps) {
       <h3 className="sec">
         Tickets of task #{task.id} <span className="cnt">{tickets.length}</span>
       </h3>
-      <TicketTable tickets={tickets} now={now} />
+      <TicketTable tickets={tickets} now={now} onOpen={onOpenTicket} />
     </>
   );
 }
