@@ -42,17 +42,17 @@ public sealed class TicketIndexImporterTests : IDisposable
         Assert.True(result.IsImported, string.Join(Environment.NewLine, result.Problems));
         Assert.Equal(4, result.Imported);
         Assert.Equal(4, result.HighestNumber);
-        Assert.Equal(2, result.TasksCreated);
+        Assert.Equal(3, result.TasksCreated);
         DateTimeOffset importedAt = Start;
         Assert.Equal(
             [
-                new TicketRecord(1, null, TicketRole.Coder, "import-index", TicketState.InProgress, null,
+                new TicketRecord(1, 1, TicketRole.Coder, "import-index", TicketState.InProgress, null,
                     "MAIL/CODER/IN/" + CoderFile, new DateTimeOffset(2026, 12, 14, 13, 8, 0, TimeSpan.Zero), importedAt, null, null),
-                new TicketRecord(2, null, TicketRole.Analyst, "choose-stack", TicketState.Done, "Chose C# — and SQLite · done.",
+                new TicketRecord(2, 1, TicketRole.Analyst, "choose-stack", TicketState.Done, "Chose C# — and SQLite · done.",
                     "MAIL/ANALYST/IN/T0002_20261201-0030_ANALYST_choose-stack.md", new DateTimeOffset(2026, 11, 30, 21, 30, 0, TimeSpan.Zero), importedAt, null, null),
-                new TicketRecord(3, 1, TicketRole.Reviewer, "review.v2", TicketState.Rejected, "Needs changes.",
+                new TicketRecord(3, 2, TicketRole.Reviewer, "review.v2", TicketState.Rejected, "Needs changes.",
                     "MAIL/REVIEWER/IN/T0003_20261202-1000_REVIEWER_review.v2.md", new DateTimeOffset(2026, 12, 2, 7, 0, 0, TimeSpan.Zero), importedAt, null, null),
-                new TicketRecord(4, 2, TicketRole.Tester, "walkthrough", TicketState.Cancelled, "Not needed.",
+                new TicketRecord(4, 3, TicketRole.Tester, "walkthrough", TicketState.Cancelled, "Not needed.",
                     "MAIL/TESTER/IN/T0004_20261203-1100_TESTER_walkthrough.md", new DateTimeOffset(2026, 12, 3, 8, 0, 0, TimeSpan.Zero), importedAt, null, null),
             ],
             Enumerable.Range(1, 4).Select(number => _harness.Store.FindTicket(number)));
@@ -60,7 +60,7 @@ public sealed class TicketIndexImporterTests : IDisposable
 
     /// <summary>The older template has no task field: such a record is a record with an empty task.</summary>
     [Fact]
-    public void Import_RecordsWithoutTheTaskField_AreImportedAlone()
+    public void Import_RecordsWithoutTheTaskField_ShareAMigrationTask()
     {
         WriteFile("CODER", "T0001_20261201-1000_CODER_first.md");
         WriteFile("ANALYST", "T0002_20261201-1001_ANALYST_second.md");
@@ -70,8 +70,10 @@ public sealed class TicketIndexImporterTests : IDisposable
 
         Assert.True(result.IsImported, string.Join(Environment.NewLine, result.Problems));
         Assert.Equal(2, result.Imported);
-        Assert.Equal(0, result.TasksCreated);
-        Assert.All(Enum.GetValues<TaskState>(), state => Assert.Empty(_harness.Store.ListTasks(state)));
+        Assert.Equal(1, result.TasksCreated);
+        TaskRecord task = Assert.Single(_harness.Store.ListTasks(TaskState.InProgress));
+        Assert.Equal("Тикеты до миграции", task.Title);
+        Assert.Equal([1, 2], _harness.Store.ListTicketsByTask(task.Id).Select(ticket => ticket.Number));
         Assert.Equal(["first", "second"], Enumerable.Range(1, 2).Select(number => _harness.Store.FindTicket(number)!.Name));
         Assert.Equal("Chose.", _harness.Store.FindTicket(2)!.Outcome);
     }
@@ -87,10 +89,24 @@ public sealed class TicketIndexImporterTests : IDisposable
 
         Assert.True(result.IsImported, string.Join(Environment.NewLine, result.Problems));
         Assert.Equal(
-            new TicketRecord(76, null, TicketRole.Analyst, "rate-release", TicketState.Done, "a",
+            new TicketRecord(76, 1, TicketRole.Analyst, "rate-release", TicketState.Done, "a",
                 "MAIL/ANALYST/IN/T0076_20261130_ANALYST_rate-release.md", new DateTimeOffset(2026, 11, 29, 21, 0, 0, TimeSpan.Zero), Start),
             _harness.Store.FindTicket(76));
         Assert.Equal("current", _harness.Store.FindTicket(77)!.Name);
+    }
+
+    [Fact]
+    public void Import_MigrationTitleAlreadyInUse_KeepsTheNamedTaskSeparate()
+    {
+        WriteFile("CODER", "T0001_20261201-1000_CODER_first.md");
+        WriteFile("CODER", "T0002_20261201-1001_CODER_first.md");
+
+        IndexImportResult result = Importer().Import(Index(
+            "## Active", "- T0001 · CODER · NEW — a", "- Тикеты до миграции · T0002 · CODER · NEW — b"));
+
+        Assert.True(result.IsImported, string.Join(Environment.NewLine, result.Problems));
+        Assert.Equal(["Тикеты до миграции (2)", "Тикеты до миграции"], AllTasks().Select(task => task.Title));
+        Assert.Equal([1, 2], Enumerable.Range(1, 2).Select(number => _harness.Store.FindTicket(number)!.TaskId));
     }
 
     [Fact]
@@ -105,8 +121,8 @@ public sealed class TicketIndexImporterTests : IDisposable
 
         Assert.True(result.IsImported, string.Join(Environment.NewLine, result.Problems));
         Assert.Equal(3, result.Imported);
-        Assert.Equal(1, result.TasksCreated);
-        Assert.Equal([null, null, 1], Enumerable.Range(1, 3).Select(number => _harness.Store.FindTicket(number)!.TaskId));
+        Assert.Equal(2, result.TasksCreated);
+        Assert.Equal([1, 1, 2], Enumerable.Range(1, 3).Select(number => _harness.Store.FindTicket(number)!.TaskId));
     }
 
     [Fact]
@@ -118,7 +134,7 @@ public sealed class TicketIndexImporterTests : IDisposable
         string index = Index("## History", "- · T0007 · CODER · DONE — a", "- · T0002 · CODER · DONE — b", "- · T0040 · CODER · DONE — c");
 
         IndexImportResult result = Importer().Import(index);
-        IssuedTicket next = _harness.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "next"));
+        IssuedTicket next = _harness.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, "next", 1));
 
         Assert.True(result.IsImported);
         Assert.Equal(40, result.HighestNumber);
@@ -141,9 +157,10 @@ public sealed class TicketIndexImporterTests : IDisposable
         const string at = "2026-12-13T17:52:00.0000000Z";
         Assert.Equal(
             [
-                new JournalRow(1, at, null, null, "CREATED", "TICKET", 1, null, "IN_PROGRESS", null, "MAIL/CODER/IN/T0001_20261201-1001_CODER_first.md"),
-                new JournalRow(2, at, null, null, "CREATED", "TICKET", 2, null, "DONE", "Passed.", "MAIL/TESTER/IN/T0002_20261201-1002_TESTER_second.md"),
-                new JournalRow(3, at, null, null, "CREATED", "TICKET", 3, null, "NEW", null, null),
+                new JournalRow(1, at, null, null, "CREATED", "TASK", 1, null, "IN_PROGRESS", null, null),
+                new JournalRow(2, at, null, null, "CREATED", "TICKET", 1, null, "IN_PROGRESS", null, "MAIL/CODER/IN/T0001_20261201-1001_CODER_first.md"),
+                new JournalRow(3, at, null, null, "CREATED", "TICKET", 2, null, "DONE", "Passed.", "MAIL/TESTER/IN/T0002_20261201-1002_TESTER_second.md"),
+                new JournalRow(4, at, null, null, "CREATED", "TICKET", 3, null, "NEW", null, null),
             ],
             _harness.Database.ReadJournal());
     }
@@ -186,9 +203,9 @@ public sealed class TicketIndexImporterTests : IDisposable
             "- T0007 · CODER · DONE — g"));
 
         Assert.True(result.IsImported, string.Join(Environment.NewLine, result.Problems));
-        Assert.Equal(3, result.TasksCreated);
-        Assert.Equal(["Alpha", "alpha", "Alpha  beta"], AllTasks().Select(task => task.Title));
-        Assert.Equal([1, 1, 2, 3, null, null, null], Enumerable.Range(1, 7).Select(number => _harness.Store.FindTicket(number)!.TaskId));
+        Assert.Equal(4, result.TasksCreated);
+        Assert.Equal(["Alpha", "alpha", "Alpha  beta", "Тикеты до миграции"], AllTasks().Select(task => task.Title));
+        Assert.Equal([1, 1, 2, 3, 4, 4, 4], Enumerable.Range(1, 7).Select(number => _harness.Store.FindTicket(number)!.TaskId));
     }
 
     /// <summary>The title is the field, the external ID and the session are empty, creation is the earliest ticket, update is the import.</summary>
@@ -264,9 +281,10 @@ public sealed class TicketIndexImporterTests : IDisposable
             [
                 new JournalRow(1, at, null, null, "CREATED", "TASK", 1, null, "DONE", null, null),
                 new JournalRow(2, at, null, null, "CREATED", "TASK", 2, null, "IN_PROGRESS", null, null),
-                new JournalRow(3, at, null, null, "CREATED", "TICKET", 1, null, "IN_PROGRESS", null, "MAIL/CODER/IN/T0001_20261201-1001_CODER_first.md"),
-                new JournalRow(4, at, null, null, "CREATED", "TICKET", 2, null, "DONE", "Passed.", "MAIL/CODER/IN/T0002_20261201-1000_CODER_second.md"),
-                new JournalRow(5, at, null, null, "CREATED", "TICKET", 3, null, "DONE", "Alone.", "MAIL/CODER/IN/T0003_20261201-1002_CODER_third.md"),
+                new JournalRow(3, at, null, null, "CREATED", "TASK", 3, null, "DONE", null, null),
+                new JournalRow(4, at, null, null, "CREATED", "TICKET", 1, null, "IN_PROGRESS", null, "MAIL/CODER/IN/T0001_20261201-1001_CODER_first.md"),
+                new JournalRow(5, at, null, null, "CREATED", "TICKET", 2, null, "DONE", "Passed.", "MAIL/CODER/IN/T0002_20261201-1000_CODER_second.md"),
+                new JournalRow(6, at, null, null, "CREATED", "TICKET", 3, null, "DONE", "Alone.", "MAIL/CODER/IN/T0003_20261201-1002_CODER_third.md"),
             ],
             _harness.Database.ReadJournal());
     }
@@ -457,7 +475,7 @@ public sealed class TicketIndexImporterTests : IDisposable
 
         Assert.False(second.IsImported);
         Assert.Equal(1, _harness.Database.CountTickets());
-        Assert.Single(_harness.Database.ReadJournal());
+        Assert.Equal(2, _harness.Database.ReadJournal().Count);
     }
 
     [Fact]
@@ -491,7 +509,7 @@ public sealed class TicketIndexImporterTests : IDisposable
     public void InsertNumberedTicket_NumberOutsideTheSchemaLimit_IsRefusedByTheDatabase()
     {
         DateTimeOffset now = Start;
-        TicketRecord tooHigh = new(10000, null, TicketRole.Coder, "too-high", TicketState.Done, null, "MAIL/CODER/IN/x.md", now, now);
+        TicketRecord tooHigh = new(10000, _harness.DefaultTaskId, TicketRole.Coder, "too-high", TicketState.Done, null, "MAIL/CODER/IN/x.md", now, now);
 
         Assert.Throws<SqliteException>(() => _harness.Store.Write(transaction =>
         {

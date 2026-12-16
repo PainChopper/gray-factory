@@ -5,7 +5,7 @@ namespace GrayFactory.Board;
 /// <summary>A ticket in the snapshot: the number as <c>T0049</c>, the role and the state in the text of the model.</summary>
 public sealed record BoardTicket(
     string TicketId,
-    int? TaskId,
+    int TaskId,
     string Role,
     string Name,
     string State,

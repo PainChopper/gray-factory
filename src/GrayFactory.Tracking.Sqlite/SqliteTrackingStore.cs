@@ -225,7 +225,7 @@ public sealed class SqliteTrackingStore : ITrackingStore
         if (!upgrade.Successful)
         {
             throw new InvalidOperationException(
-                $"The schema of the database '{fullPath}' could not be upgraded; script '{upgrade.ErrorScript?.Name}' failed.",
+                $"The schema of the database '{fullPath}' could not be upgraded; script '{upgrade.ErrorScript?.Name}' failed: {upgrade.Error?.Message}",
                 upgrade.Error);
         }
 

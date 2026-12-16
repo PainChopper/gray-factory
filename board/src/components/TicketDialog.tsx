@@ -170,7 +170,7 @@ export function TicketDialog({
             <div className="dlg-sub">
               <RolePlate role={ticket.role} />
               <StatePill state={ticket.state} />
-              {ticket.taskId !== null && <span className="age">task #{ticket.taskId}</span>}
+              <span className="age">task #{ticket.taskId}</span>
             </div>
           </div>
           <button

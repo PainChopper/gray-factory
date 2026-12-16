@@ -193,7 +193,7 @@ what the caller knows, the number and the new state, and the core checks the cur
 write transaction in which it changes it, so of two leads changing one record, the second one is rejected.
 
 Rejection codes: `INVALID_ARGUMENT` (an unknown or missing role or state, a malformed ticket number, a blank task title,
-a blank search fragment, an empty ticket name or one that is not allowed in a file name, a missing statement file), `NOT_FOUND` (the explanation names what is
+a blank search fragment, a required argument that is missing, or `null` where it is not a string: the explanation names it and quotes its description from the schema, and the check comes after `LEAD_REQUIRED`, an empty ticket name or one that is not allowed in a file name, a missing statement file), `NOT_FOUND` (the explanation names what is
 missing, a task or a ticket, and its number), `ROLE_MISMATCH` and `INVALID_TRANSITION` (the explanation lists the states
 the record can move to, also when `commit_ticket` finds a ticket that is not `NEW` or `change_task_state` finds a task
 that is already in the requested state), `LEAD_REQUIRED` (only for the changing tools: the caller is a subagent or the hook did
@@ -229,7 +229,7 @@ the session that changes a task is the one that took it.
   session hash of the call; existing, closed, pre-0003, and imported tasks never have these fields altered. Rejections:
   `INVALID_ARGUMENT`.
 - `change_task_state` (`taskId`, `newState`). Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`, `INVALID_TRANSITION`.
-- `get_or_create_ticket` (`role`, `name`, optional `taskId`) - answers `{ "record", "ticketPath", ... }`. The name is
+- `get_or_create_ticket` (`role`, `name`, `taskId`) - requires an existing task in any state and answers `{ "record", "ticketPath", ... }`. The name is
   the last part of the ticket file name, for example `server-rename`: not empty after trimming, with no spaces, path
   separators or characters that are not allowed in a file name. The server builds the path
   `MAIL/<ROLE>/IN/<TicketId>_<YYYYMMDD-HHMM>_<ROLE>_<name>.md` relative to the runtime root, with the creation time in
@@ -254,6 +254,8 @@ One SQLite file shared by all server processes of a project: the tasks, tickets,
 DbUp migration `0002_AddTicketCreatorSession.sql` adds `Tickets.CreatedByClient` and `Tickets.CreatedInSessionId`, and
 `0003_AddTaskAndJournalClient.sql` adds `Tasks.CreatedByClient`, `Tasks.CreatedInSessionId`, `Tasks.ClaimedByClient`,
 `Journal.Client`, and the covering index `Journal_Entity_Id (Entity, EntityKey, Id)`.
+`0004_RequireTicketTask.sql` requires a non-null task reference. It groups previously unassigned tickets under a new task
+`Тикеты до миграции`, adding ` (2)`, ` (3)` and so on if the title is taken. The task follows the import rules below.
 **Only `GrayFactory.Mcp.Server` (`SqliteTrackingStore.Open`) applies schema migrations** and switches the database to
 WAL on startup. `GrayFactory.Board` opens an existing database without running migrations
 (`SqliteTrackingStore.OpenExisting`): if the database is missing or its `SchemaVersions` is older or newer than this
@@ -295,13 +297,13 @@ It is a command, not a tool: the list of tools does not change.
   are stored in one transaction or none is. The next ticket gets the number after the highest loaded one.
 - Tasks. Each different non-empty `<Task>`, compared exactly, case included and without the backticks, becomes one task
   titled with it, and the tickets of its records belong to it; a record with an empty `<Task>`, with `-` or in the older
-  form has no task, and its ticket is loaded alone. The task has no external ID, no creator client/session, and no claiming client/session. It is `IN_PROGRESS`
+  form belongs to a separate `Тикеты до миграции` task, with the same collision handling as migration 0004. The task has no external ID, no creator client/session, and no claiming client/session. It is `IN_PROGRESS`
   while any of its tickets is `NEW` or `IN_PROGRESS` and `DONE` otherwise, so a closed history arrives as closed tasks.
   It is created at the earliest creation time of its tickets and updated at the time of the import. Tasks are numbered by
   that creation time, and by the lowest ticket number when the times are equal.
 - Problems. A line that cannot be read, an unknown role or state, a number that is not `T` and four digits from `T0001`
   to `T9999` or that repeats, a missing or ambiguous ticket file, a file name that does not match the format or has a name
-  that is not allowed, two tickets that are not closed with one name in one task or with one name and no task, a database that is not empty, an index with no
+  that is not allowed, two tickets that are not closed with one name in one task, a database that is not empty, an index with no
   records. All problems are listed at once as `line N: ticket TNNNN: what is wrong`, and nothing is stored.
 - Exit codes. 0: loaded, the output gives the number of tickets, the highest number, the next number and the number of tasks created. 1: rejected,
   the reasons are on stderr and the database is unchanged. 2: start-up errors as for an ordinary start, and also

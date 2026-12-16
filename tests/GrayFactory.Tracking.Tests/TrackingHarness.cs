@@ -64,8 +64,10 @@ public sealed class TrackingHarness : IDisposable
         return Execute(new ChangeTaskState(sessionId, created.Id, TaskState.InProgress));
     }
 
+    public int DefaultTaskId => field == 0 ? field = Database.InsertTask(TaskState.New, null) : field;
+
     public IssuedTicket IssueTicket(TicketRole role = TicketRole.Coder, string name = "ticket", int? taskId = null) =>
-        Execute(new GetOrCreateTicket(SessionA, role, name, taskId));
+        Execute(new GetOrCreateTicket(SessionA, role, name, taskId ?? DefaultTaskId));
 
     /// <summary>Writes the statement file of a new ticket at the path the ticket was issued with.</summary>
     public void WriteStatement(IssuedTicket issued)

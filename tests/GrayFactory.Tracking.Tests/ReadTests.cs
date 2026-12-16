@@ -14,8 +14,8 @@ public sealed class ReadTests : IDisposable
     {
         TaskRecord inProgress = _harness.CreateTaskInProgress(SessionA);
         TaskRecord fresh = _harness.Execute(new GetOrCreateTask(SessionA, "Fresh task"));
-        TicketRecord coderNew = _harness.IssueTicket(TicketRole.Coder, "coder-new").Ticket;
-        TicketRecord coderStarted = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Coder, "coder-started"));
+        TicketRecord coderNew = _harness.IssueTicket(TicketRole.Coder, "coder-new", inProgress.Id).Ticket;
+        TicketRecord coderStarted = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Coder, "coder-started", inProgress.Id));
 
         Assert.Equal(inProgress, _harness.Store.FindTask(inProgress.Id));
         Assert.Null(_harness.Store.FindTask(99));
@@ -55,8 +55,6 @@ public sealed class ReadTests : IDisposable
         int otherTaskId = _harness.Database.InsertTask(TaskState.New, null);
         int emptyTaskId = _harness.Database.InsertTask(TaskState.New, null);
         DateTimeOffset now = TrackingHarness.Start;
-        InsertTicket(new(0, null, TicketRole.Analyst, "Explore", TicketState.New, null,
-            null, now, now));
         TicketRecord earlier = InsertTicket(new(0, taskId, TicketRole.Coder, "Implement", TicketState.New, null,
             null, now, now));
         TicketRecord other = InsertTicket(new(0, otherTaskId, TicketRole.Tester, "Test another task", TicketState.InProgress, null,
@@ -84,7 +82,7 @@ public sealed class ReadTests : IDisposable
     {
         DateTimeOffset createdAt = TrackingHarness.Start.ToOffset(TimeSpan.FromHours(3)).AddTicks(1_234_567);
         DateTimeOffset updatedAt = createdAt.AddMinutes(7);
-        TicketRecord ticket = InsertTicket(new(0, null, TicketRole.Reviewer, "Проверка", TicketState.Done,
+        TicketRecord ticket = InsertTicket(new(0, _harness.DefaultTaskId, TicketRole.Reviewer, "Проверка", TicketState.Done,
             string.Empty, "MAIL/REVIEWER/IN/check.md", createdAt, updatedAt));
 
         TicketRecord? stored = _harness.Store.FindTicket(ticket.Number);

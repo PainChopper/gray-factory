@@ -51,22 +51,22 @@ public sealed class BoardSnapshotTests
     }
 
     [Fact]
-    public async Task Snapshot_lists_the_tickets_of_every_task_and_keeps_those_without_a_task()
+    public async Task Snapshot_lists_the_tickets_of_every_task()
     {
         await using BoardHarness board = await BoardHarness.StartAsync();
         TaskRecord first = board.CreateTask("first", TaskState.InProgress);
         TaskRecord second = board.CreateTask("second");
         board.CreateTicket(TicketRole.Coder, "of-first", TicketState.InProgress, first.Id);
-        board.CreateTicket(TicketRole.Tester, "loose", TicketState.InProgress);
+        board.CreateTicket(TicketRole.Tester, "of-second", TicketState.InProgress, second.Id);
         board.CreateTicket(TicketRole.Reviewer, "closed-of-first", TicketState.Done, first.Id);
 
         JsonElement snapshot = await GetSnapshotAsync(board);
 
         JsonElement byTask = snapshot.GetProperty("ticketsByTask");
         Assert.Equal(["T0001", "T0003"], byTask.GetProperty(Key(first)).EnumerateArray().Select(id => id.GetString()));
-        Assert.Empty(byTask.GetProperty(Key(second)).EnumerateArray());
-        JsonElement loose = snapshot.GetProperty("tickets").EnumerateArray().Single(ticket => ticket.GetProperty("name").GetString() == "loose");
-        Assert.Equal(JsonValueKind.Null, loose.GetProperty("taskId").ValueKind);
+        Assert.Equal("T0002", Assert.Single(byTask.GetProperty(Key(second)).EnumerateArray()).GetString());
+        JsonElement ofSecond = snapshot.GetProperty("tickets").EnumerateArray().Single(ticket => ticket.GetProperty("name").GetString() == "of-second");
+        Assert.Equal(second.Id, ofSecond.GetProperty("taskId").GetInt32());
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class BoardSnapshotTests
                 INSERT INTO Tasks (Title, State, CreatedAt, UpdatedAt)
                 VALUES ('Direct task without journal', 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z');
                 INSERT INTO Tickets (TaskId, Role, Name, State, CreatedAt, UpdatedAt)
-                VALUES (NULL, 'TESTER', 'direct-without-journal', 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z');
+                VALUES (1, 'TESTER', 'direct-without-journal', 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z');
                 """;
             await command.ExecuteNonQueryAsync();
         }

@@ -20,13 +20,14 @@ public sealed class ConcurrencyTests : IDisposable
     public async Task Execute_ManyThreadsThroughSeveralStores_AllExecutedAndJournaledInExecutionOrderWhileReadsGoOn()
     {
         const int Count = 40;
+        int taskId = _harness.DefaultTaskId;
         CommandRunner[] runners = [_harness.Runner, .. Enumerable.Range(0, 3).Select(_ => OpenAnotherRunner())];
         SqliteTrackingStore readerStore = SqliteTrackingStore.Open(_harness.Database.FilePath);
         using CancellationTokenSource writesDone = new();
         Task<int> reader = Task.Run(() => ReadUntilCancelled(readerStore, writesDone.Token));
 
         CommandResult<IssuedTicket>[] results = await Concurrently.RunAsync(Count, index =>
-            runners[index % runners.Length].Execute(new GetOrCreateTicket(SessionOf(index), TicketRole.Coder, $"ticket-{index}")));
+            runners[index % runners.Length].Execute(new GetOrCreateTicket(SessionOf(index), TicketRole.Coder, $"ticket-{index}", taskId)));
         await writesDone.CancelAsync();
         int reads = await reader;
 
@@ -64,10 +65,11 @@ public sealed class ConcurrencyTests : IDisposable
     [Fact]
     public async Task GetOrCreateTicket_SameKeyThroughTwoStoresAtOnce_BothExecutedOneTicketAndOneCreatedLine()
     {
+        int taskId = _harness.DefaultTaskId;
         CommandRunner[] runners = [_harness.Runner, OpenAnotherRunner()];
 
         CommandResult<IssuedTicket>[] results = await Concurrently.RunAsync(2, index =>
-            runners[index].Execute(new GetOrCreateTicket(SessionOf(index), TicketRole.Coder, "ticket")));
+            runners[index].Execute(new GetOrCreateTicket(SessionOf(index), TicketRole.Coder, "ticket", taskId)));
 
         Assert.All(results, result => Assert.True(result.IsExecuted, result.Rejection));
         Assert.Equal(results[0].Record!.Ticket, results[1].Record!.Ticket);

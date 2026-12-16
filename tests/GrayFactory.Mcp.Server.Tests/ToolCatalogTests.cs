@@ -54,7 +54,7 @@ public sealed class ToolCatalogTests : IDisposable
 
         Assert.Equal(["title"], RequiredOf(tools["get_or_create_task"]));
         Assert.Equal(["taskId", "newState"], RequiredOf(tools["change_task_state"]));
-        Assert.Equal(["role", "name"], RequiredOf(tools["get_or_create_ticket"]));
+        Assert.Equal(["role", "name", "taskId"], RequiredOf(tools["get_or_create_ticket"]));
         Assert.Equal(["ticket"], RequiredOf(tools["commit_ticket"]));
         Assert.Equal(["ticket", "newState"], RequiredOf(tools["change_ticket_state"]));
         Assert.Empty(RequiredOf(tools["list_tickets"]));

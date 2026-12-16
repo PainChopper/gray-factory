@@ -40,7 +40,7 @@ export function TicketCard({ ticket, now, onOpen }: TicketCardProps) {
         subtitle={ticket.role}
       />
       <span className="age">
-        {ticket.taskId !== null && <>task #{ticket.taskId} &middot; </>}
+        <>task #{ticket.taskId} &middot; </>
         {formatAge(ticket.updatedAt, now)}
       </span>
     </div>

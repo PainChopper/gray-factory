@@ -176,14 +176,63 @@ public sealed class TrackingToolsTests : IDisposable
         Assert.Equal("CANCELLED", Record(await harness.CallAsync<ToolResponse<TaskView>>("show_task", ("taskId", first.Id))).State);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetOrCreateTicket_TaskIdMissingOrNull_IsRefusedWithInvalidArgumentThatNamesTheArgument(bool explicitNull)
+    {
+        await using var harness = await StartAsync();
+        await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Existing"));
+
+        IssuedTicketResponse answer = explicitNull
+            ? await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "CODER"), ("name", "t"), ("taskId", null))
+            : await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "CODER"), ("name", "t"));
+
+        Assert.Equal(RejectionCodes.InvalidArgument, answer.RejectionCode);
+        Assert.Equal(
+            "The argument 'taskId' is required and was not given. Number of the task the ticket belongs to. Get the task first with get_or_create_task.",
+            answer.Rejection);
+        Assert.Null(answer.Record);
+        Assert.Empty((await harness.CallAsync<ListResponse<TicketView>>("list_tickets")).Items);
+        Assert.Single(_database.ReadJournalEntries());
+    }
+
+    [Fact]
+    public async Task OtherTools_RequiredArgumentMissing_AreRefusedWithInvalidArgumentThatNamesTheArgument()
+    {
+        await using var harness = await StartAsync();
+
+        var show = await harness.CallAsync<ToolResponse<TaskView>>("show_task");
+        var change = await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", 1));
+
+        Assert.Equal(RejectionCodes.InvalidArgument, show.RejectionCode);
+        Assert.Contains("'taskId'", show.Rejection, StringComparison.Ordinal);
+        Assert.Equal(RejectionCodes.InvalidArgument, change.RejectionCode);
+        Assert.Contains("'newState'", change.Rejection, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GetOrCreateTicket_UnknownTask_IsRejectedAsNotFoundAndIssuesNoTicket()
+    {
+        await using var harness = await StartAsync();
+        await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Existing"));
+
+        var unknown = await harness.CallAsync<IssuedTicketResponse>(
+            "get_or_create_ticket", ("role", "CODER"), ("name", "unknown"), ("taskId", 99));
+
+        Assert.Equal(RejectionCodes.NotFound, unknown.RejectionCode);
+        Assert.Empty((await harness.CallAsync<ListResponse<TicketView>>("list_tickets")).Items);
+        Assert.Single(_database.ReadJournalEntries());
+    }
+
     [Fact]
     public async Task TicketTools_Rejections_CarryCodeExplanationAndCurrentRecord()
     {
         await using var harness = await StartAsync();
-        IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "CODER"), ("name", "ticket"));
+        IssuedTicketResponse issued = await IssueAsync(harness, "CODER", "ticket");
         TicketView ticket = issued.Record!;
 
-        var otherRole = await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "TESTER"), ("name", "ticket"));
+        var otherRole = await IssueAsync(harness, "TESTER", "ticket");
         var withoutFile = await harness.CallAsync<ToolResponse<TicketView>>(
             "commit_ticket", ("ticket", ticket.TicketId));
         var notPublished = await harness.CallAsync<ToolResponse<TicketView>>(
@@ -215,7 +264,8 @@ public sealed class TrackingToolsTests : IDisposable
     {
         await using var harness = await StartAsync();
 
-        IssuedTicketResponse answer = await IssueAsync(harness, "CODER", name);
+        IssuedTicketResponse answer = await harness.CallAsync<IssuedTicketResponse>(
+            "get_or_create_ticket", ("role", "CODER"), ("name", name), ("taskId", 1));
 
         Assert.Equal(RejectionCodes.InvalidArgument, answer.RejectionCode);
         Assert.NotNull(answer.Rejection);
@@ -284,7 +334,7 @@ public sealed class TrackingToolsTests : IDisposable
         {
             "show_ticket" => ["ticket"],
             "list_tasks" => ["state"],
-            "get_or_create_ticket" => ["role", "name"],
+            "get_or_create_ticket" => ["role", "name", "taskId"],
             "change_task_state" => ["taskId", "newState"],
             "commit_ticket" => ["ticket"],
             _ => ["ticket", "newState"],
@@ -408,7 +458,7 @@ public sealed class TrackingToolsTests : IDisposable
         TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "No env fallback")));
         task = Record(await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", task.Id), ("newState", "IN_PROGRESS")));
         IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>(
-            "get_or_create_ticket", ("role", "CODER"), ("name", "no-hash"));
+            "get_or_create_ticket", ("role", "CODER"), ("name", "no-hash"), ("taskId", task.Id));
 
         Assert.Equal(("antigravity", (string?)null, "antigravity", (string?)null),
             (task.CreatedByClient, task.CreatedInSessionId, task.ClaimedByClient, task.ClaimedInSessionId));
@@ -429,8 +479,7 @@ public sealed class TrackingToolsTests : IDisposable
         withEnv.Client = "BAD_CLIENT";
         withEnv.SessionHash = Sha256Hex("rogue");
 
-        IssuedTicketResponse fromEnv = await withEnv.CallAsync<IssuedTicketResponse>(
-            "get_or_create_ticket", ("role", "CODER"), ("name", "env-fallback"));
+        IssuedTicketResponse fromEnv = await IssueAsync(withEnv, "CODER", "env-fallback");
         Assert.Equal(("claude-code", Sha256Hex(SessionId)), (fromEnv.Record!.CreatedByClient, fromEnv.Record.CreatedInSessionId));
 
         using TemporaryDatabase secondDb = new();
@@ -438,8 +487,7 @@ public sealed class TrackingToolsTests : IDisposable
         withoutEnv.Client = "";
         withoutEnv.SessionHash = Sha256Hex("rogue");
 
-        IssuedTicketResponse noEnv = await withoutEnv.CallAsync<IssuedTicketResponse>(
-            "get_or_create_ticket", ("role", "CODER"), ("name", "no-env"));
+        IssuedTicketResponse noEnv = await IssueAsync(withoutEnv, "CODER", "no-env");
         Assert.Equal(((string?)null, (string?)null), (noEnv.Record!.CreatedByClient, noEnv.Record.CreatedInSessionId));
     }
 
@@ -448,8 +496,11 @@ public sealed class TrackingToolsTests : IDisposable
     private Task<ServerHarness> StartAsync(string? sessionId = SessionId) =>
         ServerHarness.StartAsync(_database.FilePath, sessionId, _time, _runtime.DirectoryPath);
 
-    private static Task<IssuedTicketResponse> IssueAsync(ServerHarness harness, string role, string name) =>
-        harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", role), ("name", name));
+    private static async Task<IssuedTicketResponse> IssueAsync(ServerHarness harness, string role, string name)
+    {
+        TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Test task")));
+        return await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", role), ("name", name), ("taskId", task.Id));
+    }
 
     /// <summary>Writes the statement of an issued ticket at its path and publishes it.</summary>
     private async Task<TicketView> PublishAsync(ServerHarness harness, IssuedTicketResponse issued)

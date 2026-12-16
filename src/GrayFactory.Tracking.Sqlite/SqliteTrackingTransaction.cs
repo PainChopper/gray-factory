@@ -28,9 +28,9 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public TicketRecord? FindTicket(int number) =>
         connection.QuerySingleOrDefault<TicketRow>(TicketRow.SelectByNumber, new { number }, transaction)?.ToRecord();
 
-    public TicketRecord? FindOpenTicketByName(int? taskId, string name) =>
+    public TicketRecord? FindOpenTicketByName(int taskId, string name) =>
         connection.QuerySingleOrDefault<TicketRow>(
-            $"SELECT {TicketRow.Columns} FROM Tickets WHERE TaskId IS $taskId AND Name = $name AND State IN ($new, $inProgress)",
+            $"SELECT {TicketRow.Columns} FROM Tickets WHERE TaskId = $taskId AND Name = $name AND State IN ($new, $inProgress)",
             new
             {
                 taskId,

@@ -38,7 +38,7 @@ export interface BoardTask {
 /** A ticket as `/api/board` returns it. */
 export interface BoardTicket {
   ticketId: string;
-  taskId: number | null;
+  taskId: number;
   role: Role;
   name: string;
   state: TicketState;

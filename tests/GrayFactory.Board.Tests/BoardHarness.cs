@@ -79,7 +79,7 @@ public sealed class BoardHarness : IAsyncDisposable
     /// <summary>Creates a ticket, publishes it and moves it to <paramref name="state"/>; a new ticket stays unpublished.</summary>
     public TicketRecord CreateTicket(TicketRole role, string name, TicketState state, int? taskId = null)
     {
-        IssuedTicket issued = Execute(new GetOrCreateTicket(Session, role, name, taskId));
+        IssuedTicket issued = Execute(new GetOrCreateTicket(Session, role, name, taskId ?? CreateTask("Test task").Id));
         if (state == TicketState.New)
         {
             return issued.Ticket;

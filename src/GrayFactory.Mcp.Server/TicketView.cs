@@ -5,7 +5,7 @@ namespace GrayFactory.Mcp.Server;
 /// <summary>A ticket as the tools return it: the number as <c>T0049</c>, the role and the state in the text of the model.</summary>
 public sealed record TicketView(
     string TicketId,
-    int? TaskId,
+    int TaskId,
     string Role,
     string Name,
     string State,

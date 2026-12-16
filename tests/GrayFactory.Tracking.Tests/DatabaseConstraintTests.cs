@@ -7,7 +7,7 @@ namespace GrayFactory.Tracking.Tests;
 /// Direct writes that bypass the core are still refused by the <c>CHECK</c> constraints and the unique indexes of the
 /// schema. The schema has no triggers: transitions and fixed fields are the rules of the core alone.
 /// Every test starts with task 1, "Task in progress", external ID <c>GF-1</c>; ticket 1, "Ticket" of task 1, published;
-/// and ticket 2, "New ticket" without a task, new.
+/// and ticket 2, "New ticket" of task 2, new.
 /// </summary>
 public sealed class DatabaseConstraintTests : IDisposable
 {
@@ -56,7 +56,7 @@ public sealed class DatabaseConstraintTests : IDisposable
     [InlineData("NEW", null, true)]
     public void DirectInsert_TicketPath_CheckedByDatabase(string state, string? path, bool accepted)
     {
-        Assert.Equal(accepted, TryInsertTicket(null, "CODER", "inserted", state, path));
+        Assert.Equal(accepted, TryInsertTicket(1, "CODER", "inserted", state, path));
     }
 
     [Theory]
@@ -105,14 +105,14 @@ public sealed class DatabaseConstraintTests : IDisposable
         Assert.False(TryInsertTask("Task in progress", null));
     }
 
-    /// <summary>Two tickets that are not closed cannot share a name in one task, nor without a task; the same name in another scope is fine.</summary>
+    /// <summary>Two tickets that are not closed cannot share a name in one task; the same name in another scope is fine.</summary>
     [Fact]
-    public void DirectInsert_DuplicateOpenTicketNameInTaskOrWithoutTask_RefusedByDatabase()
+    public void DirectInsert_DuplicateOpenTicketNameInTask_RefusedByDatabase()
     {
         Assert.False(TryInsertTicket(1, "TESTER", "ticket", "NEW", null));
         Assert.False(TryInsertTicket(1, "TESTER", "ticket", "IN_PROGRESS", PublishedPath));
-        Assert.False(TryInsertTicket(null, "CODER", "new-ticket", "NEW", null));
-        Assert.True(TryInsertTicket(null, "CODER", "ticket", "NEW", null));
+        Assert.False(TryInsertTicket(2, "CODER", "new-ticket", "NEW", null));
+        Assert.True(TryInsertTicket(2, "CODER", "ticket", "NEW", null));
         Assert.True(TryInsertTicket(1, "CODER", "new-ticket", "NEW", null));
     }
 
@@ -130,14 +130,15 @@ public sealed class DatabaseConstraintTests : IDisposable
         Assert.False(TryInsertTicket(1, "CODER", "ticket", "NEW", null));
 
         CloseTicket(2, "CANCELLED");
-        Assert.True(TryInsertTicket(null, "CODER", "new-ticket", "NEW", null));
-        Assert.False(TryInsertTicket(null, "CODER", "new-ticket", "NEW", null));
-        Assert.True(TryInsertTicket(null, "CODER", "new-ticket", "CANCELLED", null));
+        Assert.True(TryInsertTicket(2, "CODER", "new-ticket", "NEW", null));
+        Assert.False(TryInsertTicket(2, "CODER", "new-ticket", "NEW", null));
+        Assert.True(TryInsertTicket(2, "CODER", "new-ticket", "CANCELLED", null));
     }
 
     [Fact]
-    public void DirectInsert_TicketOfUnknownTask_RefusedByDatabase()
+    public void DirectInsert_TicketOfMissingOrUnknownTask_RefusedByDatabase()
     {
+        Assert.False(TryInsertTicket(null, "CODER", "no-task", "NEW", null));
         Assert.False(TryInsertTicket(999, "CODER", "ticket-of-nothing", "NEW", null));
         Assert.True(TryInsertTicket(1, "CODER", "ticket-of-the-task", "NEW", null));
     }
@@ -204,7 +205,7 @@ public sealed class DatabaseConstraintTests : IDisposable
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO Tickets (TaskId, Role, Name, State, TicketPath, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId)
-            VALUES (NULL, 'CODER', $name, 'NEW', NULL,
+            VALUES (1, 'CODER', $name, 'NEW', NULL,
                     '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z', $client, $sessionId)
             """;
         command.Parameters.AddWithValue("$name", $"creator-check-{Guid.NewGuid():N}");

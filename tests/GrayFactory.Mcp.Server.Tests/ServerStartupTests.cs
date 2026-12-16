@@ -110,7 +110,7 @@ public sealed class ServerStartupTests : IDisposable
         Assert.Equal(string.Empty, run.Error);
         TicketRecord ticket = SqliteTrackingStore.Open(database).ListTickets(null, TicketState.Done).Single();
         Assert.Equal(7, ticket.Number);
-        Assert.Equal("Imported task", SqliteTrackingStore.Open(database).FindTask(ticket.TaskId!.Value)!.Title);
+        Assert.Equal("Imported task", SqliteTrackingStore.Open(database).FindTask(ticket.TaskId)!.Title);
         Assert.False(Directory.Exists(Path.Combine(_runtime.DirectoryPath, "calls")));
     }
 

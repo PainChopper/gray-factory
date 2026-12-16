@@ -21,6 +21,18 @@ public sealed class CallJournalTests : IDisposable
     }
 
     [Fact]
+    public async Task Call_RequiredArgumentMissing_LeavesOneLineRejectedAsInvalidArgument()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath, SessionId, _time, _runtime.DirectoryPath);
+
+        await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "CODER"), ("name", "t"));
+
+        JsonElement line = Assert.Single(await ReadLinesAsync(harness));
+        Assert.Equal("get_or_create_ticket", line.GetProperty("tool").GetString());
+        Assert.Equal($$"""{"result":"rejected","code":"{{RejectionCodes.InvalidArgument}}"}""", line.GetProperty("outcome").GetRawText());
+    }
+
+    [Fact]
     public async Task Calls_SuccessCoreRejectionLeadRequiredAndError_EachLeavesOneLineInTheFileOfTheProcess()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath, SessionId, _time, _runtime.DirectoryPath);

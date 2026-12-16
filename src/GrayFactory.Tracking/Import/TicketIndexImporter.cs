@@ -13,7 +13,7 @@ namespace GrayFactory.Tracking;
 /// the server writes it) come from the file name, and its path from the position of the file. A new ticket stays
 /// without a path, as the schema requires; the path the server computes for it is the path of its file. The text of a
 /// record in <c>History</c> becomes the outcome. Each different non-empty task field, compared exactly, becomes one
-/// task titled with it, and its tickets belong to it; a field that is empty or is <c>-</c> means no task. A task is
+/// task titled with it, and its tickets belong to it; missing, empty and <c>-</c> fields share a separate migration task. A task is
 /// <see cref="TaskState.InProgress"/> while any of its tickets is not closed and <see cref="TaskState.Done"/>
 /// otherwise; it is created when its earliest ticket was, the tasks are numbered by that time and then by the lowest
 /// ticket number. Each stored task and ticket gets one journal line of creation in the state it was stored in,
@@ -90,7 +90,7 @@ public sealed class TicketIndexImporter
             Dictionary<string, int> taskIds = StoreTasks(transaction, records, now);
             foreach ((IndexEntry entry, TicketRecord ticket) in records.OrderBy(record => record.Ticket.Number))
             {
-                TicketRecord stored = HasTask(entry) ? ticket with { TaskId = taskIds[entry.Task] } : ticket;
+                TicketRecord stored = ticket with { TaskId = taskIds[TaskKey(entry)] };
                 transaction.InsertNumberedTicket(stored);
                 transaction.AppendJournalLine(null, null, JournalEvent.Created, null, stored);
             }
@@ -105,15 +105,15 @@ public sealed class TicketIndexImporter
     {
         Dictionary<string, int> taskIds = [];
         IEnumerable<IGrouping<string, (IndexEntry Entry, TicketRecord Ticket)>> groups = records
-            .Where(record => HasTask(record.Entry))
-            .GroupBy(record => record.Entry.Task, StringComparer.Ordinal)
+            .GroupBy(record => TaskKey(record.Entry), StringComparer.Ordinal)
             .OrderBy(group => group.Min(record => record.Ticket.CreatedAt))
             .ThenBy(group => group.Min(record => record.Ticket.Number));
         foreach (IGrouping<string, (IndexEntry Entry, TicketRecord Ticket)> group in groups)
         {
             TaskState state = group.Any(record => record.Ticket.State is TicketState.New or TicketState.InProgress) ? TaskState.InProgress : TaskState.Done;
+            string title = group.Key.Length == 0 ? MigrationTitle(records) : group.Key;
             TaskRecord task = transaction.InsertTask(
-                new TaskRecord(0, null, group.Key, null, state, group.Min(record => record.Ticket.CreatedAt), now, null, null, null));
+                new TaskRecord(0, null, title, null, state, group.Min(record => record.Ticket.CreatedAt), now, null, null, null));
             transaction.AppendJournalLine(null, null, JournalEvent.Created, null, task);
             taskIds.Add(group.Key, task.Id);
         }
@@ -121,7 +121,20 @@ public sealed class TicketIndexImporter
         return taskIds;
     }
 
-    private static bool HasTask(IndexEntry entry) => entry.Task.Length > 0 && entry.Task != NoTask;
+    private static string TaskKey(IndexEntry entry) => entry.Task == NoTask ? string.Empty : entry.Task;
+
+    private static string MigrationTitle(List<(IndexEntry Entry, TicketRecord Ticket)> records)
+    {
+        const string title = "Тикеты до миграции";
+        HashSet<string> titles = records.Select(record => record.Entry.Task).ToHashSet(StringComparer.Ordinal);
+        string candidate = title;
+        for (int suffix = 2; titles.Contains(candidate); suffix++)
+        {
+            candidate = $"{title} ({suffix})";
+        }
+
+        return candidate;
+    }
 
     /// <summary>Builds the ticket of a record; adds a problem for everything wrong in it and then gives no ticket.</summary>
     private TicketRecord? ToTicket(IndexEntry entry, DateTimeOffset now, List<IndexProblem> problems)
@@ -163,7 +176,7 @@ public sealed class TicketIndexImporter
 
         string? outcome = entry.Section == IndexSection.History && entry.Text.Length > 0 ? entry.Text : null;
         string? path = state == TicketState.New ? null : $"MAIL/{ModelNames.ToText(role)}/IN/{fileName}";
-        return new TicketRecord(number, null, role, name, state, outcome, path, createdAt, now, null, null);
+        return new TicketRecord(number, 0, role, name, state, outcome, path, createdAt, now, null, null);
     }
 
     /// <summary>The name of the only file of the ticket in <c>MAIL/&lt;ROLE&gt;/IN/</c>; adds a problem and gives <c>null</c> if there is none or several.</summary>
@@ -193,8 +206,9 @@ public sealed class TicketIndexImporter
     }
 
     /// <summary>
-    /// Finds a number that repeats and two tickets that are not closed with one name in one task, or with one name and
-    /// no task, which the unique indexes of the schema would refuse. The later line of the two is the problem.
+    /// Finds a number that repeats and two tickets that are not closed with one name in one task, which the unique
+    /// index of the schema would refuse; records without a task count as one task, the migration one. The later line
+    /// of the two is the problem.
     /// </summary>
     private static void CheckUniqueness(
         List<IndexEntry> entries, List<(IndexEntry Entry, TicketRecord Ticket)> records, List<IndexProblem> problems)
@@ -211,7 +225,7 @@ public sealed class TicketIndexImporter
         Dictionary<(string Task, string Name), TicketRecord> openByName = [];
         foreach ((IndexEntry entry, TicketRecord ticket) in records.Where(record => record.Ticket.State is TicketState.New or TicketState.InProgress))
         {
-            string task = HasTask(entry) ? entry.Task : string.Empty;
+            string task = TaskKey(entry);
             if (!openByName.TryAdd((task, ticket.Name), ticket))
             {
                 string inTask = task.Length > 0 ? $" in the task '{task}'" : string.Empty;

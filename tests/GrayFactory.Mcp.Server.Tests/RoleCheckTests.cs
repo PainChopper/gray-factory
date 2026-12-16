@@ -76,6 +76,18 @@ public sealed class RoleCheckTests : IDisposable
         Assert.Equal(agentId, (await harness.ProbeAsync()).AgentId);
     }
 
+    /// <summary>The caller is checked before the arguments: a subagent that also forgot an argument is told it is not the main chat.</summary>
+    [Fact]
+    public async Task ChangingTool_SubagentWithoutRequiredArgument_GetsLeadRequiredNotTheMissingArgument()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath, "session-a", runtimeRoot: _runtime.DirectoryPath);
+        harness.AgentId = SubagentId;
+
+        CallToolResult result = await harness.CallRawAsync("get_or_create_ticket", ("role", "CODER"), ("name", "t"));
+
+        Assert.Equal(ServerRejectionCodes.LeadRequired, result.StructuredContent!.Value.GetProperty("rejectionCode").GetString());
+    }
+
     /// <summary>Anything but a non-empty string means the hook did not run.</summary>
     [Theory]
     [InlineData(null)]
@@ -107,7 +119,7 @@ public sealed class RoleCheckTests : IDisposable
     {
         "get_or_create_task" => [("title", "Another task")],
         "change_task_state" => [("taskId", taskId), ("newState", "IN_PROGRESS")],
-        "get_or_create_ticket" => [("role", "TESTER"), ("name", "another-ticket")],
+        "get_or_create_ticket" => [("role", "TESTER"), ("name", "another-ticket"), ("taskId", taskId)],
         "commit_ticket" => [("ticket", ticketId)],
         "change_ticket_state" => [("ticket", ticketId), ("newState", "CANCELLED")],
         _ => throw new ArgumentOutOfRangeException(nameof(tool), tool, null),

@@ -299,7 +299,7 @@ public sealed class TicketLinkIndexTests : IDisposable
             List<TicketRecord> tickets =
             [
                 CreateTicket(1, "t1"),
-                new TicketRecord(2, null, TicketRole.Coder, "escapes", TicketState.InProgress, null, ticketPath, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow),
+                new TicketRecord(2, 1, TicketRole.Coder, "escapes", TicketState.InProgress, null, ticketPath, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow),
             ];
 
             Assert.Empty(_index.BuildLinks(tickets));
@@ -497,7 +497,7 @@ public sealed class TicketLinkIndexTests : IDisposable
 
         return new TicketRecord(
             number,
-            null,
+            1,
             TicketRole.Coder,
             slug,
             content is null ? TicketState.New : TicketState.InProgress,

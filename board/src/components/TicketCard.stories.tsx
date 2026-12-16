@@ -21,8 +21,8 @@ type Story = StoryObj<typeof meta>;
 
 export const InProgressWithTask: Story = {};
 
-export const NewWithoutTask: Story = {
-  args: { ticket: ticket({ ticketId: 'T0064', taskId: null, role: 'REVIEWER', name: 'readme-check', state: 'NEW', updatedAt: ago(45) }) },
+export const NewTicket: Story = {
+  args: { ticket: ticket({ ticketId: 'T0064', taskId: 1, role: 'REVIEWER', name: 'readme-check', state: 'NEW', updatedAt: ago(45) }) },
 };
 
 export const Forgotten: Story = {

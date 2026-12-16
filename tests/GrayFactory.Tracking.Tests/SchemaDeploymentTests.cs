@@ -1,3 +1,4 @@
+using Dapper;
 using DbUp;
 using GrayFactory.Tracking.Sqlite;
 using Microsoft.Data.Sqlite;
@@ -9,6 +10,7 @@ public sealed class SchemaDeploymentTests : IDisposable
     private const string SchemaScript0001 = "GrayFactory.Tracking.Sqlite.Scripts.0001_CreateSchema.sql";
     private const string SchemaScript0002 = "GrayFactory.Tracking.Sqlite.Scripts.0002_AddTicketCreatorSession.sql";
     private const string SchemaScript0003 = "GrayFactory.Tracking.Sqlite.Scripts.0003_AddTaskAndJournalClient.sql";
+    private const string SchemaScript0004 = "GrayFactory.Tracking.Sqlite.Scripts.0004_RequireTicketTask.sql";
 
     private readonly TemporaryDatabase _database = new();
 
@@ -89,7 +91,7 @@ public sealed class SchemaDeploymentTests : IDisposable
     }
 
     [Fact]
-    public void Open_DatabaseAt0001WithRealData_MigratesTo0003PreservingOldRowsAndAcceptingNewWrites()
+    public void Open_DatabaseAt0001WithRealData_MigratesTo0004PreservingOldRowsAndAcceptingNewWrites()
     {
         CreateDatabaseAt0001WithData();
         Assert.Equal(
@@ -120,11 +122,14 @@ public sealed class SchemaDeploymentTests : IDisposable
         Assert.Null(legacyOpen.CreatedInSessionId);
 
         TicketRecord legacyClosed = Assert.Single(store.ListTickets(null, TicketState.Done));
-        Assert.Equal((2, null, TicketRole.Analyst, "legacy-done", TicketState.Done, "Done"),
+        Assert.Equal("Тикеты до миграции", Assert.Single(store.ListTasks(TaskState.Done)).Title);
+        Assert.Equal((2, 2, TicketRole.Analyst, "legacy-done", TicketState.Done, "Done"),
             (legacyClosed.Number, legacyClosed.TaskId, legacyClosed.Role, legacyClosed.Name, legacyClosed.State, legacyClosed.Outcome));
         Assert.Null(legacyClosed.CreatedByClient);
         Assert.Null(legacyClosed.CreatedInSessionId);
-        JournalRow legacyJournal = Assert.Single(_database.ReadJournal());
+        IReadOnlyList<JournalRow> journal = _database.ReadJournal();
+        Assert.Equal(2, journal.Count);
+        JournalRow legacyJournal = journal[0];
         Assert.Null(legacyJournal.Client);
         Assert.Equal(TrackingHarness.SessionA, legacyJournal.SessionId);
         Assert.Equal(new EntityLastActivity(null, TrackingHarness.SessionA), store.ReadLastActivities().Tasks[1]);
@@ -160,7 +165,7 @@ public sealed class SchemaDeploymentTests : IDisposable
     }
 
     [Fact]
-    public void Open_DatabaseAt0002WithRealData_MigratesTo0003PreservingOldDataAndAcceptingNewWrites()
+    public void Open_DatabaseAt0002WithRealData_MigratesTo0004PreservingOldDataAndAcceptingNewWrites()
     {
         CreateDatabaseAt0002WithData();
         Assert.DoesNotContain("CreatedByClient", ReadColumnNames("Tasks"));
@@ -214,7 +219,7 @@ public sealed class SchemaDeploymentTests : IDisposable
     {
         SqliteTrackingStore initial = SqliteTrackingStore.Open(_database.FilePath);
         CommandRunner runner = new(initial, new ManualTimeProvider(TrackingHarness.Start, TimeZoneInfo.Utc), _database.DirectoryPath);
-        Assert.True(runner.Execute(new GetOrCreateTicket(TrackingHarness.SessionA, TicketRole.Coder, "existing", null, "claude-code")).IsExecuted);
+        Assert.True(runner.Execute(new GetOrCreateTicket(TrackingHarness.SessionA, TicketRole.Coder, "existing", _database.InsertTask(TaskState.New, null), "claude-code")).IsExecuted);
         byte[] before = File.ReadAllBytes(_database.FilePath);
 
         SqliteTrackingStore existing = SqliteTrackingStore.OpenExisting(_database.FilePath);
@@ -328,6 +333,209 @@ public sealed class SchemaDeploymentTests : IDisposable
         Assert.False(File.Exists(_database.FilePath));
     }
 
+    [Fact]
+    public void Open_Empty0003_OnlyServerUpgradesAndNoTaskIsCreated()
+    {
+        CreateDatabaseAt0003();
+        byte[] before = File.ReadAllBytes(_database.FilePath);
+        var error = Assert.Throws<DatabaseSchemaTooOldException>(() => SqliteTrackingStore.OpenExisting(_database.FilePath));
+        Assert.Contains(SchemaScript0004, error.Message, StringComparison.Ordinal);
+        Assert.Equal(before, File.ReadAllBytes(_database.FilePath));
+
+        SqliteTrackingStore store = SqliteTrackingStore.Open(_database.FilePath);
+        AssertDeployedAll(_database.ReadSchema());
+        Assert.All(Enum.GetValues<TaskState>(), state => Assert.Empty(store.ListTasks(state)));
+        Assert.Empty(_database.ReadJournal());
+    }
+
+    [Fact]
+    public void Open_Mixed0003_PreservesTicketsHistoryAndSequenceAndGroupsOnlyUnassignedTickets()
+    {
+        CreateDatabaseAt0003();
+        using (SqliteConnection connection = _database.Open())
+        using (SqliteCommand seed = connection.CreateCommand())
+        {
+            seed.CommandText = """
+                INSERT INTO Tasks (Title, State, CreatedAt, UpdatedAt)
+                VALUES ('Тикеты до миграции', 'NEW', $at, $at), ('Тикеты до миграции (2)', 'DONE', $at, $at);
+                INSERT INTO Tickets (Number, TaskId, Role, Name, State, Outcome, TicketPath, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId)
+                VALUES (1, 1, 'CODER', 'shared', 'NEW', NULL, NULL, $at, $at, 'codex', $session),
+                       (4, NULL, 'TESTER', 'old', 'REJECTED', 'reason', 'test.md', $at, $later, 'claude-code', $session),
+                       (8, NULL, 'CODER', 'shared', 'IN_PROGRESS', NULL, 'work.md', $later, $later, NULL, NULL),
+                       (12, NULL, 'CODER', 'deleted', 'NEW', NULL, NULL, $at, $at, NULL, NULL);
+                DELETE FROM Tickets WHERE Number = 12;
+                INSERT INTO Journal (At, Client, SessionId, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath)
+                VALUES ($later, 'claude-code', $session, 'STATE_CHANGED', 'TICKET', 4, 'IN_PROGRESS', 'REJECTED', 'reason', 'test.md');
+                """;
+            seed.Parameters.AddWithValue("$at", TrackingHarness.Start.UtcDateTime.ToString("O"));
+            seed.Parameters.AddWithValue("$later", TrackingHarness.Start.AddHours(1).UtcDateTime.ToString("O"));
+            seed.Parameters.AddWithValue("$session", TrackingHarness.SessionA);
+            seed.ExecuteNonQuery();
+        }
+
+        JournalRow original = Assert.Single(_database.ReadJournal());
+        SqliteTrackingStore.Open(_database.FilePath);
+        SqliteTrackingStore.Open(_database.FilePath);
+        SqliteTrackingStore store = SqliteTrackingStore.OpenExisting(_database.FilePath);
+
+        AssertDeployedAll(_database.ReadSchema());
+        TaskRecord group = Assert.Single(store.ListTasks(TaskState.InProgress));
+        DateTimeOffset at = TrackingHarness.Start;
+        DateTimeOffset later = at.AddHours(1);
+        Assert.Equal(new TaskRecord(3, null, "Тикеты до миграции (3)", null, TaskState.InProgress, at, group.UpdatedAt, null, null, null), group);
+        Assert.Equal(new TicketRecord(1, 1, TicketRole.Coder, "shared", TicketState.New, null, null, at, at, "codex", TrackingHarness.SessionA), store.FindTicket(1));
+        Assert.Equal(new TicketRecord(4, 3, TicketRole.Tester, "old", TicketState.Rejected, "reason", "test.md", at, later, "claude-code", TrackingHarness.SessionA), store.FindTicket(4));
+        Assert.Equal(new TicketRecord(8, 3, TicketRole.Coder, "shared", TicketState.InProgress, null, "work.md", later, later), store.FindTicket(8));
+        Assert.Equal([original, new JournalRow(2, group.UpdatedAt.UtcDateTime.ToString("O"), null, null, "CREATED", "TASK", 3, null, "IN_PROGRESS", null, null)],
+            _database.ReadJournal());
+        CommandRunner runner = new(store, new ManualTimeProvider(at, TimeZoneInfo.Utc), _database.DirectoryPath);
+        Assert.Equal(13, runner.Execute(new GetOrCreateTicket(null, TicketRole.Tester, "next", 2)).Record!.Ticket.Number);
+    }
+
+    [Fact]
+    public void Open_0003WithoutUnassignedTickets_CreatesNoTaskAndKeepsNumbersAndJournal()
+    {
+        CreateDatabaseAt0003();
+        ExecuteSql("""
+            INSERT INTO Tasks (Title, State, CreatedAt, UpdatedAt) VALUES ('Work', 'IN_PROGRESS', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z');
+            INSERT INTO Tickets (Number, TaskId, Role, Name, State, TicketPath, CreatedAt, UpdatedAt)
+            VALUES (5, 1, 'CODER', 'one', 'IN_PROGRESS', 'one.md', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z'),
+                   (9, 1, 'CODER', 'gone', 'NEW', NULL, '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z');
+            DELETE FROM Tickets WHERE Number = 9;
+            INSERT INTO Journal (At, Event, Entity, EntityKey, StateAfter) VALUES ('2026-12-13T00:00:00.0000000Z', 'CREATED', 'TASK', 1, 'IN_PROGRESS');
+            """);
+        IReadOnlyList<JournalRow> journalBefore = _database.ReadJournal();
+
+        SqliteTrackingStore store = SqliteTrackingStore.Open(_database.FilePath);
+
+        Assert.Equal("Work", Assert.Single(store.ListTasks(TaskState.InProgress)).Title);
+        Assert.Equal(journalBefore, _database.ReadJournal());
+        Assert.Equal(1, Assert.Single(store.ListTickets(null, TicketState.InProgress)).TaskId);
+        CommandRunner runner = new(store, new ManualTimeProvider(TrackingHarness.Start, TimeZoneInfo.Utc), _database.DirectoryPath);
+        Assert.Equal(10, runner.Execute(new GetOrCreateTicket(null, TicketRole.Coder, "next", 1)).Record!.Ticket.Number);
+    }
+
+    [Fact]
+    public void Open_0003WhereEveryTicketWasDeleted_KeepsTheNextNumber()
+    {
+        CreateDatabaseAt0003();
+        ExecuteSql("""
+            INSERT INTO Tickets (Number, Role, Name, State, CreatedAt, UpdatedAt)
+            VALUES (41, 'CODER', 'gone', 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z');
+            DELETE FROM Tickets;
+            INSERT INTO Tasks (Title, State, CreatedAt, UpdatedAt) VALUES ('Work', 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z');
+            """);
+
+        SqliteTrackingStore store = SqliteTrackingStore.Open(_database.FilePath);
+
+        Assert.Single(store.ListTasks(TaskState.New));
+        CommandRunner runner = new(store, new ManualTimeProvider(TrackingHarness.Start, TimeZoneInfo.Utc), _database.DirectoryPath);
+        Assert.Equal(42, runner.Execute(new GetOrCreateTicket(null, TicketRole.Coder, "next", 1)).Record!.Ticket.Number);
+    }
+
+    [Fact]
+    public void Open_Mixed0003_LeavesARequiredCheckedTaskReferenceWithIntactForeignKeys()
+    {
+        CreateDatabaseAt0003();
+        ExecuteSql("""
+            INSERT INTO Tickets (Number, Role, Name, State, TicketPath, CreatedAt, UpdatedAt)
+            VALUES (3, 'CODER', 'orphan', 'IN_PROGRESS', 'o.md', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z');
+            """);
+
+        SqliteTrackingStore.Open(_database.FilePath);
+
+        using SqliteConnection connection = _database.Open();
+        Assert.Equal(1L, connection.ExecuteScalar<long>("SELECT \"notnull\" FROM pragma_table_info('Tickets') WHERE name = 'TaskId'"));
+        Assert.Equal("Tasks", connection.ExecuteScalar<string>("SELECT \"table\" FROM pragma_foreign_key_list('Tickets') WHERE \"from\" = 'TaskId'"));
+        Assert.Equal(0L, connection.ExecuteScalar<long>("SELECT count(*) FROM pragma_foreign_key_check"));
+        Assert.Equal(1L, connection.ExecuteScalar<long>("SELECT \"unique\" FROM pragma_index_list('Tickets') WHERE name = 'Tickets_TaskIdName'"));
+        Assert.Equal(0L, connection.ExecuteScalar<long>("SELECT count(*) FROM pragma_index_list('Tickets') WHERE name = 'Tickets_NameWithoutTask'"));
+        Assert.Equal(0L, connection.ExecuteScalar<long>("SELECT count(*) FROM Tickets WHERE TaskId IS NULL"));
+        using SqliteCommand insert = connection.CreateCommand();
+        insert.CommandText = "INSERT INTO Tickets (Role, Name, State, CreatedAt, UpdatedAt) VALUES ('CODER', 'x', 'NEW', 'a', 'a')";
+        Assert.Throws<SqliteException>(() => insert.ExecuteNonQuery());
+        insert.CommandText = "INSERT INTO Tickets (TaskId, Role, Name, State, CreatedAt, UpdatedAt) VALUES (999, 'CODER', 'x', 'NEW', 'a', 'a')";
+        Assert.Throws<SqliteException>(() => insert.ExecuteNonQuery());
+    }
+
+    [Fact]
+    public void Open_Failure0004On0003_RollsBackSchemaTicketsTasksAndJournalAndExplainsTheCause()
+    {
+        CreateDatabaseAt0003();
+        using (SqliteConnection connection = _database.Open())
+        {
+            // A ticket of a task that does not exist can only be written with the checks off; the copy into the new table refuses it.
+            connection.Execute("PRAGMA foreign_keys = OFF");
+            connection.Execute("""
+                INSERT INTO Tickets (Number, TaskId, Role, Name, State, CreatedAt, UpdatedAt)
+                VALUES (1, NULL, 'CODER', 'orphan', 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z'),
+                       (2, 999, 'CODER', 'dangling', 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
+                """);
+        }
+
+        IReadOnlyList<string> schemaBefore = _database.ReadSchema();
+        (long Number, long? TaskId)[] ticketsBefore = ReadTicketTasks();
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => SqliteTrackingStore.Open(_database.FilePath));
+
+        Assert.Contains(SchemaScript0004, error.Message, StringComparison.Ordinal);
+        Assert.Contains("FOREIGN KEY constraint failed", error.Message, StringComparison.Ordinal);
+        Assert.Equal(schemaBefore, _database.ReadSchema());
+        Assert.Equal(ticketsBefore, ReadTicketTasks());
+        Assert.Equal(0, ReadTaskCount());
+        Assert.Empty(_database.ReadJournal());
+    }
+
+    [Fact]
+    public async Task Open_ManyStoresAtOnceOn0003WithAnUnassignedTicket_CreateOneMigrationTaskAndOneJournalLine()
+    {
+        CreateDatabaseAt0003();
+        ExecuteSql("""
+            INSERT INTO Tickets (Number, Role, Name, State, TicketPath, CreatedAt, UpdatedAt)
+            VALUES (1, 'CODER', 'orphan', 'IN_PROGRESS', 'o.md', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z')
+            """);
+
+        SqliteTrackingStore[] stores = await Concurrently.RunAsync(8, _ => SqliteTrackingStore.Open(_database.FilePath));
+
+        AssertDeployedAll(_database.ReadSchema());
+        TaskRecord task = Assert.Single(stores[0].ListTasks(TaskState.InProgress));
+        Assert.Equal("Тикеты до миграции", task.Title);
+        Assert.Equal(1, ReadTaskCount());
+        Assert.Equal([(1L, (long?)task.Id)], ReadTicketTasks());
+        JournalRow line = Assert.Single(_database.ReadJournal());
+        Assert.Equal(("CREATED", "TASK", (long)task.Id), (line.Event, line.Entity, line.EntityKey));
+    }
+
+    private long ReadTaskCount()
+    {
+        using SqliteConnection connection = _database.Open();
+        return connection.ExecuteScalar<long>("SELECT count(*) FROM Tasks");
+    }
+
+    private (long Number, long? TaskId)[] ReadTicketTasks()
+    {
+        using SqliteConnection connection = _database.Open();
+        return [.. connection.Query<(long, long?)>("SELECT Number, TaskId FROM Tickets ORDER BY Number")];
+    }
+
+    private void ExecuteSql(string sql)
+    {
+        using SqliteConnection connection = _database.Open();
+        connection.Execute(sql);
+    }
+
+    private void CreateDatabaseAt0003()
+    {
+        var upgrade = DeployChanges.To
+            .SqliteDatabase(new SqliteConnectionStringBuilder { DataSource = _database.FilePath, Pooling = false }.ToString())
+            .WithScriptsEmbeddedInAssembly(typeof(SqliteTrackingStore).Assembly,
+                name => name is SchemaScript0001 or SchemaScript0002 or SchemaScript0003)
+            .LogToNowhere()
+            .Build()
+            .PerformUpgrade();
+        Assert.True(upgrade.Successful, upgrade.Error?.ToString());
+    }
+
     private void CreateDatabaseAt0001WithData()
     {
         string connectionString = new SqliteConnectionStringBuilder
@@ -420,9 +628,10 @@ public sealed class SchemaDeploymentTests : IDisposable
     private static void AssertDeployedAll(IReadOnlyList<string> schema)
     {
         string[] applied = [.. schema.Where(line => line.StartsWith("applied ", StringComparison.Ordinal))];
-        Assert.Equal(3, applied.Length);
+        Assert.Equal(4, applied.Length);
         Assert.StartsWith($"applied {SchemaScript0001} at ", applied[0], StringComparison.Ordinal);
         Assert.StartsWith($"applied {SchemaScript0002} at ", applied[1], StringComparison.Ordinal);
         Assert.StartsWith($"applied {SchemaScript0003} at ", applied[2], StringComparison.Ordinal);
+        Assert.StartsWith($"applied {SchemaScript0004} at ", applied[3], StringComparison.Ordinal);
     }
 }

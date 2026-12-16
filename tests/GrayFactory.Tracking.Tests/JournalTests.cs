@@ -77,16 +77,16 @@ public sealed class JournalTests : IDisposable
     {
         TaskRecord newTask = _harness.Execute(new GetOrCreateTask(SessionA, "New task"));
         TaskRecord inProgress = _harness.CreateTaskInProgress(SessionA);
-        IssuedTicket draft = _harness.IssueTicket(name: "draft");
+        IssuedTicket draft = _harness.IssueTicket(name: "draft", taskId: inProgress.Id);
         _harness.WriteStatement(draft);
-        TicketRecord started = _harness.PublishTicket(_harness.IssueTicket(name: "started"));
+        TicketRecord started = _harness.PublishTicket(_harness.IssueTicket(name: "started", taskId: inProgress.Id));
         IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
         _harness.Database.BreakJournal();
 
         AssertWriteFails(new GetOrCreateTask(SessionA, "Lost task"));
         AssertWriteFails(new ChangeTaskState(SessionA, newTask.Id, TaskState.InProgress));
         AssertWriteFails(new ChangeTaskState(SessionA, inProgress.Id, TaskState.Paused));
-        AssertWriteFails(new GetOrCreateTicket(SessionA, TicketRole.Coder, "lost-ticket"));
+        AssertWriteFails(new GetOrCreateTicket(SessionA, TicketRole.Coder, "lost-ticket", inProgress.Id));
         AssertWriteFails(new CommitTicket(SessionA, draft.Ticket.Number));
         AssertWriteFails(new ChangeTicketState(SessionA, started.Number, TicketState.Done));
 
@@ -98,7 +98,7 @@ public sealed class JournalTests : IDisposable
         Assert.Equal(started, _harness.Store.FindTicket(started.Number));
         Assert.Equal(journal, _harness.Database.ReadJournal());
 
-        IssuedTicket next = _harness.IssueTicket(name: "next-ticket");
+        IssuedTicket next = _harness.IssueTicket(name: "next-ticket", taskId: inProgress.Id);
 
         // The rolled-back ticket did not use up its number.
         Assert.Equal(started.Number + 1, next.Ticket.Number);

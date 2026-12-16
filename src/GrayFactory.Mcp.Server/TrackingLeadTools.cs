@@ -42,7 +42,7 @@ public sealed class TrackingLeadTools(string? startupSessionHash, CommandRunner 
         [Description("Role the ticket is addressed to: ANALYST, CODER, TESTER or REVIEWER.")] string role,
         [Description("Short name of the ticket, the last part of its file name, for example server-rename. It has no spaces, path separators or characters that are not allowed in a file name. "
             + "Together with the task it identifies the ticket until the ticket is closed.")] string name,
-        [Description("Number of the task the ticket belongs to, if any.")] int? taskId = null)
+        [Description("Number of the task the ticket belongs to. Get the task first with get_or_create_task.")] int taskId)
     {
         if (!ModelArguments.TryRole(role, out TicketRole parsedRole, out string? rejection))
         {

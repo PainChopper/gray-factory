@@ -4,20 +4,20 @@ namespace GrayFactory.Tracking;
 /// Returns the ticket with the given task and name, creating it if there is none: a new ticket gets the next number
 /// from the database and starts in <see cref="TicketState.New"/> without a path, until <see cref="CommitTicket"/>
 /// publishes its statement. Only the tickets that are not closed are looked at: the task and the name are the key of
-/// a ticket until it is closed, tickets without a task included. The name is trimmed and then compared exactly, case
+/// a ticket until it is closed. The name is trimmed and then compared exactly, case
 /// included. An existing ticket is returned as it is; it must be addressed to the same role. A closed ticket with the
 /// same name does not count: a new ticket is created beside it.
 /// </summary>
 /// <param name="SessionId">The session the command comes from; recorded in the journal and on a newly created ticket.</param>
 /// <param name="Role">The role the ticket is addressed to.</param>
 /// <param name="Name">Short name of the ticket, the last part of its file name.</param>
-/// <param name="TaskId">The task the ticket belongs to, if any.</param>
+/// <param name="TaskId">The task the ticket belongs to.</param>
 /// <param name="Client">Client slug of the session creating the ticket; stored in the journal and on a newly created ticket.</param>
 public sealed record GetOrCreateTicket(
     string? SessionId,
     TicketRole Role,
     string Name,
-    int? TaskId = null,
+    int TaskId,
     string? Client = null) : TrackingCommand<IssuedTicket>(SessionId, Client)
 {
     internal override CommandResult<IssuedTicket> Execute(ITrackingTransaction transaction, CommandContext context)
@@ -40,9 +40,9 @@ public sealed record GetOrCreateTicket(
                     current);
         }
 
-        if (TaskId is int taskId && transaction.FindTask(taskId) is null)
+        if (transaction.FindTask(TaskId) is null)
         {
-            return CommandResult<IssuedTicket>.Rejected(RejectionCodes.NotFound, $"Task {taskId} does not exist.");
+            return CommandResult<IssuedTicket>.Rejected(RejectionCodes.NotFound, $"Task {TaskId} does not exist.");
         }
 
         DateTimeOffset now = context.TimeProvider.GetUtcNow();

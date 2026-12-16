@@ -18,11 +18,11 @@ public interface ITrackingTransaction
     TicketRecord? FindTicket(int number);
 
     /// <summary>
-    /// Finds the ticket of <paramref name="taskId"/>, or the ticket without a task if it is <c>null</c>, whose name is
+    /// Finds the ticket of <paramref name="taskId"/>, whose name is
     /// exactly <paramref name="name"/>, case included, among the tickets that are not closed:
     /// <see cref="TicketState.New"/> and <see cref="TicketState.InProgress"/>.
     /// </summary>
-    TicketRecord? FindOpenTicketByName(int? taskId, string name);
+    TicketRecord? FindOpenTicketByName(int taskId, string name);
 
     /// <summary>Tells whether the store holds no task and no ticket.</summary>
     bool IsEmpty();
