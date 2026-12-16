@@ -10,6 +10,12 @@ public interface ITrackingReader
 
     IReadOnlyList<TaskRecord> ListTasks(TaskState state);
 
+    /// <summary>
+    /// Lists the tasks that are not closed, ordered by number: every state except <see cref="TaskState.Done"/> and
+    /// <see cref="TaskState.Cancelled"/>.
+    /// </summary>
+    IReadOnlyList<TaskRecord> ListOpenTasks();
+
     TicketRecord? FindTicket(int number);
 
     /// <summary>

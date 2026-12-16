@@ -28,6 +28,34 @@ public sealed class ReadTests : IDisposable
         Assert.Empty(_harness.Store.ListTickets(TicketRole.Reviewer, TicketState.New));
     }
 
+    /// <summary>The tasks that are not closed: every state except DONE and CANCELLED, by number.</summary>
+    [Fact]
+    public void ListOpenTasks_ReturnsOnlyUnclosedTasksInNumberOrder()
+    {
+        TaskRecord blocked = TaskIn("blocked", TaskState.InProgress, TaskState.Blocked);
+        TaskRecord fresh = TaskIn("fresh");
+        TaskRecord done = TaskIn("done", TaskState.InProgress, TaskState.InReview, TaskState.Done);
+        TaskRecord inReview = TaskIn("in-review", TaskState.InProgress, TaskState.InReview);
+        TaskRecord paused = TaskIn("paused", TaskState.InProgress, TaskState.Paused);
+        TaskRecord cancelled = TaskIn("cancelled", TaskState.Cancelled);
+        TaskRecord inProgress = TaskIn("in-progress", TaskState.InProgress);
+
+        Assert.Equal([blocked, fresh, inReview, paused, inProgress], _harness.Store.ListOpenTasks());
+        Assert.Equal([done], _harness.Store.ListTasks(TaskState.Done));
+        Assert.Equal([cancelled], _harness.Store.ListTasks(TaskState.Cancelled));
+    }
+
+    private TaskRecord TaskIn(string title, params TaskState[] path)
+    {
+        TaskRecord task = _harness.Execute(new GetOrCreateTask(SessionA, title));
+        foreach (TaskState state in path)
+        {
+            task = _harness.Execute(new ChangeTaskState(SessionA, task.Id, state));
+        }
+
+        return task;
+    }
+
     /// <summary>Without a role, all roles; without a state, the tickets that are not closed: NEW and IN_PROGRESS.</summary>
     [Fact]
     public void ListTickets_WithoutRoleOrState_ReturnsAllRolesAndOnlyUnclosedTicketsInNumberOrder()

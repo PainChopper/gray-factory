@@ -107,6 +107,31 @@ public sealed class TrackingToolsTests : IDisposable
         Assert.All([unclosed, byRole, byState, byBoth], answer => Assert.Null(answer.RejectionCode));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ListTasks_WithoutStateOrWithNull_ReturnsUnclosedTasksInNumberOrderAndFiltersAsBefore(bool explicitNull)
+    {
+        await using var harness = await StartAsync();
+        TaskView blocked = await TaskInStateAsync(harness, "blocked", "IN_PROGRESS", "BLOCKED");
+        TaskView fresh = await TaskInStateAsync(harness, "fresh");
+        TaskView done = await TaskInStateAsync(harness, "done", "IN_PROGRESS", "IN_REVIEW", "DONE");
+        TaskView inReview = await TaskInStateAsync(harness, "in-review", "IN_PROGRESS", "IN_REVIEW");
+        TaskView paused = await TaskInStateAsync(harness, "paused", "IN_PROGRESS", "PAUSED");
+        TaskView cancelled = await TaskInStateAsync(harness, "cancelled", "CANCELLED");
+        TaskView inProgress = await TaskInStateAsync(harness, "in-progress", "IN_PROGRESS");
+
+        (string, object?)[] arguments = explicitNull ? [("state", null)] : [];
+
+        var unclosed = await harness.CallAsync<ListResponse<TaskView>>("list_tasks", arguments);
+        var byState = await harness.CallAsync<ListResponse<TaskView>>("list_tasks", ("state", "DONE"));
+
+        Assert.Equal([blocked, fresh, inReview, paused, inProgress], unclosed.Items);
+        Assert.Equal([done], byState.Items);
+        Assert.Equal([cancelled], (await harness.CallAsync<ListResponse<TaskView>>("list_tasks", ("state", "CANCELLED"))).Items);
+        Assert.All([unclosed, byState], answer => Assert.Null(answer.RejectionCode));
+    }
+
     [Fact]
     public async Task ReadTools_Rejections_AreOrdinaryAnswersWithCodeAndExplanation()
     {
@@ -307,7 +332,6 @@ public sealed class TrackingToolsTests : IDisposable
     public static TheoryData<string, string, string> NullArguments => new()
     {
         { "show_ticket", "ticket", "T0049" },
-        { "list_tasks", "state", "NEW, IN_PROGRESS, PAUSED, BLOCKED, IN_REVIEW, DONE, CANCELLED" },
         { "get_or_create_ticket", "role", "ANALYST, CODER, TESTER, REVIEWER" },
         { "get_or_create_ticket", "name", "The ticket name is required." },
         { "change_task_state", "newState", "NEW, IN_PROGRESS, PAUSED, BLOCKED, IN_REVIEW, DONE, CANCELLED" },
@@ -333,7 +357,6 @@ public sealed class TrackingToolsTests : IDisposable
         string[] used = tool switch
         {
             "show_ticket" => ["ticket"],
-            "list_tasks" => ["state"],
             "get_or_create_ticket" => ["role", "name", "taskId"],
             "change_task_state" => ["taskId", "newState"],
             "commit_ticket" => ["ticket"],
@@ -495,6 +518,17 @@ public sealed class TrackingToolsTests : IDisposable
 
     private Task<ServerHarness> StartAsync(string? sessionId = SessionId) =>
         ServerHarness.StartAsync(_database.FilePath, sessionId, _time, _runtime.DirectoryPath);
+
+    private static async Task<TaskView> TaskInStateAsync(ServerHarness harness, string title, params string[] path)
+    {
+        TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", title)));
+        foreach (string state in path)
+        {
+            task = Record(await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", task.Id), ("newState", state)));
+        }
+
+        return task;
+    }
 
     private static async Task<IssuedTicketResponse> IssueAsync(ServerHarness harness, string role, string name)
     {

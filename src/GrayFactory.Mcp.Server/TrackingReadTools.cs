@@ -82,8 +82,13 @@ public sealed class TrackingReadTools(ITrackingReader reader)
     }
 
     public ListResponse<TaskView> ListTasks(
-        [Description("Task state: NEW, IN_PROGRESS, PAUSED, BLOCKED, IN_REVIEW, DONE or CANCELLED.")] string state)
+        [Description("Task state: NEW, IN_PROGRESS, PAUSED, BLOCKED, IN_REVIEW, DONE or CANCELLED. Leave it out for all tasks that are not closed.")] string? state = null)
     {
+        if (state is null)
+        {
+            return new ListResponse<TaskView>([.. DatabaseCalls.Run(reader.ListOpenTasks).Select(TaskView.From)], null, null);
+        }
+
         if (!ModelArguments.TryTaskState(state, out TaskState parsedState, out string? rejection))
         {
             return ListResponse<TaskView>.Rejected(RejectionCodes.InvalidArgument, rejection);

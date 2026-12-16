@@ -95,6 +95,21 @@ public sealed class SqliteTrackingStore : ITrackingStore
             .ToList();
     }
 
+    public IReadOnlyList<TaskRecord> ListOpenTasks()
+    {
+        using SqliteConnection connection = OpenConnection();
+        return connection.Query<TaskRow>(
+                $"SELECT {TaskRow.Columns} FROM Tasks WHERE State NOT IN ($done, $cancelled) ORDER BY Id",
+                new
+                {
+                    done = ModelNames.ToText(TaskState.Done),
+                    cancelled = ModelNames.ToText(TaskState.Cancelled),
+                },
+                buffered: false)
+            .Select(row => row.ToRecord())
+            .ToList();
+    }
+
     public TicketRecord? FindTicket(int number)
     {
         using SqliteConnection connection = OpenConnection();

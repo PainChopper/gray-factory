@@ -51,13 +51,15 @@ public static class ServerOptions
                     ReadingTool("show_task", "Shows the task with the given number: title, external number, creator client and creator session hash, claiming client and claiming session hash, and state. Rejections: NOT_FOUND.")),
                 McpServerTool.Create(
                     read.ListTasks,
-                    ReadingTool("list_tasks", "Lists the tasks that are in a state, ordered by number. Rejections: INVALID_ARGUMENT (unknown state)."
+                    ReadingTool("list_tasks", "Lists tasks ordered by number. The argument is optional: without state, the tasks that are not closed (any state except DONE and CANCELLED), "
+                        + "so one call without arguments lists the open tasks. Rejections: INVALID_ARGUMENT (unknown state)."
                         + EmptyWithCode)),
                 McpServerTool.Create(
                     lead.GetOrCreateTask,
                     ChangingTool(
                         "get_or_create_task",
-                        "Returns the task with the given title, creating it in state NEW if there is none. Only tasks that are not closed (any state except DONE and CANCELLED) are looked at: "
+                        "Returns the task with the given title, creating it in state NEW if there is none. "
+                        + "First call list_tasks without arguments; if an open task already covers this work, use it instead of creating a new one. Only tasks that are not closed (any state except DONE and CANCELLED) are looked at: "
                         + "a closed task with the same title does not count, and a new task is created beside it. "
                         + "The external number is stored only when the task is created; an existing task is returned as it is. Rejections: INVALID_ARGUMENT (no title), LEAD_REQUIRED." + LeadOnly,
                         idempotent: true)),

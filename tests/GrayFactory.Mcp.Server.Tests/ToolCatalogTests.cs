@@ -58,6 +58,22 @@ public sealed class ToolCatalogTests : IDisposable
         Assert.Equal(["ticket"], RequiredOf(tools["commit_ticket"]));
         Assert.Equal(["ticket", "newState"], RequiredOf(tools["change_ticket_state"]));
         Assert.Empty(RequiredOf(tools["list_tickets"]));
+        Assert.Empty(RequiredOf(tools["list_tasks"]));
+        Assert.Equal(["state"], PropertiesOf(tools["list_tasks"]));
+    }
+
+    [Fact]
+    public async Task Catalog_TaskToolsPointTheLeadToTheListOfOpenTasks()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath);
+
+        var tools = (await harness.ListToolsAsync()).ToDictionary(tool => tool.Name);
+
+        Assert.Contains(
+            "First call list_tasks without arguments; if an open task already covers this work, use it instead of creating a new one.",
+            tools["get_or_create_task"].Description,
+            StringComparison.Ordinal);
+        Assert.Contains("without state, the tasks that are not closed", tools["list_tasks"].Description, StringComparison.Ordinal);
     }
 
     /// <summary>No tool takes a version, tickets are addressed by number alone, and the path of a ticket file is not an argument.</summary>

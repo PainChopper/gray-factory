@@ -210,7 +210,8 @@ Reading tools, for all roles:
 - `list_task_tickets` (`taskId`) - all tickets of a task; a task without tickets gives an empty list without a code.
   Rejections: `NOT_FOUND` if there is no such task.
 - `show_task` (`taskId`) - the task. Rejections: `NOT_FOUND`.
-- `list_tasks` (`state`) - the tasks in a state. Rejections: `INVALID_ARGUMENT`.
+- `list_tasks` (optional `state`) - the tasks in a state. Without `state`, all tasks that are not closed (any state except
+  `DONE` and `CANCELLED`), so one call without arguments lists the open tasks. Rejections: `INVALID_ARGUMENT`.
 
 Changing tools, for the main chat of the lead only: a subagent and a call without `agentId=main` get `LEAD_REQUIRED` with
 an explanation (see [Agent hooks](#agent-hooks)). They work with or without a client or session hash. Each journal line
@@ -221,7 +222,8 @@ call in `claimedByClient` and `claimedInSessionId` of `TaskView` (and `Tasks.Cla
 taken again, so the second of two leads gets `INVALID_TRANSITION` with the current task. The server does not check that
 the session that changes a task is the one that took it.
 
-- `get_or_create_task` (`title`, optional `externalId`) - only tasks that are not closed (any state except `DONE` and
+- `get_or_create_task` (`title`, optional `externalId`) - the title is compared exactly, so call `list_tasks` without
+  arguments first and use an open task that already covers the work instead of creating a new one. Only tasks that are not closed (any state except `DONE` and
   `CANCELLED`) are looked at: the same title returns the task as it is, whatever `externalId` the call carries; a closed
   task with that title does not count, and a new task with a new number is created. The external number is stored only
   when the task is created and is not unique. When a new task is created, `createdByClient` and `createdInSessionId` on
