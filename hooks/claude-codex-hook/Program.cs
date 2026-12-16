@@ -1,5 +1,5 @@
 using System.Text;
-using GrayFactory.Mcp.Hook;
+using GrayFactory.ClaudeCodexHook;
 
 string client = AgentIdHook.Client;
 if (args.Length == 2 && args[0] == "--client" && args[1].Length > 0)
@@ -8,7 +8,7 @@ if (args.Length == 2 && args[0] == "--client" && args[1].Length > 0)
 }
 else if (args.Length != 0)
 {
-    await Console.Error.WriteLineAsync("Usage: GrayFactory.Mcp.Hook [--client <name>]; the name must not be empty.");
+    await Console.Error.WriteLineAsync("Usage: GrayFactory.ClaudeCodexHook [--client <name>]; the name must not be empty.");
     return 1;
 }
 

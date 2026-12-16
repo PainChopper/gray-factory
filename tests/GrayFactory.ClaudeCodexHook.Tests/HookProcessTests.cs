@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 
-namespace GrayFactory.Mcp.Hook.Tests;
+namespace GrayFactory.ClaudeCodexHook.Tests;
 
 /// <summary>Runs the real hook process: what it writes to standard output and its exit code are the contract with the client.</summary>
 public sealed class HookProcessTests
@@ -93,7 +93,7 @@ public sealed class HookProcessTests
             StandardOutputEncoding = new UTF8Encoding(false),
             UseShellExecute = false,
         };
-        startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "GrayFactory.Mcp.Hook.dll"));
+        startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "GrayFactory.ClaudeCodexHook.dll"));
         foreach (string argument in arguments)
         {
             startInfo.ArgumentList.Add(argument);

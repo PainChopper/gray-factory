@@ -1,7 +1,7 @@
 <Solution>
   <Folder Name="/hooks/">
-    <Project Path="hooks/anthropic-hook/GrayFactory.Mcp.Hook.csproj" />
     <Project Path="hooks/anti-gravity-hook/GrayFactory.AntiGravityHook.csproj" />
+    <Project Path="hooks/claude-codex-hook/GrayFactory.ClaudeCodexHook.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/GrayFactory.Board/GrayFactory.Board.csproj" />
@@ -12,7 +12,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/GrayFactory.AntiGravityHook.Tests/GrayFactory.AntiGravityHook.Tests.csproj" />
     <Project Path="tests/GrayFactory.Board.Tests/GrayFactory.Board.Tests.csproj" />
-    <Project Path="tests/GrayFactory.Mcp.Hook.Tests/GrayFactory.Mcp.Hook.Tests.csproj" />
+    <Project Path="tests/GrayFactory.ClaudeCodexHook.Tests/GrayFactory.ClaudeCodexHook.Tests.csproj" />
     <Project Path="tests/GrayFactory.Mcp.Server.Tests/GrayFactory.Mcp.Server.Tests.csproj" />
     <Project Path="tests/GrayFactory.Tracking.Tests/GrayFactory.Tracking.Tests.csproj" />
   </Folder>

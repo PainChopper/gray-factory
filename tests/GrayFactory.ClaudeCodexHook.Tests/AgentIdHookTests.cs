@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using GrayFactory.Mcp.Hook;
+using GrayFactory.ClaudeCodexHook;
 
-namespace GrayFactory.Mcp.Hook.Tests;
+namespace GrayFactory.ClaudeCodexHook.Tests;
 
 public sealed class AgentIdHookTests
 {

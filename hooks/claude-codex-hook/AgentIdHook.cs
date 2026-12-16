@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace GrayFactory.Mcp.Hook;
+namespace GrayFactory.ClaudeCodexHook;
 
 /// <summary>
 /// The pure part of the <c>PreToolUse</c> hook of Claude Code and Codex: turns the hook input into the reply that

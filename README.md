@@ -5,8 +5,8 @@ The server opens the project database, runs the commands of the tracking core (`
 `GrayFactory.Tracking.Sqlite`) and offers twelve tools: one for diagnostics, six that read tasks and tickets for every
 role, and five that change them, which only the main chat of the lead may call. Supported clients are Claude Code
 (CLI / Desktop) and Antigravity. The solution includes the MCP server (`GrayFactory.Mcp.Server`), the read-only board
-host (`GrayFactory.Board`), and two separate `PreToolUse` C# hooks under `hooks/` (`GrayFactory.Mcp.Hook` in
-`hooks/anthropic-hook/` and `GrayFactory.AntiGravityHook` in `hooks/anti-gravity-hook/`), plus example Antigravity
+host (`GrayFactory.Board`), and two separate `PreToolUse` C# hooks under `hooks/` (`GrayFactory.ClaudeCodexHook` in
+`hooks/claude-codex-hook/` and `GrayFactory.AntiGravityHook` in `hooks/anti-gravity-hook/`), plus example Antigravity
 plugin configuration in `plugins/antigravity/`.
 
 The session hash is SHA-256 (lowercase hex, 64 characters) of the UTF-8 bytes of the value. There is either a hash or
@@ -54,9 +54,9 @@ ordinary answer of the tool, the core is not called and nothing is written. `LEA
 not of the core. The reading tools and `probe` work for everyone. The server does not check which agent holds which
 task or ticket.
 
-### Claude Code and Codex (`hooks/anthropic-hook`)
+### Claude Code and Codex (`hooks/claude-codex-hook`)
 
-`GrayFactory.Mcp.Hook` (`hooks/anthropic-hook/`) is a `PreToolUse` command hook of Claude Code; the same file also
+`GrayFactory.ClaudeCodexHook` (`hooks/claude-codex-hook/`) is a `PreToolUse` command hook of Claude Code; the same file also
 works in Codex. It reads the hook input from standard input and writes the reply to standard output:
 `permissionDecision` `allow` and `updatedInput`, the arguments of the call as the model sent them plus three fields
 (forcefully overwritten whatever the model sent):
@@ -73,7 +73,7 @@ Launch parameters: none (client `claude-code`) or exactly `--client <non-empty n
 message to standard error, exit with code 1 and write nothing to standard output. The hook does not check the name; the
 server validates it (`1..64` characters from `[a-z0-9-]`).
 
-Publish the hook with `dotnet publish hooks/anthropic-hook -c Release --self-contained false -o <output-dir>` and
+Publish the hook with `dotnet publish hooks/claude-codex-hook -c Release --self-contained false -o <output-dir>` and
 connect it in `.claude/settings.json`:
 
 ```json
@@ -83,7 +83,7 @@ connect it in `.claude/settings.json`:
       {
         "matcher": "mcp__gray-factory__.*",
         "hooks": [
-          { "type": "command", "command": "dotnet D:/path/to/hook/GrayFactory.Mcp.Hook.dll" }
+          { "type": "command", "command": "dotnet D:/path/to/hook/GrayFactory.ClaudeCodexHook.dll" }
         ]
       }
     ]
@@ -104,7 +104,7 @@ the format of `.claude/settings.json`:
       {
         "matcher": "^mcp__gray[-_]factory__",
         "hooks": [
-          { "type": "command", "command": "dotnet D:/path/to/hook/GrayFactory.Mcp.Hook.dll --client codex" }
+          { "type": "command", "command": "dotnet D:/path/to/hook/GrayFactory.ClaudeCodexHook.dll --client codex" }
         ]
       }
     ]
@@ -318,7 +318,7 @@ dotnet test GrayFactory.Mcp.slnx -c Release --no-build
 
 ```
 dotnet publish src/GrayFactory.Mcp.Server -c Release --self-contained false -o <output-dir>
-dotnet publish hooks/anthropic-hook -c Release --self-contained false -o <hook-output-dir>
+dotnet publish hooks/claude-codex-hook -c Release --self-contained false -o <hook-output-dir>
 dotnet publish hooks/anti-gravity-hook -c Release --self-contained false -o <antigravity-hook-output-dir>
 dotnet publish src/GrayFactory.Board -c Release --self-contained false -o <board-output-dir>
 ```
