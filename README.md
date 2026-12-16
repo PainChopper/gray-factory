@@ -2,8 +2,8 @@
 
 A stdio MCP server built on `ModelContextProtocol.Core` 2.4.1 and `Microsoft.Data.Sqlite` for .NET 10.
 The server opens the project database, runs the commands of the tracking core (`GrayFactory.Tracking`,
-`GrayFactory.Tracking.Sqlite`) and offers twelve tools: one for diagnostics, six that read tasks and tickets for every
-role, and five that change them, which only the main chat of the lead may call. Supported clients are Claude Code
+`GrayFactory.Tracking.Sqlite`) and offers thirteen tools: one for diagnostics, six that read tasks and tickets for every
+role, and six that change them, which only the main chat of the lead may call. Supported clients are Claude Code
 (CLI / Desktop) and Antigravity. The solution includes the MCP server (`GrayFactory.Mcp.Server`), the read-only board
 host (`GrayFactory.Board`), and two separate `PreToolUse` C# hooks under `hooks/` (`GrayFactory.ClaudeCodexHook` in
 `hooks/claude-codex-hook/` and `GrayFactory.AntiGravityHook` in `hooks/anti-gravity-hook/`), plus example Antigravity
@@ -21,8 +21,8 @@ server resolves `(agentId, client, sessionHash)` from hidden hook arguments (`ag
 - Invalid `client` or `sessionHash` values are converted to `null` and never written to the database or call journal.
 - MCP `ClientInfo` is never used as a fallback.
 
-The five changing tools pass both the effective `client` and `sessionHash` to the tracking core: every executed change
-records `Journal.Client` and `Journal.SessionId`, `get_or_create_task` records `Tasks.CreatedByClient` and
+The six changing tools pass both the effective `client` and `sessionHash` to the tracking core: every executed change
+records `Journal.Client` and `Journal.SessionId` (except `rename_task`, which writes no journal row), `get_or_create_task` records `Tasks.CreatedByClient` and
 `Tasks.CreatedInSessionId` when creating a new task, `change_task_state` records `Tasks.ClaimedByClient` and
 `Tasks.ClaimedInSessionId` when taking a task into work (`NEW -> IN_PROGRESS`), and `get_or_create_ticket` records
 `Tickets.CreatedByClient` and `Tickets.CreatedInSessionId` when creating a new ticket.
@@ -49,7 +49,7 @@ must come from the `PreToolUse` hook.
 No tool declares `agentId`, `client`, or `sessionHash` in its `inputSchema`, so the model does not see them; the server
 reads them from the raw arguments of the call in one shared place (`HookArguments`). `main` is the main chat, the lead.
 Any other non-empty string is a subagent. No `agentId`, an empty one, or a non-string means the hook did not run. The
-five changing tools run only for the main chat; a subagent and a call without `agentId=main` get `LEAD_REQUIRED` in the
+six changing tools run only for the main chat; a subagent and a call without `agentId=main` get `LEAD_REQUIRED` in the
 ordinary answer of the tool, the core is not called and nothing is written. `LEAD_REQUIRED` is a code of the server,
 not of the core. The reading tools and `probe` work for everyone. The server does not check which agent holds which
 task or ticket.
@@ -134,7 +134,7 @@ The shared place for the hook is `~/.gemini/config/hooks.json`, according to the
 verified live yet.
 
 `GrayFactory.AntiGravityHook` (`hooks/anti-gravity-hook/`) is a `PreToolUse` command hook for Antigravity, built solely
-on .NET BCL (`System.Text.Json`, `System.Security.Cryptography.SHA256`). It holds the list of 12 server tools in one
+on .NET BCL (`System.Text.Json`, `System.Security.Cryptography.SHA256`). It holds the list of 13 server tools in one
 place (`PreToolUseHook.cs`) and injects `agentId`, `client: "antigravity"`, and `sessionHash` (lowercase hex SHA-256 of
 UTF-8 `conversationId`, or `null` if `conversationId` is absent, empty, or non-string) **only** for Gray Factory MCP
 calls, always overwriting any model-supplied hidden fields:
@@ -143,9 +143,9 @@ calls, always overwriting any model-supplied hidden fields:
   - `"main"` when both `conversationId` and `rootConversationId` are non-empty strings and equal (`Ordinal`);
   - `"subagent:" + sessionHash[..12]` when both are non-empty strings and differ (subagent; raw UUID is never used);
   - `null` in all other cases (either field is absent, `null`, empty, or not a string — never falls back to `"main"`).
-- `call_mcp_tool` when `ServerName` matches `/(?:^|[_-])gray-factory$/` and `ToolName` is one of the 12 server tools
+- `call_mcp_tool` when `ServerName` matches `/(?:^|[_-])gray-factory$/` and `ToolName` is one of the 13 server tools
   (injected into `overwrite.Arguments`, preserving other arguments and overwriting any spoofed hidden fields).
-- Direct eager calls when `toolCall.name` contains a `gray-factory` server segment before one of the 12 server tool
+- Direct eager calls when `toolCall.name` contains a `gray-factory` server segment before one of the 13 server tool
   names (`/(?:^|[_-])gray-factory[_-]+([a-z_]+)$/`). Bare names like `probe` or foreign servers are never modified.
 
 Foreign tools return `{"decision":"allow"}` without `overwrite`. Invalid JSON on standard input writes a sterile
@@ -163,7 +163,7 @@ hook is connected.
 
 Every server process writes its own file in the directory `calls` next to the database file (`<runtime-root>/calls` by
 default); the directory is created on the first call. The file is named `<start time in UTC, yyyyMMddTHHmmssZ>_<process
-ID>.jsonl`. After every call of any of the twelve tools, successful or not, the process appends one JSON line:
+ID>.jsonl`. After every call of any of the thirteen tools, successful or not, the process appends one JSON line:
 
 - `time` - the time of the line, UTC.
 - `client` - the effective client slug of the call, or `null`.
@@ -231,6 +231,15 @@ the session that changes a task is the one that took it.
   session hash of the call; existing, closed, pre-0003, and imported tasks never have these fields altered. Rejections:
   `INVALID_ARGUMENT`.
 - `change_task_state` (`taskId`, `newState`). Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`, `INVALID_TRANSITION`.
+- `rename_task` (`taskId`, `title`) - gives an existing task, in any state, a new title; use it when the goal of the task
+  changed along the way (a study became a fix) instead of creating a new task. Both arguments are required. The title is
+  trimmed and compared exactly, as in `get_or_create_task`; the same title again returns the task and changes nothing.
+  Only the title changes: the number, state, tickets, external number and `updatedAt` stay, because the board counts the
+  time in the current state from `updatedAt`. No `Journal` row is written, because the events of that table are limited
+  by the schema to `CREATED`, `STATE_CHANGED` and `PUBLISHED`; who renamed the task and when is kept only by the
+  [call journal](#call-journal) of the server. A task that is not closed cannot take the title of another task that is
+  not closed (index `Tasks_OpenTitle`): `INVALID_ARGUMENT`, and the explanation names the number of that task. A closed
+  task has no such limit. Rejections: `INVALID_ARGUMENT` (blank title or a taken one), `NOT_FOUND`, `LEAD_REQUIRED`.
 - `get_or_create_ticket` (`role`, `name`, `taskId`) - requires an existing task in any state and answers `{ "record", "ticketPath", ... }`. The name is
   the last part of the ticket file name, for example `server-rename`: not empty after trimming, with no spaces, path
   separators or characters that are not allowed in a file name. The server builds the path

@@ -39,6 +39,7 @@ public static partial class PreToolUseHook
         "list_tasks",
         "get_or_create_task",
         "change_task_state",
+        "rename_task",
         "get_or_create_ticket",
         "commit_ticket",
         "change_ticket_state",

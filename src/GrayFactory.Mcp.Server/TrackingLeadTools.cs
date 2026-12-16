@@ -37,6 +37,15 @@ public sealed class TrackingLeadTools(string? startupSessionHash, CommandRunner 
         return Run(new ChangeTaskState(identity.SessionHash, taskId, state, identity.Client), TaskView.From);
     }
 
+    public ToolResponse<TaskView> RenameTask(
+        RequestContext<CallToolRequestParams> context,
+        [Description("Task number.")] int taskId,
+        [Description("The new title of the task; it must not be the title of another task that is not closed.")] string title)
+    {
+        HookCallIdentity identity = IdentityOf(context);
+        return Run(new RenameTask(identity.SessionHash, taskId, title, identity.Client), TaskView.From);
+    }
+
     public IssuedTicketResponse GetOrCreateTicket(
         RequestContext<CallToolRequestParams> context,
         [Description("Role the ticket is addressed to: ANALYST, CODER, TESTER or REVIEWER.")] string role,

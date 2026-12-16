@@ -24,6 +24,8 @@ public sealed class RoleCheckTests : IDisposable
         { "get_or_create_task", null },
         { "change_task_state", SubagentId },
         { "change_task_state", null },
+        { "rename_task", SubagentId },
+        { "rename_task", null },
         { "get_or_create_ticket", SubagentId },
         { "get_or_create_ticket", null },
         { "commit_ticket", SubagentId },
@@ -52,7 +54,7 @@ public sealed class RoleCheckTests : IDisposable
         Assert.Equal(journalBefore, _database.ReadJournalSessionIds().Count);
 
         harness.AgentId = "main";
-        Assert.Equal("NEW", (await harness.CallAsync<ToolResponse<TaskView>>("show_task", ("taskId", taskId))).Record!.State);
+        Assert.Equal(("NEW", "Task"), ReadTask(await harness.CallAsync<ToolResponse<TaskView>>("show_task", ("taskId", taskId))));
         Assert.Equal("NEW", (await harness.CallAsync<ToolResponse<TicketView>>("show_ticket", ("ticket", ticketId))).Record!.State);
         Assert.Single((await harness.CallAsync<ListResponse<TaskView>>("list_tasks", ("state", "NEW"))).Items);
         Assert.Single((await harness.CallAsync<ListResponse<TicketView>>("list_tickets")).Items);
@@ -105,6 +107,8 @@ public sealed class RoleCheckTests : IDisposable
         Assert.Contains("not marked by the Gray Factory hook", result.StructuredContent!.Value.GetProperty("rejection").GetString(), StringComparison.Ordinal);
     }
 
+    private static (string State, string Title) ReadTask(ToolResponse<TaskView> response) => (response.Record!.State, response.Record.Title);
+
     private async Task<(int TaskId, string TicketId)> PrepareAsync(ServerHarness harness)
     {
         harness.AgentId = "main";
@@ -119,6 +123,7 @@ public sealed class RoleCheckTests : IDisposable
     {
         "get_or_create_task" => [("title", "Another task")],
         "change_task_state" => [("taskId", taskId), ("newState", "IN_PROGRESS")],
+        "rename_task" => [("taskId", taskId), ("title", "Renamed task")],
         "get_or_create_ticket" => [("role", "TESTER"), ("name", "another-ticket"), ("taskId", taskId)],
         "commit_ticket" => [("ticket", ticketId)],
         "change_ticket_state" => [("ticket", ticketId), ("newState", "CANCELLED")],

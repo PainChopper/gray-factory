@@ -72,6 +72,16 @@ public static class ServerOptions
                         + "Rejections: INVALID_ARGUMENT (unknown state), NOT_FOUND, INVALID_TRANSITION (the answer carries the current task and lists the allowed states), LEAD_REQUIRED." + LeadOnly,
                         idempotent: false)),
                 McpServerTool.Create(
+                    lead.RenameTask,
+                    ChangingTool(
+                        "rename_task",
+                        "Changes the title of an existing task, in any state; nothing else about the task changes. Use it when the goal of the task has changed along the way "
+                        + "(for example, a study has turned into a fix): rename this task instead of creating a new one. "
+                        + "The title is trimmed and compared exactly; the same title again changes nothing. "
+                        + "A task that is not closed cannot take the title of another task that is not closed. "
+                        + "Rejections: INVALID_ARGUMENT (blank title, or the title is held by another task that is not closed; the answer names that task), NOT_FOUND, LEAD_REQUIRED." + LeadOnly,
+                        idempotent: true)),
+                McpServerTool.Create(
                     lead.GetOrCreateTicket,
                     ChangingTool(
                         "get_or_create_ticket",

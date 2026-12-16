@@ -9,21 +9,21 @@ public sealed class ToolCatalogTests : IDisposable
         ["probe", "show_ticket", "list_tickets", "search_tickets", "list_task_tickets", "show_task", "list_tasks"];
 
     private static readonly string[] LeadTools =
-        ["get_or_create_task", "change_task_state", "get_or_create_ticket", "commit_ticket", "change_ticket_state"];
+        ["get_or_create_task", "change_task_state", "rename_task", "get_or_create_ticket", "commit_ticket", "change_ticket_state"];
 
     private readonly TemporaryDatabase _database = new();
 
     public void Dispose() => _database.Dispose();
 
     [Fact]
-    public async Task Catalog_HasExactlyTwelveTools_ReadingOnesAreReadOnlyAndLeadOnesSaySo()
+    public async Task Catalog_HasExactlyThirteenTools_ReadingOnesAreReadOnlyAndLeadOnesSaySo()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath);
 
         var tools = await harness.ListToolsAsync();
 
         Assert.Equal("gray-factory-mcp", harness.ServerName);
-        Assert.Equal(12, tools.Count);
+        Assert.Equal(13, tools.Count);
         Assert.Equal(
             ReadingTools.Concat(LeadTools).Order(StringComparer.Ordinal),
             tools.Select(tool => tool.Name).Order(StringComparer.Ordinal));
@@ -54,6 +54,7 @@ public sealed class ToolCatalogTests : IDisposable
 
         Assert.Equal(["title"], RequiredOf(tools["get_or_create_task"]));
         Assert.Equal(["taskId", "newState"], RequiredOf(tools["change_task_state"]));
+        Assert.Equal(["taskId", "title"], RequiredOf(tools["rename_task"]));
         Assert.Equal(["role", "name", "taskId"], RequiredOf(tools["get_or_create_ticket"]));
         Assert.Equal(["ticket"], RequiredOf(tools["commit_ticket"]));
         Assert.Equal(["ticket", "newState"], RequiredOf(tools["change_ticket_state"]));
@@ -121,7 +122,7 @@ public sealed class ToolCatalogTests : IDisposable
             .Order(StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(12, serverToolNames.Length);
+        Assert.Equal(13, serverToolNames.Length);
         Assert.Equal(serverToolNames, hookToolNames);
     }
 

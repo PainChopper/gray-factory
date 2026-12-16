@@ -127,6 +127,9 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
         }, transaction);
     }
 
+    public void UpdateTaskTitle(int id, string title) =>
+        connection.Execute("UPDATE Tasks SET Title = $title WHERE Id = $id", new { title, id }, transaction);
+
     public void UpdateTicket(TicketRecord ticket)
     {
         const string sql = """

@@ -13,6 +13,7 @@ public sealed class AntiGravityHookTests
     [InlineData("gray-factory-lab_gray-factory", "show_ticket")]
     [InlineData("gray-factory-lab_gray-factory", "get_or_create_ticket")]
     [InlineData("workspace-gray-factory", "change_task_state")]
+    [InlineData("gray-factory", "rename_task")]
     public void BuildReply_CallMcpToolForGrayFactory_InjectsMainClientAndSha256IntoOverwriteArguments(
         string serverName,
         string toolName)

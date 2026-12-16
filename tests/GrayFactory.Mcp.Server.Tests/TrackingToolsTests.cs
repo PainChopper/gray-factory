@@ -183,6 +183,28 @@ public sealed class TrackingToolsTests : IDisposable
     }
 
     [Fact]
+    public async Task RenameTask_OpenTask_ChangesOnlyTheTitleAndGetOrCreateTaskFindsItByTheNewOne()
+    {
+        await using var harness = await StartAsync();
+        TaskView task = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Study")));
+        Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Other")));
+        _time.Advance(TimeSpan.FromHours(2));
+
+        TaskView renamed = Record(await harness.CallAsync<ToolResponse<TaskView>>("rename_task", ("taskId", task.Id), ("title", " Fix ")));
+        TaskView found = Record(await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Fix")));
+        var taken = await harness.CallAsync<ToolResponse<TaskView>>("rename_task", ("taskId", task.Id), ("title", "Other"));
+        var blank = await harness.CallAsync<ToolResponse<TaskView>>("rename_task", ("taskId", task.Id), ("title", "  "));
+        var missing = await harness.CallAsync<ToolResponse<TaskView>>("rename_task", ("taskId", 99), ("title", "Anything"));
+
+        Assert.Equal(task with { Title = "Fix" }, renamed);
+        Assert.Equal(renamed, found);
+        Assert.Equal(RejectionCodes.InvalidArgument, taken.RejectionCode);
+        Assert.Equal(renamed, taken.Record);
+        Assert.Equal(RejectionCodes.InvalidArgument, blank.RejectionCode);
+        Assert.Equal(RejectionCodes.NotFound, missing.RejectionCode);
+    }
+
+    [Fact]
     public async Task GetOrCreateTask_SameTitleAfterTheTaskWasClosed_CreatesNewTaskThatCanBeTaken()
     {
         await using var harness = await StartAsync();

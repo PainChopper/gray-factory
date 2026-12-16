@@ -42,6 +42,9 @@ public interface ITrackingTransaction
     /// <summary>Writes the claiming session, claiming client, state and update time of <paramref name="task"/>.</summary>
     void UpdateTask(TaskRecord task);
 
+    /// <summary>Writes only the title of the task <paramref name="id"/>; its update time is left as it is.</summary>
+    void UpdateTaskTitle(int id, string title);
+
     /// <summary>Writes the state, outcome, path and update time of <paramref name="ticket"/>.</summary>
     void UpdateTicket(TicketRecord ticket);
 
