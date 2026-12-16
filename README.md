@@ -39,6 +39,9 @@ Takes no model arguments. Returned fields:
 
 ## Agent hooks
 
+A hook is connected once per computer, in the user-level settings of each client. The server is connected separately
+in every project, because each project has its own database. One hook must not stand in two places at once.
+
 A subagent works in the process of the main chat and has its hash of the session, so the hash cannot tell them apart.
 And in Antigravity, one long-lived MCP server process may serve multiple chats, so per-call `(client, sessionHash)`
 must come from the `PreToolUse` hook.
@@ -91,21 +94,44 @@ connect it in `.claude/settings.json`:
 #### Codex
 
 Codex sends the same input (`session_id`, `tool_input` and, for subagents, `agent_id`) and accepts the same reply, so
-the same published hook runs with `--client codex`. Connect it in `config.toml`:
+the same published hook runs with `--client codex`. Connect it once per computer in `~/.codex/hooks.json`, which has
+the format of `.claude/settings.json`:
 
-```toml
-[[hooks.PreToolUse]]
-matcher = "^mcp__gray-factory__"
-
-[[hooks.PreToolUse.hooks]]
-type = "command"
-command = "dotnet D:/path/to/hook/GrayFactory.Mcp.Hook.dll --client codex"
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__gray[-_]factory__",
+        "hooks": [
+          { "type": "command", "command": "dotnet D:/path/to/hook/GrayFactory.Mcp.Hook.dll --client codex" }
+        ]
+      }
+    ]
+  }
+}
 ```
 
-Codex runs a new or changed hook only after you review and trust it: confirm it with the `/hooks` command. The input
-format is taken from the Codex sources and has not been verified in a live Codex run yet.
+Connect the server in `.codex/config.toml` of each project; Codex reads this file only if the folder is trusted:
+
+```toml
+[mcp_servers.gray-factory]
+command = "D:/path/to/server/GrayFactory.Mcp.Server.exe"
+args = ["--runtime-root", "D:/path/to/runtime"]
+```
+
+Codex 0.178.0-alpha.5 names the tools `mcp__gray_factory__<tool>`, with an underscore, although the server is named
+`gray-factory` in the settings. The pattern `[-_]` accepts both spellings; a pattern with only a hyphen does not match.
+
+Codex runs a new or changed hook only after you review and trust it: confirm it with the `/hooks` command. Verified
+live with `codex exec` in that version: the main chat gets `agentId` `main`, a subagent gets the id of its thread and
+`LEAD_REQUIRED` on changing calls, and the same holds after the session is resumed. While the hook is not trusted,
+Codex skips it without a warning: `probe` shows `agentId` `null` and every changing call gets `LEAD_REQUIRED`.
 
 ### Antigravity (`hooks/anti-gravity-hook` and `plugins/antigravity`)
+
+The shared place for the hook is `~/.gemini/config/hooks.json`, according to the documentation; this has not been
+verified live yet.
 
 `GrayFactory.AntiGravityHook` (`hooks/anti-gravity-hook/`) is a `PreToolUse` command hook for Antigravity, built solely
 on .NET BCL (`System.Text.Json`, `System.Security.Cryptography.SHA256`). It holds the list of 12 server tools in one

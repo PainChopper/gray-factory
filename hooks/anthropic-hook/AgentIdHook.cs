@@ -7,8 +7,8 @@ using System.Text.Json.Nodes;
 namespace GrayFactory.Mcp.Hook;
 
 /// <summary>
-/// The pure part of the <c>PreToolUse</c> hook of Claude Code and Codex: turns the hook input into the reply that sets the
-/// <c>agentId</c>, <c>client</c> and <c>sessionHash</c> arguments of the tool call.
+/// The pure part of the <c>PreToolUse</c> hook of Claude Code and Codex: turns the hook input into the reply that
+/// sets the <c>agentId</c>, <c>client</c> and <c>sessionHash</c> arguments of the tool call.
 /// </summary>
 public static class AgentIdHook
 {
