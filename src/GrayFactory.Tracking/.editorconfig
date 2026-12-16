@@ -1,0 +1,3 @@
+[*.cs]
+# Folders only group the files; the library keeps one public namespace.
+dotnet_style_namespace_match_folder = false
