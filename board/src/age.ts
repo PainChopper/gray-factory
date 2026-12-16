@@ -30,7 +30,22 @@ export function formatAge(updatedAt: string, now: string): string {
   return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d ${hours % 24}h`;
 }
 
-/** `2026-12-14 18:00 UTC` */
+const MONTEVIDEO = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Montevideo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** A UTC moment from the API as Montevideo time, `2026-12-14 15:00`; the zone of the computer does not matter. */
 export function formatMoment(iso: string): string {
-  return `${iso.replace('T', ' ').slice(0, 16)} UTC`;
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso);
+  const parts: Record<string, string> = {};
+  for (const part of MONTEVIDEO.formatToParts(new Date(hasZone ? iso : `${iso}Z`))) {
+    parts[part.type] = part.value;
+  }
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
 }

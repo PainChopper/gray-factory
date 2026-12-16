@@ -15,8 +15,6 @@ import {
   type ViewTransform,
 } from './treeViewportMath';
 
-export { computeFitView, computeInitialView, type TreeViewMetrics } from './treeViewportMath';
-
 export type SignalFilter = null | 'merges' | 'cycles';
 
 interface TicketTreeViewProps {

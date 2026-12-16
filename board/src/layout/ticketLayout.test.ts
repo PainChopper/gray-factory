@@ -10,7 +10,7 @@ import {
 } from './ticketLayout.ts';
 
 function node(id: string, state: LayoutTicketNodeInput['state'] = 'DONE'): LayoutTicketNodeInput {
-  return { id, state, width: 220, height: 132 };
+  return { id, state };
 }
 
 function edge(
@@ -71,7 +71,7 @@ test('WideFanWrapped aligns T0208 under T0206 and T0209 under T0207 with zero cr
     edge('T0207', 'T0209'),
   ];
 
-  const result = layoutTicketGraph(nodes, edges, { cardWidth: 220, cardHeight: 132 });
+  const result = layoutTicketGraph(nodes, edges);
   const map = byIdMap(result.nodes);
 
   assert.strictEqual(result.stats.wrappedFanCount, 1);
@@ -113,12 +113,11 @@ test('20-ticket linear chain assigns 20 strictly descending ranks and consistent
     edge(`T${String(301 + i).padStart(4, '0')}`, `T${String(302 + i).padStart(4, '0')}`),
   );
 
-  const result = layoutTicketGraph(nodes, edges, { cardWidth: 220, cardHeight: 132 });
+  const result = layoutTicketGraph(nodes, edges);
   const map = byIdMap(result.nodes);
 
   assert.strictEqual(result.nodes.length, 20);
   assert.strictEqual(result.edges.length, 19);
-  assert.deepStrictEqual(result.rootIds, ['T0301']);
   assert.strictEqual(result.stats.directEdgeCount, 19);
   assert.strictEqual(result.stats.crossEdgeCount, 0);
   assert.strictEqual(result.stats.cycleEdgeCount, 0);
@@ -146,7 +145,6 @@ test('independent trees start at the same top row even when there are enough roo
   const positions = byIdMap(result.nodes);
   const rootY = positions.get(rootIds[0])!.y;
 
-  assert.deepStrictEqual(result.rootIds, rootIds);
   assert.ok(rootIds.every((id) => positions.get(id)!.y === rootY));
   assert.strictEqual(result.stats.wrappedFanCount, 0);
   assert.strictEqual(result.edges.length, edges.length);
@@ -264,7 +262,6 @@ test('empty task returns empty layout with positive dimensions and zeroed stats'
 
   assert.deepStrictEqual(result.nodes, []);
   assert.deepStrictEqual(result.edges, []);
-  assert.deepStrictEqual(result.rootIds, []);
   assert.ok(result.width > 0);
   assert.ok(result.height > 0);
   assert.deepStrictEqual(result.stats, {

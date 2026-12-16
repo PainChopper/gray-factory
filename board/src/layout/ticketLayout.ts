@@ -3,8 +3,6 @@ import type { LinkDirection, LinkStrength, TicketLink, TicketState } from '../mo
 export interface LayoutTicketNodeInput {
   id: string;
   state: TicketState;
-  width?: number;
-  height?: number;
 }
 
 export interface LayoutTicketEdgeInput {
@@ -16,8 +14,6 @@ export interface LayoutTicketEdgeInput {
 }
 
 export interface LayoutTicketGraphOptions {
-  cardWidth?: number;
-  cardHeight?: number;
   gapX?: number;
   rankGap?: number;
   fanWrapThreshold?: number;
@@ -39,7 +35,6 @@ export interface LayoutPositionedNode {
   directParentIds: string[];
   isMerge: boolean;
   hasCycle: boolean;
-  isRoot: boolean;
   collapsibleDoneCount: number;
   collapsedCount: number;
 }
@@ -69,7 +64,6 @@ export interface TicketLayoutStats {
 export interface TicketLayoutResult {
   nodes: LayoutPositionedNode[];
   edges: LayoutRoutedEdge[];
-  rootIds: string[];
   width: number;
   height: number;
   stats: TicketLayoutStats;
@@ -156,8 +150,9 @@ function packOptimalX(blocks: readonly PackBlock[]): number[] {
   return result;
 }
 
-const DEFAULT_CARD_W = 220;
-const DEFAULT_CARD_H = 114;
+/** The size of a ticket card in the tree; `TicketTreeView` draws the card at the same size. */
+const CARD_W = 220;
+const CARD_H = 132;
 const DEFAULT_GAP_X = 24;
 const DEFAULT_RANK_GAP = 54;
 const FAN_GAP_X = 20;
@@ -182,7 +177,7 @@ export function computeLayoutStructuralKey(
   const nodeIds = new Set(nodes.map((n) => n.id));
   const nodePart = [...nodes]
     .sort((a, b) => ticketNumber(a.id) - ticketNumber(b.id) || a.id.localeCompare(b.id))
-    .map((n) => `${n.id}:${n.state === 'DONE' ? 'D' : 'O'}:${n.width ?? ''}:${n.height ?? ''}`)
+    .map((n) => `${n.id}:${n.state === 'DONE' ? 'D' : 'O'}`)
     .join(',');
   const edgePart = links
     .filter((l) => l.from !== l.to && nodeIds.has(l.from) && nodeIds.has(l.to))
@@ -202,8 +197,6 @@ export function layoutTicketGraph(
   inputEdges: readonly LayoutTicketEdgeInput[],
   options: LayoutTicketGraphOptions = {},
 ): TicketLayoutResult {
-  const cardW = options.cardWidth ?? DEFAULT_CARD_W;
-  const cardH = options.cardHeight ?? DEFAULT_CARD_H;
   const gapX = options.gapX ?? DEFAULT_GAP_X;
   const rankGap = options.rankGap ?? DEFAULT_RANK_GAP;
   const fanThreshold = options.fanWrapThreshold ?? 5;
@@ -215,8 +208,7 @@ export function layoutTicketGraph(
     return {
       nodes: [],
       edges: [],
-      rootIds: [],
-      width: cardW + PAD_X * 2,
+      width: CARD_W + PAD_X * 2,
       height: PAD_Y * 2,
       stats: {
         directEdgeCount: 0,
@@ -369,8 +361,8 @@ export function layoutTicketGraph(
       id: n.id,
       num: ticketNumber(n.id),
       state: n.state,
-      w: n.width ?? cardW,
-      h: n.height ?? cardH,
+      w: CARD_W,
+      h: CARD_H,
       x: 0,
       y: 0,
       isDummy: false,
@@ -662,7 +654,7 @@ export function layoutTicketGraph(
     // Place leaves (0 outgoing) on upper rows and continuing nodes on the bottom row.
     eligible.sort((a, b) => (outAdj.get(a.id)?.length ?? 0) - (outAdj.get(b.id)?.length ?? 0) || a.num - b.num);
     const cols = Math.min(fanCols, eligible.length);
-    const colCardW = Math.max(cardW, ...eligible.map((k) => k.w));
+    const colCardW = Math.max(CARD_W, ...eligible.map((k) => k.w));
     const gridW = cols * colCardW + (cols - 1) * FAN_GAP_X;
     const rowCount = Math.ceil(eligible.length / cols);
     const rowHeights: number[] = [];
@@ -753,15 +745,14 @@ export function layoutTicketGraph(
     for (let r = firstFanRank; r <= maxRank; r++) {
       const oldIdx = new Map<string, number>(layerItems[r].map((it, idx) => [it.id, idx]));
       const desiredCenterOf = (it: InternalNode): number => {
-        if (r > 0) {
-          const ps = predsOf.get(it.id);
-          if (ps && ps.length > 0) {
-            return ps.reduce((s, p) => s + getExitAnchorX(p), 0) / ps.length;
-          }
-          if (it.isDummy) {
-            const dp = transitiveDummyPred.get(it.id);
-            if (dp) return getExitAnchorX(dp);
-          }
+        // Fans sit one rank below their parent, so `r` is at least 1 here.
+        const ps = predsOf.get(it.id);
+        if (ps && ps.length > 0) {
+          return ps.reduce((s, p) => s + getExitAnchorX(p), 0) / ps.length;
+        }
+        if (it.isDummy) {
+          const dp = transitiveDummyPred.get(it.id);
+          if (dp) return getExitAnchorX(dp);
         }
         return it.x + it.w / 2;
       };
@@ -1011,13 +1002,11 @@ export function layoutTicketGraph(
       directParentIds,
       isMerge: directParentIds.length >= 2,
       hasCycle: cycleNodeSet.has(n.id),
-      isRoot: directParentIds.length === 0,
       collapsibleDoneCount,
       collapsedCount,
     };
   });
 
-  const rootIds = positionedNodes.filter((n) => n.isRoot).map((n) => n.id);
   const maxY = Math.max(...positionedNodes.map((n) => n.y + n.height));
   const width = Math.max(rightMostNodeX + PAD_X, visibleCycles.length > 0 ? maxArcX + 86 : 0);
   const height = maxY + PAD_Y;
@@ -1025,7 +1014,6 @@ export function layoutTicketGraph(
   return {
     nodes: positionedNodes,
     edges: routedEdges,
-    rootIds,
     width,
     height,
     stats: {

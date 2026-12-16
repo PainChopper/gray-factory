@@ -3,7 +3,6 @@ import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
 import { computeLayoutStructuralKey, layoutTicketGraph, type TicketLayoutResult } from '../layout/ticketLayout';
 import { TICKET_STATES, type BoardTask, type BoardTicket, type TicketLink } from '../model';
-import { ClientIndicator } from './ClientIndicator';
 import { ClientTrail } from './ClientTrail';
 import type { DocumentTab } from './Markdown';
 import { StateIcon } from './StateIcon';
@@ -140,24 +139,17 @@ function SelectedTaskDetail({
   const [collapsedRoots, setCollapsedRoots] = useState<Set<string>>(() => new Set());
   const [signalFilter, setSignalFilter] = useState<SignalFilter>(null);
 
-  const layoutInputs = useMemo(() => tickets.map((t) => ({ id: t.ticketId, state: t.state })), [tickets]);
-  const layoutKey = useMemo(
-    () => computeLayoutStructuralKey(layoutInputs, links, { showTransitive, collapsedBranchRoots: collapsedRoots }),
-    [layoutInputs, links, showTransitive, collapsedRoots],
-  );
-  // Polls with the same structure keep the graph coordinates and its viewport.
+  // `App` hands over fresh arrays on every poll, so the key is computed each render; the cache keeps the same layout object while the structure is the same.
+  const layoutInputs = tickets.map((t) => ({ id: t.ticketId, state: t.state }));
+  const layoutKey = computeLayoutStructuralKey(layoutInputs, links, { showTransitive, collapsedBranchRoots: collapsedRoots });
   const layoutCacheRef = useRef<{ key: string; result: TicketLayoutResult } | null>(null);
-  const layout = useMemo(() => {
-    if (layoutCacheRef.current?.key === layoutKey) return layoutCacheRef.current.result;
-    const result = layoutTicketGraph(layoutInputs, links, {
-      cardWidth: 220,
-      cardHeight: 132,
-      showTransitive,
-      collapsedBranchRoots: collapsedRoots,
-    });
-    layoutCacheRef.current = { key: layoutKey, result };
-    return result;
-  }, [layoutKey, layoutInputs, links, showTransitive, collapsedRoots]);
+  let layout: TicketLayoutResult;
+  if (layoutCacheRef.current?.key === layoutKey) {
+    layout = layoutCacheRef.current.result;
+  } else {
+    layout = layoutTicketGraph(layoutInputs, links, { showTransitive, collapsedBranchRoots: collapsedRoots });
+    layoutCacheRef.current = { key: layoutKey, result: layout };
+  }
 
   const stateCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -184,18 +176,8 @@ function SelectedTaskDetail({
             <span className="age">
               in state {formatAge(task.updatedAt, now)} &middot; created {formatMoment(task.createdAt)}
             </span>
+            {hasClientActivity(taskActivity) && <ClientTrail activity={taskActivity} />}
           </div>
-          {hasClientActivity(taskActivity) && (
-            <div className="d-sub d-client">
-              <ClientIndicator
-                activity={taskActivity}
-                size={14}
-                title={`Task #${task.id}`}
-                subtitle={task.state}
-              />
-              <ClientTrail activity={taskActivity} />
-            </div>
-          )}
         </div>
         <div className="d-tools">
           <div className="mode-switch" role="group" aria-label="Task view mode">
