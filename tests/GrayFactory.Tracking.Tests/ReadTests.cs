@@ -146,17 +146,42 @@ public sealed class ReadTests : IDisposable
         Assert.Equal(expectedNumbers, found.Select(ticket => ticket.Number));
     }
 
+    /// <summary>All tasks by number and all tickets by number, whatever their state, role and task.</summary>
     [Fact]
-    public void ReadLastActivities_EmptyJournal_ReturnsEmptyDictionaries()
+    public void ReadSnapshot_ReturnsTasksOfAllStatesAndTicketsOfAllStatesInNumberOrder()
     {
-        LastActivities activities = _harness.Store.ReadLastActivities();
+        TaskRecord fresh = TaskIn("fresh");
+        TaskRecord paused = TaskIn("paused", TaskState.InProgress, TaskState.Paused);
+        TaskRecord cancelled = TaskIn("cancelled", TaskState.Cancelled);
+        TaskRecord emptyTask = TaskIn("no-tickets");
+        TicketRecord pausedCoder = _harness.PublishTicket(_harness.IssueTicket(TicketRole.Coder, "of-paused", paused.Id));
+        TicketRecord freshTester = _harness.IssueTicket(TicketRole.Tester, "of-fresh", fresh.Id).Ticket;
+        TicketRecord pausedDone = _harness.Execute(new ChangeTicketState(
+            SessionA, _harness.PublishTicket(_harness.IssueTicket(TicketRole.Reviewer, "done-of-paused", paused.Id)).Number, TicketState.Done));
+        TicketRecord cancelledTicket = _harness.Execute(new ChangeTicketState(
+            SessionA, _harness.IssueTicket(TicketRole.Analyst, "cancelled-of-cancelled", cancelled.Id).Ticket.Number, TicketState.Cancelled));
+
+        TrackingSnapshot snapshot = _harness.Store.ReadSnapshot();
+
+        Assert.Equal([fresh, paused, cancelled, emptyTask], snapshot.Tasks);
+        Assert.Equal([pausedCoder, freshTester, pausedDone, cancelledTicket], snapshot.Tickets);
+    }
+
+    [Fact]
+    public void ReadSnapshot_EmptyDatabase_ReturnsNothing()
+    {
+        TrackingSnapshot snapshot = _harness.Store.ReadSnapshot();
+
+        Assert.Empty(snapshot.Tasks);
+        Assert.Empty(snapshot.Tickets);
+        LastActivities activities = snapshot.Activities;
 
         Assert.Empty(activities.Tasks);
         Assert.Empty(activities.Tickets);
     }
 
     [Fact]
-    public void ReadLastActivities_MultipleMovesAcrossClientsAndNullLegacy_ReturnsLatestByMaxIdPerEntity()
+    public void ReadSnapshot_MultipleMovesAcrossClientsAndNullLegacy_ReturnsLatestActivityByMaxIdPerEntity()
     {
         TaskRecord task1 = _harness.Execute(new GetOrCreateTask(SessionA, "Task 1", null, "antigravity"));
         _harness.Execute(new ChangeTaskState(SessionB, task1.Id, TaskState.InProgress, "claude-code"));
@@ -173,7 +198,7 @@ public sealed class ReadTests : IDisposable
         IssuedTicket ticket2 = _harness.Execute(new GetOrCreateTicket(SessionB, TicketRole.Tester, "t2", task1.Id, "claude-code"));
         int directTicketNumber = _harness.Database.InsertTicket(TicketState.New);
 
-        LastActivities activities = _harness.Store.ReadLastActivities();
+        LastActivities activities = _harness.Store.ReadSnapshot().Activities;
 
         Assert.Equal(new EntityLastActivity("codex", SessionC), activities.Tasks[task1.Id]);
         Assert.Equal(new EntityLastActivity(null, null), activities.Tasks[task2.Id]);

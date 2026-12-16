@@ -264,7 +264,7 @@ WAL on startup. `GrayFactory.Board` opens an existing database without running m
 build expects, the board prints an error (telling the operator to upgrade via the MCP server when the schema is older)
 and exits with code 2 without modifying the database or `SchemaVersions`.
 
-Every call opens its own connection (pooling off) and waits up to 30 seconds for a lock held by another process. If the
+Every call opens its own connection (pooling off) and waits up to 30 seconds for a lock held by another process. One board poll (`GET /api/board`) is one call: it reads all tasks, tickets and last activities over a single connection in one transaction. If the
 database has a newer schema than this build knows, the server does not start. The server writes no files other than the
 database and its `-wal` and `-shm` companions and the [call journal](#call-journal); ticket statement files are written by the lead.
 

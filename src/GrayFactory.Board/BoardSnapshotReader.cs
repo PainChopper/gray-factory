@@ -12,20 +12,16 @@ public sealed class BoardSnapshotReader(
     public BoardSnapshot Read()
     {
         DateTimeOffset generatedAt = timeProvider.GetUtcNow();
-        LastActivities activities = reader.ReadLastActivities();
-        List<BoardTask> tasks = [.. Enum.GetValues<TaskState>()
-            .SelectMany(reader.ListTasks)
-            .OrderBy(task => task.Id)
-            .Select(task => BoardTask.From(task, activities.Tasks.GetValueOrDefault(task.Id)))];
-        List<TicketRecord> ticketRecords = [.. Enum.GetValues<TicketState>()
-            .SelectMany(state => reader.ListTickets(null, state))
-            .OrderBy(ticket => ticket.Number)];
-        List<BoardTicket> tickets = [.. ticketRecords.Select(
+        TrackingSnapshot stored = reader.ReadSnapshot();
+        LastActivities activities = stored.Activities;
+        List<BoardTask> tasks = [.. stored.Tasks.Select(task => BoardTask.From(task, activities.Tasks.GetValueOrDefault(task.Id)))];
+        List<BoardTicket> tickets = [.. stored.Tickets.Select(
             ticket => BoardTicket.From(ticket, activities.Tickets.GetValueOrDefault(ticket.Number)))];
-        Dictionary<string, IReadOnlyList<string>> ticketsByTask = tasks.ToDictionary(
+        ILookup<int, string> ticketIdsByTask = stored.Tickets.ToLookup(ticket => ticket.TaskId, ticket => ticket.TicketId);
+        Dictionary<string, IReadOnlyList<string>> ticketsByTask = stored.Tasks.ToDictionary(
             task => task.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            task => (IReadOnlyList<string>)[.. reader.ListTicketsByTask(task.Id).Select(ticket => ticket.TicketId)]);
-        IReadOnlyList<TicketLink> links = linkIndex.BuildLinks(ticketRecords);
+            task => (IReadOnlyList<string>)[.. ticketIdsByTask[task.Id]]);
+        IReadOnlyList<TicketLink> links = linkIndex.BuildLinks(stored.Tickets);
         return new BoardSnapshot(databasePath, generatedAt, tasks, tickets, ticketsByTask, links);
     }
 }

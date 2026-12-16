@@ -30,6 +30,9 @@ public interface ITrackingReader
     /// <summary>Finds tickets whose name contains <paramref name="fragment"/>, ignoring case in any alphabet.</summary>
     IReadOnlyList<TicketRecord> SearchTickets(string fragment);
 
-    /// <summary>Reads the client and session of the latest journal entry for each task and ticket in one query.</summary>
-    LastActivities ReadLastActivities();
+    /// <summary>
+    /// Reads all tasks, all tickets and the client and session of the latest journal entry for each of them over one
+    /// connection and in one transaction, so the three parts agree with each other even while writers work.
+    /// </summary>
+    TrackingSnapshot ReadSnapshot();
 }

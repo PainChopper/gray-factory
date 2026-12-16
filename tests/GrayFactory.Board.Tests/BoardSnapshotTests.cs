@@ -56,6 +56,7 @@ public sealed class BoardSnapshotTests
         await using BoardHarness board = await BoardHarness.StartAsync();
         TaskRecord first = board.CreateTask("first", TaskState.InProgress);
         TaskRecord second = board.CreateTask("second");
+        TaskRecord withoutTickets = board.CreateTask("without tickets");
         board.CreateTicket(TicketRole.Coder, "of-first", TicketState.InProgress, first.Id);
         board.CreateTicket(TicketRole.Tester, "of-second", TicketState.InProgress, second.Id);
         board.CreateTicket(TicketRole.Reviewer, "closed-of-first", TicketState.Done, first.Id);
@@ -65,6 +66,8 @@ public sealed class BoardSnapshotTests
         JsonElement byTask = snapshot.GetProperty("ticketsByTask");
         Assert.Equal(["T0001", "T0003"], byTask.GetProperty(Key(first)).EnumerateArray().Select(id => id.GetString()));
         Assert.Equal("T0002", Assert.Single(byTask.GetProperty(Key(second)).EnumerateArray()).GetString());
+        Assert.Empty(byTask.GetProperty(Key(withoutTickets)).EnumerateArray());
+        Assert.Equal(3, byTask.EnumerateObject().Count());
         JsonElement ofSecond = snapshot.GetProperty("tickets").EnumerateArray().Single(ticket => ticket.GetProperty("name").GetString() == "of-second");
         Assert.Equal(second.Id, ofSecond.GetProperty("taskId").GetInt32());
     }

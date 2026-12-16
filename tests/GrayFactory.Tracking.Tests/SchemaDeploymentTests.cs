@@ -132,7 +132,7 @@ public sealed class SchemaDeploymentTests : IDisposable
         JournalRow legacyJournal = journal[0];
         Assert.Null(legacyJournal.Client);
         Assert.Equal(TrackingHarness.SessionA, legacyJournal.SessionId);
-        Assert.Equal(new EntityLastActivity(null, TrackingHarness.SessionA), store.ReadLastActivities().Tasks[1]);
+        Assert.Equal(new EntityLastActivity(null, TrackingHarness.SessionA), store.ReadSnapshot().Activities.Tasks[1]);
 
         CommandRunner runner = new(store, new ManualTimeProvider(TrackingHarness.Start, TimeZoneInfo.Utc), _database.DirectoryPath);
         CommandResult<TaskRecord> newTask = runner.Execute(
@@ -155,7 +155,7 @@ public sealed class SchemaDeploymentTests : IDisposable
 
         Assert.Equal(claimedTask.Record, store.FindTask(newTask.Record.Id));
         Assert.Equal(created.Record.Ticket, store.FindTicket(created.Record.Ticket.Number));
-        LastActivities activities = store.ReadLastActivities();
+        LastActivities activities = store.ReadSnapshot().Activities;
         Assert.Equal(new EntityLastActivity("claude-code", TrackingHarness.SessionC), activities.Tasks[newTask.Record.Id]);
         Assert.Equal(new EntityLastActivity("antigravity", TrackingHarness.SessionA), activities.Tickets[created.Record.Ticket.Number]);
 
@@ -197,7 +197,7 @@ public sealed class SchemaDeploymentTests : IDisposable
             Assert.Equal(TrackingHarness.SessionA, row.SessionId);
         });
 
-        LastActivities initialActivities = store.ReadLastActivities();
+        LastActivities initialActivities = store.ReadSnapshot().Activities;
         Assert.Equal(new EntityLastActivity(null, TrackingHarness.SessionA), initialActivities.Tasks[1]);
         Assert.Equal(new EntityLastActivity(null, TrackingHarness.SessionA), initialActivities.Tickets[1]);
 
@@ -209,7 +209,7 @@ public sealed class SchemaDeploymentTests : IDisposable
         Assert.Equal(("antigravity", TrackingHarness.SessionB, "claude-code", TrackingHarness.SessionC),
             (claimedTask.CreatedByClient, claimedTask.CreatedInSessionId, claimedTask.ClaimedByClient, claimedTask.ClaimedInSessionId));
         Assert.Equal(("claude-code", TrackingHarness.SessionA), (closedOldTicket.CreatedByClient, closedOldTicket.CreatedInSessionId));
-        LastActivities updatedActivities = store.ReadLastActivities();
+        LastActivities updatedActivities = store.ReadSnapshot().Activities;
         Assert.Equal(new EntityLastActivity("claude-code", TrackingHarness.SessionC), updatedActivities.Tasks[createdTask.Id]);
         Assert.Equal(new EntityLastActivity("antigravity", TrackingHarness.SessionB), updatedActivities.Tickets[oldTicket.Number]);
     }

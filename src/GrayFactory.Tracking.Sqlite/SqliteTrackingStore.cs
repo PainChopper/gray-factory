@@ -166,9 +166,14 @@ public sealed class SqliteTrackingStore : ITrackingStore
             .ToList();
     }
 
-    public LastActivities ReadLastActivities()
+    /// <inheritdoc/>
+    /// <remarks>
+    /// One connection and one deferred transaction: in WAL mode the transaction reads the state as of its first query,
+    /// takes no write lock and does not block writers.
+    /// </remarks>
+    public TrackingSnapshot ReadSnapshot()
     {
-        const string sql = """
+        const string activitySql = """
             SELECT j.Entity, j.EntityKey, j.Client, j.SessionId
             FROM Journal AS j
             INNER JOIN (
@@ -178,26 +183,35 @@ public sealed class SqliteTrackingStore : ITrackingStore
             ) AS latest ON j.Id = latest.MaxId
             """;
         using SqliteConnection connection = OpenConnection();
-        Dictionary<int, EntityLastActivity> tasks = [];
-        Dictionary<int, EntityLastActivity> tickets = [];
-        foreach (LastActivityRow row in connection.Query<LastActivityRow>(sql, buffered: false))
+        using SqliteTransaction transaction = connection.BeginTransaction(deferred: true);
+        List<TaskRecord> tasks = connection.Query<TaskRow>(
+                $"SELECT {TaskRow.Columns} FROM Tasks ORDER BY Id", transaction: transaction, buffered: false)
+            .Select(row => row.ToRecord())
+            .ToList();
+        List<TicketRecord> tickets = connection.Query<TicketRow>(
+                $"SELECT {TicketRow.Columns} FROM Tickets ORDER BY Number", transaction: transaction, buffered: false)
+            .Select(row => row.ToRecord())
+            .ToList();
+        Dictionary<int, EntityLastActivity> taskActivities = [];
+        Dictionary<int, EntityLastActivity> ticketActivities = [];
+        foreach (LastActivityRow row in connection.Query<LastActivityRow>(activitySql, transaction: transaction, buffered: false))
         {
             EntityLastActivity activity = new(row.Client, row.SessionId);
             int key = checked((int)row.EntityKey);
             switch (row.Entity)
             {
                 case "TASK":
-                    tasks[key] = activity;
+                    taskActivities[key] = activity;
                     break;
                 case "TICKET":
-                    tickets[key] = activity;
+                    ticketActivities[key] = activity;
                     break;
                 default:
                     throw new FormatException($"Unknown journal entity '{row.Entity}'.");
             }
         }
 
-        return new LastActivities(tasks, tickets);
+        return new TrackingSnapshot(tasks, tickets, new LastActivities(taskActivities, ticketActivities));
     }
 
     /// <inheritdoc/>
