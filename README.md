@@ -87,16 +87,22 @@ connect it in `.claude/settings.json`:
 
 `GrayFactory.AntiGravityHook` (`hooks/anti-gravity-hook/`) is a `PreToolUse` command hook for Antigravity, built solely
 on .NET BCL (`System.Text.Json`, `System.Security.Cryptography.SHA256`). It holds the list of 12 server tools in one
-place (`PreToolUseHook.cs`) and injects `agentId: "main"`, `client: "antigravity"`, and `sessionHash` (SHA-256 of UTF-8
-`conversationId`, or `null` if absent, empty, or non-string) **only** for Gray Factory MCP calls:
+place (`PreToolUseHook.cs`) and injects `agentId`, `client: "antigravity"`, and `sessionHash` (lowercase hex SHA-256 of
+UTF-8 `conversationId`, or `null` if `conversationId` is absent, empty, or non-string) **only** for Gray Factory MCP
+calls, always overwriting any model-supplied hidden fields:
 
+- `agentId` is resolved fail-closed from `conversationId` and `rootConversationId`:
+  - `"main"` when both `conversationId` and `rootConversationId` are non-empty strings and equal (`Ordinal`);
+  - `"subagent:" + sessionHash[..12]` when both are non-empty strings and differ (subagent; raw UUID is never used);
+  - `null` in all other cases (either field is absent, `null`, empty, or not a string — never falls back to `"main"`).
 - `call_mcp_tool` when `ServerName` matches `/(?:^|[_-])gray-factory$/` and `ToolName` is one of the 12 server tools
   (injected into `overwrite.Arguments`, preserving other arguments and overwriting any spoofed hidden fields).
 - Direct eager calls when `toolCall.name` contains a `gray-factory` server segment before one of the 12 server tool
   names (`/(?:^|[_-])gray-factory[_-]+([a-z_]+)$/`). Bare names like `probe` or foreign servers are never modified.
 
-Foreign tools return `{"decision":"allow"}` without `overwrite`. Invalid JSON on standard input writes a reason to
-standard error (never echoing raw `conversationId`) while still returning `{"decision":"allow"}` with exit code 0.
+Foreign tools return `{"decision":"allow"}` without `overwrite`. Invalid JSON on standard input writes a sterile
+diagnostic with JSON path, line number, and byte position (never echoing `JsonException.Message` or raw input values)
+to standard error while still returning `{"decision":"allow"}` with exit code 0.
 
 `plugins/antigravity/` provides template plugin files (`plugin.json`, `hooks.example.json` using matcher
 `"^call_mcp_tool$|gray-factory"` without duplicating tool names, and `mcp_config.example.json`). Publish the hook with

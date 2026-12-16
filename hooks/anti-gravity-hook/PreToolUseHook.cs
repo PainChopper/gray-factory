@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -23,8 +24,11 @@ public static partial class PreToolUseHook
     private const string EventName = "PreToolUse";
     private const string CallMcpToolName = "call_mcp_tool";
     private const string AllowDecision = "allow";
+    private const string SubagentPrefix = "subagent:";
+    private const int SubagentHashLength = 12;
 
-    private static readonly FrozenSet<string> GrayFactoryTools = FrozenSet.ToFrozenSet(
+    /// <summary>The exact set of Gray Factory MCP tool names intercepted by this hook.</summary>
+    public static readonly FrozenSet<string> GrayFactoryTools = FrozenSet.ToFrozenSet(
     [
         "probe",
         "show_ticket",
@@ -42,9 +46,9 @@ public static partial class PreToolUseHook
     StringComparer.Ordinal);
 
     /// <summary>
-    /// Builds the JSON reply for <paramref name="input"/>. Invalid JSON or non-object payloads yield an
-    /// <paramref name="error"/> description (without echoing raw input or <c>conversationId</c>) and still return
-    /// <see cref="AllowDecisionJson"/>.
+    /// Builds the JSON reply for <paramref name="input"/>. Invalid JSON or non-object payloads yield a sterile
+    /// <paramref name="error"/> description (using only JSON path and position, never exception messages or raw
+    /// conversation IDs) and still return <see cref="AllowDecisionJson"/>.
     /// </summary>
     public static string BuildReply(string input, out string? error)
     {
@@ -56,7 +60,7 @@ public static partial class PreToolUseHook
         }
         catch (JsonException exception)
         {
-            error = $"Invalid hook input JSON: {exception.Message}";
+            error = FormatJsonError(exception);
             return AllowDecisionJson;
         }
 
@@ -75,7 +79,6 @@ public static partial class PreToolUseHook
             return AllowDecisionJson;
         }
 
-        string? sessionHash = HashSession(inputObject["conversationId"]);
         if (toolName == CallMcpToolName)
         {
             if (toolCall["args"] is not JsonObject args
@@ -90,7 +93,7 @@ public static partial class PreToolUseHook
             JsonObject updatedArguments = args["Arguments"] is JsonObject existingArguments
                 ? (JsonObject)existingArguments.DeepClone()
                 : [];
-            SetHookFields(updatedArguments, sessionHash);
+            SetHookFields(updatedArguments, inputObject);
 
             return new JsonObject
             {
@@ -109,7 +112,7 @@ public static partial class PreToolUseHook
         }
 
         JsonObject overwrite = [];
-        SetHookFields(overwrite, sessionHash);
+        SetHookFields(overwrite, inputObject);
         return new JsonObject
         {
             ["decision"] = AllowDecision,
@@ -117,16 +120,42 @@ public static partial class PreToolUseHook
         }.ToJsonString();
     }
 
-    private static void SetHookFields(JsonObject target, string? sessionHash)
+    private static void SetHookFields(JsonObject target, JsonObject inputObject)
     {
-        target["agentId"] = MainAgentId;
+        string? conversationId = ReadNonEmptyString(inputObject["conversationId"]);
+        string? rootConversationId = ReadNonEmptyString(inputObject["rootConversationId"]);
+        string? sessionHash = conversationId is not null
+            ? Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(conversationId)))
+            : null;
+
+        target["agentId"] = ResolveAgentId(conversationId, rootConversationId, sessionHash);
         target["client"] = Client;
         target["sessionHash"] = sessionHash;
     }
 
-    private static string? HashSession(JsonNode? node) =>
-        TryGetString(node, out string? conversationId) && conversationId.Length > 0
-            ? Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(conversationId)))
+    private static string? ResolveAgentId(string? conversationId, string? rootConversationId, string? sessionHash)
+    {
+        if (conversationId is null || rootConversationId is null || sessionHash is null)
+        {
+            return null;
+        }
+
+        return string.Equals(conversationId, rootConversationId, StringComparison.Ordinal)
+            ? MainAgentId
+            : $"{SubagentPrefix}{sessionHash[..SubagentHashLength]}";
+    }
+
+    private static string FormatJsonError(JsonException exception)
+    {
+        string path = string.IsNullOrEmpty(exception.Path) ? "$" : exception.Path;
+        string line = exception.LineNumber?.ToString(CultureInfo.InvariantCulture) ?? "unknown";
+        string bytePosition = exception.BytePositionInLine?.ToString(CultureInfo.InvariantCulture) ?? "unknown";
+        return $"Invalid hook input JSON at path '{path}', line {line}, byte position {bytePosition}.";
+    }
+
+    private static string? ReadNonEmptyString(JsonNode? node) =>
+        TryGetString(node, out string? text) && text.Length > 0
+            ? text
             : null;
 
     private static bool TryGetString(JsonNode? node, [NotNullWhen(true)] out string? text)

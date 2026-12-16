@@ -1,4 +1,5 @@
 using System.Text.Json;
+using GrayFactory.AntiGravityHook;
 
 namespace GrayFactory.Mcp.Server.Tests;
 
@@ -88,6 +89,24 @@ public sealed class ToolCatalogTests : IDisposable
         Assert.All(tools, tool => Assert.DoesNotContain("agentId", tool.ProtocolTool.InputSchema.GetRawText(), StringComparison.OrdinalIgnoreCase));
         Assert.All(tools, tool => Assert.DoesNotContain("\"client\"", tool.ProtocolTool.InputSchema.GetRawText(), StringComparison.OrdinalIgnoreCase));
         Assert.All(tools, tool => Assert.DoesNotContain("sessionHash", tool.ProtocolTool.InputSchema.GetRawText(), StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The Antigravity hook maintains its own copy of the server tool list; keep it in exact sync with <see cref="ServerOptions"/>.</summary>
+    [Fact]
+    public async Task Catalog_MatchesAntiGravityHookGrayFactoryTools()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath);
+
+        string[] serverToolNames = (await harness.ListToolsAsync())
+            .Select(tool => tool.Name)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        string[] hookToolNames = PreToolUseHook.GrayFactoryTools
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(12, serverToolNames.Length);
+        Assert.Equal(serverToolNames, hookToolNames);
     }
 
     private static IEnumerable<string?> RequiredOf(ModelContextProtocol.Client.McpClientTool tool) =>

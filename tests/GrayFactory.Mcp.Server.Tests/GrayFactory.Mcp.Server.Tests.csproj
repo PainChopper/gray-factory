@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\GrayFactory.Mcp.Server\GrayFactory.Mcp.Server.csproj" />
+    <ProjectReference Include="..\..\hooks\anti-gravity-hook\GrayFactory.AntiGravityHook.csproj" />
   </ItemGroup>
 
 </Project>

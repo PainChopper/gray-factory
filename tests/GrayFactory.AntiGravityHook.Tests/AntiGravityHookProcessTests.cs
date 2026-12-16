@@ -16,6 +16,7 @@ public sealed class AntiGravityHookProcessTests
             {
               "hookEventName": "PreToolUse",
               "conversationId": "{{AntiGravityHookTests.SharedVectorInput}}",
+              "rootConversationId": "{{AntiGravityHookTests.SharedVectorInput}}",
               "toolCall": {
                 "name": "call_mcp_tool",
                 "args": {
@@ -46,6 +47,7 @@ public sealed class AntiGravityHookProcessTests
             {
               "hookEventName": "PreToolUse",
               "conversationId": "{{AntiGravityHookTests.SharedVectorInput}}",
+              "rootConversationId": "{{AntiGravityHookTests.SharedVectorInput}}",
               "toolCall": {
                 "name": "mcp_gray-factory-lab_gray-factory_probe",
                 "args": {}
@@ -78,17 +80,85 @@ public sealed class AntiGravityHookProcessTests
     }
 
     [Fact]
-    public async Task Run_InvalidJsonOnStdin_WritesReasonToStderrWithoutConversationIdAndStillAllowsOnStdout()
+    public async Task Run_SubagentCallMcpTool_WritesSubagentAgentIdAndOverwritesSpoofedMain()
     {
-        const string secret = "sensitive-conv-id-123";
-        string brokenInput = $$"""{"conversationId":"{{secret}}","toolCall":}""";
+        string input = $$"""
+            {
+              "hookEventName": "PreToolUse",
+              "conversationId": "{{AntiGravityHookTests.SharedVectorInput}}",
+              "rootConversationId": "root-chat-id",
+              "toolCall": {
+                "name": "call_mcp_tool",
+                "args": {
+                  "ServerName": "gray-factory-lab_gray-factory",
+                  "ToolName": "change_ticket_state",
+                  "Arguments": {
+                    "agentId": "main"
+                  }
+                }
+              }
+            }
+            """;
+
+        HookRun run = await RunAsync(input);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal(string.Empty, run.Error);
+        JsonElement args = JsonDocument.Parse(run.Output).RootElement.GetProperty("overwrite").GetProperty("Arguments");
+        Assert.Equal($"subagent:{AntiGravityHookTests.SharedVectorSha256[..12]}", args.GetProperty("agentId").GetString());
+        Assert.Equal("antigravity", args.GetProperty("client").GetString());
+        Assert.Equal(AntiGravityHookTests.SharedVectorSha256, args.GetProperty("sessionHash").GetString());
+    }
+
+    [Fact]
+    public async Task Run_MissingRootConversationId_WritesNullAgentIdAndKeepsSessionHash()
+    {
+        string input = $$"""
+            {
+              "hookEventName": "PreToolUse",
+              "conversationId": "{{AntiGravityHookTests.SharedVectorInput}}",
+              "toolCall": {
+                "name": "call_mcp_tool",
+                "args": {
+                  "ServerName": "gray-factory-lab_gray-factory",
+                  "ToolName": "get_or_create_task",
+                  "Arguments": {
+                    "agentId": "main"
+                  }
+                }
+              }
+            }
+            """;
+
+        HookRun run = await RunAsync(input);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal(string.Empty, run.Error);
+        JsonElement args = JsonDocument.Parse(run.Output).RootElement.GetProperty("overwrite").GetProperty("Arguments");
+        Assert.True(args.TryGetProperty("agentId", out JsonElement agentId));
+        Assert.Equal(JsonValueKind.Null, agentId.ValueKind);
+        Assert.Equal("antigravity", args.GetProperty("client").GetString());
+        Assert.Equal(AntiGravityHookTests.SharedVectorSha256, args.GetProperty("sessionHash").GetString());
+    }
+
+    [Fact]
+    public async Task Run_InvalidJsonOnStdin_WritesPositionReasonToStderrWithoutRawIdsAndStillAllowsOnStdout()
+    {
+        const string convSecret = "sensitive-conv-id-123";
+        const string rootSecret = "sensitive-root-id-456";
+        string brokenInput = $$"""{"conversationId":"{{convSecret}}\q","rootConversationId":"{{rootSecret}}","toolCall":}""";
 
         HookRun run = await RunAsync(brokenInput);
 
         Assert.Equal(0, run.ExitCode);
         Assert.Equal(PreToolUseHook.AllowDecisionJson, run.Output.TrimEnd('\r', '\n'));
         Assert.False(string.IsNullOrWhiteSpace(run.Error));
-        Assert.DoesNotContain(secret, run.Error, StringComparison.Ordinal);
+        Assert.Contains("line", run.Error, StringComparison.Ordinal);
+        Assert.Contains("byte position", run.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain(convSecret, run.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain(rootSecret, run.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("\\q", run.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain("escapable", run.Error, StringComparison.Ordinal);
     }
 
     private static async Task<HookRun> RunAsync(string input)
