@@ -51,19 +51,24 @@ ordinary answer of the tool, the core is not called and nothing is written. `LEA
 not of the core. The reading tools and `probe` work for everyone. The server does not check which agent holds which
 task or ticket.
 
-### Claude Code (`hooks/anthropic-hook`)
+### Claude Code and Codex (`hooks/anthropic-hook`)
 
-`GrayFactory.Mcp.Hook` (`hooks/anthropic-hook/`) is a `PreToolUse` command hook of Claude Code. It reads the hook input
-from standard input and writes the reply to standard output: `permissionDecision` `allow` and `updatedInput`, the
-arguments of the call as the model sent them plus three fields (forcefully overwritten whatever the model sent):
+`GrayFactory.Mcp.Hook` (`hooks/anthropic-hook/`) is a `PreToolUse` command hook of Claude Code; the same file also
+works in Codex. It reads the hook input from standard input and writes the reply to standard output:
+`permissionDecision` `allow` and `updatedInput`, the arguments of the call as the model sent them plus three fields
+(forcefully overwritten whatever the model sent):
 
 - `agentId` — the `agent_id` of the input, or `main` if absent or empty.
-- `client` — always `"claude-code"`.
+- `client` — `"claude-code"` by default, or the name given by the launch parameter `--client <name>`.
 - `sessionHash` — lowercase hex SHA-256 of UTF-8 `session_id`, or `null` if `session_id` is absent or empty.
 
 An input that is not a `PreToolUse` event with `tool_input`, or has a non-string `agent_id` or `session_id`, writes an
 error to standard error, exits with code 1 and writes nothing to standard output. The hook writes no files, reads no
 environment and has no NuGet dependencies.
+
+Launch parameters: none (client `claude-code`) or exactly `--client <non-empty name>`. Any other arguments write a usage
+message to standard error, exit with code 1 and write nothing to standard output. The hook does not check the name; the
+server validates it (`1..64` characters from `[a-z0-9-]`).
 
 Publish the hook with `dotnet publish hooks/anthropic-hook -c Release --self-contained false -o <output-dir>` and
 connect it in `.claude/settings.json`:
@@ -82,6 +87,23 @@ connect it in `.claude/settings.json`:
   }
 }
 ```
+
+#### Codex
+
+Codex sends the same input (`session_id`, `tool_input` and, for subagents, `agent_id`) and accepts the same reply, so
+the same published hook runs with `--client codex`. Connect it in `config.toml`:
+
+```toml
+[[hooks.PreToolUse]]
+matcher = "^mcp__gray-factory__"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = "dotnet D:/path/to/hook/GrayFactory.Mcp.Hook.dll --client codex"
+```
+
+Codex runs a new or changed hook only after you review and trust it: confirm it with the `/hooks` command. The input
+format is taken from the Codex sources and has not been verified in a live Codex run yet.
 
 ### Antigravity (`hooks/anti-gravity-hook` and `plugins/antigravity`)
 

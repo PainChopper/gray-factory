@@ -28,6 +28,47 @@ public sealed class HookProcessTests
     }
 
     [Theory]
+    [InlineData("""{"hook_event_name":"PreToolUse","session_id":"gray-factory-session-тест-é-01","tool_input":{"a":1}}""", "main")]
+    [InlineData("""{"hook_event_name":"PreToolUse","agent_id":"sub1","session_id":"gray-factory-session-тест-é-01","tool_input":{"a":1}}""", "sub1")]
+    public async Task Run_ClientArgument_SetsThatClientAndKeepsAgentIdAndSessionHash(string input, string expectedAgentId)
+    {
+        HookRun run = await RunAsync(input, "--client", "codex");
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal(string.Empty, run.Error);
+        JsonElement updated = JsonDocument.Parse(run.Output).RootElement.GetProperty("hookSpecificOutput").GetProperty("updatedInput");
+        Assert.Equal("codex", updated.GetProperty("client").GetString());
+        Assert.Equal(expectedAgentId, updated.GetProperty("agentId").GetString());
+        Assert.Equal(AgentIdHookTests.SharedVectorSha256, updated.GetProperty("sessionHash").GetString());
+        Assert.Equal(1, updated.GetProperty("a").GetInt32());
+    }
+
+    [Fact]
+    public async Task Run_NoArguments_SetsClaudeCodeClient()
+    {
+        HookRun run = await RunAsync("""{"hook_event_name":"PreToolUse","tool_input":{}}""");
+
+        Assert.Equal(0, run.ExitCode);
+        JsonElement updated = JsonDocument.Parse(run.Output).RootElement.GetProperty("hookSpecificOutput").GetProperty("updatedInput");
+        Assert.Equal("claude-code", updated.GetProperty("client").GetString());
+    }
+
+    [Theory]
+    [InlineData("--client")]
+    [InlineData("--client", "")]
+    [InlineData("--other")]
+    [InlineData("--client", "codex", "extra")]
+    [InlineData("codex")]
+    public async Task Run_InvalidArguments_WritesAMessageToStderrAndNothingToStdoutAndExitsWithCode1(params string[] arguments)
+    {
+        HookRun run = await RunAsync("""{"hook_event_name":"PreToolUse","tool_input":{}}""", arguments);
+
+        Assert.Equal(1, run.ExitCode);
+        Assert.Equal(string.Empty, run.Output);
+        Assert.NotEqual(string.Empty, run.Error);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("not json")]
     [InlineData("""{"hook_event_name":"PostToolUse","tool_input":{}}""")]
@@ -41,7 +82,7 @@ public sealed class HookProcessTests
         Assert.NotEqual(string.Empty, run.Error);
     }
 
-    private static async Task<HookRun> RunAsync(string input)
+    private static async Task<HookRun> RunAsync(string input, params string[] arguments)
     {
         ProcessStartInfo startInfo = new("dotnet")
         {
@@ -53,6 +94,10 @@ public sealed class HookProcessTests
             UseShellExecute = false,
         };
         startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "GrayFactory.Mcp.Hook.dll"));
+        foreach (string argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
 
         using Process process = Process.Start(startInfo)!;
         using CancellationTokenSource limit = new(ProcessLimit);

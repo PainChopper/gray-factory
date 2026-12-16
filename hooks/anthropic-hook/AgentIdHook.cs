@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 namespace GrayFactory.Mcp.Hook;
 
 /// <summary>
-/// The pure part of the Claude Code <c>PreToolUse</c> hook: turns the hook input into the reply that sets the
+/// The pure part of the <c>PreToolUse</c> hook of Claude Code and Codex: turns the hook input into the reply that sets the
 /// <c>agentId</c>, <c>client</c> and <c>sessionHash</c> arguments of the tool call.
 /// </summary>
 public static class AgentIdHook
@@ -15,7 +15,9 @@ public static class AgentIdHook
     /// <summary>The value of <c>agentId</c> for the main chat, which has no <c>agent_id</c> in the hook input.</summary>
     public const string MainAgentId = "main";
 
-    /// <summary>The value of <c>client</c> added by this Claude Code hook.</summary>
+    /// <summary>
+    /// The default value of <c>client</c>, used when the hook runs without <c>--client</c> (Claude Code).
+    /// </summary>
     public const string Client = "claude-code";
 
     private const string EventName = "PreToolUse";
@@ -25,15 +27,17 @@ public static class AgentIdHook
 
     /// <summary>
     /// Reads the hook input and builds the reply: the tool arguments as the model sent them, with <c>agentId</c> set to
-    /// the <c>agent_id</c> of the input or to <see cref="MainAgentId"/>, <c>client</c> set to <see cref="Client"/>, and
-    /// <c>sessionHash</c> set to the lowercase hex SHA-256 of <c>session_id</c> (or <c>null</c> if absent/empty). All
-    /// three fields are overwritten whatever the model sent.
+    /// the <c>agent_id</c> of the input or to <see cref="MainAgentId"/>, <c>client</c> set to <paramref name="client"/>,
+    /// and <c>sessionHash</c> set to the lowercase hex SHA-256 of <c>session_id</c> (or <c>null</c> if absent/empty).
+    /// All three fields are overwritten whatever the model sent.
     /// </summary>
     /// <param name="input">The JSON the client writes to the hook.</param>
+    /// <param name="client">The value of the <c>client</c> argument; the server validates it.</param>
     /// <param name="reply">The JSON the hook writes back; <c>null</c> if the input is not usable.</param>
     /// <param name="error">Why the input is not usable; <c>null</c> on success.</param>
     public static bool TryBuildReply(
         string input,
+        string client,
         [NotNullWhen(true)] out string? reply,
         [NotNullWhen(false)] out string? error)
     {
@@ -78,7 +82,7 @@ public static class AgentIdHook
 
         JsonObject updatedInput = (JsonObject)toolInput.DeepClone();
         updatedInput[AgentIdArgumentName] = agentId;
-        updatedInput[ClientArgumentName] = Client;
+        updatedInput[ClientArgumentName] = client;
         updatedInput[SessionHashArgumentName] = sessionHash;
         JsonObject output = new()
         {

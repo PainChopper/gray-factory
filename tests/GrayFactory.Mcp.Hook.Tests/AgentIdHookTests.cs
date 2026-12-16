@@ -16,7 +16,7 @@ public sealed class AgentIdHookTests
     [Fact]
     public void BuildReply_MainChatInput_SetsAgentIdClientAndSha256SessionHashAndAllows()
     {
-        Assert.True(AgentIdHook.TryBuildReply(MainChatInput, out string? reply, out string? error));
+        Assert.True(AgentIdHook.TryBuildReply(MainChatInput, AgentIdHook.Client, out string? reply, out string? error));
         Assert.Null(error);
 
         JsonElement output = JsonDocument.Parse(reply).RootElement;
@@ -37,7 +37,7 @@ public sealed class AgentIdHookTests
     [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{"text":"x"}}""", "main")]
     public void BuildReply_AgentIdOfTheInput_BecomesTheValueOrMain(string input, string expected)
     {
-        Assert.True(AgentIdHook.TryBuildReply(input, out string? reply, out _));
+        Assert.True(AgentIdHook.TryBuildReply(input, AgentIdHook.Client, out string? reply, out _));
 
         JsonElement updated = UpdatedInput(reply);
         Assert.Equal(expected, updated.GetProperty("agentId").GetString());
@@ -50,7 +50,7 @@ public sealed class AgentIdHookTests
     [InlineData("""{"hook_event_name":"PreToolUse","session_id":"","tool_input":{"text":"x"}}""")]
     public void BuildReply_MissingNullOrEmptySessionId_SetsSessionHashToNull(string input)
     {
-        Assert.True(AgentIdHook.TryBuildReply(input, out string? reply, out _));
+        Assert.True(AgentIdHook.TryBuildReply(input, AgentIdHook.Client, out string? reply, out _));
 
         JsonElement updated = UpdatedInput(reply);
         Assert.Equal("claude-code", updated.GetProperty("client").GetString());
@@ -65,7 +65,7 @@ public sealed class AgentIdHookTests
             {"hook_event_name":"PreToolUse","session_id":"gray-factory-session-тест-é-01","tool_input":{"text":"x","agentId":"model-claims-this","client":"antigravity","sessionHash":"0000000000000000000000000000000000000000000000000000000000000000"}}
             """;
 
-        Assert.True(AgentIdHook.TryBuildReply(input, out string? reply, out _));
+        Assert.True(AgentIdHook.TryBuildReply(input, AgentIdHook.Client, out string? reply, out _));
 
         JsonElement updated = UpdatedInput(reply);
         Assert.Equal("main", updated.GetProperty("agentId").GetString());
@@ -77,7 +77,7 @@ public sealed class AgentIdHookTests
     [Fact]
     public void BuildReply_OtherArguments_AreReturnedUnchanged()
     {
-        Assert.True(AgentIdHook.TryBuildReply(MainChatInput, out string? reply, out _));
+        Assert.True(AgentIdHook.TryBuildReply(MainChatInput, AgentIdHook.Client, out string? reply, out _));
 
         JsonObject updated = JsonNode.Parse(UpdatedInput(reply).GetRawText())!.AsObject();
         JsonObject original = JsonNode.Parse(MainChatInput)!["tool_input"]!.AsObject();
@@ -90,7 +90,7 @@ public sealed class AgentIdHookTests
     [Fact]
     public void BuildReply_NoArguments_ReturnsOnlyHiddenHookFields()
     {
-        Assert.True(AgentIdHook.TryBuildReply("""{"hook_event_name":"PreToolUse","tool_input":{}}""", out string? reply, out _));
+        Assert.True(AgentIdHook.TryBuildReply("""{"hook_event_name":"PreToolUse","tool_input":{}}""", AgentIdHook.Client, out string? reply, out _));
 
         Assert.Equal("""{"agentId":"main","client":"claude-code","sessionHash":null}""", UpdatedInput(reply).GetRawText());
     }
@@ -111,7 +111,7 @@ public sealed class AgentIdHookTests
     [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"session_id":[]}""")]
     public void BuildReply_InputIsNotValidPreToolUseEventWithStrings_IsRefused(string input)
     {
-        Assert.False(AgentIdHook.TryBuildReply(input, out string? reply, out string? error));
+        Assert.False(AgentIdHook.TryBuildReply(input, AgentIdHook.Client, out string? reply, out string? error));
 
         Assert.Null(reply);
         Assert.False(string.IsNullOrWhiteSpace(error));
