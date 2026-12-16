@@ -114,9 +114,21 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .role-item .age{font-size:.82em;margin-left:auto}
 
 /* selected task & mode switch */
-.d-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.d-head{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:8px 14px;flex-wrap:wrap;
+  margin-bottom:12px;padding:8px 12px;border-radius:var(--radius);background:var(--panel2);
+}
+.d-head:not([data-age="-1"]){border:2px solid var(--ag);padding:6px 10px}
+.d-head[data-st="DONE"]{background:linear-gradient(135deg,#19463e 0%,#1d3133 65%,#1f292e 100%)}
+.d-info{flex:1 1 20rem;min-width:0}
 .d-title{font-size:1.2em;font-weight:700;min-width:0;overflow-wrap:anywhere}
-.d-sub{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:.9em}
+.d-sub{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:.9em;overflow-wrap:anywhere}
+.d-client .cli-sess-badge{flex-wrap:wrap;min-width:0}
+.d-stats{display:flex;flex-basis:100%;gap:6px;flex-wrap:wrap}
+.stat-pill{display:inline-flex;align-items:center;gap:4px;font-size:.75em;font-family:var(--mono);padding:2px 8px;border-radius:999px;background:#141a1e;border:1px solid var(--line);color:var(--ink)}
+.stat-pill.sig-warn{border-color:#f59e0b66;color:#fcd34d;background:#f59e0b16;cursor:pointer}
+.stat-pill.sig-cyc{border-color:#fb718588;color:#fda4af;background:#fb71851e;cursor:pointer}
+.stat-pill[aria-pressed="true"]{outline:2px solid #fff}
 .mode-switch{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
 .mode-btn{font:inherit;font-size:.86em;font-weight:600;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:7px;padding:5px 12px;cursor:pointer;transition:.12s}
 .mode-btn:hover{color:var(--ink)}
@@ -126,7 +138,7 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .d-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .under.full{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;border:0;border-radius:0;padding:14px 20px;overflow:hidden}
 .under.full>*{flex:none}
-.under.full .d-head{margin-bottom:10px}
+.under.full .d-head{margin-bottom:10px;max-height:50%;overflow-y:auto}
 .under.full .tree-shell{flex:1 1 0;min-height:0}
 .under.full .tree-viewport{flex:1 1 0;min-height:0;resize:none}
 .under.full .kanban{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr);overflow-y:hidden}
@@ -199,8 +211,6 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .edge-path.cycle{stroke:var(--edge-cycle);stroke-width:2.4;stroke-dasharray:4 3}
 .edge-path.cycle.hi{stroke:#fda4af;stroke-width:3}
 .edge-path.transitive{stroke:var(--edge-trans);stroke-width:1.4;stroke-dasharray:2 4;opacity:.65}
-.edge-path.root-stem{stroke:#4fc9c077;stroke-width:2.1}
-.edge-path.root-stem.hi{stroke:var(--edge-tree-hi);stroke-width:3}
 .edge-path.dimmed{opacity:.12}
 .cycle-label{fill:#fda4af;font-family:var(--mono);font-size:11px;font-weight:700}
 .cycle-label.dimmed{opacity:.2}
@@ -209,25 +219,6 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
   position:absolute;right:14px;bottom:14px;display:flex;gap:5px;padding:4px 7px;
   background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0008;z-index:5;
 }
-.tree-empty{position:absolute;left:0;text-align:center;color:var(--muted);font-style:italic;padding:16px}
-
-/* Task Root card inside tree */
-.task-root{
-  position:absolute;background:linear-gradient(135deg,#1c4244 0%,#1d2b30 55%,#1f262b 100%);
-  border:1px solid #4fc9c077;border-radius:14px;padding:11px 15px;box-shadow:0 8px 26px #00000055;cursor:default;
-}
-.task-root:not([data-age="-1"]){border:2px solid var(--ag)}
-.task-root[data-st="DONE"]{
-  background:linear-gradient(135deg,#19463e 0%,#1d3133 65%,#1f292e 100%);
-  border:1px solid #2ee8a588;box-shadow:0 8px 26px #00000055,inset 4px 0 0 #2ee8a5;
-}
-.tr-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.tr-title{font-size:1.02em;font-weight:700;color:#fff}
-.tr-stats{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.stat-pill{display:inline-flex;align-items:center;gap:4px;font-size:.75em;font-family:var(--mono);padding:2px 8px;border-radius:999px;background:#141a1e;border:1px solid var(--line);color:var(--ink)}
-.stat-pill.sig-warn{border-color:#f59e0b66;color:#fcd34d;background:#f59e0b16;cursor:pointer}
-.stat-pill.sig-cyc{border-color:#fb718588;color:#fda4af;background:#fb71851e;cursor:pointer}
-.stat-pill.active-sig{outline:2px solid #fff}
 
 /* Ticket node cards inside tree */
 .tree-node{position:absolute;display:flex;flex-direction:column}
@@ -265,7 +256,6 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .n-foot{margin-top:auto;padding-top:4px;display:flex;align-items:flex-end;justify-content:space-between;gap:6px}
 .n-badges{display:flex;gap:4px;flex-wrap:wrap;min-width:0;flex:1}
 .n-cli{flex:none}
-.tr-cli{margin-left:auto}
 .chip{display:inline-flex;align-items:center;gap:3px;font-family:var(--mono);font-size:.7em;padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:#161b1f;color:var(--muted);line-height:1.4}
 .chip.warn{color:#fcd34d;border-color:#f59e0b66;background:#f59e0b18}
 .chip.cyc{color:#fda4af;border-color:#fb718588;background:#fb718522;font-weight:700}
@@ -385,7 +375,7 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .cli-monochrome:hover .cli-pip:not(.is-sess),.cli-monochrome:focus-visible .cli-pip:not(.is-sess){background:var(--cm)}
 .card[data-st="DONE"] .cli-pip,.node-card[data-st="DONE"] .cli-pip{border-color:#1f2b30}
 .role-item .cli-pip{border-color:var(--panel)}
-.task-root .cli-pip{border-color:#1d2b30}
+.d-head .cli-pip{border-color:var(--panel2)}
 .card.sel .cli-pip{border-color:#1c6a66}
 .card.sel .cli-monochrome .cli-pip{background:#ffffff}
 .card.sel .cli-monochrome:hover .cli-pip,.card.sel .cli-monochrome:focus-visible .cli-pip{border-color:#10171a}

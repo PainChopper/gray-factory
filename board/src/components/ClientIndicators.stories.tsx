@@ -11,7 +11,6 @@ import { StateIcon } from './StateIcon';
 import { TaskCard } from './TaskCard';
 import { TaskDetail } from './TaskDetail';
 import { TicketDialog } from './TicketDialog';
-import { TicketTreeView } from './TicketTreeView';
 
 const GALLERY_ITEMS = [
   { slug: 'claude-code', label: 'Claude Code', desc: '8-ray terracotta sunburst (#e68867 / #f8b89f)' },
@@ -382,11 +381,11 @@ const TREE_LINKS: TicketLink[] = [
   { from: 'T0104', to: 'T0107', strength: 'strong', direction: 'back', sections: ['Context'] },
 ];
 
-/** Tree nodes (220x132 + task root), RoleBox rows, and Kanban cards with Variant D indicators. */
+/** Task header, tree nodes, RoleBox rows, and Kanban cards with Variant D indicators. */
 export const TreeAndRoleAndKanban: Story = {
   render: () => (
     <div style={{ padding: 24, display: 'grid', gap: 24, maxWidth: 1200 }}>
-      <TicketTreeView
+      <TaskDetail
         task={SAMPLE_TASKS[1].item}
         tickets={TREE_TICKETS}
         links={TREE_LINKS}

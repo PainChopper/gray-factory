@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState, type ComponentProps } from 'react';
 import type { BoardTicket, TicketLink } from '../model';
 import { DAY, HOUR, NOW, ago, task, ticket } from '../sample';
-import { TicketTreeView } from './TicketTreeView';
+import { TaskDetail } from './TaskDetail';
 
 const meta = {
   title: 'Board/TicketTreeView',
-  component: TicketTreeView,
+  component: TaskDetail,
   parameters: { layout: 'fullscreen' },
   args: {
     task: task({ id: 4, externalId: 'GF-42', title: 'Task dependency tree & viewer links', state: 'IN_PROGRESS', updatedAt: ago(2 * HOUR) }),
@@ -21,7 +22,7 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof TicketTreeView>;
+} satisfies Meta<typeof TaskDetail>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -87,25 +88,73 @@ const externalTicket = ticket({
   outcome: 'Modal ticket and report viewer.',
 });
 
+const mergeLinks = [
+  link('T0050', 'T0051'),
+  link('T0050', 'T0052'),
+  link('T0051', 'T0053'),
+  link('T0052', 'T0053'), // 2nd parent -> amber dashed cross-link
+  link('T0053', 'T0054'),
+  link('T0054', 'T0055'),
+  link('T0055', 'T0054', 'weak', 'forward', ['Inputs']), // cycle / forward edge -> coral arc
+  link('T0053', 'T0056'),
+  link('T0055', 'T0056'), // 2nd parent -> amber dashed cross-link
+  link('T0076', 'T0053', 'weak'), // external task #3 mention -> chip on T0053
+];
+
 /** Tree with cross-links (amber dashed), a forward/cycle link (coral arc), REJECTED ticket, and external task chip. */
 export const MergesAndCycle: Story = {
   args: {
     task: task({ id: 4, externalId: 'GF-44', title: 'Task tree with merges, cycle & cross-task ref', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR) }),
     tickets: mergeTickets,
     allTicketsById: new Map<string, BoardTicket>([...mergeTickets, externalTicket].map((t) => [t.ticketId, t])),
-    links: [
-      link('T0050', 'T0051'),
-      link('T0050', 'T0052'),
-      link('T0051', 'T0053'),
-      link('T0052', 'T0053'), // 2nd parent -> amber dashed cross-link
-      link('T0053', 'T0054'),
-      link('T0054', 'T0055'),
-      link('T0055', 'T0054', 'weak', 'forward', ['Inputs']), // cycle / forward edge -> coral arc
-      link('T0053', 'T0056'),
-      link('T0055', 'T0056'), // 2nd parent -> amber dashed cross-link
-      link('T0076', 'T0053', 'weak'), // external task #3 mention -> chip on T0053
-    ],
+    links: mergeLinks,
   },
+};
+
+const singleTask = task({ id: 5, title: 'Independent follow-up' });
+const emptyTask = task({ id: 6, title: 'Fresh task without tickets', state: 'NEW' });
+const singleTicket = ticket({ ticketId: 'T0061', taskId: 5, name: 'follow-up' });
+
+function TaskSwitchingExample(args: ComponentProps<typeof TaskDetail>) {
+  const [selection, setSelection] = useState<'forest' | 'single' | 'empty'>('forest');
+  const selectedTask = selection === 'forest' ? args.task : selection === 'single' ? singleTask : emptyTask;
+  const selectedTickets = selection === 'forest' ? args.tickets : selection === 'single' ? [singleTicket] : [];
+  return (
+    <>
+      <div className="d-tools" style={{ marginBottom: 12 }}>
+        <button type="button" className="btn ghost" onClick={() => setSelection('forest')}>Forest task</button>
+        <button type="button" className="btn ghost" onClick={() => setSelection('single')}>Single-ticket task</button>
+        <button type="button" className="btn ghost" onClick={() => setSelection('empty')}>Empty task</button>
+      </div>
+      <TaskDetail {...args} task={selectedTask} tickets={selectedTickets} />
+    </>
+  );
+}
+
+/** Three roots, an independent collapsible branch, and a task switch that clears graph filters and collapse state. */
+export const ForestAndTaskSwitch: Story = {
+  args: {
+    task: task({
+      id: 4,
+      title: 'Board ticket forest with independent branches and cross references',
+      externalId: 'GF-44',
+      updatedAt: ago(8 * DAY),
+      createdByClient: 'claude-code',
+      createdInSessionId: 'e9e5feb1924f1601',
+      claimedByClient: 'codex',
+      lastMovedByClient: 'antigravity',
+      lastMovedInSessionId: '13b358a9f3ecd49f',
+    }),
+    tickets: [
+      ...mergeTickets,
+      ticket({ ticketId: 'T0057', taskId: 4, name: 'docs', state: 'DONE' }),
+      ticket({ ticketId: 'T0058', taskId: 4, name: 'review-docs', state: 'DONE' }),
+      ticket({ ticketId: 'T0059', taskId: 4, name: 'follow-up', state: 'NEW' }),
+    ],
+    links: [...mergeLinks, link('T0057', 'T0058'), link('T0050', 'T0053', 'weak')],
+    allTicketsById: new Map([[externalTicket.ticketId, externalTicket]]),
+  },
+  render: (args) => <TaskSwitchingExample {...args} />,
 };
 
 /** Wide fan of 7 single-parent children automatically packed into a 3-column grid with comb edges. */

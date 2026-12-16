@@ -137,6 +137,22 @@ test('20-ticket linear chain assigns 20 strictly descending ranks and consistent
   }
 });
 
+test('independent trees start at the same top row even when there are enough roots to wrap a fan', () => {
+  const rootIds = ['T0001', 'T0002', 'T0003', 'T0004', 'T0005', 'T0006'];
+  const nodes = [...rootIds, 'T0007', 'T0008'].map((id) => node(id));
+  const edges = [edge('T0001', 'T0007'), edge('T0006', 'T0008')];
+
+  const result = layoutTicketGraph(nodes, edges);
+  const positions = byIdMap(result.nodes);
+  const rootY = positions.get(rootIds[0])!.y;
+
+  assert.deepStrictEqual(result.rootIds, rootIds);
+  assert.ok(rootIds.every((id) => positions.get(id)!.y === rootY));
+  assert.strictEqual(result.stats.wrappedFanCount, 0);
+  assert.strictEqual(result.edges.length, edges.length);
+  assertNoNodeOverlaps(result.nodes);
+});
+
 test('transitive reduction hides redundant shortcut by default and reveals it with showTransitive', () => {
   const nodes = [node('T0001'), node('T0002'), node('T0003')];
   const edges = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0001', 'T0003', 'weak')];

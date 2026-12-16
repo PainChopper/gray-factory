@@ -98,7 +98,7 @@ interface InternalEdge {
 }
 
 interface FanGroup {
-  parentId: string | null;
+  parentId: string;
   rank: number;
   kids: InternalNode[];
   cols: number;
@@ -656,7 +656,7 @@ export function layoutTicketGraph(
   const fanGroups: FanGroup[] = [];
   const wrappedInfo = new Map<string, { fg: FanGroup; row: number; col: number }>();
 
-  const tryRegisterFan = (parentId: string | null, targetRank: number, candidates: InternalNode[]) => {
+  const tryRegisterFan = (parentId: string, targetRank: number, candidates: InternalNode[]) => {
     const eligible = candidates.filter((c) => (outAdj.get(c.id)?.length ?? 0) <= 1);
     if (eligible.length < fanThreshold) return;
     // Place leaves (0 outgoing) on upper rows and continuing nodes on the bottom row.
@@ -692,10 +692,6 @@ export function layoutTicketGraph(
     fanGroups.push(fg);
     eligible.forEach((k, idx) => wrappedInfo.set(k.id, { fg, row: Math.floor(idx / cols), col: idx % cols }));
   };
-
-  // Virtual Task Root fan on rank 0.
-  const rank0Roots = visibleNodes.filter((n) => rank.get(n.id) === 0 && inEdges.get(n.id)!.length === 0);
-  tryRegisterFan(null, 0, rank0Roots);
 
   // Per-parent ticket fans.
   for (const parent of visibleNodes) {
@@ -806,9 +802,7 @@ export function layoutTicketGraph(
         });
       }
       for (const fg of fansHere) {
-        const anchorCenter = fg.parentId
-          ? getExitAnchorX(byId.get(fg.parentId)!)
-          : fg.kids.reduce((s, k) => s + k.x + k.w / 2, 0) / fg.kids.length;
+        const anchorCenter = getExitAnchorX(byId.get(fg.parentId)!);
         const orderKey = Math.min(...fg.kids.map((k) => oldIdx.get(k.id) ?? 0));
         blocks.push({
           kind: 'fan',

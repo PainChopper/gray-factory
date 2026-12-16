@@ -8,11 +8,10 @@ test('computeInitialView preserves minimum 0.7 scale on deep graphs', () => {
     viewportHeight: 560,
     canvasWidth: 600,
     canvasHeight: 3888,
-    rootBottomX: 300,
   });
 
   assert.strictEqual(view.scale, 0.7);
-  assert.strictEqual(view.y, VIEW_PAD);
+  assert.strictEqual(view.y, 0);
 });
 
 test('computeFitView scales below 0.25 so a 20-level chain fits completely in viewport', () => {
@@ -21,7 +20,6 @@ test('computeFitView scales below 0.25 so a 20-level chain fits completely in vi
     viewportHeight: 560,
     canvasWidth: 600,
     canvasHeight: 3888,
-    rootBottomX: 300,
   };
   const view = computeFitView(metrics);
 
@@ -36,7 +34,6 @@ test('computeFitView guards against zero or invalid dimensions', () => {
     viewportHeight: 0,
     canvasWidth: 600,
     canvasHeight: 3888,
-    rootBottomX: 300,
   });
   assert.ok(Number.isFinite(zeroView.scale) && zeroView.scale > 0);
 
@@ -45,7 +42,6 @@ test('computeFitView guards against zero or invalid dimensions', () => {
     viewportHeight: 560,
     canvasWidth: 600,
     canvasHeight: 3888,
-    rootBottomX: 300,
   });
   assert.ok(Number.isFinite(nanView.scale) && nanView.scale > 0);
 });

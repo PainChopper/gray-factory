@@ -1,14 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { formatAge, formatMoment } from '../age';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
-import type { BoardTask, BoardTicket, TicketLink } from '../model';
+import { computeLayoutStructuralKey, layoutTicketGraph, type TicketLayoutResult } from '../layout/ticketLayout';
+import { TICKET_STATES, type BoardTask, type BoardTicket, type TicketLink } from '../model';
+import { ClientIndicator } from './ClientIndicator';
 import { ClientTrail } from './ClientTrail';
 import type { DocumentTab } from './Markdown';
+import { StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
 import { TicketKanban } from './TicketKanban';
-import { TicketTreeView } from './TicketTreeView';
+import { TicketTreeView, type SignalFilter } from './TicketTreeView';
 
 export type TaskViewMode = 'tree' | 'kanban';
+
+const NO_LINKS: readonly TicketLink[] = [];
 
 interface TaskDetailProps {
   task: BoardTask | null;
@@ -27,7 +32,7 @@ interface TaskDetailProps {
 export function TaskDetail({
   task,
   tickets,
-  links = [],
+  links = NO_LINKS,
   allTicketsById,
   now,
   onOpenTicket,
@@ -37,6 +42,7 @@ export function TaskDetail({
 }: TaskDetailProps) {
   const [mode, setMode] = useState<TaskViewMode>(initialMode);
   const [fullScreenRequested, setFullScreenRequested] = useState(initialFullScreen);
+  const [showTransitive, setShowTransitive] = useState(false);
   const hasTask = task !== null;
   const fullScreen = fullScreenRequested && hasTask;
 
@@ -84,12 +90,91 @@ export function TaskDetail({
     );
   }
 
+  return (
+    <SelectedTaskDetail
+      key={task.id}
+      task={task}
+      tickets={tickets}
+      links={links}
+      allTicketsById={allTicketsById}
+      now={now}
+      onOpenTicket={onOpenTicket}
+      mode={mode}
+      onModeChange={setMode}
+      fullScreen={fullScreen}
+      onToggleFullScreen={() => {
+        if (!fullScreen) savedScrollRef.current = window.scrollY;
+        setFullScreenRequested(!fullScreen);
+      }}
+      showTransitive={showTransitive}
+      onShowTransitiveChange={setShowTransitive}
+    />
+  );
+}
+
+interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'allTicketsById' | 'now' | 'onOpenTicket'> {
+  task: BoardTask;
+  links: readonly TicketLink[];
+  mode: TaskViewMode;
+  onModeChange: (mode: TaskViewMode) => void;
+  fullScreen: boolean;
+  onToggleFullScreen: () => void;
+  showTransitive: boolean;
+  onShowTransitiveChange: (show: boolean) => void;
+}
+
+function SelectedTaskDetail({
+  task,
+  tickets,
+  links,
+  allTicketsById,
+  now,
+  onOpenTicket,
+  mode,
+  onModeChange,
+  fullScreen,
+  onToggleFullScreen,
+  showTransitive,
+  onShowTransitiveChange,
+}: SelectedTaskDetailProps) {
+  const [collapsedRoots, setCollapsedRoots] = useState<Set<string>>(() => new Set());
+  const [signalFilter, setSignalFilter] = useState<SignalFilter>(null);
+
+  const layoutInputs = useMemo(() => tickets.map((t) => ({ id: t.ticketId, state: t.state })), [tickets]);
+  const layoutKey = useMemo(
+    () => computeLayoutStructuralKey(layoutInputs, links, { showTransitive, collapsedBranchRoots: collapsedRoots }),
+    [layoutInputs, links, showTransitive, collapsedRoots],
+  );
+  // Polls with the same structure keep the graph coordinates and its viewport.
+  const layoutCacheRef = useRef<{ key: string; result: TicketLayoutResult } | null>(null);
+  const layout = useMemo(() => {
+    if (layoutCacheRef.current?.key === layoutKey) return layoutCacheRef.current.result;
+    const result = layoutTicketGraph(layoutInputs, links, {
+      cardWidth: 220,
+      cardHeight: 132,
+      showTransitive,
+      collapsedBranchRoots: collapsedRoots,
+    });
+    layoutCacheRef.current = { key: layoutKey, result };
+    return result;
+  }, [layoutKey, layoutInputs, links, showTransitive, collapsedRoots]);
+
+  const stateCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of tickets) counts.set(t.state, (counts.get(t.state) ?? 0) + 1);
+    return counts;
+  }, [tickets]);
   const taskActivity = resolveTaskClientActivity(task);
+
+  const selectSignal = (signal: Exclude<SignalFilter, null>) => {
+    setSignalFilter(mode === 'tree' && signalFilter === signal ? null : signal);
+    onModeChange('tree');
+  };
 
   return (
     <section className={fullScreen ? 'under full' : 'under'}>
-      <div className="d-head">
-        <div>
+      <div className="d-head" data-age={ageStep(task.state, task.updatedAt, now)} data-st={task.state}>
+        <div className="d-info">
           <div className="d-title">
             <span className="num">#{task.id}</span> {task.title}
           </div>
@@ -101,7 +186,13 @@ export function TaskDetail({
             </span>
           </div>
           {hasClientActivity(taskActivity) && (
-            <div className="d-sub">
+            <div className="d-sub d-client">
+              <ClientIndicator
+                activity={taskActivity}
+                size={14}
+                title={`Task #${task.id}`}
+                subtitle={task.state}
+              />
               <ClientTrail activity={taskActivity} />
             </div>
           )}
@@ -112,7 +203,7 @@ export function TaskDetail({
               type="button"
               className={mode === 'tree' ? 'mode-btn active' : 'mode-btn'}
               aria-pressed={mode === 'tree'}
-              onClick={() => setMode('tree')}
+              onClick={() => onModeChange('tree')}
             >
               Tree
             </button>
@@ -120,7 +211,7 @@ export function TaskDetail({
               type="button"
               className={mode === 'kanban' ? 'mode-btn active' : 'mode-btn'}
               aria-pressed={mode === 'kanban'}
-              onClick={() => setMode('kanban')}
+              onClick={() => onModeChange('kanban')}
             >
               Kanban
             </button>
@@ -130,33 +221,70 @@ export function TaskDetail({
             className="btn ghost dlg-btn"
             aria-pressed={fullScreen}
             title={fullScreen ? 'Back to the page (Esc)' : 'Expand the task to the whole window'}
-            onClick={() => {
-              if (!fullScreen) savedScrollRef.current = window.scrollY;
-              setFullScreenRequested(!fullScreen);
-            }}
+            onClick={onToggleFullScreen}
           >
             {fullScreen ? 'Exit full screen' : 'Full screen'}
           </button>
         </div>
+        <div className="d-stats">
+          <span className="stat-pill">
+            {tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'}
+          </span>
+          {TICKET_STATES.map((state) => {
+            const count = stateCounts.get(state);
+            return count ? (
+              <span key={state} className="stat-pill">
+                <StateIcon state={state} size={12} />
+                <span>{state} {count}</span>
+              </span>
+            ) : null;
+          })}
+          {layout.stats.mergeNodeCount > 0 && (
+            <button
+              type="button"
+              className="stat-pill sig-warn"
+              aria-pressed={mode === 'tree' && signalFilter === 'merges'}
+              title="Highlight cross-merged tickets (2+ direct parents)"
+              onClick={() => selectSignal('merges')}
+            >
+              &#x2442; {layout.stats.mergeNodeCount} {layout.stats.mergeNodeCount === 1 ? 'merge' : 'merges'}
+            </button>
+          )}
+          {layout.stats.cycleEdgeCount > 0 && (
+            <button
+              type="button"
+              className="stat-pill sig-cyc"
+              aria-pressed={mode === 'tree' && signalFilter === 'cycles'}
+              title="Highlight cycle / forward-reference tickets"
+              onClick={() => selectSignal('cycles')}
+            >
+              &#x21BB; {layout.stats.cycleEdgeCount} {layout.stats.cycleEdgeCount === 1 ? 'cycle' : 'cycles'}
+            </button>
+          )}
+        </div>
       </div>
 
       {mode === 'tree' ? (
-        <TicketTreeView
-          task={task}
-          tickets={tickets}
-          links={links}
-          allTicketsById={allTicketsById}
-          now={now}
-          onOpenTicket={onOpenTicket}
-          fullScreen={fullScreen}
-        />
+        tickets.length === 0 ? (
+          <div className="empty">No tickets in task #{task.id} yet.</div>
+        ) : (
+          <TicketTreeView
+            tickets={tickets}
+            links={links}
+            layout={layout}
+            allTicketsById={allTicketsById}
+            now={now}
+            onOpenTicket={onOpenTicket}
+            fullScreen={fullScreen}
+            showTransitive={showTransitive}
+            onShowTransitiveChange={onShowTransitiveChange}
+            collapsedRoots={collapsedRoots}
+            onCollapseChange={setCollapsedRoots}
+            signalFilter={signalFilter}
+          />
+        )
       ) : (
-        <>
-          <h3 className="sec">
-            Tickets of task #{task.id} <span className="cnt">{tickets.length}</span>
-          </h3>
-          <TicketKanban tickets={tickets} now={now} onOpen={onOpenTicket} />
-        </>
+        <TicketKanban tickets={tickets} now={now} onOpen={onOpenTicket} />
       )}
     </section>
   );
