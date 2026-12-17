@@ -107,7 +107,7 @@ export function TaskLane({
         {tasks.length === 0 ? (
           <div className="empty">No tasks</div>
         ) : (
-          orderLaneTasks(state, tasks).map((task) => {
+          orderLaneTasks(tasks).map((task) => {
             const tickets = ticketsOf(task.id);
             return (
               <TaskCard

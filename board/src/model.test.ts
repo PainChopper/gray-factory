@@ -22,24 +22,15 @@ function laneTask(id: number, state: TaskState, updatedAt: string): BoardTask {
 
 const ids = (tasks: BoardTask[]) => tasks.map((task) => task.id);
 
-for (const state of ['DONE', 'CANCELLED'] as const) {
-  test(`${state}: newest update first, equal times by larger number first, input untouched`, () => {
-    const input = [
-      laneTask(1, state, '2026-12-10T10:00:00Z'),
-      laneTask(2, state, '2026-12-12T10:00:00Z'),
-      laneTask(3, state, '2026-12-11T10:00:00Z'),
-      laneTask(4, state, '2026-12-11T10:00:00Z'),
-    ];
-    const before = ids(input);
+test('every lane: larger number first regardless of update time, input untouched', () => {
+  const input = [
+    laneTask(1, 'DONE', '2026-12-12T10:00:00Z'),
+    laneTask(3, 'DONE', '2026-12-10T10:00:00Z'),
+    laneTask(2, 'DONE', '2026-12-11T10:00:00Z'),
+    laneTask(4, 'DONE', '2026-12-09T10:00:00Z'),
+  ];
+  const before = ids(input);
 
-    assert.deepStrictEqual(ids(orderLaneTasks(state, input)), [2, 4, 3, 1]);
-    assert.deepStrictEqual(ids(input), before);
-  });
-}
-
-test('other lanes keep the incoming order', () => {
-  for (const state of ['NEW', 'IN_PROGRESS', 'PAUSED', 'BLOCKED', 'IN_REVIEW'] as const) {
-    const input = [laneTask(1, state, '2026-12-10T10:00:00Z'), laneTask(2, state, '2026-12-12T10:00:00Z'), laneTask(3, state, '2026-12-11T10:00:00Z')];
-    assert.deepStrictEqual(ids(orderLaneTasks(state, input)), [1, 2, 3]);
-  }
+  assert.deepStrictEqual(ids(orderLaneTasks(input)), [4, 3, 2, 1]);
+  assert.deepStrictEqual(ids(input), before);
 });
