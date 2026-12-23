@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { splitDescription } from '../descriptionLinks';
 import type { TaskLinkGroup } from '../taskLinks';
 import { TaskLinkIcon } from './TaskLinkIcon';
 
@@ -66,7 +67,15 @@ function Description({ text }: { text: string }) {
   return (
     <div className="desc">
       <div ref={ref} className={open ? 'desc-text open' : 'desc-text'}>
-        {text}
+        {splitDescription(text).map((part, index) =>
+          part.href === undefined ? (
+            part.text
+          ) : (
+            <a key={index} href={part.href} target="_blank" rel="noopener noreferrer">
+              {part.text}
+            </a>
+          ),
+        )}
       </div>
       {(overflows || open) && (
         <button type="button" className="desc-more" aria-expanded={open} onClick={() => setOpen(!open)}>
