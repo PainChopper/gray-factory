@@ -11,6 +11,7 @@ public sealed class SchemaDeploymentTests : IDisposable
     private const string SchemaScript0002 = "GrayFactory.Tracking.Sqlite.Scripts.0002_AddTicketCreatorSession.sql";
     private const string SchemaScript0003 = "GrayFactory.Tracking.Sqlite.Scripts.0003_AddTaskAndJournalClient.sql";
     private const string SchemaScript0004 = "GrayFactory.Tracking.Sqlite.Scripts.0004_RequireTicketTask.sql";
+    private const string SchemaScript0005 = "GrayFactory.Tracking.Sqlite.Scripts.0005_AddTaskDescriptionAndLinks.sql";
 
     private readonly TemporaryDatabase _database = new();
 
@@ -91,7 +92,7 @@ public sealed class SchemaDeploymentTests : IDisposable
     }
 
     [Fact]
-    public void Open_DatabaseAt0001WithRealData_MigratesTo0004PreservingOldRowsAndAcceptingNewWrites()
+    public void Open_DatabaseAt0001WithRealData_MigratesToCurrentPreservingOldRowsAndAcceptingNewWrites()
     {
         CreateDatabaseAt0001WithData();
         Assert.Equal(
@@ -165,7 +166,7 @@ public sealed class SchemaDeploymentTests : IDisposable
     }
 
     [Fact]
-    public void Open_DatabaseAt0002WithRealData_MigratesTo0004PreservingOldDataAndAcceptingNewWrites()
+    public void Open_DatabaseAt0002WithRealData_MigratesToCurrentPreservingOldDataAndAcceptingNewWrites()
     {
         CreateDatabaseAt0002WithData();
         Assert.DoesNotContain("CreatedByClient", ReadColumnNames("Tasks"));
@@ -506,6 +507,52 @@ public sealed class SchemaDeploymentTests : IDisposable
         Assert.Equal(("CREATED", "TASK", (long)task.Id), (line.Event, line.Entity, line.EntityKey));
     }
 
+    /// <summary>Migration 0005 only adds: every column and row that was there stays, no task gets a description and there are no links.</summary>
+    [Fact]
+    public void Open_DatabaseAt0004WithRealData_KeepsEveryOldValueAndAddsEmptyDescriptionsAndNoLinks()
+    {
+        CreateDatabaseAt(SchemaScript0001, SchemaScript0002, SchemaScript0003, SchemaScript0004);
+        ExecuteSql($"""
+            INSERT INTO Tasks (ExternalId, Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId, ClaimedByClient)
+            VALUES ('GF-1', 'Первая', '{TrackingHarness.SessionA}', 'IN_PROGRESS', '2026-12-13T00:00:00.0000000Z', '2026-12-13T01:00:00.0000000Z', 'codex', '{TrackingHarness.SessionB}', 'claude-code'),
+                   (NULL, 'Closed', NULL, 'CANCELLED', '2026-12-13T00:00:00.0000000Z', '2026-12-13T02:00:00.0000000Z', NULL, NULL, NULL),
+                   (NULL, 'Deleted', NULL, 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z', NULL, NULL, NULL);
+            DELETE FROM Tasks WHERE Title = 'Deleted';
+            INSERT INTO Tickets (Number, TaskId, Role, Name, State, Outcome, TicketPath, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId)
+            VALUES (7, 1, 'CODER', 'done', 'DONE', 'ok', 'done.md', '2026-12-13T00:00:00.0000000Z', '2026-12-13T01:00:00.0000000Z', 'codex', '{TrackingHarness.SessionB}');
+            INSERT INTO Journal (At, SessionId, Client, Event, Entity, EntityKey, StateBefore, StateAfter)
+            VALUES ('2026-12-13T01:00:00.0000000Z', '{TrackingHarness.SessionA}', 'claude-code', 'STATE_CHANGED', 'TASK', 1, 'NEW', 'IN_PROGRESS');
+            """);
+        string[] tables = ["Tasks", "Tickets", "Journal"];
+        string[] columns = [.. tables.Select(table => string.Join(", ", ReadColumnNames(table)))];
+        string[][] before = [.. tables.Zip(columns, ReadRows)];
+        byte[] bytesBefore = File.ReadAllBytes(_database.FilePath);
+        DatabaseSchemaTooOldException refusal =
+            Assert.Throws<DatabaseSchemaTooOldException>(() => SqliteTrackingStore.OpenExisting(_database.FilePath));
+        Assert.Contains(SchemaScript0005, refusal.Message, StringComparison.Ordinal);
+        Assert.Equal(bytesBefore, File.ReadAllBytes(_database.FilePath));
+
+        SqliteTrackingStore store = SqliteTrackingStore.Open(_database.FilePath);
+
+        AssertDeployedAll(_database.ReadSchema());
+        Assert.All(before, rows => Assert.NotEmpty(rows));
+        Assert.Equal(before, tables.Zip(columns, ReadRows));
+        TrackingSnapshot snapshot = store.ReadSnapshot();
+        Assert.Equal([null, null], snapshot.Tasks.Select(task => task.Description));
+        Assert.Empty(snapshot.TaskLinks);
+        CommandRunner runner = new(store, new ManualTimeProvider(TrackingHarness.Start, TimeZoneInfo.Utc), _database.DirectoryPath);
+        Assert.Equal(4, runner.Execute(new GetOrCreateTask(null, "Next", Description: "Text")).Record!.Id);
+        Assert.True(runner.Execute(new LinkTasks(null, 1, TaskLinkKind.Blocks, 4)).IsExecuted);
+    }
+
+    /// <summary>Reads the given columns of every row as text, one string per row.</summary>
+    private string[] ReadRows(string table, string columns)
+    {
+        using SqliteConnection connection = _database.Open();
+        return [.. connection.Query($"SELECT {columns} FROM {table} ORDER BY 1")
+            .Select(row => string.Join(" | ", ((IDictionary<string, object?>)row).Select(cell => $"{cell.Key}={cell.Value ?? "NULL"}")))];
+    }
+
     private long ReadTaskCount()
     {
         using SqliteConnection connection = _database.Open();
@@ -524,12 +571,14 @@ public sealed class SchemaDeploymentTests : IDisposable
         connection.Execute(sql);
     }
 
-    private void CreateDatabaseAt0003()
+    private void CreateDatabaseAt0003() => CreateDatabaseAt(SchemaScript0001, SchemaScript0002, SchemaScript0003);
+
+    private void CreateDatabaseAt(params string[] scripts)
     {
         var upgrade = DeployChanges.To
             .SqliteDatabase(new SqliteConnectionStringBuilder { DataSource = _database.FilePath, Pooling = false }.ToString())
             .WithScriptsEmbeddedInAssembly(typeof(SqliteTrackingStore).Assembly,
-                name => name is SchemaScript0001 or SchemaScript0002 or SchemaScript0003)
+                scripts.Contains)
             .LogToNowhere()
             .Build()
             .PerformUpgrade();
@@ -628,10 +677,11 @@ public sealed class SchemaDeploymentTests : IDisposable
     private static void AssertDeployedAll(IReadOnlyList<string> schema)
     {
         string[] applied = [.. schema.Where(line => line.StartsWith("applied ", StringComparison.Ordinal))];
-        Assert.Equal(4, applied.Length);
+        Assert.Equal(5, applied.Length);
         Assert.StartsWith($"applied {SchemaScript0001} at ", applied[0], StringComparison.Ordinal);
         Assert.StartsWith($"applied {SchemaScript0002} at ", applied[1], StringComparison.Ordinal);
         Assert.StartsWith($"applied {SchemaScript0003} at ", applied[2], StringComparison.Ordinal);
         Assert.StartsWith($"applied {SchemaScript0004} at ", applied[3], StringComparison.Ordinal);
+        Assert.StartsWith($"applied {SchemaScript0005} at ", applied[4], StringComparison.Ordinal);
     }
 }

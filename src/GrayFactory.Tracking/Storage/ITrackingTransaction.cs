@@ -9,6 +9,12 @@ public interface ITrackingTransaction
 {
     TaskRecord? FindTask(int id);
 
+    /// <summary>Finds a task and all its links.</summary>
+    TaskWithLinks? FindTaskWithLinks(int id);
+
+    /// <summary>Lists all links between tasks.</summary>
+    IReadOnlyList<TaskLink> ListTaskLinks();
+
     /// <summary>
     /// Finds the task whose title is exactly <paramref name="title"/>, case included, among the tasks that are not
     /// closed: every state except <see cref="TaskState.Done"/> and <see cref="TaskState.Cancelled"/>.
@@ -44,6 +50,13 @@ public interface ITrackingTransaction
 
     /// <summary>Writes only the title of the task <paramref name="id"/>; its update time is left as it is.</summary>
     void UpdateTaskTitle(int id, string title);
+
+    /// <summary>Writes only the description of the task <paramref name="id"/>; its update time is left as it is.</summary>
+    void UpdateTaskDescription(int id, string description);
+
+    void InsertTaskLink(TaskLink link);
+
+    void DeleteTaskLink(TaskLink link);
 
     /// <summary>Writes the state, outcome, path and update time of <paramref name="ticket"/>.</summary>
     void UpdateTicket(TicketRecord ticket);

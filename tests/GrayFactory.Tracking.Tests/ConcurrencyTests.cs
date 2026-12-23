@@ -92,6 +92,29 @@ public sealed class ConcurrencyTests : IDisposable
     }
 
     /// <summary>
+    /// Links that together would close a cycle, each from its own store at the same moment: the check runs in the write
+    /// transaction, so the last writer sees the links of the others and is refused.
+    /// </summary>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public async Task LinkTasks_LinksOfOneCycleAtOnce_AllButOneAreStored(int length)
+    {
+        CommandRunner[] runners = [.. Enumerable.Range(0, length).Select(_ => OpenAnotherRunner())];
+        for (int round = 0; round < 10; round++)
+        {
+            int[] ids = [.. Enumerable.Range(0, length).Select(_ => _harness.Database.InsertTask(TaskState.New, null))];
+
+            CommandResult<TaskWithLinks>[] results = await Concurrently.RunAsync(length, index =>
+                runners[index].Execute(new LinkTasks(SessionOf(index), ids[index], TaskLinkKind.Blocks, ids[(index + 1) % length])));
+
+            CommandResult<TaskWithLinks> refused = Assert.Single(results, result => !result.IsExecuted);
+            Assert.Equal("INVALID_ARGUMENT", refused.RejectionCode);
+            Assert.Equal(length - 1, _harness.Store.ReadSnapshot().TaskLinks.Count(link => ids.Contains(link.FromTaskId)));
+        }
+    }
+
+    /// <summary>
     /// The write transaction takes the write lock when it begins, before the change reads anything. A second writer
     /// that waits at most a second is refused while the change runs, and gets in after the commit.
     /// </summary>

@@ -14,13 +14,15 @@ namespace GrayFactory.Mcp.Server;
 /// <param name="runner">Executes the commands of the tracking core.</param>
 public sealed class TrackingLeadTools(string? startupSessionHash, CommandRunner runner)
 {
-    public ToolResponse<TaskView> GetOrCreateTask(
+    public TaskCreationResponse GetOrCreateTask(
         RequestContext<CallToolRequestParams> context,
         [Description("Title of the task; it identifies the task until the task is closed.")] string title,
-        [Description("Number of the task in an external tracker, if there is one. Stored only when the task is created.")] string? externalId = null)
+        [Description("Number of the task in an external tracker, if there is one. Stored only when the task is created.")] string? externalId = null,
+        [Description("What the task is for, when it counts as done and what must not be touched, in a few lines, at most 2000 characters. Stored only when the task is created.")] string? description = null)
     {
         HookCallIdentity identity = IdentityOf(context);
-        return Run(new GetOrCreateTask(identity.SessionHash, title, externalId, identity.Client), TaskView.From);
+        GetOrCreateTask command = new(identity.SessionHash, title, externalId, identity.Client, description);
+        return TaskCreationResponse.From(DatabaseCalls.Run(() => runner.Execute(command)), description);
     }
 
     public ToolResponse<TaskView> ChangeTaskState(
@@ -44,6 +46,41 @@ public sealed class TrackingLeadTools(string? startupSessionHash, CommandRunner 
     {
         HookCallIdentity identity = IdentityOf(context);
         return Run(new RenameTask(identity.SessionHash, taskId, title, identity.Client), TaskView.From);
+    }
+
+    public ToolResponse<TaskDetailView> SetTaskDescription(
+        RequestContext<CallToolRequestParams> context,
+        [Description("Task number.")] int taskId,
+        [Description("The whole new text of the description, at most 2000 characters.")] string description)
+    {
+        HookCallIdentity identity = IdentityOf(context);
+        return Run(new SetTaskDescription(identity.SessionHash, taskId, description, identity.Client), TaskDetailView.From);
+    }
+
+    public TaskWithLinksResponse LinkTasks(
+        RequestContext<CallToolRequestParams> context,
+        [Description("Number of the first task; for BLOCKS, the task that must be closed first.")] int taskId,
+        [Description("Kind of the link: BLOCKS or RELATED.")] string kind,
+        [Description("Number of the second task; for BLOCKS, the task that has to wait.")] int otherTaskId)
+    {
+        if (!ModelArguments.TryTaskLinkKind(kind, out TaskLinkKind parsedKind, out string? rejection))
+        {
+            return TaskWithLinksResponse.Rejected(RejectionCodes.InvalidArgument, rejection);
+        }
+
+        HookCallIdentity identity = IdentityOf(context);
+        LinkTasks command = new(identity.SessionHash, taskId, parsedKind, otherTaskId, identity.Client);
+        return TaskWithLinksResponse.From(DatabaseCalls.Run(() => runner.Execute(command)));
+    }
+
+    public TaskWithLinksResponse UnlinkTasks(
+        RequestContext<CallToolRequestParams> context,
+        [Description("Number of one task of the pair; the answer shows this task.")] int taskId,
+        [Description("Number of the other task of the pair.")] int otherTaskId)
+    {
+        HookCallIdentity identity = IdentityOf(context);
+        UnlinkTasks command = new(identity.SessionHash, taskId, otherTaskId, identity.Client);
+        return TaskWithLinksResponse.From(DatabaseCalls.Run(() => runner.Execute(command)));
     }
 
     public IssuedTicketResponse GetOrCreateTicket(

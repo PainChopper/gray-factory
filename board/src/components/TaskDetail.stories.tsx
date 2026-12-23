@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { TicketLink } from '../model';
+import type { TaskLink, TaskState, TicketLink } from '../model';
 import { HOUR, NOW, ago, task, ticket } from '../sample';
 import { TaskDetail } from './TaskDetail';
 
@@ -26,6 +26,39 @@ const links: TicketLink[] = [
   ['T0105', 'T0106'],
   ['T0106', 'T0107'],
 ].map(([from, to]) => ({ from, to, strength: 'strong', direction: 'back', sections: ['RequiredReads'], mutual: false }));
+
+const described = task({
+  id: 24,
+  externalId: null,
+  title: 'Task description and links on the board',
+  state: 'NEW',
+  description: [
+    'Why: the owner sees on the board what the task is for and what it waits for, without opening the chat.',
+    'Done when: the description and the links are visible in the open task, a block turns from red to grey with the state of the blocking task, and a link opens that task.',
+    'Do not touch: the board stays read only; the links between tickets and their colours do not change.',
+    'Added 22.12: no description on the task card.',
+    'Added 22.12: an older task leaves no empty space instead of a description.',
+  ].join('\n'),
+});
+
+const other = (id: number, state: TaskState, title: string) => task({ id, externalId: null, title, state });
+const tasksById = new Map(
+  [
+    described,
+    other(17, 'DONE', 'Links between tickets in the tree'),
+    other(18, 'CANCELLED', 'A separate service for links'),
+    other(19, 'DONE', 'The look of the task card'),
+    other(23, 'IN_PROGRESS', 'Descriptions and links in the database'),
+    other(25, 'NEW', 'Lead rules for links'),
+  ].map((item) => [item.id, item]),
+);
+const taskLinks: TaskLink[] = [
+  { kind: 'BLOCKS', fromTaskId: 23, toTaskId: 24 },
+  { kind: 'BLOCKS', fromTaskId: 19, toTaskId: 24 },
+  { kind: 'BLOCKS', fromTaskId: 18, toTaskId: 24 },
+  { kind: 'BLOCKS', fromTaskId: 24, toTaskId: 25 },
+  { kind: 'RELATED', fromTaskId: 17, toTaskId: 24 },
+];
 
 const meta = {
   title: 'Board/TaskDetail',
@@ -58,6 +91,22 @@ export const FullScreenTree: Story = { args: { initialFullScreen: true } };
 
 /** The panel over the whole window with Kanban; the long DONE column scrolls inside itself. */
 export const FullScreenKanban: Story = { args: { initialFullScreen: true, initialMode: 'kanban' } };
+
+/** A description longer than three lines and five links of every look. */
+export const DescriptionAndLinks: Story = { args: { task: described, taskLinks, tasksById, backTaskId: 17 } };
+
+/** A task with neither a description nor links: the header has no extra block. */
+export const NoDescriptionNoLinks: Story = { args: { task: other(12, 'NEW', 'An older task'), tasksById } };
+
+/** The blocker was cancelled: grey, dashed, "cancelled, not done". */
+export const CancelledBlocker: Story = {
+  args: { task: other(26, 'NEW', 'Links in Storybook'), taskLinks: [{ kind: 'BLOCKS', fromTaskId: 18, toTaskId: 26 }], tasksById },
+};
+
+/** The waiting task is closed while its blocker is still open: grey, nothing to wait for. */
+export const ClosedWaitingTask: Story = {
+  args: { task: other(27, 'DONE', 'Closed before its blocker'), taskLinks: [{ kind: 'BLOCKS', fromTaskId: 23, toTaskId: 27 }], tasksById },
+};
 
 /** A page taller than the window with the panel at its end: scroll down, expand and collapse; the page must come back to the same place. */
 export const InTallPage: Story = {

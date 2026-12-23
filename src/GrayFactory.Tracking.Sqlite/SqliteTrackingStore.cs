@@ -7,7 +7,7 @@ using Microsoft.Data.Sqlite;
 namespace GrayFactory.Tracking.Sqlite;
 
 /// <summary>
-/// Tasks, tickets and the journal of their changes in one SQLite file. The schema comes from the numbered scripts
+/// Tasks, their links, tickets and the journal of their changes in one SQLite file. The schema comes from the numbered scripts
 /// in <c>Scripts</c>, applied by DbUp when the store is opened. Every call opens its own connection; the instance
 /// keeps no mutable state. Any number of stores, in one process or in several, may work on the same file.
 /// </summary>
@@ -82,6 +82,15 @@ public sealed class SqliteTrackingStore : ITrackingStore
     {
         using SqliteConnection connection = OpenConnection();
         return connection.QuerySingleOrDefault<TaskRow>(TaskRow.SelectById, new { id })?.ToRecord();
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>One deferred transaction, as in <see cref="ReadSnapshot"/>.</remarks>
+    public TaskWithLinks? FindTaskWithLinks(int id)
+    {
+        using SqliteConnection connection = OpenConnection();
+        using SqliteTransaction transaction = connection.BeginTransaction(deferred: true);
+        return new SqliteTrackingTransaction(connection, transaction).FindTaskWithLinks(id);
     }
 
     public IReadOnlyList<TaskRecord> ListTasks(TaskState state)
@@ -192,6 +201,7 @@ public sealed class SqliteTrackingStore : ITrackingStore
                 $"SELECT {TicketRow.Columns} FROM Tickets ORDER BY Number", transaction: transaction, buffered: false)
             .Select(row => row.ToRecord())
             .ToList();
+        IReadOnlyList<TaskLink> taskLinks = new SqliteTrackingTransaction(connection, transaction).ListTaskLinks();
         Dictionary<int, EntityLastActivity> taskActivities = [];
         Dictionary<int, EntityLastActivity> ticketActivities = [];
         foreach (LastActivityRow row in connection.Query<LastActivityRow>(activitySql, transaction: transaction, buffered: false))
@@ -211,7 +221,7 @@ public sealed class SqliteTrackingStore : ITrackingStore
             }
         }
 
-        return new TrackingSnapshot(tasks, tickets, new LastActivities(taskActivities, ticketActivities));
+        return new TrackingSnapshot(tasks, tickets, taskLinks, new LastActivities(taskActivities, ticketActivities));
     }
 
     /// <inheritdoc/>

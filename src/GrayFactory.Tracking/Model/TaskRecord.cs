@@ -18,6 +18,7 @@ namespace GrayFactory.Tracking;
 /// Client slug of the session that took the task into work (moved it from <see cref="TaskState.New"/> to
 /// <see cref="TaskState.InProgress"/>); <c>null</c> until then and for a client that is unknown. No later move changes it.
 /// </param>
+/// <param name="Description">What the task is for and when it is done, in a few lines; <c>null</c> if nobody has written it.</param>
 public sealed record TaskRecord(
     int Id,
     string? ExternalId,
@@ -28,4 +29,5 @@ public sealed record TaskRecord(
     DateTimeOffset UpdatedAt,
     string? CreatedByClient = null,
     string? CreatedInSessionId = null,
-    string? ClaimedByClient = null);
+    string? ClaimedByClient = null,
+    string? Description = null);

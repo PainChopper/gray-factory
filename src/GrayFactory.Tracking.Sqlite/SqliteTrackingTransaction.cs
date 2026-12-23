@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 
 namespace GrayFactory.Tracking.Sqlite;
 
-/// <summary>Reads and writes of <see cref="SqliteTrackingStore.Write{TResult}"/>, all inside its transaction.</summary>
+/// <summary>Reads and writes of <see cref="SqliteTrackingStore"/> inside one transaction.</summary>
 internal sealed class SqliteTrackingTransaction(SqliteConnection connection, SqliteTransaction transaction) : ITrackingTransaction
 {
     private const string InsertJournalLine = """
@@ -13,6 +13,25 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
 
     public TaskRecord? FindTask(int id) =>
         connection.QuerySingleOrDefault<TaskRow>(TaskRow.SelectById, new { id }, transaction)?.ToRecord();
+
+    public TaskWithLinks? FindTaskWithLinks(int id)
+    {
+        TaskRecord? task = FindTask(id);
+        if (task is null)
+        {
+            return null;
+        }
+
+        List<TaskLink> links = [.. connection.Query<TaskLinkRow>(TaskLinkRow.SelectByTask, new { id }, transaction).Select(row => row.ToRecord())];
+        return new TaskWithLinks(
+            task,
+            [.. links
+                .Select(link => new LinkedTask(link, FindTask(link.FromTaskId == id ? link.ToTaskId : link.FromTaskId)!))
+                .OrderBy(linked => linked.Task.Id)]);
+    }
+
+    public IReadOnlyList<TaskLink> ListTaskLinks() =>
+        [.. connection.Query<TaskLinkRow>(TaskLinkRow.SelectAll, transaction: transaction).Select(row => row.ToRecord())];
 
     public TaskRecord? FindOpenTaskByTitle(string title) =>
         connection.QuerySingleOrDefault<TaskRow>(
@@ -69,8 +88,8 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
     public TaskRecord InsertTask(TaskRecord task)
     {
         const string sql = """
-            INSERT INTO Tasks (ExternalId, Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId, ClaimedByClient)
-            VALUES ($externalId, $title, $claimedInSessionId, $state, $createdAt, $updatedAt, $createdByClient, $createdInSessionId, $claimedByClient)
+            INSERT INTO Tasks (ExternalId, Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId, ClaimedByClient, Description)
+            VALUES ($externalId, $title, $claimedInSessionId, $state, $createdAt, $updatedAt, $createdByClient, $createdInSessionId, $claimedByClient, $description)
             RETURNING Id
             """;
         long id = connection.ExecuteScalar<long>(sql, new
@@ -84,6 +103,7 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             createdByClient = task.CreatedByClient,
             createdInSessionId = task.CreatedInSessionId,
             claimedByClient = task.ClaimedByClient,
+            description = task.Description,
         }, transaction);
         return task with { Id = checked((int)id) };
     }
@@ -129,6 +149,21 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
 
     public void UpdateTaskTitle(int id, string title) =>
         connection.Execute("UPDATE Tasks SET Title = $title WHERE Id = $id", new { title, id }, transaction);
+
+    public void UpdateTaskDescription(int id, string description) =>
+        connection.Execute("UPDATE Tasks SET Description = $description WHERE Id = $id", new { description, id }, transaction);
+
+    public void InsertTaskLink(TaskLink link) =>
+        connection.Execute(
+            "INSERT INTO TaskLinks (Kind, FromTaskId, ToTaskId) VALUES ($kind, $from, $to)",
+            new { kind = ModelNames.ToText(link.Kind), from = link.FromTaskId, to = link.ToTaskId },
+            transaction);
+
+    public void DeleteTaskLink(TaskLink link) =>
+        connection.Execute(
+            "DELETE FROM TaskLinks WHERE FromTaskId = $from AND ToTaskId = $to",
+            new { from = link.FromTaskId, to = link.ToTaskId },
+            transaction);
 
     public void UpdateTicket(TicketRecord ticket)
     {

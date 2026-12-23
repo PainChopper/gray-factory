@@ -1,19 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fetchBoard, fetchDocuments } from './api';
 import { AgeLegend } from './components/AgeLegend';
 import { computeLaneGridTemplate, toggleLaneExpand, type ExpandedLane, type LaneExpandMode } from './components/laneWidth';
+import { revealSelectedCard } from './components/revealCard';
 import { RoleBox } from './components/RoleBox';
 import { TaskDetail } from './components/TaskDetail';
 import { TicketDialog, type DialogTab, type TicketHistoryEntry } from './components/TicketDialog';
 import { TaskLane } from './components/TaskLane';
 import { formatMoment } from './age';
 import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskState, type TicketDocuments } from './model';
+import { NO_SELECTION, followLink, goBack, openBlockers, pickTask, type TaskSelection } from './taskLinks';
 
 export function App() {
   const [snapshot, setSnapshot] = useState<BoardSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
+  const [selection, setSelection] = useState<TaskSelection>(NO_SELECTION);
+  // Counts the moves made by links and by the back button: after each one the selected card is scrolled into its lane's view.
+  const [moves, setMoves] = useState(0);
+  const lanesRef = useRef<HTMLDivElement>(null);
   const [expandedLane, setExpandedLane] = useState<ExpandedLane>(null);
   const [nav, setNav] = useState<{ stack: TicketHistoryEntry[]; index: number }>({ stack: [], index: -1 });
   const [documents, setDocuments] = useState<TicketDocuments | null>(null);
@@ -69,6 +74,31 @@ export function App() {
     () => new Map<number, TaskState>((snapshot?.tasks ?? []).map((task) => [task.id, task.state])),
     [snapshot],
   );
+
+  const tasksById = useMemo(
+    () => new Map<number, BoardTask>((snapshot?.tasks ?? []).map((task) => [task.id, task])),
+    [snapshot],
+  );
+  const blockersOf = useCallback(
+    (taskId: number) => openBlockers(taskId, snapshot?.taskLinks ?? [], tasksById),
+    [snapshot, tasksById],
+  );
+
+  const selectTask = useCallback((taskId: number) => setSelection(pickTask(taskId)), []);
+
+  const openTask = useCallback((taskId: number) => {
+    setSelection((prev) => followLink(prev, taskId));
+    setMoves((count) => count + 1);
+  }, []);
+
+  const backToTask = useCallback(() => {
+    setSelection(goBack);
+    setMoves((count) => count + 1);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (moves > 0 && lanesRef.current) revealSelectedCard(lanesRef.current);
+  }, [moves]);
 
   const currentNav = nav.index >= 0 && nav.index < nav.stack.length ? nav.stack[nav.index] : null;
   const openTicketId = currentNav?.ticketId ?? null;
@@ -165,7 +195,7 @@ export function App() {
   const now = snapshot?.generatedAt ?? new Date().toISOString();
   const tickets = snapshot?.tickets ?? [];
   const links = snapshot?.links ?? [];
-  const selectedTask = snapshot?.tasks.find((task) => task.id === selectedTaskId) ?? null;
+  const selectedTask = selection.taskId === null ? null : (tasksById.get(selection.taskId) ?? null);
 
   return (
     <>
@@ -198,7 +228,7 @@ export function App() {
             </div>
             <div>
               <h2 className="h">Tasks by state</h2>
-              <div id="lanes" style={{ gridTemplateColumns: laneLayout.gridTemplateColumns }}>
+              <div id="lanes" ref={lanesRef} style={{ gridTemplateColumns: laneLayout.gridTemplateColumns }}>
                 {TASK_STATES.map((state) => {
                   const layout = laneLayout.byState[state];
                   return (
@@ -207,9 +237,10 @@ export function App() {
                       state={state}
                       tasks={tasksByState[state]}
                       ticketsOf={ticketsOf}
+                      blockersOf={blockersOf}
                       now={now}
-                      selectedTaskId={selectedTaskId}
-                      onSelect={setSelectedTaskId}
+                      selectedTaskId={selection.taskId}
+                      onSelect={selectTask}
                       expandMode={layout?.isExpanded ? expandedLane?.mode ?? null : null}
                       compressed={layout?.compressed ?? false}
                       onToggleExpand={toggleExpandLane}
@@ -223,6 +254,11 @@ export function App() {
               task={selectedTask}
               tickets={selectedTask ? ticketsOf(selectedTask.id) : []}
               links={links}
+              taskLinks={snapshot.taskLinks}
+              tasksById={tasksById}
+              onOpenTask={openTask}
+              backTaskId={selection.back.at(-1) ?? null}
+              onBack={backToTask}
               allTicketsById={ticketsByNumber}
               now={now}
               onOpenTicket={openTicket}

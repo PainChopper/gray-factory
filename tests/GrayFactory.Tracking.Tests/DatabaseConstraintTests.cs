@@ -135,6 +135,31 @@ public sealed class DatabaseConstraintTests : IDisposable
         Assert.True(TryInsertTicket(2, "CODER", "new-ticket", "CANCELLED", null));
     }
 
+    /// <summary>Starts with 1 BLOCKS 2 in place; task 3 has no links.</summary>
+    [Theory]
+    [InlineData("BLOCKS", 3, 1, true)]
+    [InlineData("RELATED", 1, 3, true)]
+    [InlineData("RELATED", 3, 1, false)]
+    [InlineData("BLOCKS", 3, 3, false)]
+    [InlineData("BLOCKS", 1, 2, false)]
+    [InlineData("BLOCKS", 2, 1, false)]
+    [InlineData("RELATED", 1, 2, false)]
+    [InlineData("CONTINUES", 1, 3, false)]
+    [InlineData("BLOCKS", 1, 99, false)]
+    public void DirectInsert_TaskLink_CheckedByDatabase(string kind, int from, int to, bool accepted)
+    {
+        Assert.Equal(3, _harness.Database.InsertTask(TaskState.New, null));
+        _harness.Execute(new LinkTasks(SessionA, 1, TaskLinkKind.Blocks, 2));
+        using SqliteConnection connection = _harness.Database.Open();
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "INSERT INTO TaskLinks (Kind, FromTaskId, ToTaskId) VALUES ($kind, $from, $to)";
+        command.Parameters.AddWithValue("$kind", kind);
+        command.Parameters.AddWithValue("$from", from);
+        command.Parameters.AddWithValue("$to", to);
+
+        Assert.Equal(accepted, TemporaryDatabase.TryExecute(command));
+    }
+
     [Fact]
     public void DirectInsert_TicketOfMissingOrUnknownTask_RefusedByDatabase()
     {

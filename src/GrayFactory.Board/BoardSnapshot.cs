@@ -7,10 +7,12 @@ namespace GrayFactory.Board;
 /// <param name="Tickets">Tickets in all five states, ordered by number.</param>
 /// <param name="TicketsByTask">The ticket numbers of every task (<c>T0049</c>), under the task number as text; empty for a task without tickets.</param>
 /// <param name="Links">Ticket-to-ticket mentions extracted from published ticket statements under <c>MAIL/</c>.</param>
+/// <param name="TaskLinks">Links between tasks, ordered by the first task, then the second.</param>
 public sealed record BoardSnapshot(
     string DatabasePath,
     DateTimeOffset GeneratedAt,
     IReadOnlyList<BoardTask> Tasks,
     IReadOnlyList<BoardTicket> Tickets,
     IReadOnlyDictionary<string, IReadOnlyList<string>> TicketsByTask,
-    IReadOnlyList<TicketLink> Links);
+    IReadOnlyList<TicketLink> Links,
+    IReadOnlyList<BoardTaskLink> TaskLinks);

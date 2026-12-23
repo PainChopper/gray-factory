@@ -3,7 +3,7 @@ using System.Collections.Frozen;
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// The names of states, roles and journal events as the model writes them (<c>IN_PROGRESS</c>, <c>CODER</c>,
+/// The names of states, roles, task links and journal events as the model writes them (<c>IN_PROGRESS</c>, <c>CODER</c>,
 /// <c>STATE_CHANGED</c>): in storage, in ticket paths and in messages.
 /// </summary>
 public static class ModelNames
@@ -16,6 +16,9 @@ public static class ModelNames
 
     private static readonly FrozenDictionary<string, TicketRole> TicketRoles =
         Enum.GetValues<TicketRole>().ToFrozenDictionary(role => ToText(role), StringComparer.Ordinal);
+
+    private static readonly FrozenDictionary<string, TaskLinkKind> TaskLinkKinds =
+        Enum.GetValues<TaskLinkKind>().ToFrozenDictionary(kind => ToText(kind), StringComparer.Ordinal);
 
     public static string ToText(TaskState state) => state switch
     {
@@ -48,6 +51,13 @@ public static class ModelNames
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, "Unknown ticket role."),
     };
 
+    public static string ToText(TaskLinkKind kind) => kind switch
+    {
+        TaskLinkKind.Blocks => "BLOCKS",
+        TaskLinkKind.Related => "RELATED",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown task link kind."),
+    };
+
     public static string ToText(JournalEvent journalEvent) => journalEvent switch
     {
         JournalEvent.Created => "CREATED",
@@ -64,6 +74,9 @@ public static class ModelNames
 
     public static TicketRole ParseTicketRole(string text) =>
         TicketRoles.TryGetValue(text, out TicketRole role) ? role : throw new FormatException($"Unknown ticket role '{text}'.");
+
+    public static TaskLinkKind ParseTaskLinkKind(string text) =>
+        TaskLinkKinds.TryGetValue(text, out TaskLinkKind kind) ? kind : throw new FormatException($"Unknown task link kind '{text}'.");
 
     public static bool TryParseTicketState(string text, out TicketState state) => TicketStates.TryGetValue(text, out state);
 

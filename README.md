@@ -2,8 +2,8 @@
 
 A stdio MCP server built on `ModelContextProtocol.Core` 2.4.1 and `Microsoft.Data.Sqlite` for .NET 10.
 The server opens the project database, runs the commands of the tracking core (`GrayFactory.Tracking`,
-`GrayFactory.Tracking.Sqlite`) and offers thirteen tools: one for diagnostics, six that read tasks and tickets for every
-role, and six that change them, which only the main chat of the lead may call. Supported clients are Claude Code
+`GrayFactory.Tracking.Sqlite`) and offers sixteen tools: one for diagnostics, six that read tasks and tickets for every
+role, and nine that change them, which only the main chat of the lead may call. Supported clients are Claude Code
 (CLI / Desktop) and Antigravity. The solution includes the MCP server (`GrayFactory.Mcp.Server`), the read-only board
 host (`GrayFactory.Board`), and two separate `PreToolUse` C# hooks under `hooks/` (`GrayFactory.ClaudeCodexHook` in
 `hooks/claude-codex-hook/` and `GrayFactory.AntiGravityHook` in `hooks/anti-gravity-hook/`), plus example Antigravity
@@ -21,8 +21,8 @@ server resolves `(agentId, client, sessionHash)` from hidden hook arguments (`ag
 - Invalid `client` or `sessionHash` values are converted to `null` and never written to the database or call journal.
 - MCP `ClientInfo` is never used as a fallback.
 
-The six changing tools pass both the effective `client` and `sessionHash` to the tracking core: every executed change
-records `Journal.Client` and `Journal.SessionId` (except `rename_task`, which writes no journal row), `get_or_create_task` records `Tasks.CreatedByClient` and
+The nine changing tools pass both the effective `client` and `sessionHash` to the tracking core: every executed change
+records `Journal.Client` and `Journal.SessionId` (except `rename_task`, `set_task_description`, `link_tasks` and `unlink_tasks`, which write no journal row), `get_or_create_task` records `Tasks.CreatedByClient` and
 `Tasks.CreatedInSessionId` when creating a new task, `change_task_state` records `Tasks.ClaimedByClient` and
 `Tasks.ClaimedInSessionId` when taking a task into work (`NEW -> IN_PROGRESS`), and `get_or_create_ticket` records
 `Tickets.CreatedByClient` and `Tickets.CreatedInSessionId` when creating a new ticket.
@@ -49,7 +49,7 @@ must come from the `PreToolUse` hook.
 No tool declares `agentId`, `client`, or `sessionHash` in its `inputSchema`, so the model does not see them; the server
 reads them from the raw arguments of the call in one shared place (`HookArguments`). `main` is the main chat, the lead.
 Any other non-empty string is a subagent. No `agentId`, an empty one, or a non-string means the hook did not run. The
-six changing tools run only for the main chat; a subagent and a call without `agentId=main` get `LEAD_REQUIRED` in the
+nine changing tools run only for the main chat; a subagent and a call without `agentId=main` get `LEAD_REQUIRED` in the
 ordinary answer of the tool, the core is not called and nothing is written. `LEAD_REQUIRED` is a code of the server,
 not of the core. The reading tools and `probe` work for everyone. The server does not check which agent holds which
 task or ticket.
@@ -134,7 +134,7 @@ The shared place for the hook is `~/.gemini/config/hooks.json`, according to the
 verified live yet.
 
 `GrayFactory.AntiGravityHook` (`hooks/anti-gravity-hook/`) is a `PreToolUse` command hook for Antigravity, built solely
-on .NET BCL (`System.Text.Json`, `System.Security.Cryptography.SHA256`). It holds the list of 13 server tools in one
+on .NET BCL (`System.Text.Json`, `System.Security.Cryptography.SHA256`). It holds the list of 16 server tools in one
 place (`PreToolUseHook.cs`) and injects `agentId`, `client: "antigravity"`, and `sessionHash` (lowercase hex SHA-256 of
 UTF-8 `conversationId`, or `null` if `conversationId` is absent, empty, or non-string) **only** for Gray Factory MCP
 calls, always overwriting any model-supplied hidden fields:
@@ -143,9 +143,9 @@ calls, always overwriting any model-supplied hidden fields:
   - `"main"` when both `conversationId` and `rootConversationId` are non-empty strings and equal (`Ordinal`);
   - `"subagent:" + sessionHash[..12]` when both are non-empty strings and differ (subagent; raw UUID is never used);
   - `null` in all other cases (either field is absent, `null`, empty, or not a string — never falls back to `"main"`).
-- `call_mcp_tool` when `ServerName` matches `/(?:^|[_-])gray-factory$/` and `ToolName` is one of the 13 server tools
+- `call_mcp_tool` when `ServerName` matches `/(?:^|[_-])gray-factory$/` and `ToolName` is one of the 16 server tools
   (injected into `overwrite.Arguments`, preserving other arguments and overwriting any spoofed hidden fields).
-- Direct eager calls when `toolCall.name` contains a `gray-factory` server segment before one of the 13 server tool
+- Direct eager calls when `toolCall.name` contains a `gray-factory` server segment before one of the 16 server tool
   names (`/(?:^|[_-])gray-factory[_-]+([a-z_]+)$/`). Bare names like `probe` or foreign servers are never modified.
 
 Foreign tools return `{"decision":"allow"}` without `overwrite`. Invalid JSON on standard input writes a sterile
@@ -163,7 +163,7 @@ hook is connected.
 
 Every server process writes its own file in the directory `calls` next to the database file (`<runtime-root>/calls` by
 default); the directory is created on the first call. The file is named `<start time in UTC, yyyyMMddTHHmmssZ>_<process
-ID>.jsonl`. After every call of any of the thirteen tools, successful or not, the process appends one JSON line:
+ID>.jsonl`. After every call of any of the sixteen tools, successful or not, the process appends one JSON line:
 
 - `time` - the time of the line, UTC.
 - `client` - the effective client slug of the call, or `null`.
@@ -186,17 +186,20 @@ the `ticketId` field of the answers. An unknown role, an unknown state or a malf
 
 The answer of a tool that works on one record is `{ "record", "rejectionCode", "rejection" }`. A rejection is an
 ordinary answer, not a tool error: the code and the explanation are filled in, and the record is the current stored
-one when the core returned it. The list tools answer `{ "items", "rejectionCode", "rejection" }`: an empty `items` with
+one when the core returned it. `show_task`, `link_tasks` and
+`unlink_tasks` add `links`, `get_or_create_task` adds `notice`, `get_or_create_ticket` adds `ticketPath`. The list tools answer `{ "items", "rejectionCode", "rejection" }`: an empty `items` with
 a filled `rejectionCode` means the call was rejected, not that nothing was found. A failure of the database becomes a
 tool error in every tool. The server never retries a command. No tool takes a version: a changing call carries only
 what the caller knows, the number and the new state, and the core checks the current state of the record in the same
 write transaction in which it changes it, so of two leads changing one record, the second one is rejected.
 
-Rejection codes: `INVALID_ARGUMENT` (an unknown or missing role or state, a malformed ticket number, a blank task title,
+Rejection codes: `INVALID_ARGUMENT` (an unknown or missing role, state or link kind, a malformed ticket number, a blank task title,
+an empty or too long task description, a description for a closed task, a link that is not allowed,
 a blank search fragment, a required argument that is missing, or `null` where it is not a string: the explanation names it and quotes its description from the schema, and the check comes after `LEAD_REQUIRED`, an empty ticket name or one that is not allowed in a file name, a missing statement file), `NOT_FOUND` (the explanation names what is
 missing, a task or a ticket, and its number), `ROLE_MISMATCH` and `INVALID_TRANSITION` (the explanation lists the states
 the record can move to, also when `commit_ticket` finds a ticket that is not `NEW` or `change_task_state` finds a task
-that is already in the requested state), `LEAD_REQUIRED` (only for the changing tools: the caller is a subagent or the hook did
+that is already in the requested state), `BLOCKED_BY_TASK` (only for `change_task_state`: a task that blocks this one is not
+closed), `LEAD_REQUIRED` (only for the changing tools: the caller is a subagent or the hook did
 not mark the call). `probe` has none.
 
 Reading tools, for all roles:
@@ -209,9 +212,12 @@ Reading tools, for all roles:
   `INVALID_ARGUMENT`.
 - `list_task_tickets` (`taskId`) - all tickets of a task; a task without tickets gives an empty list without a code.
   Rejections: `NOT_FOUND` if there is no such task.
-- `show_task` (`taskId`) - the task. Rejections: `NOT_FOUND`.
+- `show_task` (`taskId`) - the task with its `description` and, beside `record`, its `links`: for each link the `kind` as
+  seen from this task (`BLOCKED_BY`, `BLOCKS` or `RELATED`) and the `taskId`, `title` and `state` of the other task,
+  ordered by its number. Rejections: `NOT_FOUND`.
 - `list_tasks` (optional `state`) - the tasks in a state. Without `state`, all tasks that are not closed (any state except
-  `DONE` and `CANCELLED`), so one call without arguments lists the open tasks. Rejections: `INVALID_ARGUMENT`.
+  `DONE` and `CANCELLED`), so one call without arguments lists the open tasks. The answer has no descriptions and
+  no links, which would make it many times larger. Rejections: `INVALID_ARGUMENT`.
 
 Changing tools, for the main chat of the lead only: a subagent and a call without `agentId=main` get `LEAD_REQUIRED` with
 an explanation (see [Agent hooks](#agent-hooks)). They work with or without a client or session hash. Each journal line
@@ -222,15 +228,20 @@ call in `claimedByClient` and `claimedInSessionId` of `TaskView` (and `Tasks.Cla
 taken again, so the second of two leads gets `INVALID_TRANSITION` with the current task. The server does not check that
 the session that changes a task is the one that took it.
 
-- `get_or_create_task` (`title`, optional `externalId`) - the title is compared exactly, so call `list_tasks` without
+- `get_or_create_task` (`title`, optional `externalId`, optional `description`) - the title is compared exactly, so call `list_tasks` without
   arguments first and use an open task that already covers the work instead of creating a new one. Only tasks that are not closed (any state except `DONE` and
-  `CANCELLED`) are looked at: the same title returns the task as it is, whatever `externalId` the call carries; a closed
+  `CANCELLED`) are looked at: the same title returns the task as it is, whatever `externalId` and `description` the call carries; a closed
   task with that title does not count, and a new task with a new number is created. The external number is stored only
-  when the task is created and is not unique. When a new task is created, `createdByClient` and `createdInSessionId` on
-  `TaskView` (and `Tasks.CreatedByClient` / `Tasks.CreatedInSessionId` in SQLite) record the effective client and
+  when the task is created and is not unique. The description too is stored only when the task is created, under the rules of
+  `set_task_description`; if the task already exists with another description or none, `notice` says that the text was not
+  stored. When a new task is created, `createdByClient` and `createdInSessionId` on
+  `TaskDetailView` (and `Tasks.CreatedByClient` / `Tasks.CreatedInSessionId` in SQLite) record the effective client and
   session hash of the call; existing, closed, pre-0003, and imported tasks never have these fields altered. Rejections:
   `INVALID_ARGUMENT`.
-- `change_task_state` (`taskId`, `newState`). Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`, `INVALID_TRANSITION`.
+- `change_task_state` (`taskId`, `newState`). A task cannot move from `NEW` to `IN_PROGRESS` while at least one task that
+  blocks it is not closed (`DONE` or `CANCELLED`): `BLOCKED_BY_TASK`, and the explanation names the number, title and state
+  of each of them. Links hold no other move, so a task that was already started can be resumed and finished. Rejections:
+  `INVALID_ARGUMENT`, `NOT_FOUND`, `INVALID_TRANSITION`, `BLOCKED_BY_TASK`.
 - `rename_task` (`taskId`, `title`) - gives an existing task, in any state, a new title; use it when the goal of the task
   changed along the way (a study became a fix) instead of creating a new task. Both arguments are required. The title is
   trimmed and compared exactly, as in `get_or_create_task`; the same title again returns the task and changes nothing.
@@ -240,6 +251,18 @@ the session that changes a task is the one that took it.
   [call journal](#call-journal) of the server. A task that is not closed cannot take the title of another task that is
   not closed (index `Tasks_OpenTitle`): `INVALID_ARGUMENT`, and the explanation names the number of that task. A closed
   task has no such limit. Rejections: `INVALID_ARGUMENT` (blank title or a taken one), `NOT_FOUND`, `LEAD_REQUIRED`.
+- `set_task_description` (`taskId`, `description`) - replaces the whole description, so read the current text with
+  `show_task` first. The text is trimmed, may have several lines and holds at most 2000 characters. An empty text is
+  rejected, and the description of a closed task no longer changes. As with `rename_task`, `updatedAt` stays and no
+  `Journal` row is written: earlier texts are kept only by the call journal. Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`.
+- `link_tasks` (`taskId`, `kind`, `otherTaskId`) - reads as a phrase: `5 BLOCKS 9` means that task 9 cannot be started until
+  task 5 is closed. `RELATED` holds nothing and has no direction. The tasks may be in any state; a link changes neither
+  their state nor `updatedAt` and writes no `Journal` row. A pair of tasks has one link: the same link again changes
+  nothing, and another kind or the opposite direction is rejected until `unlink_tasks` removes the present link. A
+  blocking link that would close a cycle of blocking links is rejected with the chain of numbers; `RELATED` links do not
+  count in a cycle. The answer is that of `show_task` for `taskId`. Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`.
+- `unlink_tasks` (`taskId`, `otherTaskId`) - removes the link of the pair, whatever its kind; the order of the numbers does
+  not matter. The answer is that of `show_task` for `taskId`. Rejections: `NOT_FOUND` (no such task, or no link).
 - `get_or_create_ticket` (`role`, `name`, `taskId`) - requires an existing task in any state and answers `{ "record", "ticketPath", ... }`. The name is
   the last part of the ticket file name, for example `server-rename`: not empty after trimming, with no spaces, path
   separators or characters that are not allowed in a file name. The server builds the path
@@ -261,25 +284,32 @@ the session that changes a task is the one that took it.
 
 ## Storage
 
-One SQLite file shared by all server processes of a project: the tasks, tickets, and journal of the tracking core.
+One SQLite file shared by all server processes of a project: the tasks, their links, tickets, and journal of the tracking core.
 DbUp migration `0002_AddTicketCreatorSession.sql` adds `Tickets.CreatedByClient` and `Tickets.CreatedInSessionId`, and
 `0003_AddTaskAndJournalClient.sql` adds `Tasks.CreatedByClient`, `Tasks.CreatedInSessionId`, `Tasks.ClaimedByClient`,
 `Journal.Client`, and the covering index `Journal_Entity_Id (Entity, EntityKey, Id)`.
 `0004_RequireTicketTask.sql` requires a non-null task reference. It groups previously unassigned tickets under a new task
 `Тикеты до миграции`, adding ` (2)`, ` (3)` and so on if the title is taken. The task follows the import rules below.
+`0005_AddTaskDescriptionAndLinks.sql` adds `Tasks.Description`, empty for the tasks that are already there, and the table
+`TaskLinks`; it changes no existing value.
 **Only `GrayFactory.Mcp.Server` (`SqliteTrackingStore.Open`) applies schema migrations** and switches the database to
 WAL on startup. `GrayFactory.Board` opens an existing database without running migrations
 (`SqliteTrackingStore.OpenExisting`): if the database is missing or its `SchemaVersions` is older or newer than this
 build expects, the board prints an error (telling the operator to upgrade via the MCP server when the schema is older)
 and exits with code 2 without modifying the database or `SchemaVersions`.
 
-Every call opens its own connection (pooling off) and waits up to 30 seconds for a lock held by another process. One board poll (`GET /api/board`) is one call: it reads all tasks, tickets and last activities over a single connection in one transaction. If the
+Every call opens its own connection (pooling off) and waits up to 30 seconds for a lock held by another process. One board poll (`GET /api/board`) is one call: it reads all tasks, their links, tickets and last activities over a single connection in one transaction. If the
 database has a newer schema than this build knows, the server does not start. The server writes no files other than the
 database and its `-wal` and `-shm` companions and the [call journal](#call-journal); ticket statement files are written by the lead.
 
+In the answer of `GET /api/board`, every element of `tasks` has `description` (`null` if there is none), and the top-level
+`taskLinks` lists the links between tasks as `{ "kind": "BLOCKS" | "RELATED", "fromTaskId", "toTaskId" }`; `links` is
+about mentions between tickets.
+
 The schema holds `CHECK` constraints on the allowed values, unique indexes on the title of a task that is not closed and on the task and name of
 a ticket that is not closed (closed tasks may share a title, closed tickets a name),
-and a foreign key from a ticket to its task. It has no triggers: the rules of state transitions live in the core
+a foreign key from a ticket to its task, and in `TaskLinks` one link per pair of tasks, none from a task to itself. It has
+no triggers: the rules of state transitions and the check for cycles of blocking links live in the core
 alone, so a direct write to the database that bypasses the server is not blocked by them.
 
 ### Importing the old ticket index

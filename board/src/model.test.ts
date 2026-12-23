@@ -8,6 +8,7 @@ function laneTask(id: number, state: TaskState, updatedAt: string): BoardTask {
     id,
     externalId: null,
     title: `Task ${id}`,
+    description: null,
     claimedInSessionId: null,
     state,
     createdAt: updatedAt,

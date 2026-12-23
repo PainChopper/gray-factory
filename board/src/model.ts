@@ -26,6 +26,8 @@ export interface BoardTask {
   id: number;
   externalId: string | null;
   title: string;
+  /** Plain text with line breaks. */
+  description: string | null;
   claimedInSessionId: string | null;
   state: TaskState;
   createdAt: string;
@@ -35,6 +37,13 @@ export interface BoardTask {
   claimedByClient: string | null;
   lastMovedByClient: string | null;
   lastMovedInSessionId: string | null;
+}
+
+/** A link between two tasks, not to be mixed with the links between tickets. For `BLOCKS`, `fromTaskId` blocks `toTaskId`. */
+export interface TaskLink {
+  kind: 'BLOCKS' | 'RELATED';
+  fromTaskId: number;
+  toTaskId: number;
 }
 
 /** A ticket as `/api/board` returns it. */
@@ -66,6 +75,7 @@ export interface BoardSnapshot {
   tickets: BoardTicket[];
   ticketsByTask: Record<string, string[]>;
   links: TicketLink[];
+  taskLinks: TaskLink[];
 }
 
 export function isOpenTicket(ticket: BoardTicket): boolean {

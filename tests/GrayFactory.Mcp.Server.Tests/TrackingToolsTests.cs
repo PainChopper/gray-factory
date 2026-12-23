@@ -357,6 +357,8 @@ public sealed class TrackingToolsTests : IDisposable
         { "get_or_create_ticket", "role", "ANALYST, CODER, TESTER, REVIEWER" },
         { "get_or_create_ticket", "name", "The ticket name is required." },
         { "change_task_state", "newState", "NEW, IN_PROGRESS, PAUSED, BLOCKED, IN_REVIEW, DONE, CANCELLED" },
+        { "set_task_description", "description", "The task description is empty." },
+        { "link_tasks", "kind", "BLOCKS, RELATED" },
         { "commit_ticket", "ticket", "T0049" },
         { "change_ticket_state", "ticket", "T0049" },
         { "change_ticket_state", "newState", "NEW, IN_PROGRESS, DONE, REJECTED, CANCELLED" },
@@ -375,12 +377,16 @@ public sealed class TrackingToolsTests : IDisposable
             ["newState"] = "CANCELLED",
             ["taskId"] = 1,
             ["name"] = "ticket",
+            ["kind"] = "BLOCKS",
+            ["otherTaskId"] = 2,
         };
         string[] used = tool switch
         {
             "show_ticket" => ["ticket"],
             "get_or_create_ticket" => ["role", "name", "taskId"],
             "change_task_state" => ["taskId", "newState"],
+            "set_task_description" => ["taskId", "description"],
+            "link_tasks" => ["taskId", "kind", "otherTaskId"],
             "commit_ticket" => ["ticket"],
             _ => ["ticket", "newState"],
         };

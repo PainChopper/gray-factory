@@ -190,6 +190,26 @@ public sealed class BoardSnapshotTests
     }
 
     [Fact]
+    public async Task Snapshot_carries_task_descriptions_and_links_between_tasks()
+    {
+        await using BoardHarness board = await BoardHarness.StartAsync();
+        TaskRecord first = board.Execute(new GetOrCreateTask(BoardHarness.Session, "first", Description: "Why: a test\nDone when: read"));
+        TaskRecord second = board.CreateTask("second");
+        TaskRecord third = board.CreateTask("third");
+        board.Execute(new LinkTasks(BoardHarness.Session, first.Id, TaskLinkKind.Blocks, second.Id));
+        board.Execute(new LinkTasks(BoardHarness.Session, third.Id, TaskLinkKind.Related, second.Id));
+
+        JsonElement snapshot = await GetSnapshotAsync(board);
+
+        JsonElement[] tasks = [.. snapshot.GetProperty("tasks").EnumerateArray()];
+        Assert.Equal("Why: a test\nDone when: read", tasks[0].GetProperty("description").GetString());
+        Assert.Equal(JsonValueKind.Null, tasks[1].GetProperty("description").ValueKind);
+        string[] links = [.. snapshot.GetProperty("taskLinks").EnumerateArray()
+            .Select(link => $"{link.GetProperty("kind").GetString()} {link.GetProperty("fromTaskId").GetInt32()} {link.GetProperty("toTaskId").GetInt32()}")];
+        Assert.Equal([$"BLOCKS {first.Id} {second.Id}", $"RELATED {second.Id} {third.Id}"], links);
+    }
+
+    [Fact]
     public async Task Snapshot_of_an_empty_database_is_empty()
     {
         await using BoardHarness board = await BoardHarness.StartAsync();
@@ -199,6 +219,7 @@ public sealed class BoardSnapshotTests
         Assert.Empty(snapshot.GetProperty("tasks").EnumerateArray());
         Assert.Empty(snapshot.GetProperty("tickets").EnumerateArray());
         Assert.Empty(snapshot.GetProperty("links").EnumerateArray());
+        Assert.Empty(snapshot.GetProperty("taskLinks").EnumerateArray());
     }
 
     [Fact]

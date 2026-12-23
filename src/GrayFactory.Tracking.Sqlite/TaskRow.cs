@@ -11,15 +11,16 @@ internal sealed record TaskRow(
     string UpdatedAt,
     string? CreatedByClient,
     string? CreatedInSessionId,
-    string? ClaimedByClient)
+    string? ClaimedByClient,
+    string? Description)
 {
     public const string Columns =
-        "Id, ExternalId, Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId, ClaimedByClient";
+        "Id, ExternalId, Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId, ClaimedByClient, Description";
 
     public const string SelectById = $"SELECT {Columns} FROM Tasks WHERE Id = $id";
 
     public TaskRecord ToRecord() => new(
         checked((int)Id), ExternalId, Title, ClaimedInSessionId, ModelNames.ParseTaskState(State),
         StoredTime.Parse(CreatedAt), StoredTime.Parse(UpdatedAt),
-        CreatedByClient, CreatedInSessionId, ClaimedByClient);
+        CreatedByClient, CreatedInSessionId, ClaimedByClient, Description);
 }

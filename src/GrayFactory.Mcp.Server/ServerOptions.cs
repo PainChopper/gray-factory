@@ -48,11 +48,13 @@ public static class ServerOptions
                         + EmptyWithCode)),
                 McpServerTool.Create(
                     read.ShowTask,
-                    ReadingTool("show_task", "Shows the task with the given number: title, external number, creator client and creator session hash, claiming client and claiming session hash, and state. Rejections: NOT_FOUND.")),
+                    ReadingTool("show_task", "Shows the task with the given number: title, description, external number, creator client and creator session hash, claiming client and claiming session hash, and state. "
+                        + "links holds its links to other tasks as seen from this one: BLOCKED_BY (this task cannot be started until that one is closed), BLOCKS or RELATED, with the number, title and state of the other task. "
+                        + "Rejections: NOT_FOUND.")),
                 McpServerTool.Create(
                     read.ListTasks,
                     ReadingTool("list_tasks", "Lists tasks ordered by number. The argument is optional: without state, the tasks that are not closed (any state except DONE and CANCELLED), "
-                        + "so one call without arguments lists the open tasks. Rejections: INVALID_ARGUMENT (unknown state)."
+                        + "so one call without arguments lists the open tasks. Descriptions and links are not listed, show_task has them. Rejections: INVALID_ARGUMENT (unknown state)."
                         + EmptyWithCode)),
                 McpServerTool.Create(
                     lead.GetOrCreateTask,
@@ -61,15 +63,18 @@ public static class ServerOptions
                         "Returns the task with the given title, creating it in state NEW if there is none. "
                         + "First call list_tasks without arguments; if an open task already covers this work, use it instead of creating a new one. Only tasks that are not closed (any state except DONE and CANCELLED) are looked at: "
                         + "a closed task with the same title does not count, and a new task is created beside it. "
-                        + "The external number is stored only when the task is created; an existing task is returned as it is. Rejections: INVALID_ARGUMENT (no title), LEAD_REQUIRED." + LeadOnly,
+                        + "The external number and the description are stored only when the task is created; an existing task is returned as it is, "
+                        + "and a filled notice says that the description of this call was not stored. "
+                        + "Rejections: INVALID_ARGUMENT (no title, or an empty or too long description), LEAD_REQUIRED." + LeadOnly,
                         idempotent: true)),
                 McpServerTool.Create(
                     lead.ChangeTaskState,
                     ChangingTool(
                         "change_task_state",
                         "Moves a task to another state along an allowed transition. Moving a NEW task to IN_PROGRESS takes it into work and stores the client slug and session hash of this call in the task; "
-                        + "a task that is already IN_PROGRESS cannot be taken again. "
-                        + "Rejections: INVALID_ARGUMENT (unknown state), NOT_FOUND, INVALID_TRANSITION (the answer carries the current task and lists the allowed states), LEAD_REQUIRED." + LeadOnly,
+                        + "a task that is already IN_PROGRESS cannot be taken again, and a NEW task cannot be started while a task that blocks it is not closed (DONE or CANCELLED). "
+                        + "Rejections: INVALID_ARGUMENT (unknown state), NOT_FOUND, INVALID_TRANSITION (the answer carries the current task and lists the allowed states), "
+                        + "BLOCKED_BY_TASK (the answer names the blocking tasks that are still open; the task stays NEW), LEAD_REQUIRED." + LeadOnly,
                         idempotent: false)),
                 McpServerTool.Create(
                     lead.RenameTask,
@@ -80,6 +85,32 @@ public static class ServerOptions
                         + "The title is trimmed and compared exactly; the same title again changes nothing. "
                         + "A task that is not closed cannot take the title of another task that is not closed. "
                         + "Rejections: INVALID_ARGUMENT (blank title, or the title is held by another task that is not closed; the answer names that task), NOT_FOUND, LEAD_REQUIRED." + LeadOnly,
+                        idempotent: true)),
+                McpServerTool.Create(
+                    lead.SetTaskDescription,
+                    ChangingTool(
+                        "set_task_description",
+                        "Replaces the whole description of a task. First read the current text with show_task and send it back with your changes: lines you leave out are lost. "
+                        + "The description says what the task is for, when it counts as done and what must not be touched. The state and the update time of the task do not change. "
+                        + "Rejections: INVALID_ARGUMENT (empty text, more than 2000 characters, or a closed task: its description no longer changes), NOT_FOUND, LEAD_REQUIRED." + LeadOnly,
+                        idempotent: true)),
+                McpServerTool.Create(
+                    lead.LinkTasks,
+                    ChangingTool(
+                        "link_tasks",
+                        "Links two tasks; read the arguments as a phrase: taskId 5, kind BLOCKS, otherTaskId 9 means that task 9 cannot be started until task 5 is DONE or CANCELLED. "
+                        + "There is no BLOCKED_BY kind here: to record that a task waits for another one, give the blocking task first, as taskId. "
+                        + "RELATED only shows that the tasks belong together and has no direction. The tasks may be in any state, and a link never changes a state. "
+                        + "A pair of tasks has one link: the same link again changes nothing, and to replace a link, remove it first with unlink_tasks. The answer shows the first task with all its links. "
+                        + "Rejections: INVALID_ARGUMENT (unknown kind, a task with itself, another link on this pair, or a cycle of blocking links; the answer names the link or the cycle), "
+                        + "NOT_FOUND (no such task), LEAD_REQUIRED." + LeadOnly,
+                        idempotent: true)),
+                McpServerTool.Create(
+                    lead.UnlinkTasks,
+                    ChangingTool(
+                        "unlink_tasks",
+                        "Removes the link between two tasks, whatever its kind; the order of the numbers does not matter. The answer shows the first task with the links it still has. "
+                        + "Rejections: NOT_FOUND (no such task, or the tasks are not linked), LEAD_REQUIRED." + LeadOnly,
                         idempotent: true)),
                 McpServerTool.Create(
                     lead.GetOrCreateTicket,

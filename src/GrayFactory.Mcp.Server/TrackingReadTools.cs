@@ -72,13 +72,13 @@ public sealed class TrackingReadTools(ITrackingReader reader)
         return Listed(DatabaseCalls.Run(() => reader.ListTicketsByTask(taskId)));
     }
 
-    public ToolResponse<TaskView> ShowTask(
+    public TaskWithLinksResponse ShowTask(
         [Description("Task number.")] int taskId)
     {
-        TaskRecord? found = DatabaseCalls.Run(() => reader.FindTask(taskId));
+        TaskWithLinks? found = DatabaseCalls.Run(() => reader.FindTaskWithLinks(taskId));
         return found is null
-            ? ToolResponse<TaskView>.Rejected(RejectionCodes.NotFound, $"Task {taskId} does not exist.")
-            : new ToolResponse<TaskView>(TaskView.From(found), null, null);
+            ? TaskWithLinksResponse.Rejected(RejectionCodes.NotFound, $"Task {taskId} does not exist.")
+            : TaskWithLinksResponse.From(found);
     }
 
     public ListResponse<TaskView> ListTasks(

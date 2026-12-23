@@ -25,6 +25,7 @@ public sealed class BoardSnapshotReader(
             task => task.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
             task => (IReadOnlyList<string>)[.. ticketIdsByTask[task.Id]]);
         IReadOnlyList<TicketLink> links = linkIndex.BuildLinks(stored.Tickets);
-        return new BoardSnapshot(databasePath, generatedAt, tasks, tickets, ticketsByTask, links);
+        List<BoardTaskLink> taskLinks = [.. stored.TaskLinks.Select(BoardTaskLink.From)];
+        return new BoardSnapshot(databasePath, generatedAt, tasks, tickets, ticketsByTask, links, taskLinks);
     }
 }

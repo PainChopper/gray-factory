@@ -16,6 +16,7 @@ export function task(overrides: Partial<BoardTask> = {}): BoardTask {
     id: 2,
     externalId: 'GF-40',
     title: 'Task and ticket board',
+    description: null,
     claimedInSessionId: 'b71e02d94c3a8f10e6d2',
     state: 'IN_PROGRESS',
     createdAt: ago(3 * HOUR),

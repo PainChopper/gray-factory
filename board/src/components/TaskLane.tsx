@@ -15,6 +15,8 @@ interface TaskLaneProps {
   tasks: BoardTask[];
   /** The tickets of every task, by task number. */
   ticketsOf: (taskId: number) => BoardTicket[];
+  /** The open tasks each task waits for, by task number. */
+  blockersOf?: (taskId: number) => readonly number[];
   now: string;
   selectedTaskId: number | null;
   onSelect: (taskId: number) => void;
@@ -32,6 +34,7 @@ export function TaskLane({
   state,
   tasks,
   ticketsOf,
+  blockersOf,
   now,
   selectedTaskId,
   onSelect,
@@ -116,6 +119,7 @@ export function TaskLane({
                 ticketCount={tickets.length}
                 openTicketCount={tickets.filter(isOpenTicket).length}
                 blockedCount={taskBlockedCount(task.state, tickets)}
+                blockers={blockersOf?.(task.id)}
                 now={now}
                 selected={task.id === selectedTaskId}
                 onSelect={onSelect}

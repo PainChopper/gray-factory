@@ -26,6 +26,15 @@ export const Selected: Story = { args: { selected: true } };
 /** An open task with tickets whose reports have a `BLOCKED` section. */
 export const WithBlockedTickets: Story = { args: { blockedCount: 2 } };
 
+/** An open task that waits for one open task. */
+export const WithOneBlocker: Story = { args: { blockers: [23] } };
+
+/** Several open blockers: the first number and how many more. */
+export const WithSeveralBlockers: Story = { args: { blockers: [12, 14, 23] } };
+
+/** The lock of a task link together with the yellow `BLOCKED` mark of reports. */
+export const WaitingWithBlockedTickets: Story = { args: { blockers: [23], blockedCount: 2 } };
+
 export const WithoutTickets: Story = {
   args: { task: task({ id: 6, externalId: null, title: 'Read tool for the change journal', state: 'NEW', updatedAt: ago(50) }), ticketCount: 0, openTicketCount: 0 },
 };

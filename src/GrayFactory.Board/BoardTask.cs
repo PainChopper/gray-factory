@@ -15,7 +15,8 @@ public sealed record BoardTask(
     string? CreatedInSessionId = null,
     string? ClaimedByClient = null,
     string? LastMovedByClient = null,
-    string? LastMovedInSessionId = null)
+    string? LastMovedInSessionId = null,
+    string? Description = null)
 {
     public static BoardTask From(TaskRecord task, EntityLastActivity? lastActivity = null) =>
         new(
@@ -30,5 +31,6 @@ public sealed record BoardTask(
             task.CreatedInSessionId,
             task.ClaimedByClient,
             lastActivity?.Client,
-            lastActivity?.SessionId);
+            lastActivity?.SessionId,
+            task.Description);
 }

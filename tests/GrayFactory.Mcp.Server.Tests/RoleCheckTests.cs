@@ -17,7 +17,7 @@ public sealed class RoleCheckTests : IDisposable
         _runtime.Dispose();
     }
 
-    /// <summary>Every changing tool with arguments that would succeed for the main chat: the task and the ticket exist.</summary>
+    /// <summary>Every changing tool with arguments that would succeed for the main chat: the task, its link and the ticket exist.</summary>
     public static TheoryData<string, string?> ChangingCallsByCaller => new()
     {
         { "get_or_create_task", SubagentId },
@@ -26,6 +26,12 @@ public sealed class RoleCheckTests : IDisposable
         { "change_task_state", null },
         { "rename_task", SubagentId },
         { "rename_task", null },
+        { "set_task_description", SubagentId },
+        { "set_task_description", null },
+        { "link_tasks", SubagentId },
+        { "link_tasks", null },
+        { "unlink_tasks", SubagentId },
+        { "unlink_tasks", null },
         { "get_or_create_ticket", SubagentId },
         { "get_or_create_ticket", null },
         { "commit_ticket", SubagentId },
@@ -54,9 +60,11 @@ public sealed class RoleCheckTests : IDisposable
         Assert.Equal(journalBefore, _database.ReadJournalSessionIds().Count);
 
         harness.AgentId = "main";
-        Assert.Equal(("NEW", "Task"), ReadTask(await harness.CallAsync<ToolResponse<TaskView>>("show_task", ("taskId", taskId))));
+        TaskWithLinksResponse shown = await harness.CallAsync<TaskWithLinksResponse>("show_task", ("taskId", taskId));
+        Assert.Equal(("NEW", "Task", "Text"), (shown.Record!.State, shown.Record.Title, shown.Record.Description));
+        Assert.Equal([new TaskLinkView("RELATED", taskId + 1, "Linked", "NEW")], shown.Links);
         Assert.Equal("NEW", (await harness.CallAsync<ToolResponse<TicketView>>("show_ticket", ("ticket", ticketId))).Record!.State);
-        Assert.Single((await harness.CallAsync<ListResponse<TaskView>>("list_tasks", ("state", "NEW"))).Items);
+        Assert.Equal(3, (await harness.CallAsync<ListResponse<TaskView>>("list_tasks", ("state", "NEW"))).Items.Count);
         Assert.Single((await harness.CallAsync<ListResponse<TicketView>>("list_tickets")).Items);
     }
 
@@ -70,7 +78,7 @@ public sealed class RoleCheckTests : IDisposable
         harness.AgentId = agentId;
 
         Assert.Equal(taskId, (await harness.CallAsync<ToolResponse<TaskView>>("show_task", ("taskId", taskId))).Record!.Id);
-        Assert.Single((await harness.CallAsync<ListResponse<TaskView>>("list_tasks", ("state", "NEW"))).Items);
+        Assert.Equal(3, (await harness.CallAsync<ListResponse<TaskView>>("list_tasks", ("state", "NEW"))).Items.Count);
         Assert.Equal(ticketId, (await harness.CallAsync<ToolResponse<TicketView>>("show_ticket", ("ticket", ticketId))).Record!.TicketId);
         Assert.Single((await harness.CallAsync<ListResponse<TicketView>>("list_tickets")).Items);
         Assert.Single((await harness.CallAsync<ListResponse<TicketView>>("search_tickets", ("fragment", "ticket"))).Items);
@@ -107,12 +115,14 @@ public sealed class RoleCheckTests : IDisposable
         Assert.Contains("not marked by the Gray Factory hook", result.StructuredContent!.Value.GetProperty("rejection").GetString(), StringComparison.Ordinal);
     }
 
-    private static (string State, string Title) ReadTask(ToolResponse<TaskView> response) => (response.Record!.State, response.Record.Title);
-
     private async Task<(int TaskId, string TicketId)> PrepareAsync(ServerHarness harness)
     {
         harness.AgentId = "main";
-        TaskView task = (await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Task"))).Record!;
+        TaskView task = (await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Task"), ("description", "Text"))).Record!;
+        TaskView linked = (await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Linked"))).Record!;
+        TaskView free = (await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Free"))).Record!;
+        Assert.Equal((task.Id + 1, task.Id + 2), (linked.Id, free.Id));
+        await harness.CallAsync<TaskWithLinksResponse>("link_tasks", ("taskId", task.Id), ("kind", "RELATED"), ("otherTaskId", linked.Id));
         IssuedTicketResponse issued = await harness.CallAsync<IssuedTicketResponse>(
             "get_or_create_ticket", ("role", "CODER"), ("name", "ticket"), ("taskId", task.Id));
         _runtime.WriteFile(issued.TicketPath!, "# ticket");
@@ -124,6 +134,9 @@ public sealed class RoleCheckTests : IDisposable
         "get_or_create_task" => [("title", "Another task")],
         "change_task_state" => [("taskId", taskId), ("newState", "IN_PROGRESS")],
         "rename_task" => [("taskId", taskId), ("title", "Renamed task")],
+        "set_task_description" => [("taskId", taskId), ("description", "Other text")],
+        "link_tasks" => [("taskId", taskId), ("kind", "BLOCKS"), ("otherTaskId", taskId + 2)],
+        "unlink_tasks" => [("taskId", taskId), ("otherTaskId", taskId + 1)],
         "get_or_create_ticket" => [("role", "TESTER"), ("name", "another-ticket"), ("taskId", taskId)],
         "commit_ticket" => [("ticket", ticketId)],
         "change_ticket_state" => [("ticket", ticketId), ("newState", "CANCELLED")],

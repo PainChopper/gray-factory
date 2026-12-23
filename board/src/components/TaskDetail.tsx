@@ -2,22 +2,34 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
 import { computeLayoutStructuralKey, layoutTicketGraph, type TicketLayoutResult } from '../layout/ticketLayout';
-import { TICKET_STATES, type BoardTask, type BoardTicket, type TicketLink } from '../model';
+import { TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
+import { taskLinkGroups } from '../taskLinks';
 import { ClientTrail } from './ClientTrail';
 import type { DocumentTab } from './Markdown';
 import { StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
+import { TaskContent } from './TaskContent';
 import { TicketKanban } from './TicketKanban';
 import { TicketTreeView, type SignalFilter } from './TicketTreeView';
 
 export type TaskViewMode = 'tree' | 'kanban';
 
 const NO_LINKS: readonly TicketLink[] = [];
+const NO_TASK_LINKS: readonly TaskLink[] = [];
+const NO_TASKS: ReadonlyMap<number, BoardTask> = new Map();
 
 interface TaskDetailProps {
   task: BoardTask | null;
   tickets: BoardTicket[];
   links?: readonly TicketLink[];
+  taskLinks?: readonly TaskLink[];
+  /** Every task of the board, for the other ends of the task links. */
+  tasksById?: ReadonlyMap<number, BoardTask>;
+  /** A click on a task link. */
+  onOpenTask?: (taskId: number) => void;
+  /** The task the back button returns to; null hides the button. */
+  backTaskId?: number | null;
+  onBack?: () => void;
   allTicketsById?: ReadonlyMap<string, BoardTicket>;
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
@@ -32,6 +44,11 @@ export function TaskDetail({
   task,
   tickets,
   links = NO_LINKS,
+  taskLinks = NO_TASK_LINKS,
+  tasksById = NO_TASKS,
+  onOpenTask,
+  backTaskId = null,
+  onBack,
   allTicketsById,
   now,
   onOpenTicket,
@@ -95,6 +112,11 @@ export function TaskDetail({
       task={task}
       tickets={tickets}
       links={links}
+      taskLinks={taskLinks}
+      tasksById={tasksById}
+      onOpenTask={onOpenTask}
+      backTaskId={backTaskId}
+      onBack={onBack}
       allTicketsById={allTicketsById}
       now={now}
       onOpenTicket={onOpenTicket}
@@ -111,7 +133,10 @@ export function TaskDetail({
   );
 }
 
-interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'allTicketsById' | 'now' | 'onOpenTicket'> {
+interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'allTicketsById' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onBack'> {
+  taskLinks: readonly TaskLink[];
+  tasksById: ReadonlyMap<number, BoardTask>;
+  backTaskId: number | null;
   task: BoardTask;
   links: readonly TicketLink[];
   mode: TaskViewMode;
@@ -126,6 +151,11 @@ function SelectedTaskDetail({
   task,
   tickets,
   links,
+  taskLinks,
+  tasksById,
+  onOpenTask,
+  backTaskId,
+  onBack,
   allTicketsById,
   now,
   onOpenTicket,
@@ -168,6 +198,11 @@ function SelectedTaskDetail({
       <div className="d-head" data-age={ageStep(task.state, task.updatedAt, now)} data-st={task.state}>
         <div className="d-info">
           <div className="d-title">
+            {backTaskId !== null && (
+              <button type="button" className="d-back" title={`Back to task #${backTaskId}`} onClick={onBack}>
+                &larr; #{backTaskId}
+              </button>
+            )}
             <span className="num">#{task.id}</span> {task.title}
           </div>
           <div className="d-sub">
@@ -255,6 +290,7 @@ function SelectedTaskDetail({
             </button>
           )}
         </div>
+        <TaskContent description={task.description} groups={taskLinkGroups(task, taskLinks, tasksById)} onOpenTask={onOpenTask} />
       </div>
 
       {mode === 'tree' ? (

@@ -15,6 +15,7 @@ function makeTask(overrides: Partial<BoardTask> = {}): BoardTask {
     id: 1,
     externalId: null,
     title: 'Sample task',
+    description: null,
     claimedInSessionId: null,
     state: 'NEW',
     createdAt: '2026-12-15T10:00:00Z',
