@@ -39,14 +39,14 @@ public sealed class BoardHarness : IAsyncDisposable
 
     public HttpClient Client { get; }
 
-    public static async Task<BoardHarness> StartAsync()
+    public static async Task<BoardHarness> StartAsync(TimeProvider? timeProvider = null)
     {
         string directory = System.IO.Directory.CreateDirectory(
             Path.Combine(Path.GetTempPath(), $"gf-board-test-{Guid.NewGuid():N}")).FullName;
         System.IO.Directory.CreateDirectory(Path.Combine(directory, "wwwroot"));
         string databasePath = Path.Combine(directory, "state.db");
         SqliteTrackingStore store = SqliteTrackingStore.Open(databasePath);
-        WebApplication app = BoardHost.Build(store, databasePath, directory, Path.Combine(directory, "wwwroot"), "http://127.0.0.1:0", TimeProvider.System);
+        WebApplication app = BoardHost.Build(store, databasePath, directory, Path.Combine(directory, "wwwroot"), "http://127.0.0.1:0", timeProvider ?? TimeProvider.System);
         await app.StartAsync();
         string address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
         return new BoardHarness(directory, store, app, address);

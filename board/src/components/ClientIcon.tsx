@@ -13,7 +13,7 @@ export interface ClientIconProps {
 
 const CODEX_PETAL_ANGLES = [0, 60, 120, 180, 240, 300] as const;
 
-/** Canonical vector SVG icon for tracking clients (Claude Code, Antigravity, Codex, and unknown slug fallback). */
+/** Canonical vector SVG icon for tracking clients (Claude Code, Antigravity, Codex, the board owner, and unknown slug fallback). */
 export function ClientIcon({ client, size = 14, mode = 'color', className, title }: ClientIconProps) {
   const meta = getClientMeta(client);
   if (meta === null) {
@@ -70,6 +70,14 @@ export function ClientIcon({ client, size = 14, mode = 'color', className, title
               />
             ))}
           </g>
+        </svg>
+      );
+    case 'owner':
+      return (
+        <svg {...svgProps}>
+          {title !== undefined && <title>{title}</title>}
+          <circle cx="10" cy="6.4" r="3.6" fill="var(--ch)" />
+          <path d="M3.4 17.2 C3.4 13 6.3 11.4 10 11.4 C13.7 11.4 16.6 13 16.6 17.2 Z" fill="var(--cm)" />
         </svg>
       );
     case 'unknown':

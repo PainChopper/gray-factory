@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
 import { computeLayoutStructuralKey, layoutTicketGraph, type TicketLayoutResult } from '../layout/ticketLayout';
-import { TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
+import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups } from '../taskLinks';
+import type { Reviews } from '../useReviews';
 import { ClientTrail } from './ClientTrail';
 import type { DocumentTab } from './Markdown';
+import { ReviewBar } from './ReviewBar';
 import { StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
 import { TaskContent } from './TaskContent';
@@ -37,9 +39,11 @@ interface TaskDetailProps {
   initialFullScreen?: boolean;
   /** A ticket window is open over the panel: `Esc` then belongs to it and does not collapse the panel. */
   ticketDialogOpen?: boolean;
+  /** The owner's review drafts and requests; without them the header has no review row. */
+  reviews?: Reviews;
 }
 
-/** The selected task: its header, Tree | Kanban switcher (Tree by default), and ticket view, read only. */
+/** The selected task: its header with the owner's review row, Tree | Kanban switcher (Tree by default), and ticket view. */
 export function TaskDetail({
   task,
   tickets,
@@ -55,6 +59,7 @@ export function TaskDetail({
   initialMode = 'tree',
   initialFullScreen = false,
   ticketDialogOpen = false,
+  reviews,
 }: TaskDetailProps) {
   const [mode, setMode] = useState<TaskViewMode>(initialMode);
   const [fullScreenRequested, setFullScreenRequested] = useState(initialFullScreen);
@@ -67,15 +72,20 @@ export function TaskDetail({
     if (!hasTask) setFullScreenRequested(false);
   }, [hasTask]);
 
-  // `Esc` collapses the panel, unless a ticket window is open over it: that window takes the key first.
+  const draft = task === null ? undefined : reviews?.draftOf(task.id);
+  const reviewOpen = task?.state === 'IN_REVIEW' && draft !== undefined && draft.view !== 'idle' && draft.sending === null;
+
+  // `Esc` closes the confirmation or the note form, then collapses the panel; a ticket window open over it takes the key first.
   useEffect(() => {
-    if (!fullScreen || ticketDialogOpen) return;
+    if ((!fullScreen && !reviewOpen) || ticketDialogOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFullScreenRequested(false);
+      if (event.key !== 'Escape' || event.isComposing) return;
+      if (reviewOpen) reviews?.update(task.id, () => ({ view: 'idle', failure: null, notice: null }));
+      else setFullScreenRequested(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [fullScreen, ticketDialogOpen]);
+  }, [fullScreen, ticketDialogOpen, reviewOpen, reviews, task]);
 
   // The expanded panel leaves the flow, the page gets shorter and the browser clamps its scroll: the position is put back on the way out.
   const savedScrollRef = useRef<number | null>(null);
@@ -129,6 +139,8 @@ export function TaskDetail({
       }}
       showTransitive={showTransitive}
       onShowTransitiveChange={setShowTransitive}
+      reviews={reviews}
+      ticketDialogOpen={ticketDialogOpen}
     />
   );
 }
@@ -145,6 +157,8 @@ interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'all
   onToggleFullScreen: () => void;
   showTransitive: boolean;
   onShowTransitiveChange: (show: boolean) => void;
+  reviews?: Reviews;
+  ticketDialogOpen: boolean;
 }
 
 function SelectedTaskDetail({
@@ -165,6 +179,8 @@ function SelectedTaskDetail({
   onToggleFullScreen,
   showTransitive,
   onShowTransitiveChange,
+  reviews,
+  ticketDialogOpen,
 }: SelectedTaskDetailProps) {
   const [collapsedRoots, setCollapsedRoots] = useState<Set<string>>(() => new Set());
   const [signalFilter, setSignalFilter] = useState<SignalFilter>(null);
@@ -290,6 +306,9 @@ function SelectedTaskDetail({
             </button>
           )}
         </div>
+        {reviews && (
+          <ReviewBar task={task} openTickets={tickets.filter(isOpenTicket)} reviews={reviews} ticketDialogOpen={ticketDialogOpen} />
+        )}
         <TaskContent description={task.description} groups={taskLinkGroups(task, taskLinks, tasksById)} onOpenTask={onOpenTask} />
       </div>
 

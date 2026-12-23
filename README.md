@@ -4,7 +4,7 @@ A stdio MCP server built on `ModelContextProtocol.Core` 2.4.1 and `Microsoft.Dat
 The server opens the project database, runs the commands of the tracking core (`GrayFactory.Tracking`,
 `GrayFactory.Tracking.Sqlite`) and offers sixteen tools: one for diagnostics, six that read tasks and tickets for every
 role, and nine that change them, which only the main chat of the lead may call. Supported clients are Claude Code
-(CLI / Desktop) and Antigravity. The solution includes the MCP server (`GrayFactory.Mcp.Server`), the read-only board
+(CLI / Desktop) and Antigravity. The solution includes the MCP server (`GrayFactory.Mcp.Server`), the board
 host (`GrayFactory.Board`), and two separate `PreToolUse` C# hooks under `hooks/` (`GrayFactory.ClaudeCodexHook` in
 `hooks/claude-codex-hook/` and `GrayFactory.AntiGravityHook` in `hooks/anti-gravity-hook/`), plus example Antigravity
 plugin configuration in `plugins/antigravity/`.
@@ -349,6 +349,38 @@ It is a command, not a tool: the list of tools does not change.
 - Exit codes. 0: loaded, the output gives the number of tickets, the highest number, the next number and the number of tasks created. 1: rejected,
   the reasons are on stderr and the database is unchanged. 2: start-up errors as for an ordinary start, and also
   `--import-index` without a value or with a file that does not exist or cannot be read.
+
+## Board
+
+`GrayFactory.Board` listens on `127.0.0.1`, serves the page of `board/`, reads the database and records one kind of
+change: the review of a task by the owner. It answers only requests whose `Host` is `127.0.0.1` or `localhost` (any
+port), so a page on a foreign name that resolves to this machine can neither read nor write. CORS is not enabled.
+
+`POST /api/tasks/{taskId}/review` takes an `application/json` body:
+
+```
+{ "decision": "accept" }
+{ "decision": "return", "note": "text", "files": [{ "name": "screenshot-1.png", "content": "<base64>" }] }
+```
+
+- `accept` moves a task from `IN_REVIEW` to `DONE`; open tickets do not prevent it.
+- `return` moves a task from `IN_REVIEW` to `IN_PROGRESS`. `note` is required. `files` is optional: at most 4 files of
+  at most 5 MiB each. They are saved as `MAIL/LEAD/IN/task<number>_<YYYYMMDD-HHMM>_<name>` without overwriting; a taken
+  name gets `-2`, `-3` and so on. If the return is refused or fails, the files of the request are deleted; files left by
+  a process that died in between stay.
+- A return puts this entry at the top of the description, in local time, above an empty line and the previous text
+  (` · N files` and the paths only with files). The description limit of 2000 characters covers the whole result.
+
+  ```
+  Returned by the owner 2026-12-23 10:52 · 3 files
+  <note>
+  MAIL/LEAD/IN/task24_20261223-1052_screenshot-1.png
+  ```
+
+- Success: 200 with `{ "taskId": 24, "state": "DONE" }` or `"IN_PROGRESS"`. Refusal: `{ "code", "error" }` with
+  `INVALID_ARGUMENT` (400), `NOT_FOUND` (404) or `INVALID_TRANSITION` (409). A body that is not JSON gets 415, one
+  above the request limit of Kestrel (30,000,000 bytes) 413; these may have no `code`.
+- The journal records the change with the client `owner` and no session hash.
 
 ## Build and test
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { fetchBoard, fetchDocuments } from './api';
+import { fetchBoard, fetchDocuments, postReview } from './api';
 import { AgeLegend } from './components/AgeLegend';
 import { computeLaneGridTemplate, toggleLaneExpand, type ExpandedLane, type LaneExpandMode } from './components/laneWidth';
 import { revealSelectedCard } from './components/revealCard';
@@ -10,6 +10,7 @@ import { TaskLane } from './components/TaskLane';
 import { formatMoment } from './age';
 import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskState, type TicketDocuments } from './model';
 import { NO_SELECTION, followLink, goBack, openBlockers, pickTask, type TaskSelection } from './taskLinks';
+import { useReviews } from './useReviews';
 
 export function App() {
   const [snapshot, setSnapshot] = useState<BoardSnapshot | null>(null);
@@ -18,30 +19,59 @@ export function App() {
   const [selection, setSelection] = useState<TaskSelection>(NO_SELECTION);
   // Counts the moves made by links and by the back button: after each one the selected card is scrolled into its lane's view.
   const [moves, setMoves] = useState(0);
+  // Counts the clicks on task cards, a repeated one too: after each one the page is scrolled to the header of the selected task.
+  const [picks, setPicks] = useState(0);
   const lanesRef = useRef<HTMLDivElement>(null);
   const [expandedLane, setExpandedLane] = useState<ExpandedLane>(null);
   const [nav, setNav] = useState<{ stack: TicketHistoryEntry[]; index: number }>({ stack: [], index: -1 });
   const [documents, setDocuments] = useState<TicketDocuments | null>(null);
   const [documentsError, setDocumentsError] = useState<string | null>(null);
 
-  const requestInFlight = useRef(false);
+  const requestsInFlight = useRef(0);
+  const lastRequest = useRef(0);
 
-  // Reads the board; a new request is not started while the previous one is still running.
-  const refresh = useCallback(async () => {
-    if (requestInFlight.current) {
+  // Reads the board; a new request is not started while another is still running, unless `atOnce` is set.
+  // Only the answer to the latest request is shown: an older one may hold the board as it was before a write.
+  const refresh = useCallback(async (atOnce = false) => {
+    if (requestsInFlight.current > 0 && !atOnce) {
       return;
     }
-    requestInFlight.current = true;
+    const request = ++lastRequest.current;
+    requestsInFlight.current++;
     setLoading(true);
     try {
-      setSnapshot(await fetchBoard());
-      setError(null);
+      const board = await fetchBoard();
+      if (request === lastRequest.current) {
+        setSnapshot(board);
+        setError(null);
+      }
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+      if (request === lastRequest.current) {
+        setError(failure instanceof Error ? failure.message : String(failure));
+      }
     } finally {
-      requestInFlight.current = false;
-      setLoading(false);
+      requestsInFlight.current--;
+      setLoading(requestsInFlight.current > 0);
     }
+  }, []);
+
+  const reviews = useReviews(postReview, () => void refresh(true));
+  const { leave } = reviews;
+  useEffect(() => leave(), [selection.taskId, leave]);
+
+  // A file dropped past the note form must not replace the board: the browser would open it and the draft would be lost.
+  useEffect(() => {
+    const refuse = (event: DragEvent) => {
+      if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'none';
+    };
+    window.addEventListener('dragover', refuse);
+    window.addEventListener('drop', refuse);
+    return () => {
+      window.removeEventListener('dragover', refuse);
+      window.removeEventListener('drop', refuse);
+    };
   }, []);
 
   // Polls the board every 5 s while the tab is visible, and reads it at once when the tab becomes visible again.
@@ -84,7 +114,10 @@ export function App() {
     [snapshot, tasksById],
   );
 
-  const selectTask = useCallback((taskId: number) => setSelection(pickTask(taskId)), []);
+  const selectTask = useCallback((taskId: number) => {
+    setSelection(pickTask(taskId));
+    setPicks((count) => count + 1);
+  }, []);
 
   const openTask = useCallback((taskId: number) => {
     setSelection((prev) => followLink(prev, taskId));
@@ -99,6 +132,10 @@ export function App() {
   useLayoutEffect(() => {
     if (moves > 0 && lanesRef.current) revealSelectedCard(lanesRef.current);
   }, [moves]);
+
+  useLayoutEffect(() => {
+    if (picks > 0) document.querySelector('.d-head')?.scrollIntoView();
+  }, [picks]);
 
   const currentNav = nav.index >= 0 && nav.index < nav.stack.length ? nav.stack[nav.index] : null;
   const openTicketId = currentNav?.ticketId ?? null;
@@ -263,6 +300,7 @@ export function App() {
               now={now}
               onOpenTicket={openTicket}
               ticketDialogOpen={openedTicket !== null}
+              reviews={reviews}
             />
           </>
         )}

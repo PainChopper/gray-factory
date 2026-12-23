@@ -1,13 +1,13 @@
 import type { BoardTask, BoardTicket } from './model.ts';
 
-export type KnownClientKey = 'claude-code' | 'antigravity' | 'codex';
+export type KnownClientKey = 'claude-code' | 'antigravity' | 'codex' | 'owner';
 export type ClientIconKey = KnownClientKey | 'unknown';
 export type ClientActionKind = 'created' | 'claimed' | 'moved';
 
 export interface ClientMeta {
   /** Normalized non-empty client slug (e.g. 'claude-code' or 'cursor'). */
   slug: string;
-  /** Icon key in the board dictionary ('claude-code' | 'antigravity' | 'codex' | 'unknown'). */
+  /** Icon key in the board dictionary ('claude-code' | 'antigravity' | 'codex' | 'owner' | 'unknown'). */
   key: ClientIconKey;
   /** Human-readable client name. */
   name: string;
@@ -54,6 +54,14 @@ const KNOWN_CLIENTS: Record<KnownClientKey, ClientMeta> = {
     name: 'Codex',
     prefix: 'cx',
     short: 'CX',
+  },
+  // Not a client program: the owner who accepts or returns a task on the board.
+  owner: {
+    slug: 'owner',
+    key: 'owner',
+    name: 'Owner',
+    prefix: 'ow',
+    short: 'OW',
   },
 };
 

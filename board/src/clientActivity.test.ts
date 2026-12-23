@@ -298,3 +298,8 @@ test('legacy task with only claimedInSessionId yields null leadClient and 8-char
   assert.strictEqual(activity.legacySession, 'b71e02d9');
   assert.strictEqual(hasClientActivity(activity), true);
 });
+
+test('the owner of the board has its own name and icon', () => {
+  const meta = getClientMeta('owner');
+  assert.deepStrictEqual([meta?.key, meta?.name], ['owner', 'Owner']);
+});
