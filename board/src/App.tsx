@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fetchBoard, fetchDocuments, postReview } from './api';
 import { AgeLegend } from './components/AgeLegend';
+import { BackToCards } from './components/BackToCards';
 import { computeLaneGridTemplate, toggleLaneExpand, type ExpandedLane, type LaneExpandMode } from './components/laneWidth';
 import { revealSelectedCard } from './components/revealCard';
 import { RoleBox } from './components/RoleBox';
@@ -22,6 +23,8 @@ export function App() {
   // Counts the clicks on task cards, a repeated one too: after each one the page is scrolled to the header of the selected task.
   const [picks, setPicks] = useState(0);
   const lanesRef = useRef<HTMLDivElement>(null);
+  // Where the page stood at the latest click on a task card, before it was scrolled to the task.
+  const scrollBeforePick = useRef(0);
   const [expandedLane, setExpandedLane] = useState<ExpandedLane>(null);
   const [nav, setNav] = useState<{ stack: TicketHistoryEntry[]; index: number }>({ stack: [], index: -1 });
   const [documents, setDocuments] = useState<TicketDocuments | null>(null);
@@ -115,6 +118,7 @@ export function App() {
   );
 
   const selectTask = useCallback((taskId: number) => {
+    scrollBeforePick.current = window.scrollY;
     setSelection(pickTask(taskId));
     setPicks((count) => count + 1);
   }, []);
@@ -305,6 +309,7 @@ export function App() {
           </>
         )}
       </main>
+      <BackToCards scrollBeforePick={scrollBeforePick} />
       {openedTicket && currentNav && (
         <TicketDialog
           ticket={openedTicket}

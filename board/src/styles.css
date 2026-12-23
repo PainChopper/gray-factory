@@ -528,3 +528,12 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 /* full screen: while the form is there the header may take the whole height, and the send button stays in sight in a low window */
 .under.full .d-head:has(.att){max-height:100%;flex:0 1 auto;min-height:0}
 .under.full .att .rev-row:last-child{position:sticky;bottom:-6px;background:var(--panel2);padding:4px 0;z-index:1}
+
+/* back to the task cards: below the task panel in full screen (9) and the ticket window (10) */
+.back-to-cards{position:fixed;top:10px;z-index:8;width:300px;height:86px;white-space:nowrap;cursor:pointer;user-select:none;
+  font:700 32px/1 system-ui;color:#fff;text-shadow:0 1px 3px #000,0 0 10px #000;background:#e5262b59;border:2px solid #ffffff8c;border-radius:43px;
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility .4s}
+.back-to-cards.on{opacity:1;visibility:visible}
+.back-to-cards.ready{pointer-events:auto}
+.back-to-cards.ready:active{background:#e5262b;border-color:#fff;box-shadow:0 8px 26px #000c}
+@media (prefers-reduced-motion:reduce){.back-to-cards{transition:none}}
