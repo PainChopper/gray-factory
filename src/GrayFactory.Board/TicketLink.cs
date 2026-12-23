@@ -6,9 +6,14 @@ namespace GrayFactory.Board;
 /// <param name="Strength"><c>"strong"</c> if mentioned in a primary section; otherwise <c>"weak"</c>.</param>
 /// <param name="Direction"><c>"back"</c> when <paramref name="From"/> precedes <paramref name="To"/>; <c>"forward"</c> when it follows.</param>
 /// <param name="Sections">Deduplicated section names of <paramref name="To"/> where <paramref name="From"/> appeared.</param>
+/// <param name="Mutual">
+/// Each of the two tickets names the other in its <c>RequiredReads</c>: a real dependency cycle. A line that also names the
+/// ticket's own number is a shared list of a batch and does not count.
+/// </param>
 public sealed record TicketLink(
     string From,
     string To,
     string Strength,
     string Direction,
-    IReadOnlyList<string> Sections);
+    IReadOnlyList<string> Sections,
+    bool Mutual = false);

@@ -29,6 +29,10 @@ export const Forgotten: Story = {
   args: { ticket: ticket({ ticketId: 'T0057', taskId: 1, name: 'agent-id-server', updatedAt: ago(34 * 24 * HOUR + 15 * HOUR) }) },
 };
 
+export const WithReportSections: Story = {
+  args: { ticket: ticket({ hasBlocked: true, hasOutOfScope: true }) },
+};
+
 /** The age frame at every step of the scale; the roles alternate. */
 export const EveryAgeStep: Story = {
   render: (args) => (

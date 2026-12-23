@@ -157,9 +157,9 @@ git log --grep="T0082" --grep="T0084"
 };
 
 const LINKED_EDGES: TicketLink[] = [
-  { from: 'T0082', to: 'T0084', strength: 'strong', direction: 'back', sections: ['RequiredReads'] },
-  { from: 'T0082', to: 'T0085', strength: 'strong', direction: 'back', sections: ['RequiredReads'] },
-  { from: 'T0084', to: 'T0085', strength: 'strong', direction: 'back', sections: ['RequiredReads', 'Inputs'] },
+  { from: 'T0082', to: 'T0084', strength: 'strong', direction: 'back', sections: ['RequiredReads'], mutual: false },
+  { from: 'T0082', to: 'T0085', strength: 'strong', direction: 'back', sections: ['RequiredReads'], mutual: false },
+  { from: 'T0084', to: 'T0085', strength: 'strong', direction: 'back', sections: ['RequiredReads', 'Inputs'], mutual: false },
 ];
 
 /** Interactive clickable `Txxxx` links (with report-path detection), relation strip, breadcrumbs, Back / Alt+←, and preserved Full screen. */

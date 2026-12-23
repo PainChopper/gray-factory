@@ -7,7 +7,8 @@ public sealed class BoardSnapshotReader(
     ITrackingReader reader,
     TimeProvider timeProvider,
     string databasePath,
-    TicketLinkIndex linkIndex)
+    TicketLinkIndex linkIndex,
+    ReportSectionIndex sectionIndex)
 {
     public BoardSnapshot Read()
     {
@@ -15,8 +16,10 @@ public sealed class BoardSnapshotReader(
         TrackingSnapshot stored = reader.ReadSnapshot();
         LastActivities activities = stored.Activities;
         List<BoardTask> tasks = [.. stored.Tasks.Select(task => BoardTask.From(task, activities.Tasks.GetValueOrDefault(task.Id)))];
+        IReadOnlyDictionary<string, ReportSections> sections = sectionIndex.Read(stored.Tickets);
         List<BoardTicket> tickets = [.. stored.Tickets.Select(
-            ticket => BoardTicket.From(ticket, activities.Tickets.GetValueOrDefault(ticket.Number)))];
+            ticket => BoardTicket.From(
+                ticket, activities.Tickets.GetValueOrDefault(ticket.Number), sections.GetValueOrDefault(ticket.TicketId)))];
         ILookup<int, string> ticketIdsByTask = stored.Tickets.ToLookup(ticket => ticket.TaskId, ticket => ticket.TicketId);
         Dictionary<string, IReadOnlyList<string>> ticketsByTask = stored.Tasks.ToDictionary(
             task => task.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),

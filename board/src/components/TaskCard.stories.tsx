@@ -23,6 +23,9 @@ export const InProgress: Story = {};
 
 export const Selected: Story = { args: { selected: true } };
 
+/** An open task with tickets whose reports have a `BLOCKED` section. */
+export const WithBlockedTickets: Story = { args: { blockedCount: 2 } };
+
 export const WithoutTickets: Story = {
   args: { task: task({ id: 6, externalId: null, title: 'Read tool for the change journal', state: 'NEW', updatedAt: ago(50) }), ticketCount: 0, openTicketCount: 0 },
 };

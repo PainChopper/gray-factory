@@ -20,7 +20,7 @@ function edge(
   direction: LayoutTicketEdgeInput['direction'] = 'back',
   sections: string[] = ['RequiredReads'],
 ): TicketLink {
-  return { from, to, strength, direction, sections };
+  return { from, to, strength, direction, sections, mutual: false };
 }
 
 function centerX(n: LayoutPositionedNode): number {
@@ -173,7 +173,7 @@ test('transitive reduction hides redundant shortcut by default and reveals it wi
   assert.strictEqual(shortcut.kind, 'transitive');
 });
 
-test('cycles and forward mentions are separated into cycle arcs without breaking rank order', () => {
+test('a forward mention is a calm forward arc without breaking rank order', () => {
   const nodes = [node('T0001'), node('T0002', 'REJECTED'), node('T0003', 'IN_PROGRESS')];
   const edges = [
     edge('T0001', 'T0002'),
@@ -184,19 +184,63 @@ test('cycles and forward mentions are separated into cycle arcs without breaking
   const result = layoutTicketGraph(nodes, edges);
   const map = byIdMap(result.nodes);
 
-  assert.strictEqual(result.stats.cycleEdgeCount, 1);
-  assert.deepStrictEqual(result.stats.cycleNodeIds, ['T0002', 'T0003']);
-  assert.strictEqual(map.get('T0001')!.hasCycle, false);
-  assert.strictEqual(map.get('T0002')!.hasCycle, true);
-  assert.strictEqual(map.get('T0003')!.hasCycle, true);
+  assert.strictEqual(result.stats.forwardEdgeCount, 1);
+  assert.deepStrictEqual(result.stats.forwardNodeIds, ['T0002', 'T0003']);
+  assert.strictEqual(result.stats.cycleEdgeCount, 0);
+  assert.deepStrictEqual(result.stats.cycleNodeIds, []);
+  assert.strictEqual(map.get('T0001')!.hasForward, false);
+  assert.strictEqual(map.get('T0003')!.hasForward, true);
+  assert.strictEqual(map.get('T0003')!.hasCycle, false);
   assert.ok(map.get('T0001')!.rank < map.get('T0002')!.rank);
   assert.ok(map.get('T0002')!.rank < map.get('T0003')!.rank);
 
-  const cycleEdge = result.edges.find((e) => e.kind === 'cycle');
-  assert.ok(cycleEdge);
-  assert.strictEqual(cycleEdge.from, 'T0003');
-  assert.strictEqual(cycleEdge.to, 'T0002');
-  assert.ok(cycleEdge.labelPos && cycleEdge.labelPos.x > map.get('T0003')!.x + map.get('T0003')!.width);
+  const arc = result.edges.find((e) => e.kind === 'forward');
+  assert.ok(arc);
+  assert.strictEqual(arc.from, 'T0003');
+  assert.strictEqual(arc.to, 'T0002');
+});
+
+test('a mutual dependency stays a cycle', () => {
+  const nodes = [node('T0001'), node('T0002')];
+  const edges = [
+    { ...edge('T0001', 'T0002'), mutual: true },
+    { ...edge('T0002', 'T0001', 'strong', 'forward'), mutual: true },
+  ];
+
+  const result = layoutTicketGraph(nodes, edges);
+
+  assert.strictEqual(result.stats.cycleEdgeCount, 1);
+  assert.strictEqual(result.stats.forwardEdgeCount, 0);
+  assert.deepStrictEqual(result.stats.cycleNodeIds, ['T0001', 'T0002']);
+  assert.ok(result.nodes.every((n) => n.hasCycle && !n.hasForward));
+  assert.strictEqual(result.edges.filter((e) => e.kind === 'cycle').length, 1);
+});
+
+test('every arc label sits against the vertical run of its own arc, clear of cards and of other labels', () => {
+  const nodes = ['T0001', 'T0002', 'T0003', 'T0004', 'T0005'].map((id) => node(id));
+  const chain = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0003', 'T0004'), edge('T0004', 'T0005')];
+  const arcs = [
+    edge('T0003', 'T0001', 'weak', 'forward'),
+    edge('T0004', 'T0002', 'weak', 'forward'),
+    edge('T0005', 'T0003', 'weak', 'forward'),
+    edge('T0002', 'T0001', 'weak', 'forward'),
+  ];
+
+  const result = layoutTicketGraph(nodes, [...chain, ...arcs]);
+  const labels = result.edges.filter((e) => e.kind === 'forward').map((e) => ({ laneX: e.laneX!, ...e.labelPos! }));
+  const cardsRight = Math.max(...result.nodes.map((n) => n.x + n.width));
+
+  assert.strictEqual(labels.length, arcs.length);
+  for (const label of labels) {
+    assert.strictEqual(label.x, label.laneX + 5);
+    assert.ok(label.laneX > cardsRight);
+    assert.ok(label.x + 80 < result.width);
+  }
+  for (const a of labels) {
+    for (const b of labels) {
+      if (a !== b) assert.ok(Math.abs(a.x - b.x) >= 85 || Math.abs(a.y - b.y) >= 14, `labels collide at ${a.x},${a.y}`);
+    }
+  }
 });
 
 test('manual collapsing hides self-contained DONE subtrees while forbidding breaking active or shared paths', () => {
@@ -268,9 +312,11 @@ test('empty task returns empty layout with positive dimensions and zeroed stats'
     directEdgeCount: 0,
     crossEdgeCount: 0,
     cycleEdgeCount: 0,
+    forwardEdgeCount: 0,
     transitiveEdgeCount: 0,
     mergeNodeCount: 0,
     cycleNodeIds: [],
+    forwardNodeIds: [],
     mergeNodeIds: [],
     wrappedFanCount: 0,
   });

@@ -10,8 +10,6 @@ namespace GrayFactory.Board;
 /// </summary>
 public sealed partial class TicketDocumentReader
 {
-    private const string ReportSuffix = "_report.md";
-
     private readonly ITrackingReader _reader;
     private readonly MailPathResolver _mailPaths;
 
@@ -38,7 +36,7 @@ public sealed partial class TicketDocumentReader
 
         string role = ModelNames.ToText(ticket.Role);
         string? ticketFile = _mailPaths.ResolveExistingFile(ticket.TicketPath);
-        string? reportFile = FindReport(ticket.TicketId, role);
+        string? reportFile = ReportLocator.FindReports(_mailPaths, role, ticket.TicketId).GetValueOrDefault(ticket.TicketId)?.FullName;
         return DocumentsResult.Found(new TicketDocuments(
             ticket.TicketId,
             role,
@@ -50,23 +48,6 @@ public sealed partial class TicketDocumentReader
             reportFile is not null,
             reportFile is null ? null : _mailPaths.RelativeToRoot(reportFile),
             reportFile is null ? null : File.ReadAllText(reportFile)));
-    }
-
-    /// <summary>The newest <c>MAIL/&lt;ROLE&gt;/OUT/&lt;TicketId&gt;_*_&lt;ROLE&gt;_*_report.md</c>; the time in its name is its own.</summary>
-    private string? FindReport(string ticketId, string role)
-    {
-        string directory = Path.Combine(_mailPaths.MailRoot, role, "OUT");
-        if (!Directory.Exists(directory))
-        {
-            return null;
-        }
-
-        return Directory.EnumerateFiles(directory, $"{ticketId}_*{ReportSuffix}")
-            .Where(file => Path.GetFileName(file).Contains($"_{role}_", StringComparison.Ordinal))
-            .Select(_mailPaths.ResolveExistingFile)
-            .OfType<string>()
-            .OrderBy(file => file, StringComparer.Ordinal)
-            .LastOrDefault();
     }
 
     [GeneratedRegex("^T[0-9]{4}$")]

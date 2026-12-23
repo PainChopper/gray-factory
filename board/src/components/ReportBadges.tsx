@@ -1,0 +1,50 @@
+import { reportBadgeTone, type BoardTicket, type TaskState } from '../model';
+
+const BLOCKED_TITLE = 'The report has a BLOCKED section';
+const OUT_OF_SCOPE_TITLE = 'The report has an OUT_OF_SCOPE section';
+const BUBBLE = 'M3 1.5h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H8l-4.5 3.5v-3.5H3a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z';
+
+/** A speech bubble with "!". */
+export function BlockedIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d={BUBBLE} fill="currentColor" />
+      <path d="M8 4v3.2" stroke="#14181a" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="8" cy="9.4" r="1.2" fill="#14181a" />
+    </svg>
+  );
+}
+
+/** An outlined speech bubble with an ellipsis. */
+function OutOfScopeIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path d={BUBBLE} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <g fill="currentColor">
+        <circle cx="5" cy="6.5" r="1.1" />
+        <circle cx="8" cy="6.5" r="1.1" />
+        <circle cx="11" cy="6.5" r="1.1" />
+      </g>
+    </svg>
+  );
+}
+
+/** Marks of the filled report sections; grey when the ticket's task is closed. */
+export function ReportBadges({ ticket, taskState }: { ticket: BoardTicket; taskState?: TaskState }) {
+  if (!ticket.hasBlocked && !ticket.hasOutOfScope) return null;
+  const closed = taskState !== undefined && reportBadgeTone(taskState) === 'closed';
+  return (
+    <span className={closed ? 'rep-badges closed' : 'rep-badges'}>
+      {ticket.hasBlocked && (
+        <span className="rep-badge" role="img" aria-label={BLOCKED_TITLE} title={BLOCKED_TITLE}>
+          <BlockedIcon />
+        </span>
+      )}
+      {ticket.hasOutOfScope && (
+        <span className="rep-badge pale" role="img" aria-label={OUT_OF_SCOPE_TITLE} title={OUT_OF_SCOPE_TITLE}>
+          <OutOfScopeIcon />
+        </span>
+      )}
+    </span>
+  );
+}

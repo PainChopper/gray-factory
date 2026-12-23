@@ -1,18 +1,21 @@
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
-import type { BoardTicket } from '../model';
+import type { BoardTicket, TaskState } from '../model';
 import { ClientIndicator } from './ClientIndicator';
+import { ReportBadges } from './ReportBadges';
 import { StatePill } from './StatePill';
 
 interface TicketCardProps {
   ticket: BoardTicket;
   now: string;
+  /** The state of the ticket's task: it chooses the colour of the report marks. */
+  taskState?: TaskState;
   /** Called when the ticket is clicked or opened from the keyboard. */
   onOpen?: (ticket: BoardTicket) => void;
 }
 
 /** An open ticket in its role's box: number, name, state, the task and the time in state. */
-export function TicketCard({ ticket, now, onOpen }: TicketCardProps) {
+export function TicketCard({ ticket, now, taskState, onOpen }: TicketCardProps) {
   const open = () => onOpen?.(ticket);
   const clientActivity = resolveTicketClientActivity(ticket);
   return (
@@ -33,6 +36,7 @@ export function TicketCard({ ticket, now, onOpen }: TicketCardProps) {
       <span className="num">{ticket.ticketId}</span>
       <span className="nm">{ticket.name}</span>
       <StatePill state={ticket.state} />
+      <ReportBadges ticket={ticket} taskState={taskState} />
       <ClientIndicator
         activity={clientActivity}
         size={13}

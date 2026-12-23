@@ -1,19 +1,22 @@
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
-import { isOpenTicket, type BoardTicket } from '../model';
+import { isOpenTicket, type BoardTicket, type TaskState } from '../model';
 import { ClientIndicator } from './ClientIndicator';
+import { ReportBadges } from './ReportBadges';
 import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
 
 interface KanbanCardProps {
   ticket: BoardTicket;
   now: string;
+  /** The state of the ticket's task: it chooses the colour of the report marks. */
+  taskState?: TaskState;
   /** Called when the card is clicked or opened from the keyboard. */
   onOpen?: (ticket: BoardTicket) => void;
 }
 
 /** A ticket as a card of the task's kanban: number, name, role plate and the time in state. */
-export function KanbanCard({ ticket, now, onOpen }: KanbanCardProps) {
+export function KanbanCard({ ticket, now, taskState, onOpen }: KanbanCardProps) {
   const open = () => onOpen?.(ticket);
   const clientActivity = resolveTicketClientActivity(ticket);
   const isOpen = isOpenTicket(ticket);
@@ -38,6 +41,7 @@ export function KanbanCard({ ticket, now, onOpen }: KanbanCardProps) {
       <div className="card-top">
         <StateIcon state={ticket.state} size={15} title={ticket.state} />
         <span className="num">{ticket.ticketId}</span>
+        <ReportBadges ticket={ticket} taskState={taskState} />
         <span className="card-role">
           <RolePlate role={ticket.role} />
         </span>

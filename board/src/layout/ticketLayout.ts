@@ -11,6 +11,7 @@ export interface LayoutTicketEdgeInput {
   strength: LinkStrength;
   direction: LinkDirection;
   sections: readonly string[];
+  mutual: boolean;
 }
 
 export interface LayoutTicketGraphOptions {
@@ -22,7 +23,7 @@ export interface LayoutTicketGraphOptions {
   collapsedBranchRoots?: ReadonlySet<string>;
 }
 
-export type LayoutEdgeKind = 'tree' | 'cross' | 'cycle' | 'transitive';
+export type LayoutEdgeKind = 'tree' | 'cross' | 'cycle' | 'forward' | 'transitive';
 
 export interface LayoutPositionedNode {
   id: string;
@@ -34,7 +35,10 @@ export interface LayoutPositionedNode {
   primaryParentId: string | null;
   directParentIds: string[];
   isMerge: boolean;
+  /** A real mutual dependency runs through this ticket. */
   hasCycle: boolean;
+  /** A mention of a later ticket starts or ends here. */
+  hasForward: boolean;
   collapsibleDoneCount: number;
   collapsedCount: number;
 }
@@ -47,16 +51,21 @@ export interface LayoutRoutedEdge {
   strength: LinkStrength;
   sections: string[];
   path: string;
+  /** Left edge and vertical middle of an arc label. */
   labelPos?: { x: number; y: number };
+  /** The x of the vertical run of an arc, right of all cards. */
+  laneX?: number;
 }
 
 export interface TicketLayoutStats {
   directEdgeCount: number;
   crossEdgeCount: number;
   cycleEdgeCount: number;
+  forwardEdgeCount: number;
   transitiveEdgeCount: number;
   mergeNodeCount: number;
   cycleNodeIds: string[];
+  forwardNodeIds: string[];
   mergeNodeIds: string[];
   wrappedFanCount: number;
 }
@@ -88,6 +97,7 @@ interface InternalEdge {
   direction: LinkDirection;
   sections: string[];
   transitive: boolean;
+  mutual: boolean;
   kind: LayoutEdgeKind;
 }
 
@@ -162,6 +172,11 @@ const DUMMY_W = 16;
 const DUMMY_GAP = 14;
 const PAD_X = 34;
 const PAD_Y = 24;
+/** Arc lanes are wide enough for a label (`forward link`) beside each. */
+const ARC_FIRST_LANE = 22;
+const ARC_LANE_GAP = 96;
+const ARC_LABEL_W = 84;
+const ARC_RADIUS = 12;
 
 export function ticketNumber(id: string): number {
   const digits = Number.parseInt(id.slice(1), 10);
@@ -181,7 +196,7 @@ export function computeLayoutStructuralKey(
     .join(',');
   const edgePart = links
     .filter((l) => l.from !== l.to && nodeIds.has(l.from) && nodeIds.has(l.to))
-    .map((l) => `${l.from}>${l.to}:${l.strength[0]}:${l.direction[0]}`)
+    .map((l) => `${l.from}>${l.to}:${l.strength[0]}:${l.direction[0]}${l.mutual ? 'm' : ''}`)
     .sort()
     .join(',');
   const collapsedPart = options.collapsedBranchRoots ? [...options.collapsedBranchRoots].sort().join(',') : '';
@@ -214,9 +229,11 @@ export function layoutTicketGraph(
         directEdgeCount: 0,
         crossEdgeCount: 0,
         cycleEdgeCount: 0,
+        forwardEdgeCount: 0,
         transitiveEdgeCount: 0,
         mergeNodeCount: 0,
         cycleNodeIds: [],
+        forwardNodeIds: [],
         mergeNodeIds: [],
         wrappedFanCount: 0,
       },
@@ -228,29 +245,30 @@ export function layoutTicketGraph(
     allNodeMap.set(n.id, n);
   }
 
-  // 1. Scope edges to the task's tickets and separate forward/cycle edges from chronological back edges.
+  // 1. Scope edges to the task's tickets and separate forward arcs from chronological back edges.
   const backEdges: InternalEdge[] = [];
-  const cycleEdges: InternalEdge[] = [];
+  const arcEdges: InternalEdge[] = [];
   const seenBack = new Set<string>();
-  const seenCycle = new Set<string>();
+  const seenArc = new Set<string>();
 
   for (const raw of inputEdges) {
     if (raw.from === raw.to || !allNodeMap.has(raw.from) || !allNodeMap.has(raw.to)) {
       continue;
     }
-    const isForwardCycle = raw.direction === 'forward' || ticketNumber(raw.from) >= ticketNumber(raw.to);
+    const isForward = raw.direction === 'forward' || ticketNumber(raw.from) >= ticketNumber(raw.to);
     const key = `${raw.from}->${raw.to}`;
-    if (isForwardCycle) {
-      if (!seenCycle.has(key)) {
-        seenCycle.add(key);
-        cycleEdges.push({
+    if (isForward) {
+      if (!seenArc.has(key)) {
+        seenArc.add(key);
+        arcEdges.push({
           from: raw.from,
           to: raw.to,
           strength: raw.strength,
           direction: raw.direction,
           sections: [...raw.sections],
           transitive: false,
-          kind: 'cycle',
+          mutual: raw.mutual,
+          kind: raw.mutual ? 'cycle' : 'forward',
         });
       }
     } else if (!seenBack.has(key)) {
@@ -262,6 +280,7 @@ export function layoutTicketGraph(
         direction: raw.direction,
         sections: [...raw.sections],
         transitive: false,
+        mutual: raw.mutual,
         kind: 'tree',
       });
     }
@@ -372,7 +391,7 @@ export function layoutTicketGraph(
   const byId = new Map<string, InternalNode>(visibleNodes.map((n) => [n.id, n]));
   const visibleDirect = directBackEdges.filter((e) => byId.has(e.from) && byId.has(e.to));
   const visibleTransitive = showTransitive ? backEdges.filter((e) => e.transitive && byId.has(e.from) && byId.has(e.to)) : [];
-  const visibleCycles = cycleEdges.filter((e) => byId.has(e.from) && byId.has(e.to));
+  const visibleArcs = arcEdges.filter((e) => byId.has(e.from) && byId.has(e.to));
 
   // 4. Longest-path rank assignment + slack tightening on visible direct DAG.
   const rank = new Map<string, number>();
@@ -863,7 +882,7 @@ export function layoutTicketGraph(
     }
   }
 
-  // 10. Route edges cleanly (comb/bus-bar for wrapped fan rows >= 1, bypass lanes for blocked upper fan nodes, cubic Beziers for standard/dummy chains, right lane for cycles).
+  // 10. Route edges cleanly (comb/bus-bar for wrapped fan rows >= 1, bypass lanes for blocked upper fan nodes, cubic Beziers for standard/dummy chains, right lanes for arcs).
   const routedEdges: LayoutRoutedEdge[] = [];
   for (const ch of edgeChains) {
     const e = ch.orig;
@@ -962,29 +981,62 @@ export function layoutTicketGraph(
     ...fanGroups.map((fg) => fg.gridStartX + fg.gridW + fg.extraRightW),
   );
   const cycleNodeSet = new Set<string>();
-  let maxArcX = rightMostNodeX;
-
-  visibleCycles.forEach((e, idx) => {
-    cycleNodeSet.add(e.from);
-    cycleNodeSet.add(e.to);
-    const u = byId.get(e.from)!;
-    const v = byId.get(e.to)!;
-    const p0 = { x: u.x + u.w, y: u.y + u.h * 0.45 };
-    const p3 = { x: v.x + v.w, y: v.y + v.h * 0.35 };
-    const arcX = rightMostNodeX + 46 + idx * 24;
-    if (arcX > maxArcX) maxArcX = arcX;
-    const path = `M ${p0.x} ${p0.y} C ${arcX} ${p0.y}, ${arcX} ${p3.y}, ${p3.x} ${p3.y}`;
-    routedEdges.push({
-      id: `${e.from}->${e.to}:cycle`,
-      from: e.from,
-      to: e.to,
-      kind: 'cycle',
-      strength: e.strength,
-      sections: e.sections,
-      path,
-      labelPos: { x: arcX + 8, y: (p0.y + p3.y) / 2 },
-    });
+  const forwardNodeSet = new Set<string>();
+  const arcs = visibleArcs.map((edge) => {
+    const u = byId.get(edge.from)!;
+    const v = byId.get(edge.to)!;
+    const ids = edge.mutual ? cycleNodeSet : forwardNodeSet;
+    ids.add(edge.from);
+    ids.add(edge.to);
+    const from = { x: u.x + u.w, y: u.y + u.h * 0.45 };
+    const to = { x: v.x + v.w, y: v.y + v.h * 0.35 };
+    return { edge, from, to, top: Math.min(from.y, to.y), bottom: Math.max(from.y, to.y), lane: 0 };
   });
+
+  // Short arcs take the inner lanes; arcs that do not overlap vertically share one.
+  const lanes: Array<typeof arcs> = [];
+  for (const arc of [...arcs].sort((a, b) => a.bottom - a.top - (b.bottom - b.top) || a.top - b.top)) {
+    let lane = lanes.findIndex((taken) => taken.every((o) => arc.top > o.bottom + 40 || o.top > arc.bottom + 40));
+    if (lane < 0) lane = lanes.push([]) - 1;
+    arc.lane = lane;
+    lanes[lane].push(arc);
+  }
+
+  const laneX = (lane: number): number => rightMostNodeX + ARC_FIRST_LANE + lane * ARC_LANE_GAP;
+
+  for (const { edge, from, to, top, bottom, lane } of arcs) {
+    const x = laneX(lane);
+    const down = to.y >= from.y ? 1 : -1;
+    const r = Math.min(ARC_RADIUS, (bottom - top) / 2);
+    const path =
+      `M ${from.x} ${from.y} L ${x - r} ${from.y} Q ${x} ${from.y} ${x} ${from.y + down * r} ` +
+      `L ${x} ${to.y - down * r} Q ${x} ${to.y} ${x - r} ${to.y} L ${to.x} ${to.y}`;
+
+    // Horizontal runs of the outer arcs cross this label's place: the label steps away from them along its own line.
+    const crossing = arcs.filter((o) => o.lane > lane).flatMap((o) => [o.from.y, o.to.y]);
+    const middle = (top + bottom) / 2;
+    let labelY = middle;
+    // A short arc has no free place between its ends: the label may then sit just above or below them.
+    for (let offset = 0; offset <= (bottom - top) / 2 + 14; offset++) {
+      const free = [middle - offset, middle + offset].find((y) => crossing.every((c) => Math.abs(c - y) >= 8));
+      if (free !== undefined) {
+        labelY = free;
+        break;
+      }
+    }
+
+    routedEdges.push({
+      id: `${edge.from}->${edge.to}:${edge.kind}`,
+      from: edge.from,
+      to: edge.to,
+      kind: edge.kind,
+      strength: edge.strength,
+      sections: edge.sections,
+      path,
+      labelPos: { x: x + 5, y: labelY },
+      laneX: x,
+    });
+  }
 
   // 11. Finalize nodes and bounding box.
   const positionedNodes: LayoutPositionedNode[] = visibleNodes.map((n) => {
@@ -1002,13 +1054,14 @@ export function layoutTicketGraph(
       directParentIds,
       isMerge: directParentIds.length >= 2,
       hasCycle: cycleNodeSet.has(n.id),
+      hasForward: forwardNodeSet.has(n.id),
       collapsibleDoneCount,
       collapsedCount,
     };
   });
 
   const maxY = Math.max(...positionedNodes.map((n) => n.y + n.height));
-  const width = Math.max(rightMostNodeX + PAD_X, visibleCycles.length > 0 ? maxArcX + 86 : 0);
+  const width = Math.max(rightMostNodeX + PAD_X, lanes.length > 0 ? laneX(lanes.length - 1) + 5 + ARC_LABEL_W + 8 : 0);
   const height = maxY + PAD_Y;
 
   return {
@@ -1019,10 +1072,12 @@ export function layoutTicketGraph(
     stats: {
       directEdgeCount: visibleDirect.length,
       crossEdgeCount,
-      cycleEdgeCount: visibleCycles.length,
+      cycleEdgeCount: visibleArcs.filter((edge) => edge.mutual).length,
+      forwardEdgeCount: visibleArcs.filter((edge) => !edge.mutual).length,
       transitiveEdgeCount,
       mergeNodeCount: mergeNodeIds.length,
       cycleNodeIds: [...cycleNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
+      forwardNodeIds: [...forwardNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
       mergeNodeIds: mergeNodeIds.sort((a, b) => ticketNumber(a) - ticketNumber(b)),
       wrappedFanCount: fanGroups.length,
     },

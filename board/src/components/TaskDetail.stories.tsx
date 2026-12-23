@@ -25,7 +25,7 @@ const links: TicketLink[] = [
   ['T0104', 'T0105'],
   ['T0105', 'T0106'],
   ['T0106', 'T0107'],
-].map(([from, to]) => ({ from, to, strength: 'strong', direction: 'back', sections: ['RequiredReads'] }));
+].map(([from, to]) => ({ from, to, strength: 'strong', direction: 'back', sections: ['RequiredReads'], mutual: false }));
 
 const meta = {
   title: 'Board/TaskDetail',

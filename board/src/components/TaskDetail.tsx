@@ -232,12 +232,23 @@ function SelectedTaskDetail({
               &#x2442; {layout.stats.mergeNodeCount} {layout.stats.mergeNodeCount === 1 ? 'merge' : 'merges'}
             </button>
           )}
+          {layout.stats.forwardEdgeCount > 0 && (
+            <button
+              type="button"
+              className="stat-pill sig-fwd"
+              aria-pressed={mode === 'tree' && signalFilter === 'forward'}
+              title="Highlight tickets joined by a mention of a later ticket"
+              onClick={() => selectSignal('forward')}
+            >
+              {layout.stats.forwardEdgeCount} {layout.stats.forwardEdgeCount === 1 ? 'forward link' : 'forward links'}
+            </button>
+          )}
           {layout.stats.cycleEdgeCount > 0 && (
             <button
               type="button"
               className="stat-pill sig-cyc"
               aria-pressed={mode === 'tree' && signalFilter === 'cycles'}
-              title="Highlight cycle / forward-reference tickets"
+              title="Highlight tickets that depend on each other"
               onClick={() => selectSignal('cycles')}
             >
               &#x21BB; {layout.stats.cycleEdgeCount} {layout.stats.cycleEdgeCount === 1 ? 'cycle' : 'cycles'}
@@ -251,6 +262,7 @@ function SelectedTaskDetail({
           <div className="empty">No tickets in task #{task.id} yet.</div>
         ) : (
           <TicketTreeView
+            taskState={task.state}
             tickets={tickets}
             links={links}
             layout={layout}
@@ -266,7 +278,7 @@ function SelectedTaskDetail({
           />
         )
       ) : (
-        <TicketKanban tickets={tickets} now={now} onOpen={onOpenTicket} />
+        <TicketKanban tickets={tickets} taskState={task.state} now={now} onOpen={onOpenTicket} />
       )}
     </section>
   );

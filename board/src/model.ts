@@ -17,6 +17,8 @@ export interface TicketLink {
   strength: LinkStrength;
   direction: LinkDirection;
   sections: string[];
+  /** Each of the two tickets names the other in `RequiredReads`: a real dependency cycle. */
+  mutual: boolean;
 }
 
 /** A task as `/api/board` returns it. */
@@ -50,6 +52,10 @@ export interface BoardTicket {
   createdInSessionId: string | null;
   lastMovedByClient: string | null;
   lastMovedInSessionId: string | null;
+  /** The `BLOCKED` section of the report is filled. */
+  hasBlocked: boolean;
+  /** The `OUT_OF_SCOPE` section of the report is filled. */
+  hasOutOfScope: boolean;
 }
 
 /** The answer of `GET /api/board`. */
@@ -64,6 +70,23 @@ export interface BoardSnapshot {
 
 export function isOpenTicket(ticket: BoardTicket): boolean {
   return ticket.state === 'NEW' || ticket.state === 'IN_PROGRESS';
+}
+
+export type ReportBadgeTone = 'open' | 'closed';
+
+/** Report marks are coloured in an open task and grey in a `DONE` or `CANCELLED` one. */
+export function reportBadgeTone(taskState: TaskState): ReportBadgeTone {
+  return taskState === 'DONE' || taskState === 'CANCELLED' ? 'closed' : 'open';
+}
+
+/** The number on the task card: its tickets with a filled `BLOCKED` section; nothing is marked on a closed task. */
+export function taskBlockedCount(taskState: TaskState, tickets: ReadonlyArray<Pick<BoardTicket, 'hasBlocked'>>): number {
+  return reportBadgeTone(taskState) === 'closed' ? 0 : tickets.filter((ticket) => ticket.hasBlocked).length;
+}
+
+/** `T0421` as `421`, for the small cards of the tree. */
+export function shortTicketNumber(ticketId: string): string {
+  return ticketId.replace(/^T0?/, '');
 }
 
 /** Every lane shows tasks by number, the larger on top. Returns a new array. */

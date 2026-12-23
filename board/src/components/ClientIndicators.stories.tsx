@@ -375,10 +375,10 @@ const TREE_TICKETS: BoardTicket[] = [
 ];
 
 const TREE_LINKS: TicketLink[] = [
-  { from: 'T0098', to: 'T0101', strength: 'strong', direction: 'back', sections: ['Scope'] },
-  { from: 'T0098', to: 'T0104', strength: 'strong', direction: 'back', sections: ['Scope'] },
-  { from: 'T0101', to: 'T0104', strength: 'strong', direction: 'back', sections: ['Context'] },
-  { from: 'T0104', to: 'T0107', strength: 'strong', direction: 'back', sections: ['Context'] },
+  { from: 'T0098', to: 'T0101', strength: 'strong', direction: 'back', sections: ['Scope'], mutual: false },
+  { from: 'T0098', to: 'T0104', strength: 'strong', direction: 'back', sections: ['Scope'], mutual: false },
+  { from: 'T0101', to: 'T0104', strength: 'strong', direction: 'back', sections: ['Context'], mutual: false },
+  { from: 'T0104', to: 'T0107', strength: 'strong', direction: 'back', sections: ['Context'], mutual: false },
 ];
 
 /** Task header, tree nodes, RoleBox rows, and Kanban cards with Variant D indicators. */

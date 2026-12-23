@@ -1,5 +1,5 @@
 import type { BoardTask, BoardTicket, TaskState } from '../model';
-import { isOpenTicket, orderLaneTasks } from '../model';
+import { isOpenTicket, orderLaneTasks, taskBlockedCount } from '../model';
 import type { LaneExpandMode } from './laneWidth';
 import { STATE_META, StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
@@ -115,6 +115,7 @@ export function TaskLane({
                 task={task}
                 ticketCount={tickets.length}
                 openTicketCount={tickets.filter(isOpenTicket).length}
+                blockedCount={taskBlockedCount(task.state, tickets)}
                 now={now}
                 selected={task.id === selectedTaskId}
                 onSelect={onSelect}

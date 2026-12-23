@@ -14,6 +14,7 @@ public sealed partial class TicketLinkIndex
 {
     private const string TitleSection = "_TITLE_";
     private const string ScopeSection = "Scope";
+    private const string DependencySection = "RequiredReads";
     private const string StrongStrength = "strong";
     private const string WeakStrength = "weak";
     private const string BackDirection = "back";
@@ -83,6 +84,7 @@ public sealed partial class TicketLinkIndex
         }
 
         HashSet<string> processedTicketIds = new(tickets.Count, StringComparer.Ordinal);
+        Dictionary<string, IReadOnlySet<string>> dependencies = new(tickets.Count, StringComparer.Ordinal);
         List<(int ToNumber, int FromNumber, TicketLink Link)> resolved = [];
 
         foreach (TicketRecord ticket in tickets)
@@ -92,7 +94,9 @@ public sealed partial class TicketLinkIndex
                 continue;
             }
 
-            IReadOnlyList<RawMention> mentions = GetMentions(ticket);
+            ParsedStatement statement = GetStatement(ticket);
+            dependencies[ticket.TicketId] = statement.Dependencies;
+            IReadOnlyList<RawMention> mentions = statement.Mentions;
             if (mentions.Count == 0)
             {
                 continue;
@@ -131,23 +135,29 @@ public sealed partial class TicketLinkIndex
             return byTo != 0 ? byTo : left.FromNumber.CompareTo(right.FromNumber);
         });
 
-        return [.. resolved.Select(entry => entry.Link)];
+        bool DependsOn(string ticketId, string other) =>
+            dependencies.TryGetValue(ticketId, out IReadOnlySet<string>? named) && named.Contains(other);
+
+        return [.. resolved.Select(entry => entry.Link with
+        {
+            Mutual = DependsOn(entry.Link.From, entry.Link.To) && DependsOn(entry.Link.To, entry.Link.From),
+        })];
     }
 
-    private IReadOnlyList<RawMention> GetMentions(TicketRecord ticket)
+    private ParsedStatement GetStatement(TicketRecord ticket)
     {
         string? fullPath = _mailPaths.TryResolvePath(ticket.TicketPath);
         if (fullPath is null)
         {
             _cache.TryRemove(ticket.TicketId, out _);
-            return [];
+            return ParsedStatement.Empty;
         }
 
         FileInfo fileInfo = new(fullPath);
         if (!fileInfo.Exists)
         {
             _cache.TryRemove(ticket.TicketId, out _);
-            return [];
+            return ParsedStatement.Empty;
         }
 
         _cache.TryGetValue(ticket.TicketId, out CachedMentions? cached);
@@ -162,12 +172,12 @@ public sealed partial class TicketLinkIndex
                 cached.LastWriteTimeUtc == lastWriteUtc &&
                 cached.Length == length)
             {
-                return cached.Mentions;
+                return cached.Statement;
             }
 
-            IReadOnlyList<RawMention> mentions = ParseMentions(fullPath, ticket.TicketId);
-            _cache[ticket.TicketId] = new CachedMentions(fullPath, lastWriteUtc, length, mentions);
-            return mentions;
+            ParsedStatement statement = ParseStatement(fullPath, ticket.TicketId);
+            _cache[ticket.TicketId] = new CachedMentions(fullPath, lastWriteUtc, length, statement);
+            return statement;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -176,18 +186,18 @@ public sealed partial class TicketLinkIndex
                 "Could not read ticket statement file '{TicketPath}' for {TicketId}; keeping cached mentions.",
                 fullPath,
                 ticket.TicketId);
-            return cached?.Mentions ?? [];
+            return cached?.Statement ?? ParsedStatement.Empty;
         }
     }
 
-    private static IReadOnlyList<RawMention> ParseMentions(string fullPath, string selfTicketId)
+    private static ParsedStatement ParseStatement(string fullPath, string selfTicketId)
     {
         List<RawMention> mentions = [];
         HashSet<(string TargetTicketId, string Section)> seen = [];
+        HashSet<string> dependencies = new(StringComparer.Ordinal);
 
         string currentSection = TitleSection;
-        char? fenceChar = null;
-        int fenceLength = 0;
+        MarkdownFence fence = default;
         int? excludedScopeIndent = null;
 
         using FileStream stream = new(
@@ -204,21 +214,8 @@ public sealed partial class TicketLinkIndex
             ReadOnlySpan<char> span = line.AsSpan();
             ReadOnlySpan<char> trimmedStart = span.TrimStart();
 
-            if (fenceChar is char activeFence)
+            if (fence.TryTakeDelimiter(span) || fence.IsOpen)
             {
-                if (IsClosingFence(trimmedStart, activeFence, fenceLength))
-                {
-                    fenceChar = null;
-                    fenceLength = 0;
-                }
-
-                continue;
-            }
-
-            if (TryOpenFence(trimmedStart, out char openedFence, out int openedLength))
-            {
-                fenceChar = openedFence;
-                fenceLength = openedLength;
                 continue;
             }
 
@@ -259,12 +256,21 @@ public sealed partial class TicketLinkIndex
                 }
             }
 
+            bool declaresDependencies =
+                string.Equals(currentSection, DependencySection, StringComparison.OrdinalIgnoreCase) &&
+                !NamesTicket(line, selfTicketId);
+
             foreach (ValueMatch match in TicketMentionPattern().EnumerateMatches(line))
             {
                 string mentionedId = line.Substring(match.Index, match.Length);
                 if (mentionedId == selfTicketId)
                 {
                     continue;
+                }
+
+                if (declaresDependencies)
+                {
+                    dependencies.Add(mentionedId);
                 }
 
                 if (seen.Add((mentionedId, currentSection)))
@@ -274,45 +280,20 @@ public sealed partial class TicketLinkIndex
             }
         }
 
-        return mentions;
+        return new ParsedStatement(mentions, dependencies);
     }
 
-    private static bool TryOpenFence(ReadOnlySpan<char> trimmedStart, out char fenceChar, out int fenceLength)
+    private static bool NamesTicket(string line, string ticketId)
     {
-        if (trimmedStart.Length >= 3 && (trimmedStart[0] == '`' || trimmedStart[0] == '~'))
+        foreach (ValueMatch match in TicketMentionPattern().EnumerateMatches(line))
         {
-            char candidate = trimmedStart[0];
-            int length = CountLeadingChar(trimmedStart, candidate);
-            if (length >= 3)
+            if (line.AsSpan(match.Index, match.Length).SequenceEqual(ticketId))
             {
-                ReadOnlySpan<char> infoString = trimmedStart[length..];
-                if (candidate == '`' && infoString.Contains('`'))
-                {
-                    fenceChar = default;
-                    fenceLength = 0;
-                    return false;
-                }
-
-                fenceChar = candidate;
-                fenceLength = length;
                 return true;
             }
         }
 
-        fenceChar = default;
-        fenceLength = 0;
         return false;
-    }
-
-    private static bool IsClosingFence(ReadOnlySpan<char> trimmedStart, char fenceChar, int minLength)
-    {
-        if (trimmedStart.Length < minLength || trimmedStart[0] != fenceChar)
-        {
-            return false;
-        }
-
-        int length = CountLeadingChar(trimmedStart, fenceChar);
-        return length >= minLength && trimmedStart[length..].IsWhiteSpace();
     }
 
     private static bool TryParseSectionHeading(
@@ -351,17 +332,6 @@ public sealed partial class TicketLinkIndex
         return false;
     }
 
-    private static int CountLeadingChar(ReadOnlySpan<char> span, char ch)
-    {
-        int count = 0;
-        while (count < span.Length && span[count] == ch)
-        {
-            count++;
-        }
-
-        return count;
-    }
-
     private static int CountLeadingIndent(ReadOnlySpan<char> line)
     {
         int indent = 0;
@@ -393,7 +363,12 @@ public sealed partial class TicketLinkIndex
         string FullPath,
         DateTime LastWriteTimeUtc,
         long Length,
-        IReadOnlyList<RawMention> Mentions);
+        ParsedStatement Statement);
+
+    private sealed record ParsedStatement(IReadOnlyList<RawMention> Mentions, IReadOnlySet<string> Dependencies)
+    {
+        public static ParsedStatement Empty { get; } = new([], new HashSet<string>());
+    }
 
     private sealed class MentionAccumulator(int fromNumber)
     {

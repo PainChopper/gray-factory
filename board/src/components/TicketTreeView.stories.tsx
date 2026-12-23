@@ -33,7 +33,8 @@ const link = (
   strength: 'strong' | 'weak' = 'strong',
   direction: 'back' | 'forward' = 'back',
   sections: string[] = ['RequiredReads'],
-): TicketLink => ({ from, to, strength, direction, sections });
+  mutual = false,
+): TicketLink => ({ from, to, strength, direction, sections, mutual });
 
 /** Pure downward tree with zero merges, zero cycles, and collapsible DONE branches. */
 export const CleanTree: Story = {
@@ -70,13 +71,13 @@ export const CleanTree: Story = {
 };
 
 const mergeTickets: BoardTicket[] = [
-  ticket({ ticketId: 'T0050', taskId: 4, role: 'ANALYST', name: 'board-links-research', state: 'DONE', outcome: 'Analyzed lab and cryptan-one ticket mentions.' }),
+  ticket({ ticketId: 'T0050', taskId: 4, role: 'ANALYST', name: 'board-links-research', state: 'DONE', outcome: 'Analyzed lab and cryptan-one ticket mentions.', hasOutOfScope: true }),
   ticket({ ticketId: 'T0051', taskId: 4, role: 'ANALYST', name: 'board-layout-algos', state: 'DONE', outcome: 'Recommended zero-dep layered layout + fan wrap.' }),
   ticket({ ticketId: 'T0052', taskId: 4, role: 'CODER', name: 'board-link-index', state: 'DONE', outcome: 'Added TicketLinkIndex and links in GET /api/board.' }),
   ticket({ ticketId: 'T0053', taskId: 4, role: 'CODER', name: 'board-tree-ui', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR), outcome: null }),
-  ticket({ ticketId: 'T0054', taskId: 4, role: 'TESTER', name: 'board-tree-smoke', state: 'REJECTED', outcome: 'Found overlap on cycle label; returned for fix.' }),
+  ticket({ ticketId: 'T0054', taskId: 4, role: 'TESTER', name: 'board-tree-smoke', state: 'REJECTED', outcome: 'Found overlap on cycle label; returned for fix.', hasBlocked: true, hasOutOfScope: true }),
   ticket({ ticketId: 'T0055', taskId: 4, role: 'CODER', name: 'board-tree-fix', state: 'IN_PROGRESS', updatedAt: ago(4 * DAY), outcome: null }),
-  ticket({ ticketId: 'T0056', taskId: 4, role: 'REVIEWER', name: 'board-tree-review', state: 'NEW', updatedAt: ago(20), outcome: null }),
+  ticket({ ticketId: 'T0056', taskId: 4, role: 'REVIEWER', name: 'board-tree-review', state: 'NEW', updatedAt: ago(20), outcome: null, hasBlocked: true, hasOutOfScope: true }),
 ];
 
 const externalTicket = ticket({
@@ -95,19 +96,28 @@ const mergeLinks = [
   link('T0052', 'T0053'), // 2nd parent -> amber dashed cross-link
   link('T0053', 'T0054'),
   link('T0054', 'T0055'),
-  link('T0055', 'T0054', 'weak', 'forward', ['Inputs']), // cycle / forward edge -> coral arc
+  link('T0055', 'T0054', 'weak', 'forward', ['Inputs']), // mention of a later ticket -> calm forward arc
+  link('T0056', 'T0055', 'strong', 'forward', ['RequiredReads'], true), // with the back link: a mutual dependency -> coral arc
   link('T0053', 'T0056'),
-  link('T0055', 'T0056'), // 2nd parent -> amber dashed cross-link
+  link('T0055', 'T0056', 'strong', 'back', ['RequiredReads'], true), // 2nd parent -> amber dashed cross-link
   link('T0076', 'T0053', 'weak'), // external task #3 mention -> chip on T0053
 ];
 
-/** Tree with cross-links (amber dashed), a forward/cycle link (coral arc), REJECTED ticket, and external task chip. */
+/** Tree with cross-links (amber dashed), a forward link (calm arc), a mutual dependency (coral arc), report badges, REJECTED ticket, and external task chip. */
 export const MergesAndCycle: Story = {
   args: {
     task: task({ id: 4, externalId: 'GF-44', title: 'Task tree with merges, cycle & cross-task ref', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR) }),
     tickets: mergeTickets,
     allTicketsById: new Map<string, BoardTicket>([...mergeTickets, externalTicket].map((t) => [t.ticketId, t])),
     links: mergeLinks,
+  },
+};
+
+/** The same tree in a closed task: grey marks, and after Fit grey corners on the small cards. */
+export const ClosedTaskMarks: Story = {
+  args: {
+    ...MergesAndCycle.args,
+    task: task({ id: 4, externalId: 'GF-44', title: 'Closed task with report marks', state: 'DONE', updatedAt: ago(2 * DAY) }),
   },
 };
 

@@ -16,6 +16,13 @@ export const INITIAL_MIN_SCALE = 0.7;
 export const MIN_SCALE = 0.25;
 export const MAX_SCALE = 1.8;
 
+const FULL_CARD_MIN_PERCENT = 65;
+
+/** Below a shown zoom of 65% the tree draws small cards: the text of an ordinary one is no longer readable. */
+export function isMiniScale(scale: number): boolean {
+  return Math.round(scale * 100) < FULL_CARD_MIN_PERCENT;
+}
+
 function computeTreeViewTransform(metrics: TreeViewMetrics, minScale: number, y: number): ViewTransform {
   const { viewportWidth, viewportHeight, canvasWidth, canvasHeight } = metrics;
   const fitW = Math.max(1, viewportWidth - VIEW_PAD * 2) / Math.max(1, canvasWidth);

@@ -270,13 +270,15 @@ function RelationChip({
   const tipParts = [ticketId];
   if (target) tipParts.push(target.role, target.name, target.state);
   if (link.sections.length > 0) tipParts.push(`sections: ${link.sections.join(', ')}`);
-  if (link.direction === 'forward') tipParts.push('cycle / forward link');
-  const isCycle = link.direction === 'forward';
+  const isCycle = link.mutual;
+  const isForward = !link.mutual && link.direction === 'forward';
+  if (isCycle) tipParts.push('cycle (mutual dependency)');
+  if (isForward) tipParts.push('forward link');
 
   return (
     <button
       type="button"
-      className={isCycle ? 'tlink tlink-cycle' : 'tlink'}
+      className={isCycle ? 'tlink tlink-cycle' : isForward ? 'tlink tlink-forward' : 'tlink'}
       data-st={target?.state}
       disabled={!onNavigate}
       title={tipParts.join(' \u00b7 ')}
@@ -284,7 +286,8 @@ function RelationChip({
     >
       {target && <StateIcon state={target.state} size={12} />}
       <span>{ticketId}</span>
-      {isCycle && <span aria-label="cycle">&#x21BB;</span>}
+      {isCycle && <span aria-label="cycle">&#x21BB; cycle</span>}
+      {isForward && <span className="tlink-note">forward link</span>}
     </button>
   );
 }

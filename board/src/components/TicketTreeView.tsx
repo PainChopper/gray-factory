@@ -2,22 +2,26 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { ticketNumber, type TicketLayoutResult } from '../layout/ticketLayout';
-import { isOpenTicket, type BoardTicket, type TicketLink } from '../model';
+import { isOpenTicket, reportBadgeTone, shortTicketNumber, type BoardTicket, type TaskState, type TicketLink } from '../model';
 import { ClientIndicator } from './ClientIndicator';
 import type { DocumentTab } from './Markdown';
+import { ReportBadges } from './ReportBadges';
 import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
 import {
   computeFitView,
   computeInitialView,
   computeZoomScale,
+  isMiniScale,
   type TreeViewMetrics,
   type ViewTransform,
 } from './treeViewportMath';
 
-export type SignalFilter = null | 'merges' | 'cycles';
+export type SignalFilter = null | 'merges' | 'forward' | 'cycles';
 
 interface TicketTreeViewProps {
+  /** The state of the task whose tickets these are. */
+  taskState: TaskState;
   tickets: BoardTicket[];
   /** All links from the board snapshot, including cross-task references. */
   links: readonly TicketLink[];
@@ -40,6 +44,7 @@ interface ExternalRef {
 }
 
 export function TicketTreeView({
+  taskState,
   tickets,
   links,
   layout,
@@ -91,6 +96,8 @@ export function TicketTreeView({
   const [dragging, setDragging] = useState(false);
   const dragOriginRef = useRef<{ pointerId: number; startX: number; startY: number; viewX: number; viewY: number } | null>(null);
   const fittedFullScreenRef = useRef<boolean | null>(null);
+  const mini = isMiniScale(view.scale);
+  const blockedCorner = reportBadgeTone(taskState) === 'closed' ? 'mini-blocked closed' : 'mini-blocked';
 
   const applyViewportFit = useCallback(
     (compute: (metrics: TreeViewMetrics) => ViewTransform): boolean => {
@@ -244,9 +251,10 @@ export function TicketTreeView({
       }
       return { active: nodes.size > 0, nodes, edges };
     }
-    if (signalFilter === 'cycles') {
-      const nodes = new Set<string>(layout.stats.cycleNodeIds);
-      const edges = new Set<string>(layout.edges.filter((e) => e.kind === 'cycle').map((e) => e.id));
+    if (signalFilter === 'cycles' || signalFilter === 'forward') {
+      const kind = signalFilter === 'cycles' ? 'cycle' : 'forward';
+      const nodes = new Set<string>(kind === 'cycle' ? layout.stats.cycleNodeIds : layout.stats.forwardNodeIds);
+      const edges = new Set<string>(layout.edges.filter((e) => e.kind === kind).map((e) => e.id));
       return { active: nodes.size > 0, nodes, edges };
     }
     return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
@@ -270,9 +278,15 @@ export function TicketTreeView({
           </span>
           <span className="edge-leg">
             <svg width="24" height="10" aria-hidden="true">
+              <line x1="1" y1="5" x2="23" y2="5" stroke="#8da2d6" strokeWidth="1.8" strokeDasharray="7 3" />
+            </svg>
+            Forward link
+          </span>
+          <span className="edge-leg">
+            <svg width="24" height="10" aria-hidden="true">
               <line x1="1" y1="5" x2="23" y2="5" stroke="#fb7185" strokeWidth="2.2" strokeDasharray="3 2" />
             </svg>
-            Cycle / forward
+            Cycle (mutual dependency)
           </span>
         </div>
         <div className="tree-controls">
@@ -321,6 +335,9 @@ export function TicketTreeView({
               <marker id="gf-arr-cycle" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#fb7185" />
               </marker>
+              <marker id="gf-arr-forward" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#8da2d6" />
+              </marker>
             </defs>
 
             {layout.edges.map((edge) => {
@@ -329,7 +346,9 @@ export function TicketTreeView({
               const marker =
                 edge.kind === 'cycle'
                   ? 'url(#gf-arr-cycle)'
-                  : edge.kind === 'cross'
+                  : edge.kind === 'forward'
+                    ? 'url(#gf-arr-forward)'
+                    : edge.kind === 'cross'
                     ? 'url(#gf-arr-cross)'
                     : edge.kind === 'transitive'
                       ? undefined
@@ -343,19 +362,22 @@ export function TicketTreeView({
                     className={`edge-path ${edge.kind}${isHi ? ' hi' : ''}${isDim ? ' dimmed' : ''}`}
                     markerEnd={marker}
                   />
-                  {edge.kind === 'cycle' && edge.labelPos && (
-                    <text
-                      x={edge.labelPos.x}
-                      y={edge.labelPos.y}
-                      className={`cycle-label${isDim ? ' dimmed' : ''}`}
-                      dominantBaseline="middle"
-                    >
-                      &#x21BB; cycle
-                    </text>
-                  )}
                 </g>
               );
             })}
+            {layout.edges.map((edge) =>
+              edge.labelPos ? (
+                <text
+                  key={edge.id}
+                  x={edge.labelPos.x}
+                  y={edge.labelPos.y}
+                  className={`arc-label ${edge.kind}${highlight.active && !highlight.edges.has(edge.id) ? ' dimmed' : ''}`}
+                  dominantBaseline="middle"
+                >
+                  {edge.kind === 'cycle' ? '\u21bb cycle' : 'forward link'}
+                </text>
+              ) : null,
+            )}
           </svg>
 
           {layout.nodes.map((node) => {
@@ -364,9 +386,9 @@ export function TicketTreeView({
             const isDim = highlight.active && !highlight.nodes.has(node.id);
             const extRefs = externalRefsByTicket.get(node.id) ?? [];
             const ticketActivity = resolveTicketClientActivity(ticket);
-            const hasBadges = node.isMerge || node.hasCycle || node.collapsibleDoneCount > 0 || extRefs.length > 0;
+            const hasBadges = node.isMerge || node.hasCycle || node.hasForward || node.collapsibleDoneCount > 0 || extRefs.length > 0;
             const hasClient = ticketActivity.leadClient !== null;
-            const classNames = ['tree-node', 'node-card'];
+            const classNames = ['tree-node', mini ? 'node-mini' : 'node-card'];
             if (node.hasCycle) classNames.push('warn-cycle');
             if (node.isMerge) classNames.push('warn-merge');
             if (isDim) classNames.push('dimmed');
@@ -378,6 +400,7 @@ export function TicketTreeView({
                 data-role={ticket.role}
                 data-age={ageStep(ticket.state, ticket.updatedAt, now)}
                 data-st={ticket.state}
+                title={mini ? `${ticket.ticketId} \u00b7 ${ticket.state} \u00b7 ${ticket.role} \u00b7 ${ticket.name}` : undefined}
                 role={onOpenTicket ? 'button' : undefined}
                 tabIndex={onOpenTicket ? 0 : undefined}
                 style={{
@@ -397,93 +420,114 @@ export function TicketTreeView({
                   }
                 }}
               >
-                <div className="n-top">
-                  <StateIcon state={ticket.state} size={15} title={ticket.state} />
-                  <span className="n-id">{ticket.ticketId}</span>
-                  <span className="card-role">
-                    <RolePlate role={ticket.role} />
-                  </span>
-                </div>
-                <div className="n-title" title={ticket.name}>
-                  {ticket.name}
-                </div>
-                {ticket.outcome ? (
-                  <div className="n-out" title={ticket.outcome}>
-                    {ticket.outcome}
-                  </div>
-                ) : (
-                  isOpenTicket(ticket) && (
-                    <div className="n-out">in state {formatAge(ticket.updatedAt, now)}</div>
-                  )
-                )}
-                {(hasBadges || hasClient) && (
-                  <div className="n-foot">
-                    {hasBadges ? (
-                      <div className="n-badges">
-                        {node.isMerge && (
-                          <span className="chip warn" title={`Direct parents: ${node.directParentIds.join(', ')}`}>
-                            &#x2442; {node.directParentIds.length}
-                          </span>
-                        )}
-                        {node.hasCycle && (
-                          <span className="chip cyc" title="Forward / cycle mention detected">
-                            &#x21BB; cycle
-                          </span>
-                        )}
-                        {node.collapsibleDoneCount > 0 && (
-                          <button
-                            type="button"
-                            className={`chip branch-btn${node.collapsedCount > 0 ? ' is-collapsed' : ''}`}
-                            title={
-                              node.collapsedCount > 0
-                                ? `Expand ${node.collapsedCount} hidden DONE tickets`
-                                : `Collapse ${node.collapsibleDoneCount} DONE tickets below`
-                            }
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              toggleCollapseBranch(node.id);
-                            }}
-                          >
-                            {node.collapsedCount > 0 ? `\u25b8 +${node.collapsedCount} DONE` : `\u25be \u2212${node.collapsibleDoneCount} DONE`}
-                          </button>
-                        )}
-                        {extRefs.slice(0, 2).map((ref) => {
-                          const targetTaskLabel = ref.target?.taskId !== null && ref.target?.taskId !== undefined ? `#${ref.target.taskId}: ` : '';
-                          const arrow = ref.direction === 'out' ? '\u2197' : '\u2199';
-                          const label = `${arrow} ${targetTaskLabel}${ref.ticketId}`;
-                          return (
-                            <button
-                              key={ref.ticketId}
-                              type="button"
-                              className="chip ext-link"
-                              disabled={!ref.target || !onOpenTicket}
-                              title={
-                                ref.target
-                                  ? `${ref.ticketId} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`
-                                  : `External ticket ${ref.ticketId}`
-                              }
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                if (ref.target) onOpenTicket?.(ref.target);
-                              }}
-                            >
-                              {label}
-                            </button>
-                          );
-                        })}
-                        {extRefs.length > 2 && <span className="chip">+{extRefs.length - 2} ext</span>}
-                      </div>
-                    ) : (
-                      <span />
+                {mini ? (
+                  <>
+                    <span className="mini-num">{shortTicketNumber(ticket.ticketId)}</span>
+                    {ticket.hasBlocked && (
+                      <svg className={blockedCorner} viewBox="0 0 60 60" aria-hidden="true">
+                        <path d="M0 0H41a19 19 0 0 1 19 19V60Z" />
+                      </svg>
                     )}
-                    <ClientIndicator
-                      activity={ticketActivity}
-                      size={13}
-                      title={`Ticket ${ticket.ticketId}`}
-                      subtitle={ticket.role}
-                      className="n-cli"
-                    />
-                  </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="n-top">
+                      <StateIcon state={ticket.state} size={15} title={ticket.state} />
+                      <span className="n-id">{ticket.ticketId}</span>
+                      <ReportBadges ticket={ticket} taskState={taskState} />
+                      <span className="card-role">
+                        <RolePlate role={ticket.role} />
+                      </span>
+                    </div>
+                    <div className="n-title" title={ticket.name}>
+                      {ticket.name}
+                    </div>
+                    <div className="n-out-box">
+                      {ticket.outcome ? (
+                        <div className="n-out" title={ticket.outcome}>
+                          {ticket.outcome}
+                        </div>
+                      ) : (
+                        isOpenTicket(ticket) && (
+                          <div className="n-out">in state {formatAge(ticket.updatedAt, now)}</div>
+                        )
+                      )}
+                    </div>
+                    {(hasBadges || hasClient) && (
+                      <div className="n-foot">
+                        {hasBadges ? (
+                          <div className="n-badges">
+                            {node.isMerge && (
+                              <span className="chip warn" title={`Direct parents: ${node.directParentIds.join(', ')}`}>
+                                &#x2442; {node.directParentIds.length}
+                              </span>
+                            )}
+                            {node.hasCycle && (
+                              <span className="chip cyc" title="Mutual dependency: the tickets name each other in RequiredReads">
+                                &#x21BB; cycle
+                              </span>
+                            )}
+                            {node.hasForward && (
+                              <span className="chip fwd" title="A ticket mentions a later one">
+                                forward link
+                              </span>
+                            )}
+                            {node.collapsibleDoneCount > 0 && (
+                              <button
+                                type="button"
+                                className={`chip branch-btn${node.collapsedCount > 0 ? ' is-collapsed' : ''}`}
+                                title={
+                                  node.collapsedCount > 0
+                                    ? `Expand ${node.collapsedCount} hidden DONE tickets`
+                                    : `Collapse ${node.collapsibleDoneCount} DONE tickets below`
+                                }
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  toggleCollapseBranch(node.id);
+                                }}
+                              >
+                                {node.collapsedCount > 0 ? `\u25b8 +${node.collapsedCount} DONE` : `\u25be \u2212${node.collapsibleDoneCount} DONE`}
+                              </button>
+                            )}
+                            {extRefs.slice(0, 2).map((ref) => {
+                              const targetTaskLabel = ref.target?.taskId !== null && ref.target?.taskId !== undefined ? `#${ref.target.taskId}: ` : '';
+                              const arrow = ref.direction === 'out' ? '\u2197' : '\u2199';
+                              const label = `${arrow} ${targetTaskLabel}${ref.ticketId}`;
+                              return (
+                                <button
+                                  key={ref.ticketId}
+                                  type="button"
+                                  className="chip ext-link"
+                                  disabled={!ref.target || !onOpenTicket}
+                                  title={
+                                    ref.target
+                                      ? `${ref.ticketId} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`
+                                      : `External ticket ${ref.ticketId}`
+                                  }
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    if (ref.target) onOpenTicket?.(ref.target);
+                                  }}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                            {extRefs.length > 2 && <span className="chip">+{extRefs.length - 2} ext</span>}
+                          </div>
+                        ) : (
+                          <span />
+                        )}
+                        <ClientIndicator
+                          activity={ticketActivity}
+                          size={13}
+                          title={`Ticket ${ticket.ticketId}`}
+                          subtitle={ticket.role}
+                          className="n-cli"
+                        />
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             );

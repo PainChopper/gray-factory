@@ -24,7 +24,8 @@ public static class BoardHost
             reader,
             timeProvider,
             databasePath,
-            new TicketLinkIndex(runtimeRoot, sp.GetRequiredService<ILogger<TicketLinkIndex>>())));
+            new TicketLinkIndex(runtimeRoot, sp.GetRequiredService<ILogger<TicketLinkIndex>>()),
+            new ReportSectionIndex(runtimeRoot, sp.GetRequiredService<ILogger<ReportSectionIndex>>())));
         builder.Services.AddSingleton(new TicketDocumentReader(reader, runtimeRoot));
         builder.Services.AddSingleton(new RuntimeFileResolver(runtimeRoot));
 

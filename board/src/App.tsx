@@ -65,6 +65,11 @@ export function App() {
     [snapshot, ticketsByNumber],
   );
 
+  const taskStates = useMemo(
+    () => new Map<number, TaskState>((snapshot?.tasks ?? []).map((task) => [task.id, task.state])),
+    [snapshot],
+  );
+
   const currentNav = nav.index >= 0 && nav.index < nav.stack.length ? nav.stack[nav.index] : null;
   const openTicketId = currentNav?.ticketId ?? null;
 
@@ -187,7 +192,7 @@ export function App() {
               <h2 className="h">Open tickets by role</h2>
               <div id="roles">
                 {ROLES.map((role) => (
-                  <RoleBox key={role} role={role} tickets={tickets.filter((ticket) => ticket.role === role && isOpenTicket(ticket))} now={now} onOpen={openTicket} />
+                  <RoleBox key={role} role={role} tickets={tickets.filter((ticket) => ticket.role === role && isOpenTicket(ticket))} now={now} taskStates={taskStates} onOpen={openTicket} />
                 ))}
               </div>
             </div>

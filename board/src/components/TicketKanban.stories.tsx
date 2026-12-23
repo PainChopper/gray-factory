@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { DAY, HOUR, NOW, ago, ticket } from '../sample';
+import { KanbanCard } from './KanbanCard';
 import { TicketKanban } from './TicketKanban';
 
 const meta = {
@@ -31,6 +32,31 @@ export const AllStates: Story = {
       ticket({ ticketId: 'T0060', role: 'CODER', name: 'hook-fix-3', state: 'CANCELLED' }),
     ],
   },
+};
+
+/** Report badges beside a long role name in a narrow column. */
+export const ReportBadgesInNarrowColumns: Story = {
+  args: {
+    tickets: [
+      ticket({ ticketId: 'T0558', role: 'REVIEWER', name: 'blocked-and-out-of-scope', state: 'DONE', hasBlocked: true, hasOutOfScope: true }),
+      ticket({ ticketId: 'T0557', role: 'ANALYST', name: 'out-of-scope-only', state: 'DONE', hasOutOfScope: true }),
+    ],
+  },
+  decorators: [(Story) => <div style={{ width: 900 }}><Story /></div>],
+};
+
+/** The same marks in a closed task: both grey. */
+export const ReportBadgesInClosedTask: Story = {
+  args: { ...ReportBadgesInNarrowColumns.args, taskState: 'DONE' },
+};
+
+/** The longest role name and both marks on a card 130 pixels wide. */
+export const ReviewerCardAt130: Story = {
+  render: () => (
+    <div style={{ width: 130 }}>
+      <KanbanCard ticket={ticket({ ticketId: 'T0558', role: 'REVIEWER', name: 'blocked-and-out-of-scope', hasBlocked: true, hasOutOfScope: true })} now={NOW} />
+    </div>
+  ),
 };
 
 /** A task with only open tickets: the closed columns stay empty. */

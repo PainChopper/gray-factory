@@ -449,6 +449,26 @@ public sealed class TicketLinkIndexTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Marks_links_mutual_only_when_both_tickets_name_each_other_in_required_reads()
+    {
+        List<TicketRecord> tickets =
+        [
+            CreateTicket(1, "mutual-a", "## RequiredReads\n\n- T0002"),
+            CreateTicket(2, "mutual-b", "## RequiredReads\n\n- T0001"),
+            CreateTicket(3, "batch-a", "## RequiredReads\n\n- Batch T0003-T0004"),
+            CreateTicket(4, "batch-b", "## RequiredReads\n\n- Batch T0003-T0004"),
+            CreateTicket(5, "mention", "## RequiredReads\n\n- none\n\n## Steps\n\n- Coordinate with T0006"),
+            CreateTicket(6, "reader", "## RequiredReads\n\n- T0005"),
+        ];
+
+        IReadOnlyList<TicketLink> links = _index.BuildLinks(tickets);
+
+        Assert.Equal(
+            ["T0002>T0001 True", "T0001>T0002 True", "T0004>T0003 False", "T0003>T0004 False", "T0006>T0005 False", "T0005>T0006 False"],
+            links.Select(link => $"{link.From}>{link.To} {link.Mutual}"));
+    }
+
     private sealed class RecordingLogger : ILogger<TicketLinkIndex>
     {
         public List<(LogLevel Level, Exception? Exception)> Entries { get; } = [];

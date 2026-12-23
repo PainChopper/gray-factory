@@ -16,9 +16,11 @@ public sealed record BoardTicket(
     string? CreatedByClient = null,
     string? CreatedInSessionId = null,
     string? LastMovedByClient = null,
-    string? LastMovedInSessionId = null)
+    string? LastMovedInSessionId = null,
+    bool HasBlocked = false,
+    bool HasOutOfScope = false)
 {
-    public static BoardTicket From(TicketRecord ticket, EntityLastActivity? lastActivity = null) =>
+    public static BoardTicket From(TicketRecord ticket, EntityLastActivity? lastActivity = null, ReportSections sections = default) =>
         new(
             ticket.TicketId,
             ticket.TaskId,
@@ -32,5 +34,7 @@ public sealed record BoardTicket(
             ticket.CreatedByClient,
             ticket.CreatedInSessionId,
             lastActivity?.Client,
-            lastActivity?.SessionId);
+            lastActivity?.SessionId,
+            sections.HasBlocked,
+            sections.HasOutOfScope);
 }

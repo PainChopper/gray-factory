@@ -44,6 +44,8 @@ export function ticket(overrides: Partial<BoardTicket> = {}): BoardTicket {
     createdInSessionId: null,
     lastMovedByClient: null,
     lastMovedInSessionId: null,
+    hasBlocked: false,
+    hasOutOfScope: false,
     ...overrides,
   };
 }
