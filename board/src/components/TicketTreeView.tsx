@@ -266,7 +266,7 @@ export function TicketTreeView({
         <div className="tree-legend">
           <span className="edge-leg">
             <svg width="24" height="10" aria-hidden="true">
-              <line x1="1" y1="5" x2="23" y2="5" stroke="#4fc9c0" strokeWidth="2.2" />
+              <line x1="1" y1="5" x2="23" y2="5" stroke="var(--edge-tree)" strokeWidth="2.2" />
             </svg>
             Tree branch
           </span>
