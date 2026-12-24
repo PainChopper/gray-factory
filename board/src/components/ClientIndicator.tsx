@@ -41,7 +41,7 @@ export function ClientIndicator({ activity, size = 14, title, subtitle, mode = '
     const width = rect.width || 240;
     const height = rect.height || 90;
 
-    const left = Math.min(vw - width - margin, Math.max(margin, anchor.x + 14));
+    const left = Math.max(margin, Math.min(vw - width - margin, anchor.x + 14));
     const top =
       anchor.y + height + 18 > vh
         ? Math.max(margin, anchor.y - height - 12)
@@ -59,20 +59,28 @@ export function ClientIndicator({ activity, size = 14, title, subtitle, mode = '
   }, [open, updatePosition, activity]);
 
   useEffect(() => {
-    if (leadMeta === null) {
+    if (activity.leadClient === null) {
       setOpen(false);
       return;
     }
     if (!open) return;
 
     const close = () => setOpen(false);
+    // Capture phase on window: the first `Esc` closes only the tooltip, before the panel or the ticket window sees it.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      close();
+    };
+    window.addEventListener('keydown', onKey, true);
     window.addEventListener('scroll', close, true);
     window.addEventListener('blur', close);
     return () => {
+      window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('blur', close);
     };
-  }, [open, leadMeta]);
+  }, [open, activity.leadClient]);
 
   if (leadMeta === null) {
     return null;
@@ -107,12 +115,6 @@ export function ClientIndicator({ activity, size = 14, title, subtitle, mode = '
         }}
         onBlur={() => setOpen(false)}
         onClick={() => setOpen(false)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape' && open) {
-            event.stopPropagation();
-            setOpen(false);
-          }
-        }}
       >
         <span className="cli-d-wrap">
           <ClientIcon client={leadMeta.slug} size={size} />

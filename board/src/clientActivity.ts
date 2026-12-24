@@ -134,9 +134,6 @@ function buildClientActivity(points: readonly RawActivityPoint[], legacyFallback
   let leadClient: string | null = null;
 
   for (const point of normalizedPoints) {
-    if (point.session !== null) {
-      distinctSessions.add(point.session);
-    }
     if (point.client === null) {
       continue;
     }
@@ -148,6 +145,9 @@ function buildClientActivity(points: readonly RawActivityPoint[], legacyFallback
 
     const canonicalSlug = meta.key === 'unknown' ? meta.slug : meta.key;
     distinctClients.add(canonicalSlug);
+    if (point.session !== null) {
+      distinctSessions.add(point.session);
+    }
     if (firstClient === null) {
       firstClient = canonicalSlug;
     }

@@ -191,6 +191,19 @@ test('single client across two different 8-char sessions sets hasSessionSwitch w
   );
 });
 
+test('session of a point without a client does not count as a session switch', () => {
+  const activity = resolveTaskClientActivity(
+    makeTask({
+      claimedInSessionId: 'd597a04600001111',
+      lastMovedByClient: 'claude-code',
+      lastMovedInSessionId: '488532a144445555',
+    }),
+  );
+
+  assert.strictEqual(activity.leadClient, 'claude-code');
+  assert.strictEqual(activity.hasSessionSwitch, false);
+});
+
 test('client handoff antigravity -> claude-code sets leadClient and handoffClient', () => {
   const ticketActivity = resolveTicketClientActivity(
     makeTicket({
