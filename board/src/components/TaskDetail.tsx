@@ -97,8 +97,8 @@ export function TaskDetail({
     wasFullScreenRef.current = fullScreen;
   }, [fullScreen]);
 
-  // The page under the expanded panel does not scroll.
-  useEffect(() => {
+  // The page under the expanded panel does not scroll. A layout effect: on the way out the scroll is back before the position is restored.
+  useLayoutEffect(() => {
     if (!fullScreen) return;
     const root = document.documentElement;
     const previous = root.style.overflow;

@@ -175,16 +175,25 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .mode-btn:hover{color:var(--ink)}
 .mode-btn.active{background:#1c514e;border-color:var(--accent);color:#eafffd}
 
+/* the tree and the kanban columns take the panel down to its bottom padding, in the page and in full screen */
+.under:has(>.d-head){display:flex;flex-direction:column}
+.under>*{flex:none}
+.under>.tree-shell,.under>.kanban{flex:1 0 auto}
+.under .tree-viewport{flex:1 1 0}
+.under .kanban{grid-template-rows:minmax(0,1fr)}
+.under .kcol{display:flex;flex-direction:column}
+.under .kcol-body{flex:1 1 0;min-height:420px;max-height:none}
+/* the gap above a sideways scrollbar goes into the panel padding */
+.under:not(.full)>.kanban{margin-bottom:-6px}
+
 /* task panel expanded to the whole browser window (below the ticket window, .backdrop z-index 10) */
 .d-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.under.full{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;border:0;border-radius:0;padding:14px 20px;overflow:hidden}
-.under.full>*{flex:none}
+.under.full{position:fixed;inset:0;z-index:9;border:0;border-radius:0;padding:14px 20px;overflow:hidden}
 .under.full .d-head{margin-bottom:10px;max-height:50%;overflow-y:auto}
 .under.full .tree-shell{flex:1 1 0;min-height:0}
-.under.full .tree-viewport{flex:1 1 0;min-height:0;resize:none}
-.under.full .kanban{flex:1 1 0;min-height:0;grid-template-rows:minmax(0,1fr);overflow-y:hidden}
-.under.full .kcol{display:flex;flex-direction:column;min-height:0}
-.under.full .kcol-body{flex:1 1 0;min-height:0;max-height:none}
+.under.full .tree-viewport{min-height:0}
+.under.full .kanban{flex:1 1 0;min-height:0;overflow-y:hidden}
+.under.full .kcol-body{min-height:0}
 
 /* role plates: the role name on a coloured plate, the same four colours everywhere */
 [data-role=ANALYST]{--rc:var(--r-ANALYST)}[data-role=CODER]{--rc:var(--r-CODER)}
@@ -239,7 +248,7 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 
 .tree-viewport{
   position:relative;height:560px;min-height:380px;min-width:0;max-width:100%;overflow:hidden;border:1px solid var(--line);border-radius:12px;
-  background:radial-gradient(circle at 50% 0%,#1d292d 0%,var(--bg) 60%);cursor:grab;user-select:none;resize:vertical;
+  background:radial-gradient(circle at 50% 0%,#1d292d 0%,var(--bg) 60%);cursor:grab;user-select:none;
 }
 .tree-viewport.is-dragging{cursor:grabbing}
 .tree-stage{position:relative;transform-origin:0 0}
