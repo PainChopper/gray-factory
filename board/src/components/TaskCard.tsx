@@ -10,7 +10,7 @@ interface TaskCardProps {
   task: BoardTask;
   ticketCount: number;
   openTicketCount: number;
-  /** Tickets with a filled `BLOCKED` section, to be marked on the card; zero draws nothing. */
+  /** Open tickets with a filled `BLOCKED` section, to be marked on the card; zero draws nothing. */
   blockedCount?: number;
   /** The open tasks this one waits for, to be named on the card; none draws nothing. */
   blockers?: readonly number[];
@@ -48,7 +48,7 @@ export function TaskCard({ task, ticketCount, openTicketCount, blockedCount = 0,
         <span className="num">#{task.id}</span>
         {task.externalId && <span className="ext">{task.externalId}</span>}
         {blockedCount > 0 && (
-          <span className="task-blocked" title={`Tickets with a BLOCKED section in the report: ${blockedCount}`}>
+          <span className="task-blocked" title={`Open tickets with a BLOCKED section in the report: ${blockedCount}`}>
             <BlockedIcon />
             <b>{blockedCount}</b>
           </span>

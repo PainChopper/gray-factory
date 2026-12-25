@@ -104,7 +104,7 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .rep-badges{display:inline-flex;gap:3px;flex:none}
 .rep-badge{display:inline-flex;color:#e9e16a;cursor:help}
 .rep-badge.pale{opacity:.65}
-.rep-badges.closed .rep-badge{color:#94a3b8}
+.rep-badge.closed{color:#94a3b8}
 .task-blocked{display:inline-flex;align-items:center;gap:3px;color:#e9e16a;font-family:var(--mono);font-size:.9em;cursor:help}
 .card-right{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
 .card-right .card-cli-top{margin-left:0}

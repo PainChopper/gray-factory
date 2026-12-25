@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { ticketNumber, type TicketLayoutResult } from '../layout/ticketLayout';
-import { isOpenTicket, reportBadgeTone, shortTicketNumber, type BoardTicket, type TaskState, type TicketLink } from '../model';
+import { blockedBadgeTone, isOpenTicket, shortTicketNumber, type BoardTicket, type TaskState, type TicketLink } from '../model';
 import { ClientIndicator } from './ClientIndicator';
 import type { DocumentTab } from './Markdown';
 import { ReportBadges } from './ReportBadges';
@@ -97,7 +97,6 @@ export function TicketTreeView({
   const dragOriginRef = useRef<{ pointerId: number; startX: number; startY: number; viewX: number; viewY: number } | null>(null);
   const fittedFullScreenRef = useRef<boolean | null>(null);
   const mini = isMiniScale(view.scale);
-  const blockedCorner = reportBadgeTone(taskState) === 'closed' ? 'mini-blocked closed' : 'mini-blocked';
 
   const applyViewportFit = useCallback(
     (compute: (metrics: TreeViewMetrics) => ViewTransform): boolean => {
@@ -424,7 +423,7 @@ export function TicketTreeView({
                   <>
                     <span className="mini-num">{shortTicketNumber(ticket.ticketId)}</span>
                     {ticket.hasBlocked && (
-                      <svg className={blockedCorner} viewBox="0 0 60 60" aria-hidden="true">
+                      <svg className={blockedBadgeTone(taskState, ticket) === 'closed' ? 'mini-blocked closed' : 'mini-blocked'} viewBox="0 0 60 60" aria-hidden="true">
                         <path d="M0 0H41a19 19 0 0 1 19 19V60Z" />
                       </svg>
                     )}

@@ -1,4 +1,4 @@
-import { reportBadgeTone, type BoardTicket, type TaskState } from '../model';
+import { blockedBadgeTone, reportBadgeTone, type BoardTicket, type TaskState } from '../model';
 
 const BLOCKED_TITLE = 'The report has a BLOCKED section';
 const OUT_OF_SCOPE_TITLE = 'The report has an OUT_OF_SCOPE section';
@@ -29,19 +29,22 @@ function OutOfScopeIcon() {
   );
 }
 
-/** Marks of the filled report sections; grey when the ticket's task is closed. */
+/** Marks of the filled report sections; grey in a closed task, `BLOCKED` also on a closed ticket. */
 export function ReportBadges({ ticket, taskState }: { ticket: BoardTicket; taskState?: TaskState }) {
   if (!ticket.hasBlocked && !ticket.hasOutOfScope) return null;
-  const closed = taskState !== undefined && reportBadgeTone(taskState) === 'closed';
+  // An unknown task state counts as open.
+  const knownTaskState = taskState ?? 'IN_PROGRESS';
+  const blockedClosed = blockedBadgeTone(knownTaskState, ticket) === 'closed';
+  const outOfScopeClosed = reportBadgeTone(knownTaskState) === 'closed';
   return (
-    <span className={closed ? 'rep-badges closed' : 'rep-badges'}>
+    <span className="rep-badges">
       {ticket.hasBlocked && (
-        <span className="rep-badge" role="img" aria-label={BLOCKED_TITLE} title={BLOCKED_TITLE}>
+        <span className={blockedClosed ? 'rep-badge closed' : 'rep-badge'} role="img" aria-label={BLOCKED_TITLE} title={BLOCKED_TITLE}>
           <BlockedIcon />
         </span>
       )}
       {ticket.hasOutOfScope && (
-        <span className="rep-badge pale" role="img" aria-label={OUT_OF_SCOPE_TITLE} title={OUT_OF_SCOPE_TITLE}>
+        <span className={outOfScopeClosed ? 'rep-badge pale closed' : 'rep-badge pale'} role="img" aria-label={OUT_OF_SCOPE_TITLE} title={OUT_OF_SCOPE_TITLE}>
           <OutOfScopeIcon />
         </span>
       )}
