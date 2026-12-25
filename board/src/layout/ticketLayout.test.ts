@@ -243,6 +243,69 @@ test('every arc label sits against the vertical run of its own arc, clear of car
   }
 });
 
+/** The vertical run and the label of every arc stay off the cards; the label box is the one the layout reserves. */
+function assertArcsClearOfCards(result: ReturnType<typeof layoutTicketGraph>): void {
+  const map = byIdMap(result.nodes);
+  for (const arc of result.edges.filter((e) => e.laneX !== undefined)) {
+    const u = map.get(arc.from)!;
+    const v = map.get(arc.to)!;
+    const top = Math.min(u.y, v.y) + u.height * 0.35;
+    const bottom = Math.max(u.y, v.y) + u.height * 0.45;
+    const { x, y } = arc.labelPos!;
+    for (const c of result.nodes) {
+      const lineHits = c.x <= arc.laneX! && arc.laneX! <= c.x + c.width && c.y < bottom && c.y + c.height > top;
+      const labelHits = c.x < x + 84 && c.x + c.width > x && c.y < y + 7 && c.y + c.height > y - 7;
+      assert.ok(!lineHits && !labelHits, `arc ${arc.from}->${arc.to} runs over ${c.id}`);
+    }
+  }
+}
+
+const trunk = [edge('T0001', 'T0002'), edge('T0002', 'T0003')];
+
+/** An arc goes right after `besideId`, although other cards reach further right at other heights. */
+const nearArcCases = [
+  {
+    name: 'separate trees outside the height of an arc do not push it away',
+    ids: ['T0001', 'T0002', 'T0003', 'T0007', 'T0008', 'T0009'],
+    edges: [...trunk, edge('T0003', 'T0002', 'weak', 'forward')],
+    besideId: 'T0002',
+  },
+  {
+    name: 'a far branch of the same tree outside the height of an arc does not push it away',
+    ids: ['T0001', 'T0002', 'T0003', 'T0004', 'T0005', 'T0006'],
+    edges: [
+      ...trunk,
+      edge('T0003', 'T0004'),
+      edge('T0003', 'T0005'),
+      edge('T0003', 'T0006'),
+      edge('T0002', 'T0001', 'weak', 'forward'),
+    ],
+    besideId: 'T0001',
+  },
+  {
+    name: 'an arc steps over a card standing close to the right at its height, line and label',
+    ids: ['T0001', 'T0002', 'T0003', 'T0004', 'T0007', 'T0008', 'T0009'],
+    edges: [...trunk, edge('T0001', 'T0004'), edge('T0003', 'T0002', 'weak', 'forward')],
+    besideId: 'T0004',
+  },
+];
+
+for (const { name, ids, edges, besideId } of nearArcCases) {
+  test(name, () => {
+    const result = layoutTicketGraph(
+      ids.map((id) => node(id)),
+      edges,
+    );
+    const beside = byIdMap(result.nodes).get(besideId)!;
+    const arc = result.edges.find((e) => e.kind === 'forward')!;
+
+    // The two cards of an arc may differ by a fraction of a pixel after relaxation.
+    assert.ok(Math.abs(arc.laneX! - (beside.x + beside.width + 22)) < 1, `lane at ${arc.laneX}, card ends at ${beside.x + beside.width}`);
+    assert.ok(result.nodes.some((n) => n.x > arc.laneX!), 'the scenario needs a card further right');
+    assertArcsClearOfCards(result);
+  });
+}
+
 test('manual collapsing hides self-contained DONE subtrees while forbidding breaking active or shared paths', () => {
   const closedNodes = [node('T0101', 'DONE'), node('T0102', 'DONE'), node('T0103', 'DONE'), node('T0104', 'DONE')];
   const closedEdges = [edge('T0101', 'T0102'), edge('T0102', 'T0103'), edge('T0102', 'T0104')];
