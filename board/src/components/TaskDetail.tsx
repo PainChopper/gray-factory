@@ -237,9 +237,9 @@ function SelectedTaskDetail({
       setTree({ auto: layout, layout: shown.layout });
       setCardOffsets(shown.offsets);
     }
-    const own = applyCardOffsets(shown.layout, shown.offsets).nodes;
-    const next = grown.reduce((cur, [id]) => growTree(cur, own, id, taskTree(ticketIdsOf(id), links), isSeen), walk);
-    setWalk(stepAside(next, own, before));
+    const own = applyCardOffsets(shown.layout, shown.offsets);
+    const next = grown.reduce((cur, [id]) => growTree(cur, own.nodes, id, taskTree(ticketIdsOf(id), links), isSeen), walk);
+    setWalk(stepAside(next, { own, links }, before));
   }
 
   const stateCounts = useMemo(() => {

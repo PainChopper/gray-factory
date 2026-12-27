@@ -53,9 +53,38 @@ test('what the owner has laid stays, the new ticket comes beside its dragged par
 
 test('a card the owner has laid another one over does not jump out from under it at a poll', () => {
   const [top, last] = ['T0010', 'T0023'].map((id) => before.nodes.find((n) => n.id === id)!);
-  const offsets = new Map([['T0023', { dx: top.x - 200 - last.x, dy: top.y + 20 - last.y }]]);
-  const next = regrowTree({ layout: before, offsets }, after, [], none);
-  assert.deepStrictEqual([...next.offsets.keys()], ['T0023']);
+  const keptAt = (dx: number) => {
+    const offsets = new Map([['T0023', { dx: top.x + dx - last.x, dy: top.y + 20 - last.y }]]);
+    return [...regrowTree({ layout: before, offsets }, after, [], none).offsets.keys()];
+  };
+  assert.deepStrictEqual(keptAt(60), ['T0023']);
+  // It lay under the edge and would vanish under the card now.
+  assert.deepStrictEqual(keptAt(-200), ['T0023', 'T0010']);
+});
+
+test('a card that cannot have its place goes below its parents, also a dragged one', () => {
+  // The parent is dragged beside its child, and the last ticket of the list brings the child onto it.
+  const cases: { ids: string; links: string; parent: string; child: string }[] = [
+    { ids: 'T0083 T0084 T0085 T0086 T0087 T0088 T0089', links: '83>85 84>85 83>86 85>86 83>88 84>88 85>88 87>88', parent: 'T0085', child: 'T0086' },
+    // Right below the parent stands another card.
+    { ids: 'T0069 T0070 T0071 T0072 T0073 T0074 T0075 T0076 T0077', links: '69>70 69>71 69>72 70>72 71>72 69>73 70>73 71>73 72>73 71>74 72>74 71>75 71>76 74>76 70>77 75>77', parent: 'T0069', child: 'T0071' },
+  ];
+  for (const { ids, links, parent, child } of cases) {
+    const all = ids.split(' ');
+    const ties = links.split(' ').map((pair) => pair.split('>').map((n) => `T00${n}`)).map(([from, to]) => link(from, to));
+    const [layout, next] = [treeOf(all.slice(0, -1), ties), treeOf(all, ties)];
+    const [from, to] = [parent, child].map((id) => layout.nodes.find((n) => n.id === id)!);
+    const grown = regrowTree({ layout, offsets: new Map([[parent, { dx: to.x + 230 - from.x, dy: to.y + 10 - from.y }]]) }, next, [], none);
+    const nodes = shown(grown);
+    const displaced = [...grown.offsets.keys()].filter((id) => id !== parent);
+    assert.ok(displaced.length > 0);
+    for (const id of displaced) {
+      assertClear(nodes, id);
+      for (const edge of ties.filter((e) => e.to === id && next.edges.some((o) => o.from === e.from && o.to === id))) {
+        assert.ok(placeOf(nodes, id)[1] > placeOf(nodes, edge.from)[1], `${id} is above ${edge.from}`);
+      }
+    }
+  }
 });
 
 test('a new ticket of a dragged branch keeps clear of the called cards that stay', () => {

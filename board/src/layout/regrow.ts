@@ -1,8 +1,10 @@
-import { findPlace, NEAREST, overlap, type Place } from './freePlace.ts';
-import { applyCardOffsets, isShifted, moveLayout, type CardOffset, type CardOffsets, type LayoutPositionedNode, type TicketLayoutResult } from './ticketLayout.ts';
+import { findPlace, GAP_Y, NEAREST, overlap, type Place } from './freePlace.ts';
+import { applyCardOffsets, isShifted, moveLayout, type CardOffset, type CardOffsets, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './ticketLayout.ts';
 
 /** A card in sight outweighs any number of those out of it. */
 const SEEN_WEIGHT = 1000;
+/** A card may slip so much farther under the one the owner has laid over it. */
+const SLIP = 20;
 
 /**
  * How far to move a tree laid out anew, so that its cards leave their places as little as possible: a new ticket at the
@@ -37,11 +39,13 @@ export function keepDragged(shown: readonly LayoutPositionedNode[], places: read
 /**
  * The drags that go with new places of the cards of a tree. A card the owner has dragged stays where it was `shown`. A
  * new one stands by its parent, also a dragged one. A card with a new place does not come onto what will not step aside:
- * the dragged cards of the tree and those of `others` that `stays` tells of. What the owner has laid over it stays so.
+ * the dragged cards of the tree and those of `others` that `stays` tells of; it goes aside or down then, and never above
+ * its parents by `edges`. A card the owner has laid another one over stays under it, unless it gets much deeper.
  */
 export function keepPlaces(
   shown: readonly LayoutPositionedNode[],
   places: readonly LayoutPositionedNode[],
+  edges: readonly LayoutRoutedEdge[],
   offsets: CardOffsets,
   others: readonly LayoutPositionedNode[],
   stays: (n: LayoutPositionedNode) => boolean = () => false,
@@ -51,18 +55,32 @@ export function keepPlaces(
   if (kept.size === 0 && !others.some(stays)) return kept;
   const moved = (n: LayoutPositionedNode, drag = kept.get(n.id)) => (drag ? { ...n, x: n.x + drag.dx, y: n.y + drag.dy } : n);
   const dragged = new Set(kept.keys());
-  for (const n of places) {
+  const byId = new Map(places.map((n) => [n.id, n]));
+  // From the top down: the parents have their places by then.
+  for (const n of [...places].sort((a, b) => a.y - b.y)) {
     const old = before.get(n.id);
     if (dragged.has(n.id) || (old && Math.abs(old.x - n.x) < 1 && Math.abs(old.y - n.y) < 1)) continue;
     const parentDrag = old || n.primaryParentId === null ? undefined : kept.get(n.primaryParentId);
     const wanted = moved(n, parentDrag);
     const all = [...places.filter((o) => o !== n).map((o) => moved(o)), ...others];
-    const laidOver = (o: LayoutPositionedNode) => old !== undefined && overlap(before.get(o.id) ?? o, old);
+    const laidOver = (o: LayoutPositionedNode) => old !== undefined && covers(before.get(o.id) ?? o, old) > 0 && covers(o, n) < covers(before.get(o.id) ?? o, old) + SLIP * n.height;
     const inTheWay = parentDrag ? all : all.filter((o) => (dragged.has(o.id) || stays(o)) && !laidOver(o));
-    const place = inTheWay.some((o) => overlap(o, wanted)) ? findPlace(wanted, n.width, n.height, all, NEAREST) : wanted;
+    let place: Place = wanted;
+    if (inTheWay.some((o) => overlap(o, wanted))) {
+      const parents = edges.filter((edge) => edge.kind === 'tree' && edge.to === n.id).map((edge) => moved(byId.get(edge.from)!));
+      const y = Math.max(wanted.y, ...parents.map((p) => p.y + p.height + GAP_Y));
+      place = findPlace({ x: wanted.x, y }, n.width, n.height, all, { ...NEAREST, down: true });
+    }
     if (place.x !== n.x || place.y !== n.y) kept.set(n.id, { dx: place.x - n.x, dy: place.y - n.y });
   }
   return kept;
+}
+
+/** The area the two cards share. */
+function covers(a: LayoutPositionedNode, b: LayoutPositionedNode): number {
+  const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return width > 0 && height > 0 ? width * height : 0;
 }
 
 /** The tree of the selected task after a change of its tickets or links: laid out anew and put where most of it stays in place. */
@@ -75,5 +93,5 @@ export function regrowTree(
 ): { layout: TicketLayoutResult; offsets: CardOffsets } {
   const shift = stayShift(layout.nodes.filter((n) => !isShifted(offsets, n.id)), next.nodes, isSeen);
   const moved = shift.x === 0 && shift.y === 0 ? next : moveLayout(next, shift);
-  return { layout: moved, offsets: keepPlaces(applyCardOffsets(layout, offsets).nodes, moved.nodes, offsets, others, stays) };
+  return { layout: moved, offsets: keepPlaces(applyCardOffsets(layout, offsets).nodes, moved.nodes, moved.edges, offsets, others, stays) };
 }
