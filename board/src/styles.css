@@ -137,7 +137,6 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
   margin-bottom:12px;padding:8px 12px;border-radius:var(--radius);background:var(--panel2);
 }
 .d-head:not([data-age="-1"]){border:2px solid var(--ag);padding:6px 10px}
-.d-head[data-st="DONE"]{background:linear-gradient(135deg,#19463e 0%,#1d3133 65%,#1f292e 100%)}
 .d-info{flex:1 1 20rem;min-width:0}
 .d-title{font-size:1.2em;font-weight:700;min-width:0;overflow-wrap:anywhere}
 .d-sub{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:.9em;overflow-wrap:anywhere}
