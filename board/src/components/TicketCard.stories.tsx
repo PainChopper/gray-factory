@@ -33,8 +33,8 @@ export const WithReportSections: Story = {
   args: { ticket: ticket({ hasBlocked: true, hasOutOfScope: true }) },
 };
 
-/** The age frame at every step of the scale; the roles alternate. */
-export const EveryAgeStep: Story = {
+/** The time in state at different ages, without an age frame; the roles alternate. */
+export const EveryAge: Story = {
   render: (args) => (
     <div style={{ display: 'grid', gap: 4 }}>
       {STEP_AGES.map((age, step) => (

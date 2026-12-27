@@ -1,4 +1,4 @@
-import { ageStep, formatAge } from '../age';
+import { formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import type { BoardTicket, TaskState } from '../model';
 import { ClientIndicator } from './ClientIndicator';
@@ -22,7 +22,6 @@ export function TicketCard({ ticket, now, taskState, onOpen }: TicketCardProps) 
     <div
       className={onOpen ? 'role-item row-click' : 'role-item'}
       data-role={ticket.role}
-      data-age={ageStep(ticket.state, ticket.updatedAt, now)}
       role={onOpen ? 'button' : undefined}
       tabIndex={onOpen ? 0 : undefined}
       onClick={open}

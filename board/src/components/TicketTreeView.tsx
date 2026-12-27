@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ageStep, formatAge } from '../age';
+import { formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { applyCardOffsets, branchIds, startCardDrag, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTicket, type TaskState, type TicketLink } from '../model';
@@ -122,8 +122,8 @@ export function TicketTreeView({
   } | null>(null);
   const [draggedCard, setDraggedCard] = useState<{ id: string; withBranch: boolean } | null>(null);
   const [shiftHeld, setShiftHeld] = useState(false);
-  /** The click that ends a drag does not open the ticket. */
-  const suppressClickRef = useRef(false);
+  /** The running series of clicks began on a button of a card: a double click made of it opens nothing. */
+  const pressedButtonRef = useRef(false);
   const fittedFullScreenRef = useRef<boolean | null>(null);
   const mini = isMiniScale(view.scale);
 
@@ -197,7 +197,6 @@ export function TicketTreeView({
   }, []);
 
   const onCardPointerDown = (event: ReactPointerEvent<HTMLDivElement>, cardId: string) => {
-    suppressClickRef.current = false;
     if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input, label')) return;
     cardDragRef.current = {
       pointerId: event.pointerId,
@@ -240,7 +239,6 @@ export function TicketTreeView({
       if (!card.moved) {
         if (Math.hypot(event.clientX - card.startX, event.clientY - card.startY) <= CARD_DRAG_THRESHOLD) return;
         card.moved = true;
-        suppressClickRef.current = true;
         event.currentTarget.setPointerCapture(event.pointerId);
         setDraggedCard({ id: card.cardId, withBranch: card.withBranch });
       }
@@ -481,7 +479,6 @@ export function TicketTreeView({
                 key={node.id}
                 className={classNames.join(' ')}
                 data-role={ticket.role}
-                data-age={ageStep(ticket.state, ticket.updatedAt, now)}
                 data-st={ticket.state}
                 title={mini ? `${ticket.ticketId} \u00b7 ${ticket.state} \u00b7 ${ticket.role} \u00b7 ${ticket.name}` : undefined}
                 role={onOpenTicket ? 'button' : undefined}
@@ -497,11 +494,14 @@ export function TicketTreeView({
                 onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
                 onPointerDown={(event) => onCardPointerDown(event, node.id)}
                 onMouseDown={(event) => {
+                  // `detail` counts the presses of one series: a button may move from under the second one.
+                  if (event.detail <= 1) pressedButtonRef.current = false;
+                  if ((event.target as HTMLElement).closest('button')) pressedButtonRef.current = true;
                   // A `Shift` press would stretch the text selection of the page up to the card.
                   if (event.shiftKey) event.preventDefault();
                 }}
-                onClick={(event) => {
-                  if (!event.shiftKey && !suppressClickRef.current) onOpenTicket?.(ticket);
+                onDoubleClick={(event) => {
+                  if (!event.shiftKey && !pressedButtonRef.current) onOpenTicket?.(ticket);
                 }}
                 onKeyDown={(event) => {
                   if (event.target !== event.currentTarget) return;
@@ -607,6 +607,16 @@ export function TicketTreeView({
             onClick={() => applyViewportFit(computeFitView)}
           >
             Fit
+          </button>
+          <button
+            type="button"
+            className="btn ghost tree-btn"
+            title="Put the dragged cards back"
+            // Without a moved card the layout is the automatic one itself.
+            disabled={layout === autoLayout}
+            onClick={() => onCardOffsetsChange(new Map())}
+          >
+            Reset Layout
           </button>
         </div>
       </div>

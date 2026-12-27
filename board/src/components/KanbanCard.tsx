@@ -1,4 +1,4 @@
-import { ageStep, formatAge } from '../age';
+import { formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { isOpenTicket, type BoardTicket, type TaskState } from '../model';
 import { ClientIndicator } from './ClientIndicator';
@@ -26,7 +26,6 @@ export function KanbanCard({ ticket, now, taskState, onOpen }: KanbanCardProps) 
     <div
       className={onOpen ? 'card row-click' : 'card'}
       data-role={ticket.role}
-      data-age={ageStep(ticket.state, ticket.updatedAt, now)}
       data-st={ticket.state}
       role={onOpen ? 'button' : undefined}
       tabIndex={onOpen ? 0 : undefined}

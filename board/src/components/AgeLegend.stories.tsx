@@ -1,9 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { DAY, NOW, STEP_AGES, taskAged, ticketAged } from '../sample';
+import { DAY, NOW, STEP_AGES, taskAged } from '../sample';
 import { AgeLegend } from './AgeLegend';
 import { TaskCard } from './TaskCard';
-import { KanbanCard } from './KanbanCard';
-import { TicketCard } from './TicketCard';
 
 const meta = {
   title: 'Board/AgeFrame',
@@ -16,26 +14,21 @@ type Story = StoryObj<typeof meta>;
 /** The scale: lime for today, one step darker towards red up to a month or more. */
 export const Scale: Story = {};
 
-/** The one frame on every element that has it, at all six steps of the scale and for a closed item (no frame). */
-export const OnEveryElement: Story = {
+/** The frame of a task card at all six steps of the scale and for a closed task (no frame). */
+export const OnTaskCards: Story = {
   render: () => (
-    <div style={{ display: 'grid', gap: 14, width: 700 }}>
+    <div style={{ display: 'grid', gap: 14, width: 260 }}>
       {[...STEP_AGES, 'closed'].map((age, step) => {
         const closed = age === 'closed';
         const minutes = closed ? 5 * DAY : (age as number);
         return (
-          <div key={step} style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: 12, alignItems: 'center' }}>
-            <TaskCard
-              task={taskAged(closed ? 'DONE' : 'IN_PROGRESS', minutes)}
-              ticketCount={2}
-              openTicketCount={closed ? 0 : 1}
-              now={NOW}
-            />
-            <div>
-              <TicketCard ticket={ticketAged(closed ? 'DONE' : 'IN_PROGRESS', minutes)} now={NOW} />
-              <KanbanCard ticket={ticketAged(closed ? 'DONE' : 'IN_PROGRESS', minutes)} now={NOW} />
-            </div>
-          </div>
+          <TaskCard
+            key={step}
+            task={taskAged(closed ? 'DONE' : 'IN_PROGRESS', minutes)}
+            ticketCount={2}
+            openTicketCount={closed ? 0 : 1}
+            now={NOW}
+          />
         );
       })}
     </div>
