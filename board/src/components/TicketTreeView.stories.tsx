@@ -79,7 +79,7 @@ export const CleanTree: Story = {
 };
 
 const treeTickets: BoardTicket[] = [
-  ticket({ ticketId: 'T0050', taskId: 4, role: 'ANALYST', name: 'board-links-research', state: 'DONE', outcome: 'Analyzed lab and cryptan-one ticket mentions.', hasOutOfScope: true }),
+  ticket({ ticketId: 'T0050', taskId: 4, role: 'ANALYST', name: 'board-links-research', state: 'DONE', outcome: 'Analyzed ticket mentions across projects.', hasOutOfScope: true }),
   ticket({ ticketId: 'T0051', taskId: 4, role: 'ANALYST', name: 'board-layout-algos', state: 'DONE', outcome: 'Recommended zero-dep layered layout + fan wrap.' }),
   ticket({ ticketId: 'T0052', taskId: 4, role: 'CODER', name: 'board-link-index', state: 'DONE', outcome: 'Added TicketLinkIndex and links in GET /api/board.' }),
   ticket({ ticketId: 'T0053', taskId: 4, role: 'CODER', name: 'board-tree-ui', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR), outcome: null }),

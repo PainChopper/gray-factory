@@ -99,7 +99,7 @@ export function taskBlockedCount(taskState: TaskState, tickets: ReadonlyArray<Pi
   return tickets.filter((ticket) => showsBlockedMark(taskState, ticket)).length;
 }
 
-/** `T0421` as `421`, for the small cards of the tree. */
+/** `T0321` as `321`, for the small cards of the tree. */
 export function shortTicketNumber(ticketId: string): string {
   return ticketId.replace(/^T0?/, '');
 }

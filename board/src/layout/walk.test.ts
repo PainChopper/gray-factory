@@ -245,13 +245,13 @@ test('a folder the tree has grown onto takes its ticket along, and a new place t
   assertApart(nodes);
   assert.equal(nodeOf(nodes, 'T0050').y - nodeOf(nodes, 'folder:7').y, nodeOf(draw(walk).nodes, 'T0050').y - folder.y);
 
-  // T0688 has the second of its arrows hidden wherever it stands.
-  const ids = ['T0674', 'T0675', 'T0682', 'T0690', 'T0691', 'T0692', 'T0694'];
-  const pairs = [['T0674', 'T0675'], ['T0674', 'T0682'], ['T0675', 'T0682'], ['T0675', 'T0688'], ['T0688', 'T0691'], ['T0688', 'T0694'], ['T0691', 'T0694']];
+  // T0404 has the second of its arrows hidden wherever it stands.
+  const ids = ['T0401', 'T0402', 'T0403', 'T0405', 'T0406', 'T0407', 'T0408'];
+  const pairs = [['T0401', 'T0402'], ['T0401', 'T0403'], ['T0402', 'T0403'], ['T0402', 'T0404'], ['T0404', 'T0406'], ['T0404', 'T0408'], ['T0406', 'T0408']];
   const links = pairs.map(([from, to]) => link(from, to));
   const treeOf = (count: number) => layoutTicketGraph(ids.slice(0, count).map((id) => ({ id })), links);
   let tree = { layout: treeOf(2), offsets: new Map() as CardOffsets };
-  let cur = callTicket(NO_WALK, { own: tree.layout, links }, { id: 'T0688', taskId: 36, callerId: 'T0675', side: 'right' });
+  let cur = callTicket(NO_WALK, { own: tree.layout, links }, { id: 'T0404', taskId: 7, callerId: 'T0402', side: 'right' });
   for (let count = 3; count <= ids.length; count++) {
     tree = regrowTree(tree, treeOf(count), [], () => false);
     const next = stepAside(cur, { own: tree.layout, links });

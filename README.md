@@ -1,10 +1,91 @@
-# Gray Factory MCP server
+# Gray Factory: MCP server and board
+
+An MCP server that records the work of AI agents on a software project, and a local web board that shows it to the
+developer.
+
+[Gray Factory rules](https://github.com/PainChopper/gray-factory) · [What it does](#what-it-does) · [Quick start](#quick-start) · [Reference](#reference)
+
+![The board with the ticket tree of one task: analyst, coder and reviewer tickets joined by arrows, tickets of other tasks in dashed folders, and a balloon quoting the line behind one link](docs/board.png)
+
+*The tasks of this project itself. Texts are translated from Russian and shortened.*
+
+## Why Gray Factory?
+
+See which AI agent is working on what.
+See what is waiting for your decision.
+Open the ticket and the report behind a result.
+
+## The work it tracks
+
+The agents follow the rules of [Gray Factory](https://github.com/PainChopper/gray-factory). The words used below:
+
+- The **owner** is the developer who runs the project.
+- A **task** is a piece of work the owner wants done.
+- A **ticket** is one assignment within a task, given to one agent.
+- The **lead** is the agent that splits a task into tickets and accepts the results.
+
+The other agents are analysts, coders, testers and reviewers. Each one carries out its ticket and writes a report in
+Markdown.
+
+## What it does
+
+- **MCP server.** Agents record tasks and tickets through it, and move them between states. It rejects a move that the
+  state rules do not allow. A hook tells the server which agent is calling. Only the lead's main chat may change data.
+  Subagents can only read. Every tool call is written to a log file.
+- **Board.** It shows tasks in columns by state and open tickets by role. For a selected task it shows the tickets as a
+  tree or a kanban. The tree links tickets whose files mention each other. The owner can open each ticket and its report.
+  The owner can accept a task in review, or return it with a note and screenshots.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `src/GrayFactory.Tracking`, `src/GrayFactory.Tracking.Sqlite` | Tasks, tickets and state rules; SQLite storage |
+| `src/GrayFactory.Mcp.Server` | MCP server over stdio |
+| `src/GrayFactory.Board`, `board/` | Web host of the board and its page |
+| `hooks/`, `plugins/` | Agent hooks for Claude Code, Codex and Antigravity; Antigravity plugin template |
+| `tests/` | .NET tests; the page tests are next to the code in `board/src` |
+
+Written in C# on .NET 10 (ASP.NET Core, Dapper, DbUp, xUnit) and TypeScript (React, Vite, Storybook).
+
+## Quick start
+
+You need the .NET 10 SDK and Node.js 24.
+
+```
+git clone https://github.com/PainChopper/gray-factory-mcp.git
+cd gray-factory-mcp
+npm --prefix board ci
+npm --prefix board run build
+dotnet build GrayFactory.Mcp.slnx -c Release
+dotnet publish hooks/claude-codex-hook -c Release --self-contained false -o <hook-dir>
+```
+
+To connect Claude Code, create a runtime directory outside your project: it holds the database, the tickets and the
+reports. Add this `.mcp.json` to the project and set up the hook as described in [Agent hooks](#agent-hooks); without the
+hook the server rejects every change.
+
+```json
+{ "mcpServers": { "gray-factory": { "command": "dotnet", "args": [
+  "D:/path/to/gray-factory-mcp/src/GrayFactory.Mcp.Server/bin/Release/net10.0/GrayFactory.Mcp.Server.dll",
+  "--runtime-root", "D:/path/to/runtime" ] } } }
+```
+
+The server creates the database on its first start. Then start the board and open <http://127.0.0.1:5180>:
+
+```
+dotnet run --project src/GrayFactory.Board -c Release -- --runtime-root D:/path/to/runtime
+```
+
+Tests: `dotnet test GrayFactory.Mcp.slnx -c Release` and `npm --prefix board test`.
+
+## Reference
 
 A stdio MCP server built on `ModelContextProtocol.Core` 2.4.1 and `Microsoft.Data.Sqlite` for .NET 10.
 The server opens the project database, runs the commands of the tracking core (`GrayFactory.Tracking`,
 `GrayFactory.Tracking.Sqlite`) and offers sixteen tools: one for diagnostics, six that read tasks and tickets for every
 role, and nine that change them, which only the main chat of the lead may call. Supported clients are Claude Code
-(CLI / Desktop) and Antigravity. The solution includes the MCP server (`GrayFactory.Mcp.Server`), the board
+(CLI / Desktop), Codex and Antigravity. The solution includes the MCP server (`GrayFactory.Mcp.Server`), the board
 host (`GrayFactory.Board`), and two separate `PreToolUse` C# hooks under `hooks/` (`GrayFactory.ClaudeCodexHook` in
 `hooks/claude-codex-hook/` and `GrayFactory.AntiGravityHook` in `hooks/anti-gravity-hook/`), plus example Antigravity
 plugin configuration in `plugins/antigravity/`.
@@ -27,7 +108,7 @@ records `Journal.Client` and `Journal.SessionId` (except `rename_task`, `set_tas
 `Tasks.ClaimedInSessionId` when taking a task into work (`NEW -> IN_PROGRESS`), and `get_or_create_ticket` records
 `Tickets.CreatedByClient` and `Tickets.CreatedInSessionId` when creating a new ticket.
 
-## `probe`
+### `probe`
 
 Takes no model arguments. Returned fields:
 
@@ -37,7 +118,7 @@ Takes no model arguments. Returned fields:
 - `agentId` - the agent ID of this very call as the hook set it: `main` for the main chat, another string for a subagent,
   or `null` if the call carries none, that is, the hook did not run. It shows whether the hook works.
 
-## Agent hooks
+### Agent hooks
 
 A hook is connected once per computer, in the user-level settings of each client. The server is connected separately
 in every project, because each project has its own database. One hook must not stand in two places at once.
@@ -54,7 +135,7 @@ ordinary answer of the tool, the core is not called and nothing is written. `LEA
 not of the core. The reading tools and `probe` work for everyone. The server does not check which agent holds which
 task or ticket.
 
-### Claude Code and Codex (`hooks/claude-codex-hook`)
+#### Claude Code and Codex (`hooks/claude-codex-hook`)
 
 `GrayFactory.ClaudeCodexHook` (`hooks/claude-codex-hook/`) is a `PreToolUse` command hook of Claude Code; the same file also
 works in Codex. It reads the hook input from standard input and writes the reply to standard output:
@@ -91,7 +172,7 @@ connect it in `.claude/settings.json`:
 }
 ```
 
-#### Codex
+##### Codex
 
 Codex sends the same input (`session_id`, `tool_input` and, for subagents, `agent_id`) and accepts the same reply, so
 the same published hook runs with `--client codex`. Connect it once per computer in `~/.codex/hooks.json`, which has
@@ -128,7 +209,7 @@ live with `codex exec` in that version: the main chat gets `agentId` `main`, a s
 `LEAD_REQUIRED` on changing calls, and the same holds after the session is resumed. While the hook is not trusted,
 Codex skips it without a warning: `probe` shows `agentId` `null` and every changing call gets `LEAD_REQUIRED`.
 
-### Antigravity (`hooks/anti-gravity-hook` and `plugins/antigravity`)
+#### Antigravity (`hooks/anti-gravity-hook` and `plugins/antigravity`)
 
 The shared place for the hook is `~/.gemini/config/hooks.json`, according to the documentation; this has not been
 verified live yet.
@@ -159,7 +240,7 @@ to standard error while still returning `{"decision":"allow"}` with exit code 0.
 Without a connected hook, every changing call is refused with `LEAD_REQUIRED` and the explanation to check that the
 hook is connected.
 
-## Call journal
+### Call journal
 
 Every server process writes its own file in the directory `calls` next to the database file (`<runtime-root>/calls` by
 default); the directory is created on the first call. The file is named `<start time in UTC, yyyyMMddTHHmmssZ>_<process
@@ -178,7 +259,7 @@ ID>.jsonl`. After every call of any of the sixteen tools, successful or not, the
 A failure to write the file is reported on standard error and does not change the answer of the call. There is no rotation
 and the server deletes no old files.
 
-## Tracking tools
+### Tracking tools
 
 Roles and states are written as the model writes them: `CODER`, `IN_PROGRESS`. A ticket is written as `T0049`, as in
 the `ticketId` field of the answers. An unknown role, an unknown state or a malformed ticket number is rejected with
@@ -282,7 +363,7 @@ the session that changes a task is the one that took it.
 - `change_ticket_state` (`ticket`, `newState`, optional `outcome`). Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`,
   `INVALID_TRANSITION`.
 
-## Storage
+### Storage
 
 One SQLite file shared by all server processes of a project: the tasks, their links, tickets, and journal of the tracking core.
 DbUp migration `0002_AddTicketCreatorSession.sql` adds `Tickets.CreatedByClient` and `Tickets.CreatedInSessionId`, and
@@ -312,7 +393,7 @@ a foreign key from a ticket to its task, and in `TaskLinks` one link per pair of
 no triggers: the rules of state transitions and the check for cycles of blocking links live in the core
 alone, so a direct write to the database that bypasses the server is not blocked by them.
 
-### Importing the old ticket index
+#### Importing the old ticket index
 
 A project that moves from the Markdown index `00_STATE.md` to the server loads its ticket history, with the tasks the
 index names, once, so that the numbering goes on. The same executable runs in a one-time mode instead of the protocol:
@@ -350,7 +431,7 @@ It is a command, not a tool: the list of tools does not change.
   the reasons are on stderr and the database is unchanged. 2: start-up errors as for an ordinary start, and also
   `--import-index` without a value or with a file that does not exist or cannot be read.
 
-## Board
+### Board
 
 `GrayFactory.Board` listens on `127.0.0.1`, serves the page of `board/`, reads the database and records one kind of
 change: the review of a task by the owner. It answers only requests whose `Host` is `127.0.0.1` or `localhost` (any
@@ -382,14 +463,14 @@ port), so a page on a foreign name that resolves to this machine can neither rea
   above the request limit of Kestrel (30,000,000 bytes) 413; these may have no `code`.
 - The journal records the change with the client `owner` and no session hash.
 
-## Build and test
+### Build and test
 
 ```
 dotnet build GrayFactory.Mcp.slnx -c Release
 dotnet test GrayFactory.Mcp.slnx -c Release --no-build
 ```
 
-## Publish (framework-dependent)
+### Publish (framework-dependent)
 
 ```
 dotnet publish src/GrayFactory.Mcp.Server -c Release --self-contained false -o <output-dir>
@@ -398,7 +479,7 @@ dotnet publish hooks/anti-gravity-hook -c Release --self-contained false -o <ant
 dotnet publish src/GrayFactory.Board -c Release --self-contained false -o <board-output-dir>
 ```
 
-## Run
+### Run
 
 stdout is reserved for the protocol. `--runtime-root` is required and must be an existing directory: the core checks the
 paths of published tickets against it. `--db` is optional and defaults to `<runtime-root>/state.db`; the server creates

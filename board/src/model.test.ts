@@ -37,7 +37,7 @@ test('every lane: larger number first regardless of update time, input untouched
 });
 
 test('short ticket number drops the leading T0 only', () => {
-  assert.deepStrictEqual(['T0421', 'T0042', 'T1421'].map(shortTicketNumber), ['421', '042', '1421']);
+  assert.deepStrictEqual(['T0321', 'T0042', 'T1321'].map(shortTicketNumber), ['321', '042', '1321']);
 });
 
 test('report marks are grey in a closed task and coloured otherwise', () => {

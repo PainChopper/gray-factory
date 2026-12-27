@@ -65,13 +65,13 @@ test('a card the owner has laid another one over does not jump out from under it
 test('a card that cannot have its place goes below its parents, also a dragged one', () => {
   // The parent is dragged beside its child, and the last ticket of the list brings the child onto it.
   const cases: { ids: string; links: string; parent: string; child: string }[] = [
-    { ids: 'T0083 T0084 T0085 T0086 T0087 T0088 T0089', links: '83>85 84>85 83>86 85>86 83>88 84>88 85>88 87>88', parent: 'T0085', child: 'T0086' },
+    { ids: 'T0301 T0302 T0303 T0304 T0305 T0306 T0307', links: '01>03 02>03 01>04 03>04 01>06 02>06 03>06 05>06', parent: 'T0303', child: 'T0304' },
     // Right below the parent stands another card.
-    { ids: 'T0069 T0070 T0071 T0072 T0073 T0074 T0075 T0076 T0077', links: '69>70 69>71 69>72 70>72 71>72 69>73 70>73 71>73 72>73 71>74 72>74 71>75 71>76 74>76 70>77 75>77', parent: 'T0069', child: 'T0071' },
+    { ids: 'T0311 T0312 T0313 T0314 T0315 T0316 T0317 T0318 T0319', links: '11>12 11>13 11>14 12>14 13>14 11>15 12>15 13>15 14>15 13>16 14>16 13>17 13>18 16>18 12>19 17>19', parent: 'T0311', child: 'T0313' },
   ];
   for (const { ids, links, parent, child } of cases) {
     const all = ids.split(' ');
-    const ties = links.split(' ').map((pair) => pair.split('>').map((n) => `T00${n}`)).map(([from, to]) => link(from, to));
+    const ties = links.split(' ').map((pair) => pair.split('>').map((n) => `T03${n}`)).map(([from, to]) => link(from, to));
     const [layout, next] = [treeOf(all.slice(0, -1), ties), treeOf(all, ties)];
     const [from, to] = [parent, child].map((id) => layout.nodes.find((n) => n.id === id)!);
     const grown = regrowTree({ layout, offsets: new Map([[parent, { dx: to.x + 230 - from.x, dy: to.y + 10 - from.y }]]) }, next, [], none);

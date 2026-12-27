@@ -41,8 +41,8 @@ export const AllStates: Story = {
 export const ReportBadgesInNarrowColumns: Story = {
   args: {
     tickets: [
-      ticket({ ticketId: 'T0558', role: 'REVIEWER', name: 'blocked-and-out-of-scope', state: 'IN_PROGRESS', hasBlocked: true, hasOutOfScope: true }),
-      ticket({ ticketId: 'T0557', role: 'ANALYST', name: 'out-of-scope-only', state: 'DONE', hasOutOfScope: true }),
+      ticket({ ticketId: 'T0068', role: 'REVIEWER', name: 'blocked-and-out-of-scope', state: 'IN_PROGRESS', hasBlocked: true, hasOutOfScope: true }),
+      ticket({ ticketId: 'T0067', role: 'ANALYST', name: 'out-of-scope-only', state: 'DONE', hasOutOfScope: true }),
     ],
   },
   decorators: [(Story) => <div style={{ width: 900 }}><Story /></div>],
@@ -57,7 +57,7 @@ export const ReportBadgesInClosedTask: Story = {
 export const ReviewerCardAt130: Story = {
   render: () => (
     <div style={{ width: 130 }}>
-      <KanbanCard ticket={ticket({ ticketId: 'T0558', role: 'REVIEWER', name: 'blocked-and-out-of-scope', hasBlocked: true, hasOutOfScope: true })} now={NOW} />
+      <KanbanCard ticket={ticket({ ticketId: 'T0068', role: 'REVIEWER', name: 'blocked-and-out-of-scope', hasBlocked: true, hasOutOfScope: true })} now={NOW} />
     </div>
   ),
 };
