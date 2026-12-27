@@ -11,7 +11,7 @@ html,body{margin:0}
   /* Role plates Schema D (approved) */
   --r-ANALYST:#e9d58a;--r-CODER:#b5d99c;--r-TESTER:#f0b48f;--r-REVIEWER:#e8a0c4;
   /* Tree edge colors */
-  --edge-tree:#4b6169;--edge-tree-hi:#4fc9c0;--edge-cross:#f59e0b;--edge-cycle:#fb7185;--edge-forward:#8da2d6;--edge-trans:#64748b;
+  --edge-tree:#4b6169;--edge-tree-hi:#4fc9c0;--edge-cycle:#fb7185;--edge-forward:#8da2d6;--edge-trans:#64748b;
   /* Client palette (Color Accent & Quiet Monochrome) */
   --c-claude:#e68867;--c-claude-hi:#f8b89f;
   --c-ag:#7aa8ff;--c-ag-hi:#bfd6ff;
@@ -166,9 +166,7 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .desc-text a{color:var(--accent)}
 .desc-more{font:inherit;font-size:.8em;color:var(--accent);background:none;border:0;padding:2px 0;cursor:pointer}
 .stat-pill{display:inline-flex;align-items:center;gap:4px;font-size:.75em;font-family:var(--mono);padding:2px 8px;border-radius:999px;background:#141a1e;border:1px solid var(--line);color:var(--ink)}
-.stat-pill.sig-warn{border-color:#f59e0b66;color:#fcd34d;background:#f59e0b16;cursor:pointer}
 .stat-pill.sig-cyc{border-color:#fb718588;color:#fda4af;background:#fb71851e;cursor:pointer}
-.stat-pill.sig-fwd{border-color:#8da2d666;color:#b4c2e8;background:#8da2d616;cursor:pointer}
 .stat-pill[aria-pressed="true"]{outline:2px solid #fff}
 .mode-switch{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
 .mode-btn{font:inherit;font-size:.86em;font-weight:600;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:7px;padding:5px 12px;cursor:pointer;transition:.12s}
@@ -256,8 +254,6 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .edge-path{fill:none;transition:opacity .14s,stroke-width .14s}
 .edge-path.tree{stroke:var(--edge-tree);stroke-width:2.2}
 .edge-path.tree.hi{stroke:var(--edge-tree-hi);stroke-width:3}
-.edge-path.cross{stroke:var(--edge-cross);stroke-width:2.1;stroke-dasharray:6 4}
-.edge-path.cross.hi{stroke:#fcd34d;stroke-width:3}
 .edge-path.cycle{stroke:var(--edge-cycle);stroke-width:2.4;stroke-dasharray:4 3}
 .edge-path.cycle.hi{stroke:#fda4af;stroke-width:3}
 .edge-path.forward{stroke:var(--edge-forward);stroke-width:1.7;stroke-dasharray:7 3}
@@ -266,7 +262,6 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .edge-path.dimmed{opacity:.12}
 .arc-label{font-family:var(--mono);font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
 .arc-label.cycle{fill:#fda4af}
-.arc-label.forward{fill:#b4c2e8}
 .arc-label.dimmed{opacity:.2}
 
 .tree-zoom-bar{
@@ -299,7 +294,6 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .node-card[data-st="REJECTED"]:hover,.node-card[data-st="CANCELLED"]:hover{opacity:.95}
 .node-card.dimmed{opacity:.22 !important}
 .node-card.warn-cycle{box-shadow:0 0 0 2px #fb7185aa,0 6px 18px #fb718533}
-.node-card.warn-merge::after{content:'';position:absolute;top:-5px;right:12px;width:9px;height:9px;border-radius:50%;background:var(--edge-cross);border:2px solid var(--bg)}
 
 /* small tree card for a small zoom: the number and the state colour; open work and REJECTED stand out, DONE is muted */
 .node-mini{
@@ -317,8 +311,6 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .node-mini.dimmed{opacity:.22}
 .node-mini.warn-cycle{outline:10px solid #fb7185}
 .node-mini.warn-cycle:not([data-age="-1"]){outline-offset:14px}
-/* the top right corner belongs to BLOCKED, so the merge dot moves to the left */
-.node-mini.warn-merge::after{content:'';position:absolute;top:-12px;left:20px;width:22px;height:22px;border-radius:50%;background:var(--edge-cross);border:4px solid var(--bg)}
 .mini-blocked{position:absolute;top:0;right:0;width:58px;height:58px;fill:#ffe14d;stroke:#14181a;stroke-width:5}
 
 .n-top{display:flex;flex:none;align-items:center;gap:6px;margin-bottom:4px}
@@ -335,9 +327,7 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .n-badges{display:flex;gap:4px;flex-wrap:wrap;min-width:0;flex:1}
 .n-cli{flex:none}
 .chip{display:inline-flex;align-items:center;gap:3px;font-family:var(--mono);font-size:.7em;padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:#161b1f;color:var(--muted);line-height:1.4}
-.chip.warn{color:#fcd34d;border-color:#f59e0b66;background:#f59e0b18}
 .chip.cyc{color:#fda4af;border-color:#fb718588;background:#fb718522;font-weight:700}
-.chip.fwd{color:#b4c2e8;border-color:#8da2d666;background:#8da2d618}
 .chip.ext-link{color:#7ee8df;border-color:#4fc9c055;background:#4fc9c014;cursor:pointer}
 .chip.ext-link:hover:not(:disabled){background:#4fc9c02c;border-color:var(--accent);color:#fff}
 .chip.ext-link:disabled{cursor:default;opacity:.7}

@@ -23,7 +23,7 @@ export interface LayoutTicketGraphOptions {
   collapsedBranchRoots?: ReadonlySet<string>;
 }
 
-export type LayoutEdgeKind = 'tree' | 'cross' | 'cycle' | 'forward' | 'transitive';
+export type LayoutEdgeKind = 'tree' | 'cycle' | 'forward' | 'transitive';
 
 export interface LayoutPositionedNode {
   id: string;
@@ -33,12 +33,8 @@ export interface LayoutPositionedNode {
   height: number;
   rank: number;
   primaryParentId: string | null;
-  directParentIds: string[];
-  isMerge: boolean;
   /** A real mutual dependency runs through this ticket. */
   hasCycle: boolean;
-  /** A mention of a later ticket starts or ends here. */
-  hasForward: boolean;
   collapsibleDoneCount: number;
   collapsedCount: number;
 }
@@ -51,7 +47,7 @@ export interface LayoutRoutedEdge {
   strength: LinkStrength;
   sections: string[];
   path: string;
-  /** Left edge and vertical middle of an arc label. */
+  /** Left edge and vertical middle of the label of a `cycle` arc; other edges have no label. */
   labelPos?: { x: number; y: number };
   /** The x of the vertical run of an arc, right of both of its cards. */
   laneX?: number;
@@ -59,14 +55,9 @@ export interface LayoutRoutedEdge {
 
 export interface TicketLayoutStats {
   directEdgeCount: number;
-  crossEdgeCount: number;
   cycleEdgeCount: number;
-  forwardEdgeCount: number;
   transitiveEdgeCount: number;
-  mergeNodeCount: number;
   cycleNodeIds: string[];
-  forwardNodeIds: string[];
-  mergeNodeIds: string[];
   wrappedFanCount: number;
 }
 
@@ -172,7 +163,7 @@ const DUMMY_W = 16;
 const DUMMY_GAP = 14;
 const PAD_X = 34;
 const PAD_Y = 24;
-/** The room an arc takes: its vertical run, and its label (`forward link`) to the right of it. */
+/** The room an arc takes: its vertical run and, for a `cycle` arc, its label to the right of it. */
 const ARC_CARD_GAP = 22;
 const ARC_LINE_GAP = 12;
 const ARC_CLEAR = 4;
@@ -230,14 +221,9 @@ export function layoutTicketGraph(
       height: PAD_Y * 2,
       stats: {
         directEdgeCount: 0,
-        crossEdgeCount: 0,
         cycleEdgeCount: 0,
-        forwardEdgeCount: 0,
         transitiveEdgeCount: 0,
-        mergeNodeCount: 0,
         cycleNodeIds: [],
-        forwardNodeIds: [],
-        mergeNodeIds: [],
         wrappedFanCount: 0,
       },
     };
@@ -445,10 +431,8 @@ export function layoutTicketGraph(
     if (normalized > maxRank) maxRank = normalized;
   }
 
-  // 5. Choose primary parent per node; mark secondary parents as amber cross-edges.
+  // 5. Choose primary parent per node.
   const primaryParent = new Map<string, string | null>();
-  const mergeNodeIds: string[] = [];
-  let crossEdgeCount = 0;
   for (const n of visibleNodes) {
     const inc = inEdges.get(n.id)!;
     if (inc.length === 0) {
@@ -462,14 +446,6 @@ export function layoutTicketGraph(
       return rank.get(b.from)! - rank.get(a.from)! || ticketNumber(b.from) - ticketNumber(a.from);
     });
     primaryParent.set(n.id, inc[0].from);
-    inc[0].kind = 'tree';
-    if (inc.length >= 2) {
-      mergeNodeIds.push(n.id);
-      for (let i = 1; i < inc.length; i++) {
-        inc[i].kind = 'cross';
-        crossEdgeCount++;
-      }
-    }
   }
 
   // 6. Insert dummy nodes for multi-rank edges, then run barycenter + adjacent transpose crossing reduction.
@@ -980,16 +956,16 @@ export function layoutTicketGraph(
   }
 
   const cycleNodeSet = new Set<string>();
-  const forwardNodeSet = new Set<string>();
   const arcs = visibleArcs.map((edge) => {
     const u = byId.get(edge.from)!;
     const v = byId.get(edge.to)!;
-    const ids = edge.mutual ? cycleNodeSet : forwardNodeSet;
-    ids.add(edge.from);
-    ids.add(edge.to);
+    if (edge.mutual) {
+      cycleNodeSet.add(edge.from);
+      cycleNodeSet.add(edge.to);
+    }
     const from = { x: u.x + u.w, y: u.y + u.h * 0.45 };
     const to = { x: v.x + v.w, y: v.y + v.h * 0.35 };
-    return { edge, from, to, top: Math.min(from.y, to.y), bottom: Math.max(from.y, to.y), x: 0, labelY: 0 };
+    return { edge, from, to, top: Math.min(from.y, to.y), bottom: Math.max(from.y, to.y), x: 0, labelY: undefined as number | undefined };
   });
 
   type Arc = (typeof arcs)[number];
@@ -1007,7 +983,7 @@ export function layoutTicketGraph(
     placed.every(
       (o) =>
         (Math.abs(o.x - x) >= ARC_LINE_GAP || o.top > arc.bottom + ARC_LINE_GAP || arc.top > o.bottom + ARC_LINE_GAP) &&
-        !labelMeets(o.x, o.labelY, x, x, arc.top, arc.bottom),
+        (o.labelY === undefined || !labelMeets(o.x, o.labelY, x, x, arc.top, arc.bottom)),
     );
 
   /**
@@ -1025,7 +1001,8 @@ export function layoutTicketGraph(
           others.every(
             (o) =>
               !labelMeets(x, y, o.x, o.x, o.top, o.bottom) &&
-              !labelMeets(x, y, o.x + ARC_LABEL_DX, o.x + ARC_LABEL_DX + ARC_LABEL_W, o.labelY - ARC_LABEL_HALF_H, o.labelY + ARC_LABEL_HALF_H),
+              (o.labelY === undefined ||
+                !labelMeets(x, y, o.x + ARC_LABEL_DX, o.x + ARC_LABEL_DX + ARC_LABEL_W, o.labelY - ARC_LABEL_HALF_H, o.labelY + ARC_LABEL_HALF_H)),
           );
         if (!free) continue;
         const clear = others.every((o) =>
@@ -1044,7 +1021,7 @@ export function layoutTicketGraph(
     // A place can only open right after something: a card, a line or a label.
     const rights = [
       ...cards.map((c) => c.x + c.w),
-      ...placed.flatMap((o) => [o.x, o.x + ARC_LABEL_DX + ARC_LABEL_W]),
+      ...placed.flatMap((o) => (o.labelY === undefined ? [o.x] : [o.x, o.x + ARC_LABEL_DX + ARC_LABEL_W])),
     ];
     const candidates = rights
       .flatMap((right) => [right + ARC_CLEAR - ARC_LABEL_DX, right + ARC_CLEAR, right + ARC_LINE_GAP, right + ARC_CARD_GAP])
@@ -1053,8 +1030,8 @@ export function layoutTicketGraph(
     // The last candidate is right of everything, so one of them always fits.
     for (const x of [minX, ...candidates]) {
       if (!lineFits(arc, x)) continue;
-      const labelY = findLabelY(arc, x, placed);
-      if (labelY === undefined) continue;
+      const labelY = arc.edge.mutual ? findLabelY(arc, x, placed) : undefined;
+      if (arc.edge.mutual && labelY === undefined) continue;
       arc.x = x;
       arc.labelY = labelY;
       placed.push(arc);
@@ -1063,7 +1040,7 @@ export function layoutTicketGraph(
   }
 
   // With every line in place, labels step off the horizontal runs of the arcs placed after them.
-  for (const arc of placed) {
+  for (const arc of placed.filter((o) => o.edge.mutual)) {
     arc.labelY = findLabelY(arc, arc.x, placed.filter((o) => o !== arc))!;
   }
 
@@ -1082,14 +1059,13 @@ export function layoutTicketGraph(
       strength: edge.strength,
       sections: edge.sections,
       path,
-      labelPos: { x: x + ARC_LABEL_DX, y: labelY },
+      labelPos: labelY === undefined ? undefined : { x: x + ARC_LABEL_DX, y: labelY },
       laneX: x,
     });
   }
 
   // 11. Finalize nodes and bounding box.
   const positionedNodes: LayoutPositionedNode[] = visibleNodes.map((n) => {
-    const directParentIds = inEdges.get(n.id)!.map((e) => e.from);
     const collapsibleDoneCount = collapsibleMap.get(n.id)?.size ?? 0;
     const collapsedCount = collapsedCountByRoot.get(n.id) ?? 0;
     return {
@@ -1100,10 +1076,7 @@ export function layoutTicketGraph(
       height: n.h,
       rank: rank.get(n.id)!,
       primaryParentId: primaryParent.get(n.id) ?? null,
-      directParentIds,
-      isMerge: directParentIds.length >= 2,
       hasCycle: cycleNodeSet.has(n.id),
-      hasForward: forwardNodeSet.has(n.id),
       collapsibleDoneCount,
       collapsedCount,
     };
@@ -1113,7 +1086,7 @@ export function layoutTicketGraph(
   const width = Math.max(
     ...visibleNodes.map((n) => n.x + n.w + PAD_X),
     ...fanGroups.map((fg) => fg.gridStartX + fg.gridW + fg.extraRightW + PAD_X),
-    ...arcs.map((arc) => arc.x + ARC_LABEL_DX + ARC_LABEL_W + 8),
+    ...arcs.map((arc) => arc.x + (arc.labelY === undefined ? 0 : ARC_LABEL_DX + ARC_LABEL_W) + 8),
   );
   const height = maxY + PAD_Y;
 
@@ -1124,14 +1097,9 @@ export function layoutTicketGraph(
     height,
     stats: {
       directEdgeCount: visibleDirect.length,
-      crossEdgeCount,
       cycleEdgeCount: visibleArcs.filter((edge) => edge.mutual).length,
-      forwardEdgeCount: visibleArcs.filter((edge) => !edge.mutual).length,
       transitiveEdgeCount,
-      mergeNodeCount: mergeNodeIds.length,
       cycleNodeIds: [...cycleNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
-      forwardNodeIds: [...forwardNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
-      mergeNodeIds: mergeNodeIds.sort((a, b) => ticketNumber(a) - ticketNumber(b)),
       wrappedFanCount: fanGroups.length,
     },
   };

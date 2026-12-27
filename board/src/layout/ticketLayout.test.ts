@@ -23,6 +23,11 @@ function edge(
   return { from, to, strength, direction, sections, mutual: false };
 }
 
+/** A link of a mutual dependency that points forward: the only arc with a label. */
+function mutualArc(from: string, to: string): TicketLink {
+  return { ...edge(from, to, 'weak', 'forward'), mutual: true };
+}
+
 function centerX(n: LayoutPositionedNode): number {
   return n.x + n.width / 2;
 }
@@ -119,7 +124,6 @@ test('20-ticket linear chain assigns 20 strictly descending ranks and consistent
   assert.strictEqual(result.nodes.length, 20);
   assert.strictEqual(result.edges.length, 19);
   assert.strictEqual(result.stats.directEdgeCount, 19);
-  assert.strictEqual(result.stats.crossEdgeCount, 0);
   assert.strictEqual(result.stats.cycleEdgeCount, 0);
   assert.strictEqual(result.stats.transitiveEdgeCount, 0);
   assert.strictEqual(result.height, 20 * 132 + 19 * 54 + 24 * 2);
@@ -151,6 +155,17 @@ test('independent trees start at the same top row even when there are enough roo
   assertNoNodeOverlaps(result.nodes);
 });
 
+test('both links into a ticket with two parents are of one kind', () => {
+  const nodes = [node('T0001'), node('T0002'), node('T0003')];
+
+  const result = layoutTicketGraph(nodes, [edge('T0001', 'T0003'), edge('T0002', 'T0003', 'weak')]);
+
+  assert.deepStrictEqual(
+    result.edges.map((e) => `${e.from}->${e.to} ${e.kind}`),
+    ['T0001->T0003 tree', 'T0002->T0003 tree'],
+  );
+});
+
 test('transitive reduction hides redundant shortcut by default and reveals it with showTransitive', () => {
   const nodes = [node('T0001'), node('T0002'), node('T0003')];
   const edges = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0001', 'T0003', 'weak')];
@@ -158,13 +173,9 @@ test('transitive reduction hides redundant shortcut by default and reveals it wi
   const hidden = layoutTicketGraph(nodes, edges, { showTransitive: false });
   assert.strictEqual(hidden.stats.transitiveEdgeCount, 1);
   assert.strictEqual(hidden.stats.directEdgeCount, 2);
-  assert.strictEqual(hidden.stats.crossEdgeCount, 0);
   assert.strictEqual(hidden.edges.length, 2);
   assert.ok(!hidden.edges.some((e) => e.from === 'T0001' && e.to === 'T0003'));
 
-  const t3Hidden = byIdMap(hidden.nodes).get('T0003')!;
-  assert.strictEqual(t3Hidden.isMerge, false);
-  assert.deepStrictEqual(t3Hidden.directParentIds, ['T0002']);
 
   const shown = layoutTicketGraph(nodes, edges, { showTransitive: true });
   assert.strictEqual(shown.edges.length, 3);
@@ -184,12 +195,8 @@ test('a forward mention is a calm forward arc without breaking rank order', () =
   const result = layoutTicketGraph(nodes, edges);
   const map = byIdMap(result.nodes);
 
-  assert.strictEqual(result.stats.forwardEdgeCount, 1);
-  assert.deepStrictEqual(result.stats.forwardNodeIds, ['T0002', 'T0003']);
   assert.strictEqual(result.stats.cycleEdgeCount, 0);
   assert.deepStrictEqual(result.stats.cycleNodeIds, []);
-  assert.strictEqual(map.get('T0001')!.hasForward, false);
-  assert.strictEqual(map.get('T0003')!.hasForward, true);
   assert.strictEqual(map.get('T0003')!.hasCycle, false);
   assert.ok(map.get('T0001')!.rank < map.get('T0002')!.rank);
   assert.ok(map.get('T0002')!.rank < map.get('T0003')!.rank);
@@ -210,24 +217,37 @@ test('a mutual dependency stays a cycle', () => {
   const result = layoutTicketGraph(nodes, edges);
 
   assert.strictEqual(result.stats.cycleEdgeCount, 1);
-  assert.strictEqual(result.stats.forwardEdgeCount, 0);
   assert.deepStrictEqual(result.stats.cycleNodeIds, ['T0001', 'T0002']);
-  assert.ok(result.nodes.every((n) => n.hasCycle && !n.hasForward));
+  assert.ok(result.nodes.every((n) => n.hasCycle));
   assert.strictEqual(result.edges.filter((e) => e.kind === 'cycle').length, 1);
+});
+
+test('a forward arc has no label and keeps no room for one', () => {
+  const nodes = ['T0001', 'T0002', 'T0003', 'T0004'].map((id) => node(id));
+  const chain = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0003', 'T0004')];
+  const arcs = [edge('T0003', 'T0001', 'weak', 'forward'), edge('T0004', 'T0002', 'weak', 'forward')];
+
+  const result = layoutTicketGraph(nodes, [...chain, ...arcs]);
+  const [inner, outer] = result.edges.filter((e) => e.kind === 'forward').map((e) => e.laneX!).sort((a, b) => a - b);
+
+  assert.ok(result.edges.every((e) => e.labelPos === undefined));
+  // The arcs share a height, so the second one stands a line gap away, and the canvas ends right after it.
+  assert.strictEqual(outer - inner, 12);
+  assert.strictEqual(result.width, outer + 8);
 });
 
 test('every arc label sits against the vertical run of its own arc, clear of cards and of other labels', () => {
   const nodes = ['T0001', 'T0002', 'T0003', 'T0004', 'T0005'].map((id) => node(id));
   const chain = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0003', 'T0004'), edge('T0004', 'T0005')];
   const arcs = [
-    edge('T0003', 'T0001', 'weak', 'forward'),
-    edge('T0004', 'T0002', 'weak', 'forward'),
-    edge('T0005', 'T0003', 'weak', 'forward'),
-    edge('T0002', 'T0001', 'weak', 'forward'),
+    mutualArc('T0003', 'T0001'),
+    mutualArc('T0004', 'T0002'),
+    mutualArc('T0005', 'T0003'),
+    mutualArc('T0002', 'T0001'),
   ];
 
   const result = layoutTicketGraph(nodes, [...chain, ...arcs]);
-  const labels = result.edges.filter((e) => e.kind === 'forward').map((e) => ({ laneX: e.laneX!, ...e.labelPos! }));
+  const labels = result.edges.filter((e) => e.kind === 'cycle').map((e) => ({ laneX: e.laneX!, ...e.labelPos! }));
   const cardsRight = Math.max(...result.nodes.map((n) => n.x + n.width));
 
   assert.strictEqual(labels.length, arcs.length);
@@ -243,7 +263,7 @@ test('every arc label sits against the vertical run of its own arc, clear of car
   }
 });
 
-/** The vertical run and the label of every arc stay off the cards; the label box is the one the layout reserves. */
+/** The vertical run of every arc, and the label if it has one, stay off the cards; the label box is the one the layout reserves. */
 function assertArcsClearOfCards(result: ReturnType<typeof layoutTicketGraph>): void {
   const map = byIdMap(result.nodes);
   for (const arc of result.edges.filter((e) => e.laneX !== undefined)) {
@@ -251,10 +271,11 @@ function assertArcsClearOfCards(result: ReturnType<typeof layoutTicketGraph>): v
     const v = map.get(arc.to)!;
     const top = Math.min(u.y, v.y) + u.height * 0.35;
     const bottom = Math.max(u.y, v.y) + u.height * 0.45;
-    const { x, y } = arc.labelPos!;
+    const label = arc.labelPos;
     for (const c of result.nodes) {
       const lineHits = c.x <= arc.laneX! && arc.laneX! <= c.x + c.width && c.y < bottom && c.y + c.height > top;
-      const labelHits = c.x < x + 84 && c.x + c.width > x && c.y < y + 7 && c.y + c.height > y - 7;
+      const labelHits =
+        label !== undefined && c.x < label.x + 84 && c.x + c.width > label.x && c.y < label.y + 7 && c.y + c.height > label.y - 7;
       assert.ok(!lineHits && !labelHits, `arc ${arc.from}->${arc.to} runs over ${c.id}`);
     }
   }
@@ -285,7 +306,7 @@ const nearArcCases = [
   {
     name: 'an arc steps over a card standing close to the right at its height, line and label',
     ids: ['T0001', 'T0002', 'T0003', 'T0004', 'T0007', 'T0008', 'T0009'],
-    edges: [...trunk, edge('T0001', 'T0004'), edge('T0003', 'T0002', 'weak', 'forward')],
+    edges: [...trunk, edge('T0001', 'T0004'), mutualArc('T0003', 'T0002')],
     besideId: 'T0004',
   },
 ];
@@ -297,7 +318,7 @@ for (const { name, ids, edges, besideId } of nearArcCases) {
       edges,
     );
     const beside = byIdMap(result.nodes).get(besideId)!;
-    const arc = result.edges.find((e) => e.kind === 'forward')!;
+    const arc = result.edges.find((e) => e.laneX !== undefined)!;
 
     // The two cards of an arc may differ by a fraction of a pixel after relaxation.
     assert.ok(Math.abs(arc.laneX! - (beside.x + beside.width + 22)) < 1, `lane at ${arc.laneX}, card ends at ${beside.x + beside.width}`);
@@ -349,7 +370,7 @@ test('manual collapsing hides self-contained DONE subtrees while forbidding brea
   assert.strictEqual(sharedBlocked.nodes.length, 4);
   assert.strictEqual(byIdMap(sharedBlocked.nodes).get('T0101')!.collapsibleDoneCount, 0);
 
-  // DONE subtree with outgoing edge to an external active merge ticket cannot be collapsed either.
+  // DONE subtree with outgoing edge to an external active ticket with a second parent cannot be collapsed either.
   const escapeNodes = [
     node('T0100', 'DONE'),
     node('T0101', 'DONE'),
@@ -373,14 +394,9 @@ test('empty task returns empty layout with positive dimensions and zeroed stats'
   assert.ok(result.height > 0);
   assert.deepStrictEqual(result.stats, {
     directEdgeCount: 0,
-    crossEdgeCount: 0,
     cycleEdgeCount: 0,
-    forwardEdgeCount: 0,
     transitiveEdgeCount: 0,
-    mergeNodeCount: 0,
     cycleNodeIds: [],
-    forwardNodeIds: [],
-    mergeNodeIds: [],
     wrappedFanCount: 0,
   });
 });

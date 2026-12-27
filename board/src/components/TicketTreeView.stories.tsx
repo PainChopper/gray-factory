@@ -36,7 +36,7 @@ const link = (
   mutual = false,
 ): TicketLink => ({ from, to, strength, direction, sections, mutual });
 
-/** Pure downward tree with zero merges, zero cycles, and collapsible DONE branches. */
+/** Pure downward tree with no cycles and collapsible DONE branches. */
 export const CleanTree: Story = {
   args: {
     task: task({ id: 10, externalId: 'GF-10', title: 'Full-text search index (clean tree)', state: 'IN_PROGRESS', updatedAt: ago(4 * HOUR) }),
@@ -70,7 +70,7 @@ export const CleanTree: Story = {
   },
 };
 
-const mergeTickets: BoardTicket[] = [
+const treeTickets: BoardTicket[] = [
   ticket({ ticketId: 'T0050', taskId: 4, role: 'ANALYST', name: 'board-links-research', state: 'DONE', outcome: 'Analyzed lab and cryptan-one ticket mentions.', hasOutOfScope: true }),
   ticket({ ticketId: 'T0051', taskId: 4, role: 'ANALYST', name: 'board-layout-algos', state: 'DONE', outcome: 'Recommended zero-dep layered layout + fan wrap.' }),
   ticket({ ticketId: 'T0052', taskId: 4, role: 'CODER', name: 'board-link-index', state: 'DONE', outcome: 'Added TicketLinkIndex and links in GET /api/board.' }),
@@ -89,34 +89,34 @@ const externalTicket = ticket({
   outcome: 'Modal ticket and report viewer.',
 });
 
-const mergeLinks = [
+const treeLinks = [
   link('T0050', 'T0051'),
   link('T0050', 'T0052'),
   link('T0051', 'T0053'),
-  link('T0052', 'T0053'), // 2nd parent -> amber dashed cross-link
+  link('T0052', 'T0053'), // 2nd parent
   link('T0053', 'T0054'),
   link('T0054', 'T0055'),
   link('T0055', 'T0054', 'weak', 'forward', ['Inputs']), // mention of a later ticket -> calm forward arc
   link('T0056', 'T0055', 'strong', 'forward', ['RequiredReads'], true), // with the back link: a mutual dependency -> coral arc
   link('T0053', 'T0056'),
-  link('T0055', 'T0056', 'strong', 'back', ['RequiredReads'], true), // 2nd parent -> amber dashed cross-link
+  link('T0055', 'T0056', 'strong', 'back', ['RequiredReads'], true), // 2nd parent
   link('T0076', 'T0053', 'weak'), // external task #3 mention -> chip on T0053
 ];
 
-/** Tree with cross-links (amber dashed), a forward link (calm arc), a mutual dependency (coral arc), report badges, REJECTED ticket, and external task chip. */
-export const MergesAndCycle: Story = {
+/** Tree with two-parent tickets, a forward link (calm arc), a mutual dependency (coral arc), report badges, REJECTED ticket, and external task chip. */
+export const LinksAndCycle: Story = {
   args: {
-    task: task({ id: 4, externalId: 'GF-44', title: 'Task tree with merges, cycle & cross-task ref', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR) }),
-    tickets: mergeTickets,
-    allTicketsById: new Map<string, BoardTicket>([...mergeTickets, externalTicket].map((t) => [t.ticketId, t])),
-    links: mergeLinks,
+    task: task({ id: 4, externalId: 'GF-44', title: 'Task tree with cycle & cross-task ref', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR) }),
+    tickets: treeTickets,
+    allTicketsById: new Map<string, BoardTicket>([...treeTickets, externalTicket].map((t) => [t.ticketId, t])),
+    links: treeLinks,
   },
 };
 
 /** The same tree in a closed task: `OUT_OF_SCOPE` is grey, `BLOCKED` is not shown, also after Fit on the small cards. */
 export const ClosedTaskMarks: Story = {
   args: {
-    ...MergesAndCycle.args,
+    ...LinksAndCycle.args,
     task: task({ id: 4, externalId: 'GF-44', title: 'Closed task with report marks', state: 'DONE', updatedAt: ago(2 * DAY) }),
   },
 };
@@ -156,12 +156,12 @@ export const ForestAndTaskSwitch: Story = {
       lastMovedInSessionId: '13b358a9f3ecd49f',
     }),
     tickets: [
-      ...mergeTickets,
+      ...treeTickets,
       ticket({ ticketId: 'T0057', taskId: 4, name: 'docs', state: 'DONE' }),
       ticket({ ticketId: 'T0058', taskId: 4, name: 'review-docs', state: 'DONE' }),
       ticket({ ticketId: 'T0059', taskId: 4, name: 'follow-up', state: 'NEW' }),
     ],
-    links: [...mergeLinks, link('T0057', 'T0058'), link('T0050', 'T0053', 'weak')],
+    links: [...treeLinks, link('T0057', 'T0058'), link('T0050', 'T0053', 'weak')],
     allTicketsById: new Map([[externalTicket.ticketId, externalTicket]]),
   },
   render: (args) => <TaskSwitchingExample {...args} />,

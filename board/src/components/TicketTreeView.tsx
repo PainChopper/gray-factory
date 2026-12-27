@@ -17,7 +17,7 @@ import {
   type ViewTransform,
 } from './treeViewportMath';
 
-export type SignalFilter = null | 'merges' | 'forward' | 'cycles';
+export type SignalFilter = null | 'cycles';
 
 interface TicketTreeViewProps {
   /** The state of the task whose tickets these are. */
@@ -237,23 +237,9 @@ export function TicketTreeView({
       }
       return { active: true, nodes, edges };
     }
-    if (signalFilter === 'merges') {
-      const mergeNodes = new Set(layout.stats.mergeNodeIds);
-      const nodes = new Set(mergeNodes);
-      const edges = new Set<string>();
-      for (const e of layout.edges) {
-        if ((e.kind === 'tree' || e.kind === 'cross') && mergeNodes.has(e.to)) {
-          edges.add(e.id);
-          nodes.add(e.from);
-          nodes.add(e.to);
-        }
-      }
-      return { active: nodes.size > 0, nodes, edges };
-    }
-    if (signalFilter === 'cycles' || signalFilter === 'forward') {
-      const kind = signalFilter === 'cycles' ? 'cycle' : 'forward';
-      const nodes = new Set<string>(kind === 'cycle' ? layout.stats.cycleNodeIds : layout.stats.forwardNodeIds);
-      const edges = new Set<string>(layout.edges.filter((e) => e.kind === kind).map((e) => e.id));
+    if (signalFilter === 'cycles') {
+      const nodes = new Set<string>(layout.stats.cycleNodeIds);
+      const edges = new Set<string>(layout.edges.filter((e) => e.kind === 'cycle').map((e) => e.id));
       return { active: nodes.size > 0, nodes, edges };
     }
     return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
@@ -268,12 +254,6 @@ export function TicketTreeView({
               <line x1="1" y1="5" x2="23" y2="5" stroke="var(--edge-tree)" strokeWidth="2.2" />
             </svg>
             Tree branch
-          </span>
-          <span className="edge-leg">
-            <svg width="24" height="10" aria-hidden="true">
-              <line x1="1" y1="5" x2="23" y2="5" stroke="#f59e0b" strokeWidth="2" strokeDasharray="4 3" />
-            </svg>
-            Cross-link (2+ parents)
           </span>
           <span className="edge-leg">
             <svg width="24" height="10" aria-hidden="true">
@@ -328,9 +308,6 @@ export function TicketTreeView({
               <marker id="gf-arr-hi" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4fc9c0" />
               </marker>
-              <marker id="gf-arr-cross" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#f59e0b" />
-              </marker>
               <marker id="gf-arr-cycle" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#fb7185" />
               </marker>
@@ -347,8 +324,6 @@ export function TicketTreeView({
                   ? 'url(#gf-arr-cycle)'
                   : edge.kind === 'forward'
                     ? 'url(#gf-arr-forward)'
-                    : edge.kind === 'cross'
-                    ? 'url(#gf-arr-cross)'
                     : edge.kind === 'transitive'
                       ? undefined
                       : isHi
@@ -373,7 +348,7 @@ export function TicketTreeView({
                   className={`arc-label ${edge.kind}${highlight.active && !highlight.edges.has(edge.id) ? ' dimmed' : ''}`}
                   dominantBaseline="middle"
                 >
-                  {edge.kind === 'cycle' ? '\u21bb cycle' : 'forward link'}
+                  &#x21BB; cycle
                 </text>
               ) : null,
             )}
@@ -385,11 +360,10 @@ export function TicketTreeView({
             const isDim = highlight.active && !highlight.nodes.has(node.id);
             const extRefs = externalRefsByTicket.get(node.id) ?? [];
             const ticketActivity = resolveTicketClientActivity(ticket);
-            const hasBadges = node.isMerge || node.hasCycle || node.hasForward || node.collapsibleDoneCount > 0 || extRefs.length > 0;
+            const hasBadges = node.hasCycle || node.collapsibleDoneCount > 0 || extRefs.length > 0;
             const hasClient = ticketActivity.leadClient !== null;
             const classNames = ['tree-node', mini ? 'node-mini' : 'node-card'];
             if (node.hasCycle) classNames.push('warn-cycle');
-            if (node.isMerge) classNames.push('warn-merge');
             if (isDim) classNames.push('dimmed');
 
             return (
@@ -456,19 +430,9 @@ export function TicketTreeView({
                       <div className="n-foot">
                         {hasBadges ? (
                           <div className="n-badges">
-                            {node.isMerge && (
-                              <span className="chip warn" title={`Direct parents: ${node.directParentIds.join(', ')}`}>
-                                &#x2442; {node.directParentIds.length}
-                              </span>
-                            )}
                             {node.hasCycle && (
                               <span className="chip cyc" title="Mutual dependency: the tickets name each other in RequiredReads">
                                 &#x21BB; cycle
-                              </span>
-                            )}
-                            {node.hasForward && (
-                              <span className="chip fwd" title="A ticket mentions a later one">
-                                forward link
                               </span>
                             )}
                             {node.collapsibleDoneCount > 0 && (

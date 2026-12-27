@@ -272,28 +272,6 @@ function SelectedTaskDetail({
               </span>
             ) : null;
           })}
-          {layout.stats.mergeNodeCount > 0 && (
-            <button
-              type="button"
-              className="stat-pill sig-warn"
-              aria-pressed={mode === 'tree' && signalFilter === 'merges'}
-              title="Highlight cross-merged tickets (2+ direct parents)"
-              onClick={() => selectSignal('merges')}
-            >
-              &#x2442; {layout.stats.mergeNodeCount} {layout.stats.mergeNodeCount === 1 ? 'merge' : 'merges'}
-            </button>
-          )}
-          {layout.stats.forwardEdgeCount > 0 && (
-            <button
-              type="button"
-              className="stat-pill sig-fwd"
-              aria-pressed={mode === 'tree' && signalFilter === 'forward'}
-              title="Highlight tickets joined by a mention of a later ticket"
-              onClick={() => selectSignal('forward')}
-            >
-              {layout.stats.forwardEdgeCount} {layout.stats.forwardEdgeCount === 1 ? 'forward link' : 'forward links'}
-            </button>
-          )}
           {layout.stats.cycleEdgeCount > 0 && (
             <button
               type="button"
