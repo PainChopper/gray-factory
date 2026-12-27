@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
-import { applyCardOffsets, branchIds, startCardDrag, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
+import { addFolder, applyCardOffsets, branchIds, startCardDrag, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTicket, type TaskState, type TicketLink } from '../model';
 import { ClientIndicator } from './ClientIndicator';
 import type { DocumentTab } from './Markdown';
 import { ReportBadges } from './ReportBadges';
 import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
+import { TaskFolder } from './TaskFolder';
 import {
   computeFitView,
   computeInitialView,
@@ -23,7 +24,9 @@ export type SignalFilter = null | 'cycles';
 const CARD_DRAG_THRESHOLD = 4;
 
 interface TicketTreeViewProps {
-  /** The state of the task whose tickets these are. */
+  /** The task whose tickets these are: its folder stands above them. */
+  taskId: number;
+  taskTitle: string;
   taskState: TaskState;
   tickets: BoardTicket[];
   /** All links from the board snapshot, including cross-task references. */
@@ -48,10 +51,12 @@ interface ExternalRef {
 const SHOWN_REFS = 4;
 
 export function TicketTreeView({
+  taskId,
+  taskTitle,
   taskState,
   tickets,
   links,
-  layout: autoLayout,
+  layout: ticketLayout,
   cardOffsets,
   onCardOffsetsChange,
   allTicketsById,
@@ -99,6 +104,8 @@ export function TicketTreeView({
     return map;
   }, [links, ticketById, allTicketsById]);
 
+  const folderId = `folder:${taskId}`;
+  const autoLayout = useMemo(() => addFolder(ticketLayout, folderId), [ticketLayout, folderId]);
   const layout = useMemo(() => applyCardOffsets(autoLayout, cardOffsets), [autoLayout, cardOffsets]);
   const { width: canvasWidth, height: canvasHeight } = layout;
 
@@ -289,12 +296,14 @@ export function TicketTreeView({
 
   const highlight = useMemo(() => {
     if (branch) return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
-    if (focusId && layout.nodes.some((node) => node.id === focusId)) {
+    // The folder dims nothing, and no path goes through it: its lines fade with the rest of the tree.
+    if (focusId && ticketById.has(focusId)) {
       const nodes = new Set<string>([focusId]);
       const edges = new Set<string>();
       const parents = new Map<string, Array<{ id: string; edgeId: string }>>();
       const children = new Map<string, Array<{ id: string; edgeId: string }>>();
       for (const e of layout.edges) {
+        if (e.kind === 'folder') continue;
         const ps = parents.get(e.to) ?? [];
         ps.push({ id: e.from, edgeId: e.id });
         parents.set(e.to, ps);
@@ -332,7 +341,7 @@ export function TicketTreeView({
       return { active: nodes.size > 0, nodes, edges };
     }
     return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
-  }, [branch, focusId, signalFilter, layout]);
+  }, [branch, focusId, signalFilter, layout, ticketById]);
 
   return (
     <div className="tree-shell">
@@ -368,7 +377,7 @@ export function TicketTreeView({
         onPointerCancel={onPointerUp}
       >
         <div
-          className="tree-stage"
+          className={mini ? 'tree-stage mini' : 'tree-stage'}
           style={{
             width: canvasWidth,
             height: canvasHeight,
@@ -398,7 +407,9 @@ export function TicketTreeView({
               const isHi = highlight.active && highlight.edges.has(edge.id);
               const isDim = highlight.active && !isHi;
               const inBranch = branch?.edges.has(edge.id) ?? false;
-              const marker = inBranch
+              const marker = edge.kind === 'folder'
+                ? undefined
+                : inBranch
                 ? 'url(#gf-arr-branch)'
                 : edge.kind === 'cycle'
                   ? 'url(#gf-arr-cycle)'
@@ -433,6 +444,28 @@ export function TicketTreeView({
           </svg>
 
           {layout.nodes.map((node) => {
+            if (node.id === folderId) {
+              const folderClasses = ['tree-node', 'node-folder'];
+              if (mini) folderClasses.push('mini');
+              if (branch?.nodes.has(node.id)) folderClasses.push('in-branch');
+              if (node.id === draggedCard?.id) folderClasses.push('dragged');
+              return (
+                <div
+                  key={node.id}
+                  className={folderClasses.join(' ')}
+                  title={`#${taskId} ${taskTitle}`}
+                  style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
+                  onMouseEnter={() => setHoveredId(node.id)}
+                  onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
+                  onPointerDown={(event) => onCardPointerDown(event, node.id)}
+                  onMouseDown={(event) => {
+                    if (event.shiftKey) event.preventDefault();
+                  }}
+                >
+                  <TaskFolder taskId={taskId} title={taskTitle} state={taskState} width={node.width} height={node.height} mini={mini} />
+                </div>
+              );
+            }
             const ticket = ticketById.get(node.id);
             if (!ticket) return null;
             const isDim = highlight.active && !highlight.nodes.has(node.id);

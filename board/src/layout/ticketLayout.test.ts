@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
 import {
+  addFolder,
   applyCardOffsets,
   computeLayoutStructuralKey,
   layoutTicketGraph,
@@ -500,4 +501,37 @@ test('a spread row takes the lines passing through it along, so no card slides o
       assert.strictEqual(hit, undefined, `${line.from}->${line.to} goes through ${hit?.id}`);
     }
   }
+});
+
+function folderForest() {
+  const layout = layoutTicketGraph(['T0001', 'T0002', 'T0003', 'T0004'].map(node), [edge('T0001', 'T0003'), edge('T0003', 'T0004')]);
+  return { layout, withFolder: addFolder(layout, 'folder:7') };
+}
+
+test('a folder stands centred above the top tickets, ties each of them and moves the tree down as one', () => {
+  const { layout, withFolder } = folderForest();
+  const before = byIdMap(layout.nodes);
+  const after = byIdMap(withFolder.nodes);
+  const folder = after.get('folder:7')!;
+  const [a, b] = [after.get('T0001')!, after.get('T0002')!];
+  const down = a.y - before.get('T0001')!.y;
+  assert.ok(down > folder.height);
+  for (const n of layout.nodes) assert.deepStrictEqual([after.get(n.id)!.x, after.get(n.id)!.y], [n.x, n.y + down]);
+  assert.equal(centerX(folder), (Math.min(a.x, b.x) + Math.max(a.x, b.x) + a.width) / 2);
+  assert.ok(folder.y + folder.height < a.y);
+  assert.equal(withFolder.height, layout.height + down);
+  const lines = withFolder.edges.filter((e) => e.kind === 'folder');
+  assert.deepStrictEqual(lines.map((e) => [e.from, e.to]).sort(), [['folder:7', 'T0001'], ['folder:7', 'T0002']]);
+  for (const line of lines) {
+    const to = after.get(line.to)!;
+    assert.ok(line.path.startsWith(`M ${centerX(folder)} ${folder.y + folder.height} `));
+    assert.ok(line.path.endsWith(` ${centerX(to)} ${to.y}`));
+  }
+});
+
+test('a drag of the folder moves it alone, a branch drag takes the whole tree with it', () => {
+  const { withFolder } = folderForest();
+  const places = (offsets: CardOffsets) => applyCardOffsets(withFolder, offsets).nodes.map((n, i) => [n.x - withFolder.nodes[i].x, n.y - withFolder.nodes[i].y]);
+  assert.deepStrictEqual(places(startCardDrag(withFolder, new Map(), 'folder:7')(30, 10)), [[30, 10], [0, 0], [0, 0], [0, 0], [0, 0]]);
+  assert.deepStrictEqual(places(startCardDrag(withFolder, new Map(), 'folder:7', true)(30, 10)), Array(5).fill([30, 10]));
 });

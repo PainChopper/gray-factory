@@ -8,7 +8,9 @@ export function revealSelectedCard(lanes: HTMLElement): void {
   if (body) {
     const item = card.getBoundingClientRect();
     const view = body.getBoundingClientRect();
-    body.scrollTop += revealDelta(item.top, item.bottom, view.top, view.bottom);
+    // The tab of the folder stands in the top margin of the card.
+    const tab = Number.parseFloat(getComputedStyle(card).marginTop);
+    body.scrollTop += revealDelta(item.top - tab, item.bottom, view.top, view.bottom);
   }
   const item = card.getBoundingClientRect();
   const view = lanes.getBoundingClientRect();

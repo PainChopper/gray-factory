@@ -20,7 +20,8 @@ export interface LayoutTicketGraphOptions {
   fanColumns?: number;
 }
 
-export type LayoutEdgeKind = 'tree' | 'cycle' | 'forward';
+/** `folder` is the plain line from a task's folder to a top ticket. */
+export type LayoutEdgeKind = 'tree' | 'cycle' | 'forward' | 'folder';
 
 export interface LayoutPositionedNode {
   id: string;
@@ -162,6 +163,9 @@ const DUMMY_W = 16;
 const DUMMY_GAP = 14;
 const PAD_X = 34;
 const PAD_Y = 24;
+/** A folder is as wide as a ticket card; its height takes in the tab. */
+const FOLDER_H = 96;
+const FOLDER_GAP = 44;
 /** The room an arc takes: its vertical run and, for a `cycle` arc, its label to the right of it. */
 const ARC_CARD_GAP = 22;
 const ARC_LINE_GAP = 12;
@@ -1166,14 +1170,7 @@ export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffset
     if (Math.abs(a.dx - b.dx) < SHIFT_EPSILON && Math.abs(a.dy - b.dy) < SHIFT_EPSILON) {
       return { ...edge, path: translatePath(edge.path, a) };
     }
-    const u = byId.get(edge.from)!;
-    const v = byId.get(edge.to)!;
-    const x1 = u.x + u.width / 2;
-    const y1 = u.y + u.height;
-    const x2 = v.x + v.width / 2;
-    const y2 = v.y;
-    const bend = Math.max(40, Math.abs(y2 - y1) * 0.52);
-    return { ...edge, path: `M ${x1} ${y1} C ${x1} ${y1 + bend}, ${x2} ${y2 - bend}, ${x2} ${y2}` };
+    return { ...edge, path: linkCurve(byId.get(edge.from)!, byId.get(edge.to)!) };
   });
 
   return {
@@ -1183,6 +1180,48 @@ export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffset
     width: Math.max(arcs.right, ...nodes.map((n) => n.x + n.width + PAD_X)),
     height: Math.max(...nodes.map((n) => n.y + n.height)) + PAD_Y,
   };
+}
+
+/** A curve from the bottom of one card to the top of another. */
+function linkCurve(u: LayoutPositionedNode, v: LayoutPositionedNode): string {
+  const x1 = u.x + u.width / 2;
+  const y1 = u.y + u.height;
+  const x2 = v.x + v.width / 2;
+  const y2 = v.y;
+  const bend = Math.max(40, Math.abs(y2 - y1) * 0.52);
+  return `M ${x1} ${y1} C ${x1} ${y1 + bend}, ${x2} ${y2 - bend}, ${x2} ${y2}`;
+}
+
+/**
+ * The layout with a folder above it, centred over the top tickets and tied to each of them by a line. The tickets and
+ * their links move down as one. The folder becomes the parent of the top tickets, so a branch drag of it takes them all.
+ */
+export function addFolder(layout: TicketLayoutResult, folderId: string): TicketLayoutResult {
+  const top = layout.nodes.filter((n) => n.primaryParentId === null);
+  if (top.length === 0) return layout;
+  const down: CardOffset = { dx: 0, dy: FOLDER_H + FOLDER_GAP };
+  const left = Math.min(...top.map((n) => n.x));
+  const right = Math.max(...top.map((n) => n.x + n.width));
+  const folder: LayoutPositionedNode = {
+    id: folderId,
+    x: (left + right - CARD_W) / 2,
+    y: PAD_Y,
+    width: CARD_W,
+    height: FOLDER_H,
+    rank: -1,
+    primaryParentId: null,
+    hasCycle: false,
+  };
+  const nodes = layout.nodes.map((n) => ({ ...n, y: n.y + down.dy, primaryParentId: n.primaryParentId ?? folderId }));
+  const lines: LayoutRoutedEdge[] = nodes
+    .filter((n) => n.primaryParentId === folderId)
+    .map((n) => ({ id: `${folderId}->${n.id}`, from: folderId, to: n.id, kind: 'folder', strength: 'strong', sections: [], path: linkCurve(folder, n) }));
+  const edges = layout.edges.map((edge) => ({
+    ...edge,
+    path: translatePath(edge.path, down),
+    ...(edge.labelPos && { labelPos: { x: edge.labelPos.x, y: edge.labelPos.y + down.dy } }),
+  }));
+  return { ...layout, nodes: [folder, ...nodes], edges: [...lines, ...edges], height: layout.height + down.dy };
 }
 
 /** The card and every card under it by the primary parent: what a branch drag moves. */

@@ -296,6 +296,8 @@ function SelectedTaskDetail({
           <div className="empty">No tickets in task #{task.id} yet.</div>
         ) : (
           <TicketTreeView
+            taskId={task.id}
+            taskTitle={task.title}
             taskState={task.state}
             tickets={tickets}
             links={links}
