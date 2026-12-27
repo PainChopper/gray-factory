@@ -251,17 +251,18 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .legend>b{font-weight:600}
 .legend i{display:inline-block;width:24px;height:13px;border-radius:3px;vertical-align:middle;margin-right:5px;border:2px solid var(--ag)}
 
-/* Closed card surfaces (NO 2px age frame): lively emerald DONE, pale struck REJECTED / CANCELLED */
+/* Closed card surfaces (NO 2px age frame): lively emerald DONE, pale struck REJECTED / CANCELLED. A gradient of a
+   card starts from the flat colour of its folder tab along the whole top edge, or a step shows under the tab. */
 .card[data-st="DONE"]{
   --tab:#1b3532;
-  background:linear-gradient(150deg,#1b3532 0%,#1f2b30 68%,#212d33 100%);
+  background:linear-gradient(var(--tab) 3px,transparent 32px),linear-gradient(150deg,#1b3532 0%,#1f2b30 68%,#212d33 100%);
   border:1px solid #2ee8a552;
   box-shadow:0 3px 12px #00000044,inset 3px 0 0 #2ee8a5;
 }
 .card[data-st="DONE"]:hover{border-color:#2ee8a5aa;box-shadow:0 6px 18px #0000005c,inset 3px 0 0 #66ffca}
 .card[data-st="REJECTED"]{
   --tab:#2d1d24;
-  background:linear-gradient(150deg,#2d1d24 0%,#22262b 80%);
+  background:linear-gradient(var(--tab) 3px,transparent 32px),linear-gradient(150deg,#2d1d24 0%,#22262b 80%);
   border:1px solid #f43f5e44;box-shadow:inset 3px 0 0 #f43f5e;opacity:.68;
 }
 .card[data-st="CANCELLED"]{
@@ -272,7 +273,7 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .card[data-st="CANCELLED"] .card-title,.card[data-st="REJECTED"] .card-title{text-decoration:line-through}
 
 /* selected task card: a solid teal fill, bright text and a drop shadow; no ring, no second frame, the age frame is untouched */
-.card.sel{--tab:#1c6a66;background:linear-gradient(135deg,#1c6a66,#2b8f88);box-shadow:0 10px 22px #000b;opacity:1}
+.card.sel{--tab:#1c6a66;background:linear-gradient(var(--tab) 3px,transparent 32px),linear-gradient(135deg,#1c6a66,#2b8f88);box-shadow:0 10px 22px #000b;opacity:1}
 .card.sel,.card.sel .card-title,.card.sel .card-meta b,.card.sel .num{color:#fff}
 .card.sel .card-meta,.card.sel .age,.card.sel .tcount{color:#d6efec}
 .card.sel .ext{color:#d6efec;border-color:#9fd6d0}
