@@ -80,14 +80,13 @@ const treeTickets: BoardTicket[] = [
   ticket({ ticketId: 'T0056', taskId: 4, role: 'REVIEWER', name: 'board-tree-review', state: 'NEW', updatedAt: ago(20), outcome: null, hasBlocked: true, hasOutOfScope: true }),
 ];
 
-const externalTicket = ticket({
-  ticketId: 'T0076',
-  taskId: 3,
-  role: 'CODER',
-  name: 'board-ticket-viewer',
-  state: 'DONE',
-  outcome: 'Modal ticket and report viewer.',
-});
+/** T0076 is linked with the tree below; the others show when its folder is unfolded. */
+const externalTickets: BoardTicket[] = [
+  ticket({ ticketId: 'T0075', taskId: 3, role: 'ANALYST', name: 'viewer-research', state: 'DONE', outcome: 'Compared Markdown renderers.' }),
+  ticket({ ticketId: 'T0076', taskId: 3, role: 'CODER', name: 'board-ticket-viewer', state: 'DONE', outcome: 'Modal ticket and report viewer.' }),
+  ticket({ ticketId: 'T0077', taskId: 3, role: 'TESTER', name: 'viewer-smoke', state: 'DONE', outcome: 'Checked long reports and tables.' }),
+  ticket({ ticketId: 'T0078', taskId: 3, role: 'REVIEWER', name: 'viewer-review', state: 'IN_PROGRESS', updatedAt: ago(3 * HOUR), outcome: null }),
+];
 
 /** An open task, two weeks old: the folder of its ticket has the colour of that age. */
 const externalTask = task({ id: 3, externalId: null, title: 'Ticket and report viewer', state: 'IN_PROGRESS', updatedAt: ago(15 * DAY) });
@@ -105,14 +104,17 @@ const treeLinks = [
   link('T0053', 'T0056'),
   link('T0055', 'T0056', 'strong', 'back', ['RequiredReads'], true), // 2nd parent
   link('T0076', 'T0053', 'weak'), // external task #3 mention -> chip on T0053
+  link('T0075', 'T0076'),
+  link('T0076', 'T0077'),
+  link('T0076', 'T0078'),
 ];
 
-/** Tree with two-parent tickets, a forward link (calm arc), a mutual dependency (coral arc), report badges, REJECTED ticket, and external task chip: a click on it calls T0076 and its folder. */
+/** Tree with two-parent tickets, a forward link (calm arc), a mutual dependency (coral arc), report badges, REJECTED ticket, and external task chip: a click on it calls T0076 and its folder, the + of the folder shows the whole task #3. */
 export const LinksAndCycle: Story = {
   args: {
     task: task({ id: 4, externalId: 'GF-44', title: 'Task tree with cycle & cross-task ref', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR) }),
     tickets: treeTickets,
-    allTicketsById: new Map<string, BoardTicket>([...treeTickets, externalTicket].map((t) => [t.ticketId, t])),
+    allTicketsById: new Map<string, BoardTicket>([...treeTickets, ...externalTickets].map((t) => [t.ticketId, t])),
     tasksById,
     links: treeLinks,
   },
@@ -167,7 +169,7 @@ export const ForestAndTaskSwitch: Story = {
       ticket({ ticketId: 'T0059', taskId: 4, name: 'follow-up', state: 'NEW' }),
     ],
     links: [...treeLinks, link('T0057', 'T0058'), link('T0050', 'T0053', 'weak')],
-    allTicketsById: new Map([[externalTicket.ticketId, externalTicket]]),
+    allTicketsById: new Map(externalTickets.map((t) => [t.ticketId, t])),
     tasksById,
   },
   render: (args) => <TaskSwitchingExample {...args} />,

@@ -172,7 +172,7 @@ const ARC_CARD_GAP = 22;
 const ARC_LINE_GAP = 12;
 const ARC_CLEAR = 4;
 const ARC_LABEL_DX = 5;
-const ARC_LABEL_W = 84;
+export const ARC_LABEL_W = 84;
 const ARC_LABEL_HALF_H = 7;
 const ARC_RADIUS = 12;
 /** A `forward` link between neighbours of a row is a straight arrow, and the layout keeps this much room for it. */
@@ -1138,6 +1138,22 @@ export function isShifted(offsets: CardOffsets, id: string): boolean {
 /** All numbers of the paths built here are `x y` pairs. */
 function translatePath(path: string, { dx, dy }: CardOffset): string {
   return path.replace(/(-?[\d.e+-]+) (-?[\d.e+-]+)/g, (_, x, y) => `${Number(x) + dx} ${Number(y) + dy}`);
+}
+
+/** The same layout at another place of the canvas. */
+export function moveLayout(layout: TicketLayoutResult, { x: dx, y: dy }: { x: number; y: number }): TicketLayoutResult {
+  return {
+    ...layout,
+    nodes: layout.nodes.map((n) => ({ ...n, x: n.x + dx, y: n.y + dy })),
+    edges: layout.edges.map((edge) => ({
+      ...edge,
+      path: translatePath(edge.path, { dx, dy }),
+      labelPos: edge.labelPos && { x: edge.labelPos.x + dx, y: edge.labelPos.y + dy },
+      laneX: edge.laneX === undefined ? undefined : edge.laneX + dx,
+    })),
+    left: layout.left + dx,
+    top: layout.top + dy,
+  };
 }
 
 /**

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
 import { applyCardOffsets, computeLayoutStructuralKey, layoutTicketGraph, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
-import { NO_WALK, stepAside, type Walk } from '../layout/walk';
+import { growTree, NO_WALK, stepAside, taskTree, type Walk } from '../layout/walk';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups } from '../taskLinks';
 import type { Reviews } from '../useReviews';
@@ -207,9 +207,26 @@ function SelectedTaskDetail({
   // The tickets of other tasks called onto the canvas: kept while this task stays selected.
   const [walk, setWalk] = useState<Walk>(NO_WALK);
   const [walkedLayout, setWalkedLayout] = useState(layout);
-  if (walkedLayout !== layout) {
+  const ticketIdsByTask = useMemo(() => {
+    const ids = new Map<number, string[]>();
+    for (const { ticketId, taskId } of allTicketsById?.values() ?? []) ids.set(taskId, [...(ids.get(taskId) ?? []), ticketId]);
+    return ids;
+  }, [allTicketsById]);
+  const ticketIdsOf = (taskId: number) => ticketIdsByTask.get(taskId) ?? [];
+  // The unfolded tasks whose tickets or links have changed since they were laid out.
+  const grown = useMemo(
+    () =>
+      [...walk.trees].filter(([id, tree]) => {
+        const inputs = (ticketIdsByTask.get(id) ?? []).map((ticketId) => ({ id: ticketId }));
+        return computeLayoutStructuralKey(inputs, links) !== tree.key;
+      }),
+    [walk.trees, ticketIdsByTask, links],
+  );
+  if (walkedLayout !== layout || grown.length > 0) {
     setWalkedLayout(layout);
-    setWalk(stepAside(walk, applyCardOffsets(layout, cardOffsets).nodes));
+    const own = applyCardOffsets(layout, cardOffsets).nodes;
+    const next = grown.reduce((cur, [id]) => growTree(cur, own, id, taskTree(ticketIdsOf(id), links)), walk);
+    setWalk(stepAside(next, own));
   }
 
   const stateCounts = useMemo(() => {
@@ -320,6 +337,7 @@ function SelectedTaskDetail({
             walk={walk}
             onWalkChange={setWalk}
             allTicketsById={allTicketsById}
+            ticketIdsOf={ticketIdsOf}
             now={now}
             onOpenTicket={onOpenTicket}
             onPickTask={onPickTask}
