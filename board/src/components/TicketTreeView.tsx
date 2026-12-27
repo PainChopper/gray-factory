@@ -46,6 +46,9 @@ interface ExternalRef {
   target?: BoardTicket;
 }
 
+// How many cross-task chips a collapsed card shows before the button that shows the rest.
+const SHOWN_REFS = 4;
+
 export function TicketTreeView({
   taskState,
   tickets,
@@ -62,6 +65,14 @@ export function TicketTreeView({
   signalFilter,
 }: TicketTreeViewProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // Cards that show all their cross-task chips; kept while the page is open.
+  const [expandedCards, setExpandedCards] = useState<ReadonlySet<string>>(new Set<string>());
+  const toggleExpanded = (cardId: string) =>
+    setExpandedCards((cur) => {
+      const next = new Set(cur);
+      if (!next.delete(cardId)) next.add(cardId);
+      return next;
+    });
   const ticketById = useMemo(() => new Map<string, BoardTicket>(tickets.map((t) => [t.ticketId, t])), [tickets]);
 
   // Cross-task mentions displayed as external chips on each ticket card.
@@ -447,11 +458,39 @@ export function TicketTreeView({
             const ticketActivity = resolveTicketClientActivity(ticket);
             const hasBadges = node.hasCycle || extRefs.length > 0;
             const hasClient = ticketActivity.leadClient !== null;
+            const hiddenRefs = Math.max(0, extRefs.length - SHOWN_REFS);
+            const expanded = !mini && hiddenRefs > 0 && expandedCards.has(node.id);
+            const moreLabel = expanded ? `Hide ${hiddenRefs} more` : `Show ${hiddenRefs} more`;
+            const refChip = (ref: ExternalRef) => {
+              const targetTaskLabel = ref.target?.taskId !== null && ref.target?.taskId !== undefined ? `#${ref.target.taskId}: ` : '';
+              const arrow = ref.direction === 'out' ? '\u2197' : '\u2199';
+              const label = `${arrow} ${targetTaskLabel}${ref.ticketId}`;
+              return (
+                <button
+                  key={ref.ticketId}
+                  type="button"
+                  className="chip ext-link"
+                  disabled={!ref.target || !onOpenTicket}
+                  title={
+                    ref.target
+                      ? `${ref.ticketId} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`
+                      : `External ticket ${ref.ticketId}`
+                  }
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    if (ref.target) onOpenTicket?.(ref.target);
+                  }}
+                >
+                  {label}
+                </button>
+              );
+            };
             const classNames = ['tree-node', mini ? 'node-mini' : 'node-card'];
             if (node.hasCycle) classNames.push('warn-cycle');
             if (isDim) classNames.push('dimmed');
             if (branch?.nodes.has(node.id)) classNames.push('in-branch');
             if (node.id === draggedCard?.id) classNames.push('dragged');
+            if (expanded) classNames.push('expanded');
 
             return (
               <div
@@ -467,7 +506,8 @@ export function TicketTreeView({
                   left: node.x,
                   top: node.y,
                   width: node.width,
-                  height: node.height,
+                  // An expanded card grows down over its neighbours, never below its own size.
+                  ...(expanded ? { minHeight: node.height } : { height: node.height }),
                 }}
                 onMouseEnter={() => setHoveredId(node.id)}
                 onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
@@ -529,31 +569,23 @@ export function TicketTreeView({
                                 &#x21BB; cycle
                               </span>
                             )}
-                            {extRefs.slice(0, 2).map((ref) => {
-                              const targetTaskLabel = ref.target?.taskId !== null && ref.target?.taskId !== undefined ? `#${ref.target.taskId}: ` : '';
-                              const arrow = ref.direction === 'out' ? '\u2197' : '\u2199';
-                              const label = `${arrow} ${targetTaskLabel}${ref.ticketId}`;
-                              return (
-                                <button
-                                  key={ref.ticketId}
-                                  type="button"
-                                  className="chip ext-link"
-                                  disabled={!ref.target || !onOpenTicket}
-                                  title={
-                                    ref.target
-                                      ? `${ref.ticketId} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`
-                                      : `External ticket ${ref.ticketId}`
-                                  }
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    if (ref.target) onOpenTicket?.(ref.target);
-                                  }}
-                                >
-                                  {label}
-                                </button>
-                              );
-                            })}
-                            {extRefs.length > 2 && <span className="chip">+{extRefs.length - 2} ext</span>}
+                            {extRefs.slice(0, SHOWN_REFS).map(refChip)}
+                            {hiddenRefs > 0 && (
+                              <button
+                                type="button"
+                                className="chip more"
+                                aria-expanded={expanded}
+                                aria-label={moreLabel}
+                                title={moreLabel}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  toggleExpanded(node.id);
+                                }}
+                              >
+                                {'\u22ef'}
+                              </button>
+                            )}
+                            {expanded && extRefs.slice(SHOWN_REFS).map(refChip)}
                           </div>
                         ) : (
                           <span />

@@ -249,7 +249,7 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
   background:radial-gradient(circle at 50% 0%,#1d292d 0%,var(--bg) 60%);cursor:grab;user-select:none;
 }
 .tree-viewport.is-dragging,.tree-viewport.is-dragging .tree-node{cursor:grabbing}
-.tree-node.dragged{z-index:1}
+.tree-node.dragged{z-index:2}
 .tree-stage{position:relative;transform-origin:0 0}
 svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .edge-path{fill:none;transition:opacity .14s,stroke-width .14s}
@@ -339,9 +339,19 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .n-cli{flex:none}
 .chip{display:inline-flex;align-items:center;gap:3px;font-family:var(--mono);font-size:.7em;padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:#161b1f;color:var(--muted);line-height:1.4}
 .chip.cyc{color:#fda4af;border-color:#fb718588;background:#fb718522;font-weight:700}
-.chip.ext-link{color:#7ee8df;border-color:#4fc9c055;background:#4fc9c014;cursor:pointer}
-.chip.ext-link:hover:not(:disabled){background:#4fc9c02c;border-color:var(--accent);color:#fff}
+.chip.ext-link,.chip.more{color:#7ee8df;border-color:#4fc9c055;background:#4fc9c014;cursor:pointer}
+.chip.ext-link:hover:not(:disabled),.chip.more:hover{background:#4fc9c02c;border-color:var(--accent);color:#fff}
 .chip.ext-link:disabled{cursor:default;opacity:.7}
+/* Four chips, `cycle` and the button take three rows: set closer, they fit a card with a two-line title. */
+.n-badges:has(> .more){row-gap:2px}
+.n-badges:has(> .more) .chip{line-height:1.15}
+.chip.more{justify-content:center;min-width:24px;font-weight:800}
+/* An expanded card lies over its neighbours, so it stays opaque: dimming darkens it instead. */
+.node-card.expanded{z-index:1}
+.node-card.expanded[data-st]{opacity:1}
+.node-card.expanded.dimmed{opacity:1 !important;filter:brightness(.45)}
+/* Its height follows the content, so the outcome is no longer measured against the given height. */
+.node-card.expanded .n-out-box{flex:1 0 auto;container-type:normal}
 
 /* ticket dialog: a modal window over the dimmed board that can fill the screen */
 .row-click{cursor:pointer}
