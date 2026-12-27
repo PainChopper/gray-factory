@@ -89,6 +89,10 @@ const externalTicket = ticket({
   outcome: 'Modal ticket and report viewer.',
 });
 
+/** An open task, two weeks old: the folder of its ticket has the colour of that age. */
+const externalTask = task({ id: 3, externalId: null, title: 'Ticket and report viewer', state: 'IN_PROGRESS', updatedAt: ago(15 * DAY) });
+const tasksById = new Map([[externalTask.id, externalTask]]);
+
 const treeLinks = [
   link('T0050', 'T0051'),
   link('T0050', 'T0052'),
@@ -103,12 +107,13 @@ const treeLinks = [
   link('T0076', 'T0053', 'weak'), // external task #3 mention -> chip on T0053
 ];
 
-/** Tree with two-parent tickets, a forward link (calm arc), a mutual dependency (coral arc), report badges, REJECTED ticket, and external task chip. */
+/** Tree with two-parent tickets, a forward link (calm arc), a mutual dependency (coral arc), report badges, REJECTED ticket, and external task chip: a click on it calls T0076 and its folder. */
 export const LinksAndCycle: Story = {
   args: {
     task: task({ id: 4, externalId: 'GF-44', title: 'Task tree with cycle & cross-task ref', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR) }),
     tickets: treeTickets,
     allTicketsById: new Map<string, BoardTicket>([...treeTickets, externalTicket].map((t) => [t.ticketId, t])),
+    tasksById,
     links: treeLinks,
   },
 };
@@ -163,6 +168,7 @@ export const ForestAndTaskSwitch: Story = {
     ],
     links: [...treeLinks, link('T0057', 'T0058'), link('T0050', 'T0053', 'weak')],
     allTicketsById: new Map([[externalTicket.ticketId, externalTicket]]),
+    tasksById,
   },
   render: (args) => <TaskSwitchingExample {...args} />,
 };

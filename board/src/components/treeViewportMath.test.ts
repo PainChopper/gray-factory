@@ -6,6 +6,8 @@ test('computeInitialView preserves minimum 0.7 scale on deep graphs', () => {
   const view = computeInitialView({
     viewportWidth: 1200,
     viewportHeight: 560,
+    canvasLeft: 0,
+    canvasTop: 0,
     canvasWidth: 600,
     canvasHeight: 3888,
   });
@@ -18,6 +20,8 @@ test('computeFitView scales below 0.25 so a 20-level chain fits completely in vi
   const metrics = {
     viewportWidth: 1200,
     viewportHeight: 560,
+    canvasLeft: 0,
+    canvasTop: 0,
     canvasWidth: 600,
     canvasHeight: 3888,
   };
@@ -28,10 +32,23 @@ test('computeFitView scales below 0.25 so a 20-level chain fits completely in vi
   assert.ok(metrics.canvasHeight * view.scale + VIEW_PAD * 2 <= metrics.viewportHeight + 1e-6);
 });
 
+test('a canvas that reaches left of and above zero is fitted whole', () => {
+  const metrics = { viewportWidth: 1200, viewportHeight: 560, canvasLeft: -900, canvasTop: -400, canvasWidth: 1800, canvasHeight: 1000 };
+  for (const view of [computeFitView(metrics), computeInitialView(metrics)]) {
+    const middle = view.x + (metrics.canvasLeft + metrics.canvasWidth / 2) * view.scale;
+    assert.ok(Math.abs(middle - metrics.viewportWidth / 2) <= 1);
+  }
+  const fit = computeFitView(metrics);
+  assert.ok(Math.abs(fit.y + metrics.canvasTop * fit.scale - VIEW_PAD) <= 1);
+  assert.ok(Math.abs(computeInitialView(metrics).y + metrics.canvasTop * computeInitialView(metrics).scale) <= 1);
+});
+
 test('computeFitView guards against zero or invalid dimensions', () => {
   const zeroView = computeFitView({
     viewportWidth: 0,
     viewportHeight: 0,
+    canvasLeft: 0,
+    canvasTop: 0,
     canvasWidth: 600,
     canvasHeight: 3888,
   });
@@ -40,6 +57,8 @@ test('computeFitView guards against zero or invalid dimensions', () => {
   const nanView = computeFitView({
     viewportWidth: Number.NaN,
     viewportHeight: 560,
+    canvasLeft: 0,
+    canvasTop: 0,
     canvasWidth: 600,
     canvasHeight: 3888,
   });

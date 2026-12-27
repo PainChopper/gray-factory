@@ -298,6 +298,7 @@ export function App() {
               taskLinks={snapshot.taskLinks}
               tasksById={tasksById}
               onOpenTask={openTask}
+              onPickTask={selectTask}
               backTaskId={selection.back.at(-1) ?? null}
               onBack={backToTask}
               allTicketsById={ticketsByNumber}

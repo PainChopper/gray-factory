@@ -9,6 +9,7 @@ interface TaskFolderProps {
   height: number;
   /** A small zoom: only the number, large. */
   mini: boolean;
+  onClose: () => void;
 }
 
 /** The height of the tab and the radii of the corners, the same folder as the task card of the lanes. */
@@ -16,8 +17,8 @@ const TAB = 12;
 const TAB_R = 8;
 const R = 12;
 
-/** The inside of a task's folder in the tree: its shape and what is written on it. */
-export function TaskFolder({ taskId, title, state, width, height, mini }: TaskFolderProps) {
+/** The inside of the folder of another task in the tree: its shape, what is written on it and the button that closes the task. */
+export function TaskFolder({ taskId, title, state, width, height, mini, onClose }: TaskFolderProps) {
   const tab = Math.round(width * 0.42);
   const outline = [
     `M 0 ${TAB_R} Q 0 0 ${TAB_R} 0`,
@@ -44,6 +45,9 @@ export function TaskFolder({ taskId, title, state, width, height, mini }: TaskFo
           </>
         )}
       </div>
+      <button type="button" className="folder-close" aria-label={`Close task #${taskId}`} title={`Close task #${taskId}`} onClick={onClose}>
+        {'\u00d7'}
+      </button>
     </>
   );
 }

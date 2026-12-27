@@ -7,6 +7,9 @@ export interface ViewTransform {
 export interface TreeViewMetrics {
   viewportWidth: number;
   viewportHeight: number;
+  /** The left and the top edge of the canvas, in its own units. */
+  canvasLeft: number;
+  canvasTop: number;
   canvasWidth: number;
   canvasHeight: number;
 }
@@ -23,14 +26,15 @@ export function isMiniScale(scale: number): boolean {
   return Math.round(scale * 100) < FULL_CARD_MIN_PERCENT;
 }
 
-function computeTreeViewTransform(metrics: TreeViewMetrics, minScale: number, y: number): ViewTransform {
-  const { viewportWidth, viewportHeight, canvasWidth, canvasHeight } = metrics;
+function computeTreeViewTransform(metrics: TreeViewMetrics, minScale: number, topPad: number): ViewTransform {
+  const { viewportWidth, viewportHeight, canvasLeft, canvasTop, canvasWidth, canvasHeight } = metrics;
   const fitW = Math.max(1, viewportWidth - VIEW_PAD * 2) / Math.max(1, canvasWidth);
   const fitH = Math.max(1, viewportHeight - VIEW_PAD * 2) / Math.max(1, canvasHeight);
   const rawFit = Math.min(1, fitW, fitH);
   const safeFit = Number.isFinite(rawFit) && rawFit > 0 ? rawFit : minScale > 0 ? minScale : 1;
   const scale = minScale > 0 ? Math.max(minScale, safeFit) : safeFit;
-  const x = Math.round((viewportWidth - canvasWidth * scale) / 2);
+  const x = Math.round((viewportWidth - canvasWidth * scale) / 2 - canvasLeft * scale);
+  const y = Math.round(topPad - canvasTop * scale);
   return { x, y, scale };
 }
 

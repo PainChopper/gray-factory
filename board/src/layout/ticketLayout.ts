@@ -20,7 +20,7 @@ export interface LayoutTicketGraphOptions {
   fanColumns?: number;
 }
 
-/** `folder` is the plain line from a task's folder to a top ticket. */
+/** `folder` is the plain line from the folder of another task to its ticket. */
 export type LayoutEdgeKind = 'tree' | 'cycle' | 'forward' | 'folder';
 
 export interface LayoutPositionedNode {
@@ -59,6 +59,9 @@ export interface TicketLayoutStats {
 export interface TicketLayoutResult {
   nodes: LayoutPositionedNode[];
   edges: LayoutRoutedEdge[];
+  /** The left and the top edge of the canvas: below zero when a card stands left of or above the automatic layout. */
+  left: number;
+  top: number;
   width: number;
   height: number;
   stats: TicketLayoutStats;
@@ -75,7 +78,8 @@ interface InternalNode {
   bary: number;
 }
 
-interface InternalEdge {
+/** A link between two tickets of one canvas, sorted out for drawing. */
+export interface CanvasLink {
   from: string;
   to: string;
   strength: LinkStrength;
@@ -152,20 +156,17 @@ function packOptimalX(blocks: readonly PackBlock[]): number[] {
 }
 
 /** The size of a ticket card in the tree; `TicketTreeView` draws the card at the same size. */
-const CARD_W = 220;
-const CARD_H = 132;
-const DEFAULT_GAP_X = 24;
+export const CARD_W = 220;
+export const CARD_H = 132;
+export const DEFAULT_GAP_X = 24;
 const DEFAULT_RANK_GAP = 54;
 const FAN_GAP_X = 20;
 const FAN_GAP_Y = 26;
 const FAN_GUTTER = 18;
 const DUMMY_W = 16;
 const DUMMY_GAP = 14;
-const PAD_X = 34;
-const PAD_Y = 24;
-/** A folder is as wide as a ticket card; its height takes in the tab. */
-const FOLDER_H = 96;
-const FOLDER_GAP = 44;
+export const PAD_X = 34;
+export const PAD_Y = 24;
 /** The room an arc takes: its vertical run and, for a `cycle` arc, its label to the right of it. */
 const ARC_CARD_GAP = 22;
 const ARC_LINE_GAP = 12;
@@ -175,7 +176,7 @@ const ARC_LABEL_W = 84;
 const ARC_LABEL_HALF_H = 7;
 const ARC_RADIUS = 12;
 /** A `forward` link between neighbours of a row is a straight arrow, and the layout keeps this much room for it. */
-const DIRECT_GAP = 72;
+export const DIRECT_GAP = 72;
 /** Cards dragged closer than this leave no room for a straight arrow: the link goes round as a side arc. */
 const DIRECT_MIN_GAP = 24;
 
@@ -344,6 +345,60 @@ function routeSideArcs(links: readonly SideLink[], cards: readonly CardRect[]): 
   return { edges, right };
 }
 
+/** The links between the given tickets, each once: `back` ones run from an earlier ticket to a later one, `arcs` are the rest. */
+export function splitLinks(ids: ReadonlySet<string>, links: readonly LayoutTicketEdgeInput[]): { back: CanvasLink[]; arcs: CanvasLink[] } {
+  const back: CanvasLink[] = [];
+  const arcs: CanvasLink[] = [];
+  const seenBack = new Set<string>();
+  const seenArc = new Set<string>();
+
+  for (const raw of links) {
+    if (raw.from === raw.to || !ids.has(raw.from) || !ids.has(raw.to)) {
+      continue;
+    }
+    const isForward = raw.direction === 'forward' || ticketNumber(raw.from) >= ticketNumber(raw.to);
+    const [list, seen] = isForward ? [arcs, seenArc] : [back, seenBack];
+    const key = `${raw.from}->${raw.to}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push({
+      from: raw.from,
+      to: raw.to,
+      strength: raw.strength,
+      direction: raw.direction,
+      sections: [...raw.sections],
+      mutual: raw.mutual,
+      kind: isForward ? (raw.mutual ? 'cycle' : 'forward') : 'tree',
+    });
+  }
+  return { back, arcs };
+}
+
+/** Tells whether a `back` link only repeats a path through other tickets: such a link is not drawn. */
+export function pathRepeatTest(back: readonly CanvasLink[]): (link: CanvasLink) => boolean {
+  const targets = new Map<string, string[]>();
+  for (const e of back) {
+    const list = targets.get(e.from);
+    if (list) list.push(e.to);
+    else targets.set(e.from, [e.to]);
+  }
+  return ({ from, to }) => {
+    const stack = (targets.get(from) ?? []).filter((next) => next !== to);
+    const visited = new Set(stack);
+    while (stack.length > 0) {
+      const cur = stack.pop()!;
+      if (cur === to) return true;
+      for (const next of targets.get(cur) ?? []) {
+        if (!visited.has(next)) {
+          visited.add(next);
+          stack.push(next);
+        }
+      }
+    }
+    return false;
+  };
+}
+
 /**
  * Isolated layered layout engine for a task's ticket graph (zero external dependencies).
  * Replacing the internal implementation with `@dagrejs/dagre` requires edits only in this file.
@@ -362,6 +417,8 @@ export function layoutTicketGraph(
     return {
       nodes: [],
       edges: [],
+      left: 0,
+      top: 0,
       width: CARD_W + PAD_X * 2,
       height: PAD_Y * 2,
       stats: {
@@ -376,72 +433,11 @@ export function layoutTicketGraph(
   const nodeIds = new Set(inputNodes.map((n) => n.id));
 
   // 1. Scope edges to the task's tickets and separate forward arcs from chronological back edges.
-  const backEdges: InternalEdge[] = [];
-  const arcEdges: InternalEdge[] = [];
-  const seenBack = new Set<string>();
-  const seenArc = new Set<string>();
-
-  for (const raw of inputEdges) {
-    if (raw.from === raw.to || !nodeIds.has(raw.from) || !nodeIds.has(raw.to)) {
-      continue;
-    }
-    const isForward = raw.direction === 'forward' || ticketNumber(raw.from) >= ticketNumber(raw.to);
-    const key = `${raw.from}->${raw.to}`;
-    if (isForward) {
-      if (!seenArc.has(key)) {
-        seenArc.add(key);
-        arcEdges.push({
-          from: raw.from,
-          to: raw.to,
-          strength: raw.strength,
-          direction: raw.direction,
-          sections: [...raw.sections],
-          mutual: raw.mutual,
-          kind: raw.mutual ? 'cycle' : 'forward',
-        });
-      }
-    } else if (!seenBack.has(key)) {
-      seenBack.add(key);
-      backEdges.push({
-        from: raw.from,
-        to: raw.to,
-        strength: raw.strength,
-        direction: raw.direction,
-        sections: [...raw.sections],
-        mutual: raw.mutual,
-        kind: 'tree',
-      });
-    }
-  }
+  const { back: backEdges, arcs: arcEdges } = splitLinks(nodeIds, inputEdges);
 
   // 2. Transitive reduction on the back-edge DAG.
-  const rawAdj = new Map<string, string[]>();
-  for (const n of inputNodes) rawAdj.set(n.id, []);
-  for (const e of backEdges) rawAdj.get(e.from)!.push(e.to);
-
-  const canReachViaOther = (start: string, target: string): boolean => {
-    const stack: string[] = [];
-    const visited = new Set<string>();
-    for (const next of rawAdj.get(start) ?? []) {
-      if (next !== target) {
-        stack.push(next);
-        visited.add(next);
-      }
-    }
-    while (stack.length > 0) {
-      const cur = stack.pop()!;
-      if (cur === target) return true;
-      for (const next of rawAdj.get(cur) ?? []) {
-        if (!visited.has(next)) {
-          visited.add(next);
-          stack.push(next);
-        }
-      }
-    }
-    return false;
-  };
-
-  const directBackEdges = backEdges.filter((e) => !canReachViaOther(e.from, e.to));
+  const repeatsPath = pathRepeatTest(backEdges);
+  const directBackEdges = backEdges.filter((e) => !repeatsPath(e));
 
   const cardNodes: InternalNode[] = inputNodes.map((n) => ({
     id: n.id,
@@ -462,7 +458,7 @@ export function layoutTicketGraph(
   const rank = new Map<string, number>();
   const inDeg = new Map<string, number>();
   const outAdj = new Map<string, string[]>();
-  const inEdges = new Map<string, InternalEdge[]>();
+  const inEdges = new Map<string, CanvasLink[]>();
   for (const n of cardNodes) {
     rank.set(n.id, 0);
     inDeg.set(n.id, 0);
@@ -528,7 +524,7 @@ export function layoutTicketGraph(
   const layerItems: InternalNode[][] = Array.from({ length: maxRank + 1 }, () => []);
   for (const n of cardNodes) layerItems[rank.get(n.id)!].push(n);
 
-  const edgeChains: Array<{ orig: InternalEdge; items: InternalNode[] }> = [];
+  const edgeChains: Array<{ orig: CanvasLink; items: InternalNode[] }> = [];
   const predsOf = new Map<string, InternalNode[]>();
   const succsOf = new Map<string, InternalNode[]>();
   const registerSeg = (a: InternalNode, b: InternalNode) => {
@@ -1110,6 +1106,8 @@ export function layoutTicketGraph(
   return {
     nodes: positionedNodes,
     edges: routedEdges,
+    left: 0,
+    top: 0,
     width,
     height,
     stats: {
@@ -1131,26 +1129,29 @@ export type CardOffsets = ReadonlyMap<string, CardOffset>;
 
 const SHIFT_EPSILON = 0.01;
 
+/** The owner has dragged the card away from its place, and it is not back there. */
+export function isShifted(offsets: CardOffsets, id: string): boolean {
+  const offset = offsets.get(id);
+  return offset !== undefined && (Math.abs(offset.dx) >= SHIFT_EPSILON || Math.abs(offset.dy) >= SHIFT_EPSILON);
+}
+
 /** All numbers of the paths built here are `x y` pairs. */
 function translatePath(path: string, { dx, dy }: CardOffset): string {
   return path.replace(/(-?[\d.e+-]+) (-?[\d.e+-]+)/g, (_, x, y) => `${Number(x) + dx} ${Number(y) + dy}`);
 }
 
 /**
- * The layout with the dragged cards moved, never left of or above the canvas. A link between two cards moved alike keeps
- * its route; a link with otherwise moved ends becomes a plain curve from the bottom of one card to the top of the other.
- * Without a moved card the layout itself is returned.
+ * The layout with the dragged cards moved. A link between two cards moved alike keeps its route; a link with otherwise
+ * moved ends becomes a plain curve from the bottom of one card to the top of the other. Without a moved card the layout
+ * itself is returned.
  */
 export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffsets): TicketLayoutResult {
   const shifts = new Map<string, CardOffset>();
   const nodes = layout.nodes.map((node) => {
-    const offset = offsets.get(node.id);
-    if (!offset) return node;
-    const x = Math.max(0, node.x + offset.dx);
-    const y = Math.max(0, node.y + offset.dy);
-    if (Math.abs(x - node.x) < SHIFT_EPSILON && Math.abs(y - node.y) < SHIFT_EPSILON) return node;
-    shifts.set(node.id, { dx: x - node.x, dy: y - node.y });
-    return { ...node, x, y };
+    if (!isShifted(offsets, node.id)) return node;
+    const offset = offsets.get(node.id)!;
+    shifts.set(node.id, offset);
+    return { ...node, x: node.x + offset.dx, y: node.y + offset.dy };
   });
   if (shifts.size === 0) return layout;
 
@@ -1161,6 +1162,7 @@ export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffset
   );
   const arcById = new Map(arcs.edges.map((e) => [e.id, e]));
   const still: CardOffset = { dx: 0, dy: 0 };
+  const heights = nodes.flatMap((n) => [n.y, n.y + n.height]);
   const edges = layout.edges.map((edge) => {
     const arc = arcById.get(edge.id);
     if (arc) return arc;
@@ -1170,20 +1172,26 @@ export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffset
     if (Math.abs(a.dx - b.dx) < SHIFT_EPSILON && Math.abs(a.dy - b.dy) < SHIFT_EPSILON) {
       return { ...edge, path: translatePath(edge.path, a) };
     }
-    return { ...edge, path: linkCurve(byId.get(edge.from)!, byId.get(edge.to)!) };
+    const path = linkCurve(byId.get(edge.from)!, byId.get(edge.to)!);
+    heights.push(...curveHeights(path));
+    return { ...edge, path };
   });
 
+  const left = Math.min(...nodes.map((n) => n.x)) - PAD_X;
+  const top = Math.min(...heights) - PAD_Y;
   return {
     ...layout,
     nodes,
     edges,
-    width: Math.max(arcs.right, ...nodes.map((n) => n.x + n.width + PAD_X)),
-    height: Math.max(...nodes.map((n) => n.y + n.height)) + PAD_Y,
+    left,
+    top,
+    width: Math.max(arcs.right, ...nodes.map((n) => n.x + n.width + PAD_X)) - left,
+    height: Math.max(...heights) + PAD_Y - top,
   };
 }
 
 /** A curve from the bottom of one card to the top of another. */
-function linkCurve(u: LayoutPositionedNode, v: LayoutPositionedNode): string {
+export function linkCurve(u: LayoutPositionedNode, v: LayoutPositionedNode): string {
   const x1 = u.x + u.width / 2;
   const y1 = u.y + u.height;
   const x2 = v.x + v.width / 2;
@@ -1192,36 +1200,14 @@ function linkCurve(u: LayoutPositionedNode, v: LayoutPositionedNode): string {
   return `M ${x1} ${y1} C ${x1} ${y1 + bend}, ${x2} ${y2 - bend}, ${x2} ${y2}`;
 }
 
-/**
- * The layout with a folder above it, centred over the top tickets and tied to each of them by a line. The tickets and
- * their links move down as one. The folder becomes the parent of the top tickets, so a branch drag of it takes them all.
- */
-export function addFolder(layout: TicketLayoutResult, folderId: string): TicketLayoutResult {
-  const top = layout.nodes.filter((n) => n.primaryParentId === null);
-  if (top.length === 0) return layout;
-  const down: CardOffset = { dx: 0, dy: FOLDER_H + FOLDER_GAP };
-  const left = Math.min(...top.map((n) => n.x));
-  const right = Math.max(...top.map((n) => n.x + n.width));
-  const folder: LayoutPositionedNode = {
-    id: folderId,
-    x: (left + right - CARD_W) / 2,
-    y: PAD_Y,
-    width: CARD_W,
-    height: FOLDER_H,
-    rank: -1,
-    primaryParentId: null,
-    hasCycle: false,
-  };
-  const nodes = layout.nodes.map((n) => ({ ...n, y: n.y + down.dy, primaryParentId: n.primaryParentId ?? folderId }));
-  const lines: LayoutRoutedEdge[] = nodes
-    .filter((n) => n.primaryParentId === folderId)
-    .map((n) => ({ id: `${folderId}->${n.id}`, from: folderId, to: n.id, kind: 'folder', strength: 'strong', sections: [], path: linkCurve(folder, n) }));
-  const edges = layout.edges.map((edge) => ({
-    ...edge,
-    path: translatePath(edge.path, down),
-    ...(edge.labelPos && { labelPos: { x: edge.labelPos.x, y: edge.labelPos.y + down.dy } }),
-  }));
-  return { ...layout, nodes: [folder, ...nodes], edges: [...lines, ...edges], height: layout.height + down.dy };
+/** Heights along a curve of `linkCurve`: one that leads to a card above first dips below its start. */
+function curveHeights(path: string): number[] {
+  const [, y1, , c1, , c2, , y2] = path.match(/-?[\d.e+-]+/g)!.map(Number);
+  return Array.from({ length: 21 }, (_, i) => {
+    const t = i / 20;
+    const u = 1 - t;
+    return u * u * u * y1 + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t * t * t * y2;
+  });
 }
 
 /** The card and every card under it by the primary parent: what a branch drag moves. */
@@ -1233,31 +1219,20 @@ export function branchIds(nodes: readonly LayoutPositionedNode[], rootId: string
   return ids;
 }
 
-/**
- * Starts a drag of one card, or of its branch. The returned function gives the offsets for a pointer shift in canvas
- * units since the start; the shift of the whole group stops where a shown card reaches the left or the top edge.
- */
+/** Starts a drag of one card, or of its branch. The returned function gives the offsets for a pointer shift in canvas units since the start. */
 export function startCardDrag(
-  layout: TicketLayoutResult,
+  nodes: readonly LayoutPositionedNode[],
   offsets: CardOffsets,
   cardId: string,
   withBranch = false,
 ): (dx: number, dy: number) => CardOffsets {
-  const shown = applyCardOffsets(layout, offsets).nodes;
-  const ids = withBranch ? branchIds(shown, cardId) : new Set([cardId]);
-  const start = new Map<string, CardOffset>();
-  let minDx = -Infinity;
-  let minDy = -Infinity;
-  shown.forEach((n, i) => {
-    if (!ids.has(n.id)) return;
-    // The offset the card really has: the stored one may reach past the edge after a new layout.
-    start.set(n.id, { dx: n.x - layout.nodes[i].x, dy: n.y - layout.nodes[i].y });
-    minDx = Math.max(minDx, -n.x);
-    minDy = Math.max(minDy, -n.y);
-  });
+  const ids = withBranch ? branchIds(nodes, cardId) : [cardId];
   return (dx, dy) => {
     const next = new Map(offsets);
-    for (const [id, from] of start) next.set(id, { dx: from.dx + Math.max(dx, minDx), dy: from.dy + Math.max(dy, minDy) });
+    for (const id of ids) {
+      const from = offsets.get(id) ?? { dx: 0, dy: 0 };
+      next.set(id, { dx: from.dx + dx, dy: from.dy + dy });
+    }
     return next;
   };
 }

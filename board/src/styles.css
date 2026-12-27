@@ -11,7 +11,7 @@ html,body{margin:0}
   /* Role plates Schema D (approved) */
   --r-ANALYST:#e9d58a;--r-CODER:#b5d99c;--r-TESTER:#f0b48f;--r-REVIEWER:#e8a0c4;
   /* Tree edge colors */
-  --edge-tree:#4b6169;--edge-tree-hi:#4fc9c0;--edge-cycle:#fb7185;--edge-forward:#8da2d6;--branch:#ffb454;
+  --edge-tree:#4b6169;--edge-tree-hi:#4fc9c0;--edge-cycle:#fb7185;--edge-forward:#8da2d6;--branch:#ffb454;--foreign:#6b7a80;
   /* Client palette (Color Accent & Quiet Monochrome) */
   --c-claude:#e68867;--c-claude-hi:#f8b89f;
   --c-ag:#7aa8ff;--c-ag-hi:#bfd6ff;
@@ -79,10 +79,11 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .lane-width-btn:hover{color:var(--ink);border-color:#44525a}
 .lane-width-btn.active{background:#1c514e;border-color:var(--accent);color:#4fc9c0}
 .lane-width-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.lane-body{max-height:420px;overflow-y:auto;padding-right:2px}
+/* a grid keeps the margins of the cards apart: 8px from a card to the tab of the next one */
+.lane-body{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;max-height:420px;overflow-y:auto;padding-right:2px}
 .lane.lane-expanded{border-color:#4fc9c055}
 .lane.lane-expanded .lane-body{
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;align-content:start;
+  grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;
   max-height:480px;
 }
 .lane.lane-expanded-80 .lane-body{max-height:540px}
@@ -204,7 +205,8 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 [data-age="3"]{--ag:#eba33a}[data-age="4"]{--ag:#f0693a}[data-age="5"]{--ag:#ff2b2b}
 .card[data-age]:not([data-age="-1"]){--bw:2px;border:var(--bw) solid var(--ag)}
 /* A task's card is a folder. The tab takes the border of the card and covers the top line under itself, so the
-   outline is one line; `--tab` is the colour of the card where the tab meets it. */
+   outline is one line; `--tab` is the colour of the card where the tab meets it. The tab fills
+   the top margin. */
 .card[data-age]{position:relative;margin-top:9px;padding-top:7px;border-top-left-radius:0}
 .card[data-age="-1"]{--bw:1px}
 .card[data-age]::before{
@@ -334,16 +336,29 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .node-card.in-branch.warn-cycle::after{inset:-10px}
 .node-mini.in-branch::after{inset:-30px;border-width:12px;border-radius:44px}
 
-/* the folder of the selected task above its tickets: the outline is one drawn path */
-.node-folder{cursor:grab;color:#fff}
-.folder-shape{position:absolute;inset:0;overflow:visible;fill:#1c6a66;stroke:var(--accent);stroke-width:2}
+/* the folder of another task: the outline is one drawn path, dashed; an open task gives it the colour of its age */
+.node-folder{cursor:grab;color:#a3aeb1}
+.folder-shape{position:absolute;inset:0;overflow:visible;fill:var(--bg);stroke:var(--ag,var(--foreign));stroke-width:2;stroke-dasharray:7 5}
+.folder-close{position:absolute;top:17px;right:7px;width:22px;height:22px;padding:0;font:700 17px/1 var(--font);color:#a3aeb1;background:none;border:1px solid transparent;border-radius:6px;cursor:pointer}
+.folder-close:hover{color:#fff;background:#ffffff1c;border-color:#8b979a}
+.folder-close:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .folder-body{position:absolute;inset:12px 0 0;display:flex;flex-direction:column;gap:4px;padding:8px 12px;overflow:hidden}
-.folder-top{display:flex;align-items:center;gap:6px;font:800 .9em var(--mono)}
+.folder-top{padding-right:22px;display:flex;align-items:center;gap:6px;font:800 .9em var(--mono)}
 .folder-title{font-weight:600;font-size:.86em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.node-folder.mini .folder-shape{stroke-width:6}
-.node-folder.mini .folder-body{align-items:center;justify-content:center;font:800 60px/1 var(--mono)}
+.node-folder.mini .folder-shape{stroke-width:9;stroke-dasharray:26 18}
+.node-folder.mini .folder-close{top:20px;right:8px;width:54px;height:54px;font-size:54px;border-radius:14px}
+.node-folder.mini .folder-body{padding-right:56px;align-items:center;justify-content:center;font:800 60px/1 var(--mono)}
 .node-folder.in-branch::after{inset:-8px;border-width:3px;border-radius:16px}
 .node-folder.mini.in-branch::after{inset:-30px;border-width:12px;border-radius:44px}
+/* a ticket of another task: the colour of the canvas inside, so no line shows through, a dashed edge and pale contents */
+.node-card.foreign[data-st]{background:var(--bg);border:2px dashed var(--foreign);padding:7px 9px;opacity:1}
+.node-card.foreign:not(.warn-cycle){box-shadow:none}
+.node-card.foreign[data-st]:hover{border-color:#a3aeb1}
+.node-card.foreign>*{opacity:.72}
+.node-card.foreign[data-st="CANCELLED"]{border-color:#475156}
+.node-card.foreign[data-st="CANCELLED"]>*{opacity:.45}
+.node-mini.foreign[data-st]{background:var(--bg);color:#8b979a;border:9px dashed var(--foreign)}
+.node-mini.foreign[data-st="CANCELLED"]{color:#59646a;border-color:#475156}
 .node-card.in-branch[data-st="REJECTED"],.node-card.in-branch[data-st="CANCELLED"]{opacity:.95}
 .mini-blocked{position:absolute;top:0;right:0;width:58px;height:58px;fill:#ffe14d;stroke:#14181a;stroke-width:5}
 
@@ -362,13 +377,19 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .n-cli{flex:none}
 .chip{display:inline-flex;align-items:center;gap:3px;font-family:var(--mono);font-size:.7em;padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:#161b1f;color:var(--muted);line-height:1.4}
 .chip.cyc{color:#fda4af;border-color:#fb718588;background:#fb718522;font-weight:700}
-.chip.ext-link,.chip.more{color:#7ee8df;border-color:#4fc9c055;background:#4fc9c014;cursor:pointer}
-.chip.ext-link:hover:not(:disabled),.chip.more:hover{background:#4fc9c02c;border-color:var(--accent);color:#fff}
+.chip.ext-link{color:#7ee8df;border-color:#4fc9c055;background:#4fc9c014;cursor:pointer}
+.chip.ext-link:hover:not(:disabled){background:#4fc9c02c;border-color:var(--accent);color:#fff}
+.chip.ext-link[aria-pressed=true]{background:#1c6a66;border-color:var(--accent);color:#eafffd}
 .chip.ext-link:disabled{cursor:default;opacity:.7}
 /* Four chips, `cycle` and the button take three rows: set closer, they fit a card with a two-line title. */
 .n-badges:has(> .more){row-gap:2px}
 .n-badges:has(> .more) .chip{line-height:1.15}
-.chip.more{justify-content:center;min-width:24px;font-weight:800}
+/* the button that shows the rest of the chips: solid grey, neither the teal of the chips nor a colour of a role */
+.chip.more{justify-content:center;gap:0;min-width:24px;padding:1px 0;font-weight:800;color:#10171a;background:#b4bfc4;border-color:#b4bfc4;cursor:pointer}
+/* the sign is larger than the line: the height of the button is held by an empty one */
+.chip.more::before{content:'\200b'}
+.chip.more>span{font-size:1.7em;line-height:0}
+.chip.more:hover{background:#d3dbde;border-color:#d3dbde}
 /* An expanded card lies over its neighbours, so it stays opaque: dimming darkens it instead. */
 .node-card.expanded{z-index:1}
 .node-card.expanded[data-st]{opacity:1}

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { formatAge } from '../age';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
+import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
-import { addFolder, applyCardOffsets, branchIds, startCardDrag, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
-import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTicket, type TaskState, type TicketLink } from '../model';
+import { applyCardOffsets, branchIds, startCardDrag, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
+import { addWalk, callTicket, closeTask, closeTicket, folderIdOf, hasShift, placeAnew, walkLinks, type Walk } from '../layout/walk';
+import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTask, type BoardTicket, type TaskState, type TicketLink } from '../model';
 import { ClientIndicator } from './ClientIndicator';
 import type { DocumentTab } from './Markdown';
 import { ReportBadges } from './ReportBadges';
@@ -24,19 +25,24 @@ export type SignalFilter = null | 'cycles';
 const CARD_DRAG_THRESHOLD = 4;
 
 interface TicketTreeViewProps {
-  /** The task whose tickets these are: its folder stands above them. */
-  taskId: number;
-  taskTitle: string;
+  /** The state of the task whose tickets these are. */
   taskState: TaskState;
   tickets: BoardTicket[];
+  /** Every task of the board, for the folders of the called tickets. */
+  tasksById: ReadonlyMap<number, BoardTask>;
   /** All links from the board snapshot, including cross-task references. */
   links: readonly TicketLink[];
   layout: TicketLayoutResult;
   cardOffsets: CardOffsets;
   onCardOffsetsChange: (offsets: CardOffsets) => void;
+  /** The tickets of other tasks called by the chips. */
+  walk: Walk;
+  onWalkChange: Dispatch<SetStateAction<Walk>>;
   allTicketsById?: ReadonlyMap<string, BoardTicket>;
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
+  /** A double click on the folder of another task. */
+  onPickTask?: (taskId: number) => void;
   fullScreen: boolean;
   signalFilter: SignalFilter;
 }
@@ -51,17 +57,19 @@ interface ExternalRef {
 const SHOWN_REFS = 4;
 
 export function TicketTreeView({
-  taskId,
-  taskTitle,
   taskState,
   tickets,
+  tasksById,
   links,
-  layout: ticketLayout,
+  layout: autoLayout,
   cardOffsets,
   onCardOffsetsChange,
+  walk,
+  onWalkChange,
   allTicketsById,
   now,
   onOpenTicket,
+  onPickTask,
   fullScreen,
   signalFilter,
 }: TicketTreeViewProps) {
@@ -74,12 +82,22 @@ export function TicketTreeView({
       if (!next.delete(cardId)) next.add(cardId);
       return next;
     });
-  const ticketById = useMemo(() => new Map<string, BoardTicket>(tickets.map((t) => [t.ticketId, t])), [tickets]);
+  const ownIds = useMemo(() => new Set(tickets.map((t) => t.ticketId)), [tickets]);
+  // Every ticket on the canvas: those of the task and those called from other tasks.
+  const ticketById = useMemo(() => {
+    const map = new Map<string, BoardTicket>(tickets.map((t) => [t.ticketId, t]));
+    for (const { id } of walk.tickets) {
+      const ticket = allTicketsById?.get(id);
+      if (ticket) map.set(id, ticket);
+    }
+    return map;
+  }, [tickets, walk.tickets, allTicketsById]);
 
   // Cross-task mentions displayed as external chips on each ticket card.
   const externalRefsByTicket = useMemo(() => {
     const map = new Map<string, ExternalRef[]>();
     const seen = new Map<string, Set<string>>();
+    const taskOf = (id: string) => (ticketById.get(id) ?? allTicketsById?.get(id))?.taskId;
     const addRef = (ownerId: string, otherId: string, direction: 'in' | 'out') => {
       let set = seen.get(ownerId);
       if (!set) {
@@ -93,10 +111,9 @@ export function TicketTreeView({
       map.set(ownerId, list);
     };
     for (const link of links) {
-      const fromIn = ticketById.has(link.from);
-      const toIn = ticketById.has(link.to);
-      if (fromIn && !toIn) addRef(link.from, link.to, 'out');
-      else if (!fromIn && toIn) addRef(link.to, link.from, 'in');
+      if (taskOf(link.from) === taskOf(link.to)) continue;
+      if (ticketById.has(link.from)) addRef(link.from, link.to, 'out');
+      if (ticketById.has(link.to)) addRef(link.to, link.from, 'in');
     }
     for (const list of map.values()) {
       list.sort((a, b) => ticketNumber(a.ticketId) - ticketNumber(b.ticketId));
@@ -104,10 +121,14 @@ export function TicketTreeView({
     return map;
   }, [links, ticketById, allTicketsById]);
 
-  const folderId = `folder:${taskId}`;
-  const autoLayout = useMemo(() => addFolder(ticketLayout, folderId), [ticketLayout, folderId]);
-  const layout = useMemo(() => applyCardOffsets(autoLayout, cardOffsets), [autoLayout, cardOffsets]);
-  const { width: canvasWidth, height: canvasHeight } = layout;
+  const ownLayout = useMemo(() => applyCardOffsets(autoLayout, cardOffsets), [autoLayout, cardOffsets]);
+  const calledLinks = useMemo(() => walkLinks([...ownIds], walk.tickets, links), [ownIds, walk.tickets, links]);
+  const layout = useMemo(() => addWalk(ownLayout, walk, calledLinks), [ownLayout, walk, calledLinks]);
+  const folderTasks = useMemo(
+    () => new Map([...walk.folders.keys()].flatMap((id) => tasksById.get(id) ?? []).map((task) => [folderIdOf(task.id), task])),
+    [walk.folders, tasksById],
+  );
+  const { left: canvasLeft, top: canvasTop, width: canvasWidth, height: canvasHeight } = layout;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [view, setView] = useState<ViewTransform>({ x: 0, y: 0, scale: 1 });
@@ -125,12 +146,15 @@ export function TicketTreeView({
     dx: number;
     dy: number;
     moved: boolean;
-    move: (dx: number, dy: number) => CardOffsets;
+    move: (dx: number, dy: number) => void;
   } | null>(null);
   const [draggedCard, setDraggedCard] = useState<{ id: string; withBranch: boolean } | null>(null);
   const [shiftHeld, setShiftHeld] = useState(false);
-  /** The running series of clicks began on a button of a card: a double click made of it opens nothing. */
-  const pressedButtonRef = useRef(false);
+  /**
+   * The running series of clicks: the button it began on, and whether it touched any button. A button may move from under
+   * the second click of a double one, or bring another thing there: that click then does nothing.
+   */
+  const clicksRef = useRef<{ first: Element | null; onButton: boolean }>({ first: null, onButton: false });
   const fittedFullScreenRef = useRef<boolean | null>(null);
   const mini = isMiniScale(view.scale);
 
@@ -142,10 +166,10 @@ export function TicketTreeView({
       const viewportWidth = vp.clientWidth || rect.width;
       const viewportHeight = vp.clientHeight || rect.height;
       if (viewportWidth <= 0 || viewportHeight <= 0) return false;
-      setView(compute({ viewportWidth, viewportHeight, canvasWidth, canvasHeight }));
+      setView(compute({ viewportWidth, viewportHeight, canvasLeft, canvasTop, canvasWidth, canvasHeight }));
       return true;
     },
-    [canvasWidth, canvasHeight],
+    [canvasLeft, canvasTop, canvasWidth, canvasHeight],
   );
 
   // Fit on mount and when entering or leaving full screen. Graph updates keep the current view.
@@ -176,8 +200,8 @@ export function TicketTreeView({
   const resetZoom = useCallback(() => {
     const vp = viewportRef.current;
     const width = vp ? (vp.clientWidth || vp.getBoundingClientRect().width) : canvasWidth;
-    setView({ x: Math.round((width - canvasWidth) / 2), y: 0, scale: 1 });
-  }, [canvasWidth]);
+    setView({ x: Math.round((width - canvasWidth) / 2 - canvasLeft), y: Math.round(-canvasTop), scale: 1 });
+  }, [canvasLeft, canvasTop, canvasWidth]);
 
   useEffect(() => {
     const vp = viewportRef.current;
@@ -205,6 +229,8 @@ export function TicketTreeView({
 
   const onCardPointerDown = (event: ReactPointerEvent<HTMLDivElement>, cardId: string) => {
     if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input, label')) return;
+    const own = ownIds.has(cardId);
+    const shift = startCardDrag(layout.nodes, own ? cardOffsets : walk.offsets, cardId, event.shiftKey);
     cardDragRef.current = {
       pointerId: event.pointerId,
       cardId,
@@ -216,7 +242,11 @@ export function TicketTreeView({
       dx: 0,
       dy: 0,
       moved: false,
-      move: startCardDrag(autoLayout, cardOffsets, cardId, event.shiftKey),
+      move: (dx, dy) => {
+        const offsets = shift(dx, dy);
+        if (own) onCardOffsetsChange(offsets);
+        else onWalkChange((cur) => ({ ...cur, offsets }));
+      },
     };
   };
 
@@ -253,7 +283,7 @@ export function TicketTreeView({
       card.dy += (event.clientY - card.lastY) / view.scale;
       card.lastX = event.clientX;
       card.lastY = event.clientY;
-      onCardOffsetsChange(card.move(card.dx, card.dy));
+      card.move(card.dx, card.dy);
       return;
     }
     const origin = dragOriginRef.current;
@@ -280,6 +310,29 @@ export function TicketTreeView({
     setDragging(false);
   };
 
+  const onMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    const button = target.closest('button');
+    // `detail` counts the presses of one series.
+    if (event.detail <= 1) clicksRef.current = { first: button, onButton: false };
+    if (button) clicksRef.current.onButton = true;
+    // A `Shift` press would stretch the text selection of the page up to the card, and a stray one would take the focus.
+    if ((event.shiftKey && target.closest('.tree-node')) || isStrayPress(event, button)) event.preventDefault();
+  };
+
+  /** The press belongs to a double click that began on something else. */
+  const isStrayPress = (event: ReactMouseEvent, button: Element | null) => event.detail > 1 && clicksRef.current.first !== button;
+
+  const pressRef = (ref: ExternalRef, cardId: string) => {
+    if (!ref.target || ownIds.has(ref.ticketId)) return;
+    if (ticketById.has(ref.ticketId)) {
+      onWalkChange(closeTicket(walk, ref.ticketId));
+      return;
+    }
+    const side = ref.direction === 'in' ? 'left' : 'right';
+    onWalkChange(callTicket(walk, ownLayout.nodes, { id: ref.ticketId, taskId: ref.target.taskId, callerId: cardId, side }));
+  };
+
   // Compute highlighted path (ancestors + descendants on hover, or signal filter).
   // While a card is dragged, the pointer is captured and the highlight stays on that card.
   const focusId = draggedCard?.id ?? hoveredId;
@@ -296,7 +349,7 @@ export function TicketTreeView({
 
   const highlight = useMemo(() => {
     if (branch) return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
-    // The folder dims nothing, and no path goes through it: its lines fade with the rest of the tree.
+    // A folder dims nothing, and no path goes through it: its lines fade with the rest of the tree.
     if (focusId && ticketById.has(focusId)) {
       const nodes = new Set<string>([focusId]);
       const edges = new Set<string>();
@@ -337,7 +390,7 @@ export function TicketTreeView({
     }
     if (signalFilter === 'cycles') {
       const nodes = new Set<string>(layout.stats.cycleNodeIds);
-      const edges = new Set<string>(layout.edges.filter((e) => e.kind === 'cycle').map((e) => e.id));
+      const edges = new Set<string>(layout.edges.filter((e) => e.kind === 'cycle' && nodes.has(e.from) && nodes.has(e.to)).map((e) => e.id));
       return { active: nodes.size > 0, nodes, edges };
     }
     return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
@@ -371,6 +424,7 @@ export function TicketTreeView({
       <div
         ref={viewportRef}
         className={dragging || draggedCard !== null ? 'tree-viewport is-dragging' : 'tree-viewport'}
+        onMouseDown={onMouseDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -444,7 +498,14 @@ export function TicketTreeView({
           </svg>
 
           {layout.nodes.map((node) => {
-            if (node.id === folderId) {
+            // Shared by the cards and the folders, those of the task and the called ones.
+            const handlers = {
+              onMouseEnter: () => setHoveredId(node.id),
+              onMouseLeave: () => setHoveredId((cur) => (cur === node.id ? null : cur)),
+              onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => onCardPointerDown(event, node.id),
+            };
+            const folderTask = folderTasks.get(node.id);
+            if (folderTask) {
               const folderClasses = ['tree-node', 'node-folder'];
               if (mini) folderClasses.push('mini');
               if (branch?.nodes.has(node.id)) folderClasses.push('in-branch');
@@ -453,21 +514,30 @@ export function TicketTreeView({
                 <div
                   key={node.id}
                   className={folderClasses.join(' ')}
-                  title={`#${taskId} ${taskTitle}`}
+                  data-age={ageStep(folderTask.state, folderTask.updatedAt, now)}
+                  title={`#${folderTask.id} ${folderTask.title}`}
                   style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
-                  onMouseEnter={() => setHoveredId(node.id)}
-                  onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
-                  onPointerDown={(event) => onCardPointerDown(event, node.id)}
-                  onMouseDown={(event) => {
-                    if (event.shiftKey) event.preventDefault();
+                  {...handlers}
+                  onDoubleClick={(event) => {
+                    if (!event.shiftKey && !clicksRef.current.onButton) onPickTask?.(folderTask.id);
                   }}
                 >
-                  <TaskFolder taskId={taskId} title={taskTitle} state={taskState} width={node.width} height={node.height} mini={mini} />
+                  <TaskFolder
+                    taskId={folderTask.id}
+                    title={folderTask.title}
+                    state={folderTask.state}
+                    width={node.width}
+                    height={node.height}
+                    mini={mini}
+                    onClose={() => onWalkChange(closeTask(walk, folderTask.id))}
+                  />
                 </div>
               );
             }
             const ticket = ticketById.get(node.id);
             if (!ticket) return null;
+            const foreign = !ownIds.has(node.id);
+            const cardTaskState = foreign ? (tasksById.get(ticket.taskId)?.state ?? 'IN_PROGRESS') : taskState;
             const isDim = highlight.active && !highlight.nodes.has(node.id);
             const extRefs = externalRefsByTicket.get(node.id) ?? [];
             const ticketActivity = resolveTicketClientActivity(ticket);
@@ -485,15 +555,15 @@ export function TicketTreeView({
                   key={ref.ticketId}
                   type="button"
                   className="chip ext-link"
-                  disabled={!ref.target || !onOpenTicket}
+                  disabled={!ref.target}
+                  aria-pressed={ticketById.has(ref.ticketId)}
                   title={
                     ref.target
                       ? `${ref.ticketId} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`
                       : `External ticket ${ref.ticketId}`
                   }
                   onClick={(event) => {
-                    event.stopPropagation();
-                    if (ref.target) onOpenTicket?.(ref.target);
+                    if (!isStrayPress(event, event.currentTarget)) pressRef(ref, node.id);
                   }}
                 >
                   {label}
@@ -501,6 +571,7 @@ export function TicketTreeView({
               );
             };
             const classNames = ['tree-node', mini ? 'node-mini' : 'node-card'];
+            if (foreign) classNames.push('foreign');
             if (node.hasCycle) classNames.push('warn-cycle');
             if (isDim) classNames.push('dimmed');
             if (branch?.nodes.has(node.id)) classNames.push('in-branch');
@@ -523,18 +594,9 @@ export function TicketTreeView({
                   // An expanded card grows down over its neighbours, never below its own size.
                   ...(expanded ? { minHeight: node.height } : { height: node.height }),
                 }}
-                onMouseEnter={() => setHoveredId(node.id)}
-                onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
-                onPointerDown={(event) => onCardPointerDown(event, node.id)}
-                onMouseDown={(event) => {
-                  // `detail` counts the presses of one series: a button may move from under the second one.
-                  if (event.detail <= 1) pressedButtonRef.current = false;
-                  if ((event.target as HTMLElement).closest('button')) pressedButtonRef.current = true;
-                  // A `Shift` press would stretch the text selection of the page up to the card.
-                  if (event.shiftKey) event.preventDefault();
-                }}
+                {...handlers}
                 onDoubleClick={(event) => {
-                  if (!event.shiftKey && !pressedButtonRef.current) onOpenTicket?.(ticket);
+                  if (!event.shiftKey && !clicksRef.current.onButton) onOpenTicket?.(ticket);
                 }}
                 onKeyDown={(event) => {
                   if (event.target !== event.currentTarget) return;
@@ -547,7 +609,7 @@ export function TicketTreeView({
                 {mini ? (
                   <>
                     <span className="mini-num">{shortTicketNumber(ticket.ticketId)}</span>
-                    {showsBlockedMark(taskState, ticket) && (
+                    {showsBlockedMark(cardTaskState, ticket) && (
                       <svg className="mini-blocked" viewBox="0 0 60 60" aria-hidden="true">
                         <path d="M0 0H41a19 19 0 0 1 19 19V60Z" />
                       </svg>
@@ -558,7 +620,7 @@ export function TicketTreeView({
                     <div className="n-top">
                       <StateIcon state={ticket.state} size={15} title={ticket.state} />
                       <span className="n-id">{ticket.ticketId}</span>
-                      <ReportBadges ticket={ticket} taskState={taskState} />
+                      <ReportBadges ticket={ticket} taskState={cardTaskState} />
                       <span className="card-role">
                         <RolePlate role={ticket.role} />
                       </span>
@@ -586,7 +648,7 @@ export function TicketTreeView({
                                 &#x21BB; cycle
                               </span>
                             )}
-                            {extRefs.slice(0, SHOWN_REFS).map(refChip)}
+                            {(expanded ? extRefs : extRefs.slice(0, SHOWN_REFS)).map(refChip)}
                             {hiddenRefs > 0 && (
                               <button
                                 type="button"
@@ -595,14 +657,12 @@ export function TicketTreeView({
                                 aria-label={moreLabel}
                                 title={moreLabel}
                                 onClick={(event) => {
-                                  event.stopPropagation();
-                                  toggleExpanded(node.id);
+                                  if (!isStrayPress(event, event.currentTarget)) toggleExpanded(node.id);
                                 }}
                               >
-                                {'\u22ef'}
+                                <span>{expanded ? '\u2212' : '+'}</span>
                               </button>
                             )}
-                            {expanded && extRefs.slice(SHOWN_REFS).map(refChip)}
                           </div>
                         ) : (
                           <span />
@@ -646,8 +706,11 @@ export function TicketTreeView({
             className="btn ghost tree-btn"
             title="Put the dragged cards back"
             // Without a moved card the layout is the automatic one itself.
-            disabled={layout === autoLayout}
-            onClick={() => onCardOffsetsChange(new Map())}
+            disabled={ownLayout === autoLayout && !hasShift(walk)}
+            onClick={() => {
+              onCardOffsetsChange(new Map());
+              onWalkChange(placeAnew(walk, autoLayout.nodes));
+            }}
           >
             Reset Layout
           </button>

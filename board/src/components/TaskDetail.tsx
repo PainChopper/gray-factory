@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
-import { computeLayoutStructuralKey, layoutTicketGraph, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
+import { applyCardOffsets, computeLayoutStructuralKey, layoutTicketGraph, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
+import { NO_WALK, stepAside, type Walk } from '../layout/walk';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups } from '../taskLinks';
 import type { Reviews } from '../useReviews';
@@ -30,6 +31,8 @@ interface TaskDetailProps {
   tasksById?: ReadonlyMap<number, BoardTask>;
   /** A click on a task link. */
   onOpenTask?: (taskId: number) => void;
+  /** A double click on the folder of another task in the tree: the same as a click on its card in the lanes. */
+  onPickTask?: (taskId: number) => void;
   /** The task the back button returns to; null hides the button. */
   backTaskId?: number | null;
   onBack?: () => void;
@@ -52,6 +55,7 @@ export function TaskDetail({
   taskLinks = NO_TASK_LINKS,
   tasksById = NO_TASKS,
   onOpenTask,
+  onPickTask,
   backTaskId = null,
   onBack,
   allTicketsById,
@@ -127,6 +131,7 @@ export function TaskDetail({
       taskLinks={taskLinks}
       tasksById={tasksById}
       onOpenTask={onOpenTask}
+      onPickTask={onPickTask}
       backTaskId={backTaskId}
       onBack={onBack}
       allTicketsById={allTicketsById}
@@ -147,7 +152,7 @@ export function TaskDetail({
   );
 }
 
-interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'allTicketsById' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onBack'> {
+interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'allTicketsById' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onPickTask' | 'onBack'> {
   taskLinks: readonly TaskLink[];
   tasksById: ReadonlyMap<number, BoardTask>;
   backTaskId: number | null;
@@ -170,6 +175,7 @@ function SelectedTaskDetail({
   taskLinks,
   tasksById,
   onOpenTask,
+  onPickTask,
   backTaskId,
   onBack,
   allTicketsById,
@@ -196,6 +202,14 @@ function SelectedTaskDetail({
   } else {
     layout = layoutTicketGraph(layoutInputs, links);
     layoutCacheRef.current = { key: layoutKey, result: layout };
+  }
+
+  // The tickets of other tasks called onto the canvas: kept while this task stays selected.
+  const [walk, setWalk] = useState<Walk>(NO_WALK);
+  const [walkedLayout, setWalkedLayout] = useState(layout);
+  if (walkedLayout !== layout) {
+    setWalkedLayout(layout);
+    setWalk(stepAside(walk, applyCardOffsets(layout, cardOffsets).nodes));
   }
 
   const stateCounts = useMemo(() => {
@@ -296,17 +310,19 @@ function SelectedTaskDetail({
           <div className="empty">No tickets in task #{task.id} yet.</div>
         ) : (
           <TicketTreeView
-            taskId={task.id}
-            taskTitle={task.title}
             taskState={task.state}
             tickets={tickets}
+            tasksById={tasksById}
             links={links}
             layout={layout}
             cardOffsets={cardOffsets}
             onCardOffsetsChange={onCardOffsetsChange}
+            walk={walk}
+            onWalkChange={setWalk}
             allTicketsById={allTicketsById}
             now={now}
             onOpenTicket={onOpenTicket}
+            onPickTask={onPickTask}
             fullScreen={fullScreen}
             signalFilter={signalFilter}
           />

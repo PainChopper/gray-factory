@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
 import {
-  addFolder,
   applyCardOffsets,
   computeLayoutStructuralKey,
   layoutTicketGraph,
@@ -381,21 +380,23 @@ test('links of a dragged card start and end on its new edges and the other tree 
   const arc = moved.edges.find((e) => e.kind === 'forward')!;
   const other = byIdMap(moved.nodes).get('T0004')!;
   assert.ok(arc.laneX! > card.x + card.width && arc.laneX! > other.x + other.width);
-  assert.ok(moved.width > card.x + card.width && moved.height > card.y + card.height);
+  assert.ok(moved.left + moved.width > card.x + card.width && moved.top + moved.height > card.y + card.height);
 });
 
-test('a branch drag keeps the places of the branch relative to each other and stops at the canvas edge', () => {
+test('a branch drag keeps the places of the branch relative to each other, and the canvas grows left and up with it', () => {
   const layout = dragSample();
-  const drag = startCardDrag(layout, new Map(), 'T0002', true);
+  const drag = startCardDrag(layout.nodes, new Map(), 'T0002', true);
   const offsets: CardOffsets = drag(-10_000, -10_000);
   assert.deepStrictEqual([...offsets.keys()].sort(), ['T0002', 'T0003']);
   const before = byIdMap(layout.nodes);
   const moved = applyCardOffsets(layout, offsets);
   const after = byIdMap(moved.nodes);
   for (const axis of ['x', 'y'] as const) {
-    assert.equal(after.get('T0003')![axis] - after.get('T0002')![axis], before.get('T0003')![axis] - before.get('T0002')![axis]);
-    assert.equal(Math.min(after.get('T0002')![axis], after.get('T0003')![axis]), 0);
+    for (const id of ['T0002', 'T0003']) assert.ok(Math.abs(after.get(id)![axis] - before.get(id)![axis] + 10_000) < 1e-6);
   }
+  assert.deepStrictEqual([layout.left, layout.top], [0, 0]);
+  assert.ok(moved.left < -9_000 && moved.top < -9_000);
+  for (const n of moved.nodes) assert.ok(n.x + n.width < moved.left + moved.width && n.y + n.height < moved.top + moved.height);
   const link = (l: typeof layout) => l.edges.find((e) => e.id === 'T0002->T0003:tree')!.path;
   assert.equal(pathEnds(link(moved))[0], pathEnds(link(layout))[0] + offsets.get('T0002')!.dx);
 });
@@ -503,35 +504,13 @@ test('a spread row takes the lines passing through it along, so no card slides o
   }
 });
 
-function folderForest() {
-  const layout = layoutTicketGraph(['T0001', 'T0002', 'T0003', 'T0004'].map(node), [edge('T0001', 'T0003'), edge('T0003', 'T0004')]);
-  return { layout, withFolder: addFolder(layout, 'folder:7') };
-}
-
-test('a folder stands centred above the top tickets, ties each of them and moves the tree down as one', () => {
-  const { layout, withFolder } = folderForest();
-  const before = byIdMap(layout.nodes);
-  const after = byIdMap(withFolder.nodes);
-  const folder = after.get('folder:7')!;
-  const [a, b] = [after.get('T0001')!, after.get('T0002')!];
-  const down = a.y - before.get('T0001')!.y;
-  assert.ok(down > folder.height);
-  for (const n of layout.nodes) assert.deepStrictEqual([after.get(n.id)!.x, after.get(n.id)!.y], [n.x, n.y + down]);
-  assert.equal(centerX(folder), (Math.min(a.x, b.x) + Math.max(a.x, b.x) + a.width) / 2);
-  assert.ok(folder.y + folder.height < a.y);
-  assert.equal(withFolder.height, layout.height + down);
-  const lines = withFolder.edges.filter((e) => e.kind === 'folder');
-  assert.deepStrictEqual(lines.map((e) => [e.from, e.to]).sort(), [['folder:7', 'T0001'], ['folder:7', 'T0002']]);
-  for (const line of lines) {
-    const to = after.get(line.to)!;
-    assert.ok(line.path.startsWith(`M ${centerX(folder)} ${folder.y + folder.height} `));
-    assert.ok(line.path.endsWith(` ${centerX(to)} ${to.y}`));
-  }
-});
-
-test('a drag of the folder moves it alone, a branch drag takes the whole tree with it', () => {
-  const { withFolder } = folderForest();
-  const places = (offsets: CardOffsets) => applyCardOffsets(withFolder, offsets).nodes.map((n, i) => [n.x - withFolder.nodes[i].x, n.y - withFolder.nodes[i].y]);
-  assert.deepStrictEqual(places(startCardDrag(withFolder, new Map(), 'folder:7')(30, 10)), [[30, 10], [0, 0], [0, 0], [0, 0], [0, 0]]);
-  assert.deepStrictEqual(places(startCardDrag(withFolder, new Map(), 'folder:7', true)(30, 10)), Array(5).fill([30, 10]));
+test('the canvas takes in the loop of a link to a card dragged above its parent', () => {
+  const layout = row(['T0002', 'T0003'], 'T0003', 'T0002');
+  const moved = applyCardOffsets(layout, new Map([['T0002', { dx: 0, dy: -3000 }]]));
+  const link = moved.edges.find((e) => e.id === 'T0001->T0002:tree')!;
+  const [, y1, , c1, , c2, , y2] = link.path.match(/-?[\d.]+/g)!.map(Number);
+  // A tenth of the way along, the curve is below every card.
+  const low = 0.729 * y1 + 0.243 * c1 + 0.027 * c2 + 0.001 * y2;
+  assert.ok(low > Math.max(...moved.nodes.map((n) => n.y + n.height)));
+  assert.ok(moved.top + moved.height > low);
 });
