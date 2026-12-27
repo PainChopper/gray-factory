@@ -7,10 +7,12 @@ interface TaskContentProps {
   description: string | null;
   groups: TaskLinkGroup[];
   onOpenTask?: (taskId: number) => void;
+  descriptionOpen: boolean;
+  onDescriptionOpenChange: (open: boolean) => void;
 }
 
 /** The links and the description of a task, under its header; a task with neither draws nothing. */
-export function TaskContent({ description, groups, onOpenTask }: TaskContentProps) {
+export function TaskContent({ description, groups, onOpenTask, descriptionOpen, onDescriptionOpenChange }: TaskContentProps) {
   const text = description?.trimEnd() ?? '';
   if (groups.length === 0 && text === '') return null;
 
@@ -42,14 +44,13 @@ export function TaskContent({ description, groups, onOpenTask }: TaskContentProp
           ))}
         </div>
       )}
-      {text !== '' && <Description text={text} />}
+      {text !== '' && <Description text={text} open={descriptionOpen} onOpenChange={onDescriptionOpenChange} />}
     </div>
   );
 }
 
 /** Plain text folded to three lines; the button is there only when the text does not fit in them. */
-function Description({ text }: { text: string }) {
-  const [open, setOpen] = useState(false);
+function Description({ text, open, onOpenChange }: { text: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const [overflows, setOverflows] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -78,7 +79,7 @@ function Description({ text }: { text: string }) {
         )}
       </div>
       {(overflows || open) && (
-        <button type="button" className="desc-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className="desc-more" aria-expanded={open} onClick={() => onOpenChange(!open)}>
           {open ? 'Show less' : 'Show more'}
         </button>
       )}

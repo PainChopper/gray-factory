@@ -189,6 +189,17 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .d-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .under.full{position:fixed;inset:0;z-index:9;border:0;border-radius:0;padding:14px 20px;overflow:hidden}
 .under.full .d-head{margin-bottom:10px;max-height:50%;overflow-y:auto}
+/* full screen: the header is one line - title, counters, review buttons, then the view switch at the right edge */
+.under.full .d-head{
+  display:grid;grid-template-columns:minmax(0,max-content) max-content max-content 1fr max-content;
+  justify-content:stretch;align-items:start;column-gap:12px;row-gap:6px;container-type:inline-size;
+}
+.under.full .d-info{grid-area:1 / 1;display:flex;align-items:center;min-height:36px}
+.under.full .d-title{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.under.full .d-back{flex:none;margin-right:0}
+.under.full .d-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.under.full .d-stats{grid-area:1 / 2;flex-wrap:nowrap;align-items:center;min-height:36px}
+.under.full .d-tools{grid-area:1 / 5;flex-wrap:nowrap;min-height:36px}
 .under.full .tree-shell{flex:1 1 0;min-height:0}
 .under.full .tree-viewport{min-height:0}
 .under.full .kanban{flex:1 1 0;min-height:0;overflow-y:hidden}
@@ -259,6 +270,12 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .tree-legend{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap;color:var(--muted)}
 .edge-leg{display:inline-flex;align-items:center;gap:6px}
 .edge-leg svg{vertical-align:middle}
+/* full screen: in the bottom left corner, level with the zoom bar; clicks and drags go through it to the cards */
+.tree-legend.corner{
+  position:absolute;left:14px;bottom:14px;z-index:5;box-sizing:border-box;min-height:36px;max-width:calc(100% - 340px);
+  padding:4px 12px;font-size:.82em;row-gap:2px;pointer-events:none;
+  background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0008;
+}
 .tree-btn{padding:3px 9px;font-size:.88em;border-radius:8px}
 
 .tree-viewport{
@@ -591,6 +608,28 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 /* full screen: while the form is there the header may take the whole height, and the send button stays in sight in a low window */
 .under.full .d-head:has(.att){max-height:100%;flex:0 1 auto;min-height:0}
 .under.full .att .rev-row:last-child{position:sticky;bottom:-6px;background:var(--panel2);padding:4px 0;z-index:1}
+
+/* full screen: buttons alone stand in the header line; a note form or a message opens under it */
+.under.full .rev{grid-area:1 / 3;border-top:0;padding-top:0;justify-content:center;min-height:36px}
+.under.full .rev:has(>.att,>.msg){grid-area:3 / 1 / auto / -1;border-top:1px solid var(--line);padding-top:8px}
+/* "Cancel" keeps the place of "Accept" in the line: both rows are of one width, and a hint adds nothing to it */
+.under.full .rev .rbtn.slot+.rbtn{min-width:12em}
+.under.full .rev:not(:has(>.att,>.msg)) .rev-hint{contain:inline-size;flex-basis:100%}
+.under.full .rev:not(:has(>.att,>.msg)) .rev-row>.rev-hint{position:relative;left:10px;margin-left:-10px}
+@container (min-width:1200px){
+  /* the state icon already says that the task waits for the owner */
+  .under.full .rev:not(:has(>.att,>.msg)) .rev-lbl{display:none}
+}
+@container (max-width:1199px){
+  .under.full .rev{grid-area:3 / 1 / auto / -1;border-top:1px solid var(--line);padding-top:8px}
+}
+@container (max-width:1499px){
+  .under.full .stat-name{display:none}
+}
+/* a narrow window, under 1000px: the counters take a line of their own */
+@container (max-width:899px){
+  .under.full .d-stats{grid-area:2 / 1 / auto / -1;flex-wrap:wrap;min-height:0}
+}
 
 /* back to the task cards: below the task panel in full screen (9) and the ticket window (10) */
 .back-to-cards{position:fixed;top:10px;z-index:8;width:300px;height:86px;white-space:nowrap;cursor:pointer;user-select:none;

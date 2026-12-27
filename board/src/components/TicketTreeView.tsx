@@ -430,30 +430,33 @@ export function TicketTreeView({
     return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
   }, [branch, focusId, signalFilter, layout, ticketById]);
 
+  // In full screen the legend lies over the field; in the page it takes a bar above it.
+  const legend = (
+    <div className={fullScreen ? 'tree-legend corner' : 'tree-legend'}>
+      <span className="edge-leg">
+        <svg width="24" height="10" aria-hidden="true">
+          <line x1="1" y1="5" x2="23" y2="5" stroke="var(--edge-tree)" strokeWidth="2.2" />
+        </svg>
+        Tree branch
+      </span>
+      <span className="edge-leg">
+        <svg width="24" height="10" aria-hidden="true">
+          <line x1="1" y1="5" x2="23" y2="5" stroke="#8da2d6" strokeWidth="1.8" strokeDasharray="7 3" />
+        </svg>
+        Forward link
+      </span>
+      <span className="edge-leg">
+        <svg width="24" height="10" aria-hidden="true">
+          <line x1="1" y1="5" x2="23" y2="5" stroke="#fb7185" strokeWidth="2.2" strokeDasharray="3 2" />
+        </svg>
+        Cycle (mutual dependency)
+      </span>
+    </div>
+  );
+
   return (
     <div className="tree-shell">
-      <div className="tree-toolbar">
-        <div className="tree-legend">
-          <span className="edge-leg">
-            <svg width="24" height="10" aria-hidden="true">
-              <line x1="1" y1="5" x2="23" y2="5" stroke="var(--edge-tree)" strokeWidth="2.2" />
-            </svg>
-            Tree branch
-          </span>
-          <span className="edge-leg">
-            <svg width="24" height="10" aria-hidden="true">
-              <line x1="1" y1="5" x2="23" y2="5" stroke="#8da2d6" strokeWidth="1.8" strokeDasharray="7 3" />
-            </svg>
-            Forward link
-          </span>
-          <span className="edge-leg">
-            <svg width="24" height="10" aria-hidden="true">
-              <line x1="1" y1="5" x2="23" y2="5" stroke="#fb7185" strokeWidth="2.2" strokeDasharray="3 2" />
-            </svg>
-            Cycle (mutual dependency)
-          </span>
-        </div>
-      </div>
+      {!fullScreen && <div className="tree-toolbar">{legend}</div>}
 
       <div
         ref={viewportRef}
@@ -754,6 +757,7 @@ export function TicketTreeView({
             Reset Layout
           </button>
         </div>
+        {fullScreen && legend}
       </div>
     </div>
   );

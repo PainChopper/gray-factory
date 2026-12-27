@@ -191,6 +191,8 @@ function SelectedTaskDetail({
   ticketDialogOpen,
 }: SelectedTaskDetailProps) {
   const [signalFilter, setSignalFilter] = useState<SignalFilter>(null);
+  // Kept here: full screen does not draw the description, and an unfolded one has to come back unfolded.
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
 
   // `App` hands over fresh arrays on every poll, so the key is computed each render; the cache keeps the same layout object while the structure is the same.
   const layoutInputs = tickets.map((t) => ({ id: t.ticketId }));
@@ -251,16 +253,31 @@ function SelectedTaskDetail({
                 &larr; #{backTaskId}
               </button>
             )}
-            <span className="num">#{task.id}</span> {task.title}
+            {fullScreen ? (
+              <>
+                <span className="d-state" role="img" aria-label={task.state} title={task.state}>
+                  <StateIcon state={task.state} size={18} />
+                </span>
+                <span className="d-name" title={`#${task.id} ${task.title}`}>
+                  <span className="num">#{task.id}</span> {task.title}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="num">#{task.id}</span> {task.title}
+              </>
+            )}
           </div>
-          <div className="d-sub">
-            <StatePill state={task.state} />
-            {task.externalId && <span className="ext">{task.externalId}</span>}
-            <span className="age">
-              in state {formatAge(task.updatedAt, now)} &middot; created {formatMoment(task.createdAt)}
-            </span>
-            {hasClientActivity(taskActivity) && <ClientTrail activity={taskActivity} />}
-          </div>
+          {!fullScreen && (
+            <div className="d-sub">
+              <StatePill state={task.state} />
+              {task.externalId && <span className="ext">{task.externalId}</span>}
+              <span className="age">
+                in state {formatAge(task.updatedAt, now)} &middot; created {formatMoment(task.createdAt)}
+              </span>
+              {hasClientActivity(taskActivity) && <ClientTrail activity={taskActivity} />}
+            </div>
+          )}
         </div>
         <div className="d-tools">
           <div className="mode-switch" role="group" aria-label="Task view mode">
@@ -298,9 +315,17 @@ function SelectedTaskDetail({
           {TICKET_STATES.map((state) => {
             const count = stateCounts.get(state);
             return count ? (
-              <span key={state} className="stat-pill">
+              <span key={state} className="stat-pill" title={fullScreen ? `${state} ${count}` : undefined}>
                 <StateIcon state={state} size={12} />
-                <span>{state} {count}</span>
+                {fullScreen ? (
+                  // A narrower window leaves the icon and the number only, so that the title keeps its room.
+                  <span>
+                    <span className="stat-name">{state} </span>
+                    {count}
+                  </span>
+                ) : (
+                  <span>{state} {count}</span>
+                )}
               </span>
             ) : null;
           })}
@@ -319,7 +344,15 @@ function SelectedTaskDetail({
         {reviews && (
           <ReviewBar task={task} openTickets={tickets.filter(isOpenTicket)} reviews={reviews} ticketDialogOpen={ticketDialogOpen} />
         )}
-        <TaskContent description={task.description} groups={taskLinkGroups(task, taskLinks, tasksById)} onOpenTask={onOpenTask} />
+        {!fullScreen && (
+          <TaskContent
+            description={task.description}
+            groups={taskLinkGroups(task, taskLinks, tasksById)}
+            onOpenTask={onOpenTask}
+            descriptionOpen={descriptionOpen}
+            onDescriptionOpenChange={setDescriptionOpen}
+          />
+        )}
       </div>
 
       {mode === 'tree' ? (

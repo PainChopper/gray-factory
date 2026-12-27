@@ -108,6 +108,17 @@ export const ClosedWaitingTask: Story = {
   args: { task: other(27, 'DONE', 'Closed before its blocker'), taskLinks: [{ kind: 'BLOCKS', fromTaskId: 23, toTaskId: 27 }], tasksById },
 };
 
+/** Full screen keeps one header line: no description, dates or links; they are back after Esc. */
+export const FullScreenLongHeader: Story = {
+  args: {
+    task: { ...described, title: `${described.title}: a title that is too long for one line and ends with an ellipsis` },
+    taskLinks,
+    tasksById,
+    backTaskId: 17,
+    initialFullScreen: true,
+  },
+};
+
 /** A page taller than the window with the panel at its end: scroll down, expand and collapse; the page must come back to the same place. */
 export const InTallPage: Story = {
   decorators: [
