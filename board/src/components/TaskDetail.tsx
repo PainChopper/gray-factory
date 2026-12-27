@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
-import { applyCardOffsets, computeLayoutStructuralKey, layoutTicketGraph, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
-import { growTree, NO_WALK, stepAside, taskTree, type Walk } from '../layout/walk';
+import { applyCardOffsets, computeLayoutStructuralKey, isShifted, layoutTicketGraph, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
+import { regrowTree } from '../layout/regrow';
+import { growTree, NO_WALK, shownNodes, stepAside, taskTree, type Walk } from '../layout/walk';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups } from '../taskLinks';
 import type { Reviews } from '../useReviews';
@@ -13,7 +14,7 @@ import { StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
 import { TaskContent } from './TaskContent';
 import { TicketKanban } from './TicketKanban';
-import { TicketTreeView, type SignalFilter } from './TicketTreeView';
+import { TicketTreeView, type IsSeen, type SignalFilter } from './TicketTreeView';
 
 export type TaskViewMode = 'tree' | 'kanban';
 
@@ -69,7 +70,7 @@ export function TaskDetail({
   const [mode, setMode] = useState<TaskViewMode>(initialMode);
   const [fullScreenRequested, setFullScreenRequested] = useState(initialFullScreen);
   // Dragged cards by task: kept while the page is open, a reload starts over.
-  const [cardOffsets, setCardOffsets] = useState<ReadonlyMap<number, CardOffsets>>(() => new Map());
+  const [savedOffsets] = useState(() => new Map<number, CardOffsets>());
   const hasTask = task !== null;
   const fullScreen = fullScreenRequested && hasTask;
 
@@ -144,8 +145,7 @@ export function TaskDetail({
         if (!fullScreen) savedScrollRef.current = window.scrollY;
         setFullScreenRequested(!fullScreen);
       }}
-      cardOffsets={cardOffsets.get(task.id) ?? NO_OFFSETS}
-      onCardOffsetsChange={(offsets) => setCardOffsets((all) => new Map(all).set(task.id, offsets))}
+      savedOffsets={savedOffsets}
       reviews={reviews}
       ticketDialogOpen={ticketDialogOpen}
     />
@@ -162,8 +162,7 @@ interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'all
   onModeChange: (mode: TaskViewMode) => void;
   fullScreen: boolean;
   onToggleFullScreen: () => void;
-  cardOffsets: CardOffsets;
-  onCardOffsetsChange: (offsets: CardOffsets) => void;
+  savedOffsets: Map<number, CardOffsets>;
   reviews?: Reviews;
   ticketDialogOpen: boolean;
 }
@@ -185,8 +184,7 @@ function SelectedTaskDetail({
   onModeChange,
   fullScreen,
   onToggleFullScreen,
-  cardOffsets,
-  onCardOffsetsChange,
+  savedOffsets,
   reviews,
   ticketDialogOpen,
 }: SelectedTaskDetailProps) {
@@ -208,7 +206,13 @@ function SelectedTaskDetail({
 
   // The tickets of other tasks called onto the canvas: kept while this task stays selected.
   const [walk, setWalk] = useState<Walk>(NO_WALK);
-  const [walkedLayout, setWalkedLayout] = useState(layout);
+  // The tree on the canvas: `auto` is the layout it comes from, put where most of the cards have stayed after the last change.
+  const [tree, setTree] = useState({ auto: layout, layout });
+  const [cardOffsets, setCardOffsets] = useState(() => savedOffsets.get(task.id) ?? NO_OFFSETS);
+  useEffect(() => {
+    savedOffsets.set(task.id, cardOffsets);
+  }, [savedOffsets, task.id, cardOffsets]);
+  const isSeenRef = useRef<IsSeen | null>(null);
   const ticketIdsByTask = useMemo(() => {
     const ids = new Map<number, string[]>();
     for (const { ticketId, taskId } of allTicketsById?.values() ?? []) ids.set(taskId, [...(ids.get(taskId) ?? []), ticketId]);
@@ -224,11 +228,18 @@ function SelectedTaskDetail({
       }),
     [walk.trees, ticketIdsByTask, links],
   );
-  if (walkedLayout !== layout || grown.length > 0) {
-    setWalkedLayout(layout);
-    const own = applyCardOffsets(layout, cardOffsets).nodes;
-    const next = grown.reduce((cur, [id]) => growTree(cur, own, id, taskTree(ticketIdsOf(id), links)), walk);
-    setWalk(stepAside(next, own));
+  if (tree.auto !== layout || grown.length > 0) {
+    const isSeen = isSeenRef.current ?? undefined;
+    const before = [...applyCardOffsets(tree.layout, cardOffsets).nodes, ...shownNodes(walk)];
+    let shown = { layout: tree.layout, offsets: cardOffsets };
+    if (tree.auto !== layout) {
+      shown = regrowTree(shown, layout, shownNodes(walk), (n) => isShifted(walk.offsets, n.id), isSeen);
+      setTree({ auto: layout, layout: shown.layout });
+      setCardOffsets(shown.offsets);
+    }
+    const own = applyCardOffsets(shown.layout, shown.offsets).nodes;
+    const next = grown.reduce((cur, [id]) => growTree(cur, own, id, taskTree(ticketIdsOf(id), links), isSeen), walk);
+    setWalk(stepAside(next, own, before));
   }
 
   const stateCounts = useMemo(() => {
@@ -364,9 +375,9 @@ function SelectedTaskDetail({
             tickets={tickets}
             tasksById={tasksById}
             links={links}
-            layout={layout}
+            layout={tree.layout}
             cardOffsets={cardOffsets}
-            onCardOffsetsChange={onCardOffsetsChange}
+            onCardOffsetsChange={setCardOffsets}
             walk={walk}
             onWalkChange={setWalk}
             allTicketsById={allTicketsById}
@@ -376,6 +387,7 @@ function SelectedTaskDetail({
             onPickTask={onPickTask}
             fullScreen={fullScreen}
             signalFilter={signalFilter}
+            isSeenRef={isSeenRef}
           />
         )
       ) : (

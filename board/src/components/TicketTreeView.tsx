@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from 'react';
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { nearestEdge } from '../layout/edgeHit';
-import { applyCardOffsets, branchIds, startCardDrag, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
+import { applyCardOffsets, branchIds, dragCards, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import {
   addWalk,
   callTicket,
@@ -73,7 +73,11 @@ interface TicketTreeViewProps {
   onPickTask?: (taskId: number) => void;
   fullScreen: boolean;
   signalFilter: SignalFilter;
+  /** Tells whether a card is in the visible part of the canvas; `null` while the tree is not drawn. */
+  isSeenRef: RefObject<IsSeen | null>;
 }
+
+export type IsSeen = (rect: { x: number; y: number; width: number; height: number }) => boolean;
 
 interface ExternalRef {
   ticketId: string;
@@ -101,6 +105,7 @@ export function TicketTreeView({
   onPickTask,
   fullScreen,
   signalFilter,
+  isSeenRef,
 }: TicketTreeViewProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // Cards that show all their cross-task chips; kept while the page is open.
@@ -174,15 +179,16 @@ export function TicketTreeView({
     pointerId: number;
     cardId: string;
     withBranch: boolean;
+    /** What the drag takes; a ticket that joins the branch on the way goes along. */
+    ids: Set<string>;
     startX: number;
     startY: number;
     lastX: number;
     lastY: number;
-    /** The pointer shift since the start in canvas units. */
-    dx: number;
-    dy: number;
+    /** Where the card has to be to stay under the pointer. */
+    x: number;
+    y: number;
     moved: boolean;
-    move: (dx: number, dy: number) => void;
   } | null>(null);
   const [draggedCard, setDraggedCard] = useState<{ id: string; withBranch: boolean } | null>(null);
   const [shiftHeld, setShiftHeld] = useState(false);
@@ -215,6 +221,18 @@ export function TicketTreeView({
       fittedFullScreenRef.current = fullScreen;
     }
   }, [fullScreen, applyViewportFit]);
+
+  useLayoutEffect(() => {
+    isSeenRef.current = ({ x, y, width, height }) => {
+      const vp = viewportRef.current;
+      if (!vp) return false;
+      const [left, top] = [view.x + x * view.scale, view.y + y * view.scale];
+      return left < vp.clientWidth && left + width * view.scale > 0 && top < vp.clientHeight && top + height * view.scale > 0;
+    };
+    return () => {
+      isSeenRef.current = null;
+    };
+  }, [isSeenRef, view]);
 
   const zoomAt = useCallback((factor: number, clientX?: number, clientY?: number) => {
     const vp = viewportRef.current;
@@ -265,24 +283,19 @@ export function TicketTreeView({
 
   const onCardPointerDown = (event: ReactPointerEvent<HTMLDivElement>, cardId: string) => {
     if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input, label')) return;
-    const own = ownIds.has(cardId);
-    const shift = startCardDrag(layout.nodes, own ? cardOffsets : walk.offsets, cardId, event.shiftKey);
+    const card = layout.nodes.find((n) => n.id === cardId)!;
     cardDragRef.current = {
       pointerId: event.pointerId,
       cardId,
       withBranch: event.shiftKey,
+      ids: new Set([cardId]),
       startX: event.clientX,
       startY: event.clientY,
       lastX: event.clientX,
       lastY: event.clientY,
-      dx: 0,
-      dy: 0,
+      x: card.x,
+      y: card.y,
       moved: false,
-      move: (dx, dy) => {
-        const offsets = shift(dx, dy);
-        if (own) onCardOffsetsChange(offsets);
-        else onWalkChange((cur) => ({ ...cur, offsets }));
-      },
     };
   };
 
@@ -315,11 +328,15 @@ export function TicketTreeView({
         event.currentTarget.setPointerCapture(event.pointerId);
         setDraggedCard({ id: card.cardId, withBranch: card.withBranch });
       }
-      card.dx += (event.clientX - card.lastX) / view.scale;
-      card.dy += (event.clientY - card.lastY) / view.scale;
+      card.x += (event.clientX - card.lastX) / view.scale;
+      card.y += (event.clientY - card.lastY) / view.scale;
       card.lastX = event.clientX;
       card.lastY = event.clientY;
-      card.move(card.dx, card.dy);
+      // Taken from the canvas as it is now: a poll may have changed it since the last move.
+      if (card.withBranch) for (const id of branchIds(layout.nodes, card.cardId)) card.ids.add(id);
+      const drag = (offsets: CardOffsets) => dragCards(layout.nodes, offsets, card.ids, card.cardId, card);
+      if (ownIds.has(card.cardId)) onCardOffsetsChange(drag(cardOffsets));
+      else onWalkChange({ ...walk, offsets: drag(walk.offsets) });
       return;
     }
     const origin = dragOriginRef.current;
@@ -388,7 +405,7 @@ export function TicketTreeView({
       return;
     }
     const side = ref.direction === 'in' ? 'left' : 'right';
-    onWalkChange(callTicket(walk, ownLayout.nodes, { id: ref.ticketId, taskId: ref.target.taskId, callerId: cardId, side }));
+    onWalkChange(callTicket(walk, { own: ownLayout, links }, { id: ref.ticketId, taskId: ref.target.taskId, callerId: cardId, side }));
   };
 
   const toggleTask = (taskId: number) => {
@@ -797,7 +814,7 @@ export function TicketTreeView({
             disabled={ownLayout === autoLayout && !hasShift(walk)}
             onClick={() => {
               onCardOffsetsChange(new Map());
-              onWalkChange(placeAnew(walk, autoLayout.nodes));
+              onWalkChange(placeAnew(walk, { own: autoLayout, links }));
             }}
           >
             Reset Layout

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
-import { applyCardOffsets, layoutTicketGraph, startCardDrag, type LayoutPositionedNode } from './ticketLayout.ts';
+import { pathPoints } from './edgeHit.ts';
+import { applyCardOffsets, branchIds, dragCards, layoutTicketGraph, type CardOffsets, type LayoutPositionedNode } from './ticketLayout.ts';
 import {
   addWalk,
   callTicket,
@@ -32,7 +33,7 @@ const own = layoutTicketGraph(OWN.map((id) => ({ id })), OWN_LINKS);
 
 /** Calls `id` of the task `taskId` from the chip of `callerId`. */
 function call(walk: Walk, id: string, taskId: number, callerId: string, side: Side, tree = own): Walk {
-  return callTicket(walk, tree.nodes, { id, taskId, callerId, side });
+  return callTicket(walk, { own: tree, links: OWN_LINKS }, { id, taskId, callerId, side });
 }
 
 function draw(walk: Walk, links: TicketLink[] = [], tree = own) {
@@ -41,6 +42,12 @@ function draw(walk: Walk, links: TicketLink[] = [], tree = own) {
 
 function nodeOf(nodes: readonly LayoutPositionedNode[], id: string): LayoutPositionedNode {
   return nodes.find((n) => n.id === id)!;
+}
+
+/** Drags the branch of `id`, or the card alone. */
+function dragBy(nodes: readonly LayoutPositionedNode[], offsets: CardOffsets, id: string, dx: number, dy: number, withBranch = true): CardOffsets {
+  const { x, y } = nodeOf(nodes, id);
+  return dragCards(nodes, offsets, withBranch ? branchIds(nodes, id) : new Set([id]), id, { x: x + dx, y: y + dy });
 }
 
 function assertApart(nodes: readonly LayoutPositionedNode[]): void {
@@ -75,6 +82,50 @@ test('from the middle of a wide row a called ticket goes to the edge of the tree
   assert.ok(result.left < left.x && right.x + right.width < result.left + result.width, 'the canvas takes in both');
 });
 
+/** The cards that lie over a line of the picture between its ends, by the points of the line. */
+function hiddenLines({ nodes, edges }: ReturnType<typeof draw>): string[] {
+  return edges.flatMap(({ id, from, to, path }) => {
+    const line = pathPoints(path);
+    return nodes
+      .filter((n) => n.id !== from && n.id !== to && line.some((x, i) => i % 2 === 0 && x > n.x + 5 && x < n.x + n.width - 5 && line[i + 1] > n.y + 5 && line[i + 1] < n.y + n.height - 5))
+      .map((n) => `${id} under ${n.id}`);
+  });
+}
+
+test('the arrow of a called ticket is in sight from end to end: past the neighbours of the caller and past the folders', () => {
+  const chains: [string, number, string, Side][][] = [
+    [['T0050', 7, 'T0102', 'left']],
+    [['T0200', 8, 'T0103', 'right']],
+    [['T0050', 7, 'T0102', 'left'], ['T0060', 8, 'T0050', 'right']],
+    [['T0050', 7, 'T0104', 'left'], ['T0060', 8, 'T0104', 'right'], ['T0070', 9, 'T0060', 'left']],
+    [['T0050', 7, 'T0090', 'left'], ['T0051', 7, 'T0102', 'left'], ['T0060', 8, 'T0051', 'right'], ['T0070', 9, 'T0060', 'left']],
+  ];
+  for (const chain of chains) {
+    const links = chain.map(([id, , caller, side]) => (side === 'left' ? link(id, caller) : link(caller, id)));
+    const walk = chain.reduce(
+      (cur, [id, taskId, callerId, side]) => callTicket(cur, { own, links: [...OWN_LINKS, ...links] }, { id, taskId, callerId, side }),
+      NO_WALK,
+    );
+    const picture = draw(walk, links);
+    assert.deepStrictEqual(hiddenLines(picture), [], chain.map(([id]) => id).join(' '));
+    assert.deepStrictEqual(picture.nodes.slice(0, OWN.length), own.nodes);
+    assertApart(picture.nodes);
+  }
+});
+
+test('an arrow that turns leaves a card at its bottom and comes in at its top, as all links of a tree do', () => {
+  for (const [id, callerId, side] of [['T0050', 'T0102', 'left'], ['T0200', 'T0103', 'right']] as const) {
+    const [from, to] = side === 'left' ? [id, callerId] : [callerId, id];
+    const links = [link(from, to)];
+    const walk = callTicket(NO_WALK, { own, links: [...OWN_LINKS, ...links] }, { id, taskId: 7, callerId, side });
+    const { nodes, edges } = draw(walk, links);
+    const line = pathPoints(edges.find((e) => e.from === from && e.to === to)!.path);
+    const card = nodeOf(nodes, callerId);
+    const [x, y] = side === 'left' ? line.slice(-2) : line;
+    assert.deepStrictEqual([x, y], [card.x + card.width / 2, side === 'left' ? card.y : card.y + card.height]);
+  }
+});
+
 test('the second ticket of a task goes under the first, a ticket of another task to a free place on the same side', () => {
   const first = call(NO_WALK, 'T0050', 7, 'T0101', 'left');
   const { nodes } = draw(call(call(first, 'T0051', 7, 'T0104', 'right'), 'T0060', 8, 'T0101', 'left'));
@@ -94,6 +145,20 @@ test('with the folder of another task under the first ticket, the second one sta
   assert.equal(second.y, first.y);
   assert.ok(second.x < first.x);
   assertApart(nodes);
+});
+
+test('a second ticket does not go right under a ticket of another task to have its arrow in sight', () => {
+  const links = [link('T0050', 'T0090'), link('T0060', 'T0101'), link('T0051', 'T0101')];
+  const walk = ([['T0050', 7, 'T0090'], ['T0060', 8, 'T0101'], ['T0051', 7, 'T0101']] as const).reduce(
+    (cur, [id, taskId, callerId]) => callTicket(cur, { own, links: [...OWN_LINKS, ...links] }, { id, taskId, callerId, side: 'left' }),
+    NO_WALK,
+  );
+  const { nodes } = draw(walk, links);
+  const second = nodeOf(nodes, 'T0051');
+  for (const n of ['folder:8', 'T0060'].map((id) => nodeOf(nodes, id))) {
+    const over = n.x < second.x + second.width && n.x + n.width > second.x && n.y < second.y;
+    assert.ok(!over || second.y - n.y - n.height >= 80, `right under ${n.id}`);
+  }
 });
 
 test('a call avoids the cards where the owner has put them', () => {
@@ -129,7 +194,7 @@ test('Reset Layout places everything anew in the order of the calls, round the c
   const dragged = applyCardOffsets(own, new Map([['T0090', { dx: -900, dy: -300 }]]));
   const walk = { ...calls(dragged), offsets: new Map([['T0060', { dx: 5, dy: 0 }]]) };
   assert.ok(hasShift(walk));
-  const reset = placeAnew(walk, own.nodes);
+  const reset = placeAnew(walk, { own, links: OWN_LINKS });
   assert.ok(!hasShift(reset));
   assert.deepStrictEqual(reset, calls(own));
 });
@@ -144,6 +209,8 @@ test('a tree that has grown onto a called card moves it aside, but not the one t
   assert.deepStrictEqual(aside.folders, walk.folders);
   const touched = { ...walk, offsets: new Map([['T0050', { dx: 3, dy: 0 }]]) };
   assert.equal(stepAside(touched, grown), touched);
+  // The owner has laid a card of the tree over it: a poll leaves the two as they are.
+  assert.equal(stepAside(walk, grown, [...grown, ...draw(walk).nodes.slice(OWN.length)]), walk);
 });
 
 test('a new link that repeats a path is not drawn, and the links of the tree stay whatever the called tickets add', () => {
@@ -170,8 +237,8 @@ test('a link at the same height goes from side to side, and the folder is tied t
 test('a drag of a folder moves it alone, with Shift together with its tickets', () => {
   const walk = call(call(NO_WALK, 'T0050', 7, 'T0090', 'left'), 'T0051', 7, 'T0090', 'left');
   const { nodes } = draw(walk, [link('T0050', 'T0051'), link('T0051', 'T0090')]);
-  assert.deepStrictEqual([...startCardDrag(nodes, walk.offsets, 'folder:7')(30, 10).keys()], ['folder:7']);
-  assert.deepStrictEqual([...startCardDrag(nodes, walk.offsets, 'folder:7', true)(30, 10).keys()], ['folder:7', 'T0050', 'T0051']);
+  assert.deepStrictEqual([...dragBy(nodes, walk.offsets, 'folder:7', 30, 10, false).keys()], ['folder:7']);
+  assert.deepStrictEqual([...dragBy(nodes, walk.offsets, 'folder:7', 30, 10).keys()], ['folder:7', 'T0050', 'T0051']);
 });
 
 /** Task 7: T0050 over T0051 and T0052, and T0053 under the first of them. Task 8 is a row of five on its own. */
@@ -241,6 +308,13 @@ test('what the owner has dragged stays when its task unfolds, and the links reac
   }
 });
 
+test('the tree of a dragged folder unfolds on a free place, not where the drag would carry it', () => {
+  const walk = call(NO_WALK, 'T0051', 7, 'T0104', 'right');
+  const { nodes } = draw(unfold({ ...walk, offsets: new Map([['folder:7', { dx: -700, dy: -300 }]]) }));
+  assert.equal(shiftsFrom(seven, nodes).size, 1);
+  assertApart(nodes);
+});
+
 test('folding leaves the called tickets at their former places and forgets the drags of the task', () => {
   const other = call(NO_WALK, 'T0060', 8, 'T0090', 'right');
   const walk = call(call(other, 'T0051', 7, 'T0090', 'left'), 'T0052', 7, 'T0090', 'left');
@@ -273,35 +347,30 @@ test('Reset Layout lays an unfolded task anew and leaves it unfolded, also what 
   const build = (base: typeof own) => call(unfold(call(NO_WALK, 'T0051', 7, 'T0090', 'left', base), 7, seven, base), 'T0070', 9, 'T0053', 'left', base);
   const walk = { ...build(applyCardOffsets(own, new Map([['T0090', { dx: -700, dy: -300 }]]))), offsets: new Map([['T0053', { dx: 50, dy: 0 }]]) };
   assert.ok(hasShift(walk));
-  const reset = placeAnew(walk, own.nodes);
+  const reset = placeAnew(walk, { own, links: OWN_LINKS });
   assert.ok(!hasShift(reset));
   assert.deepStrictEqual(reset, build(own));
 });
 
-test('a new ticket of an unfolded task takes its place in the tree: the folder and what the owner has dragged stay', () => {
+test('a new ticket of an unfolded task takes its place in the tree: most of the tree and what the owner has dragged stay', () => {
   const grown = taskTree([...SEVEN, 'T0054'], [...SEVEN_LINKS, link('T0050', 'T0054')]);
   const walk = unfold(call(NO_WALK, 'T0051', 7, 'T0090', 'left'));
   const place = (from: Walk, id: string) => [nodeOf(draw(from).nodes, id).x, nodeOf(draw(from).nodes, id).y].map(Math.round);
   assert.equal(shiftsFrom(grown, draw(growTree(walk, own.nodes, 7, grown)).nodes).size, 1);
-  assert.deepStrictEqual(place(growTree(walk, own.nodes, 7, grown), 'folder:7'), place(walk, 'folder:7'));
+  // The new ticket makes the row wider: the row stays, and only the parent with the folder go to its new middle.
+  for (const id of ['T0051', 'T0052']) assert.deepStrictEqual(place(growTree(walk, own.nodes, 7, grown), id), place(walk, id));
 
   const one = { ...walk, offsets: new Map([['T0052', { dx: -300, dy: 40 }]]) };
   assert.deepStrictEqual(place(growTree(one, own.nodes, 7, grown), 'T0052'), place(one, 'T0052'));
 
-  // The whole tree has been dragged by its folder: the new ticket goes with it.
-  const all = { ...walk, offsets: startCardDrag(draw(walk).nodes, walk.offsets, 'folder:7', true)(-2000, 500) };
-  const { nodes } = draw(growTree(all, own.nodes, 7, grown));
-  assert.equal(shiftsFrom(grown, nodes).size, 1);
-  assert.deepStrictEqual(place(growTree(all, own.nodes, 7, grown), 'folder:7'), place(all, 'folder:7'));
-
-  // One of its cards has been dragged further, right to the place of the new one: that goes with its parent, clear of the card.
-  const slot = nodeOf(draw(growTree(all, own.nodes, 7, grown)).nodes, 'T0054');
-  const at = nodeOf(draw(all).nodes, 'T0053');
-  const from = all.offsets.get('T0053')!;
-  const mixed = { ...all, offsets: new Map(all.offsets).set('T0053', { dx: from.dx + slot.x - at.x, dy: from.dy + slot.y - at.y }) };
-  const after = draw(growTree(mixed, own.nodes, 7, grown)).nodes;
-  for (const n of after) if (n.id !== 'T0054') assertApart([n, nodeOf(after, 'T0054')]);
-  assert.ok(Math.abs(nodeOf(after, 'T0054').x - nodeOf(after, 'T0050').x) < 1000);
+  // The whole tree has been dragged by its folder: all of it stays, and the new ticket stands by its parent, clear of the rest.
+  const all = { ...walk, offsets: dragBy(draw(walk).nodes, walk.offsets, 'folder:7', -2000, 500) };
+  const after = growTree(all, own.nodes, 7, grown);
+  for (const id of ['folder:7', ...SEVEN]) assert.deepStrictEqual(place(after, id), place(all, id));
+  const { nodes } = draw(after);
+  assertApart(nodes);
+  const [parent, added] = ['T0050', 'T0054'].map((id) => nodeOf(nodes, id));
+  assert.ok(added.y > parent.y && Math.abs(added.x - parent.x) < 600);
 });
 
 test('an unfolded tree the own tree has grown onto moves away as a whole, a card it has grown onto itself steps aside', () => {
@@ -340,7 +409,7 @@ test('links inside an unfolded task are drawn once and stay, a link to it from o
 test('Shift on the folder of an unfolded task takes its whole tree, on a ticket its branch', () => {
   const walk = unfold(call(NO_WALK, 'T0051', 7, 'T0090', 'left'));
   const { nodes } = draw(walk);
-  const taken = (id: string) => [...startCardDrag(nodes, walk.offsets, id, true)(30, 10).keys()].sort();
+  const taken = (id: string) => [...dragBy(nodes, walk.offsets, id, 30, 10).keys()].sort();
   assert.deepStrictEqual(taken('folder:7'), [...SEVEN, 'folder:7']);
   assert.deepStrictEqual(taken('T0051'), ['T0051', 'T0053']);
 });

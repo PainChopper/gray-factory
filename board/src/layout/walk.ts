@@ -4,7 +4,6 @@ import {
   CARD_H,
   CARD_W,
   computeLayoutStructuralKey,
-  DEFAULT_GAP_X,
   DIRECT_GAP,
   isShifted,
   layoutTicketGraph,
@@ -22,15 +21,13 @@ import {
   type LayoutTicketEdgeInput,
   type TicketLayoutResult,
 } from './ticketLayout.ts';
+import { beside, findOpenPlace, findPlace, GAP_X, GAP_Y, joining, NEAREST, overlap, type Place } from './freePlace.ts';
+import { ARC_PORT, CARD_HARM, drawnLine, openWay, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
+import { keepDragged, keepPlaces, stayShift } from './regrow.ts';
 import type { TicketLink } from '../model';
 
 /** Where a called card stands: left of its caller when the caller relies on it, right when it relies on the caller. */
 export type Side = 'left' | 'right';
-
-interface Place {
-  x: number;
-  y: number;
-}
 
 /** A ticket of another task that a chip has called onto the canvas, at the place the board chose for it. */
 export interface CalledTicket extends Place {
@@ -65,20 +62,13 @@ export interface Walk {
   trees: ReadonlyMap<number, StandingTree>;
 }
 
+const NO_OFFSETS: CardOffsets = new Map();
+
 export const NO_WALK: Walk = { tickets: [], folders: new Map(), offsets: new Map(), trees: new Map() };
 
 /** A folder is as wide as a ticket card; its height takes in the tab. */
 const FOLDER_H = 96;
 const FOLDER_GAP = 44;
-/** The free room around a called card; the vertical one lets a short arrow be seen. */
-const GAP_X = DEFAULT_GAP_X;
-const GAP_Y = 36;
-const EPSILON = 0.01;
-/** Cards at least this far apart sideways are tied from side to side. */
-const SIDE_GAP = 20;
-/** The heights at which links leave and enter the sides of cards, clear of the arcs of the tree. */
-const TREE_PORT = 0.55;
-const ARC_PORT = 0.75;
 
 export function folderIdOf(taskId: number): string {
   return `folder:${taskId}`;
@@ -122,57 +112,19 @@ function taskNodes(walk: Walk, taskId: number): LayoutPositionedNode[] {
   return [shownFolder(walk, taskId), ...cards];
 }
 
+/** The same for an unfolded task, with the parents: the top tickets have the folder for one. */
+function treeNodes(walk: Walk, taskId: number): LayoutPositionedNode[] {
+  const parents = new Map(walk.trees.get(taskId)!.layout.nodes.map((n) => [n.id, n.primaryParentId ?? folderIdOf(taskId)]));
+  return taskNodes(walk, taskId).map((n) => ({ ...n, primaryParentId: parents.get(n.id) ?? null }));
+}
+
 /** The called cards and folders where they are shown. */
-function shownNodes(walk: Walk): LayoutPositionedNode[] {
+export function shownNodes(walk: Walk): LayoutPositionedNode[] {
   return [...walk.folders.keys()].flatMap((taskId) => taskNodes(walk, taskId));
 }
 
 function nextOrder({ tickets, trees }: Walk): number {
   return 1 + Math.max(0, ...tickets.map((ticket) => ticket.order), ...[...trees.values()].map((tree) => tree.order));
-}
-
-interface Search {
-  /** Never back towards the caller; without it a place on either side will do. */
-  side?: Side;
-  /** How many steps up or down a step sideways is worth. */
-  sideways: number;
-  down?: boolean;
-}
-
-/** A new folder: beside a called card the arrow would run under it, so a place above or below is preferred. */
-const beside = (side: Side): Search => ({ side, sideways: 2 });
-/** A ticket that joins a standing folder never goes above it, and rather stands beside its first ticket than under the folder of another task. */
-const joining = (side: Side): Search => ({ side, sideways: 1, down: true });
-/** A whole tree. */
-const NEAREST: Search = { sideways: 1 };
-
-/** The free place for a block of the given size nearest to `ideal`. */
-function findPlace(ideal: Place, width: number, height: number, taken: readonly LayoutPositionedNode[], { side, sideways, down: onlyDown }: Search): Place {
-  // Going sideways, a place opens only at the wanted spot or right past a card.
-  const columns = [ideal.x, ...taken.flatMap((n) => [n.x - GAP_X - width, n.x + n.width + GAP_X])]
-    .filter((x) => side === undefined || (side === 'left' ? x <= ideal.x : x >= ideal.x))
-    .sort((a, b) => Math.abs(a - ideal.x) - Math.abs(b - ideal.x));
-  let best = ideal;
-  let bestCost = Infinity;
-  for (const x of columns) {
-    const away = Math.abs(x - ideal.x) * sideways;
-    if (away >= bestCost) break;
-    const inColumn = taken.filter((n) => n.x - GAP_X - width < x - EPSILON && n.x + n.width + GAP_X > x + EPSILON);
-    for (const down of onlyDown ? [true] : [false, true]) {
-      let y = ideal.y;
-      for (;;) {
-        const hit = inColumn.find((n) => n.y - GAP_Y - height < y - EPSILON && n.y + n.height + GAP_Y > y + EPSILON);
-        if (!hit) break;
-        y = down ? hit.y + hit.height + GAP_Y : hit.y - GAP_Y - height;
-      }
-      const cost = Math.hypot(away, y - ideal.y);
-      if (cost < bestCost) {
-        best = { x, y };
-        bestCost = cost;
-      }
-    }
-  }
-  return best;
 }
 
 /** The wanted x of a folder with its first ticket at the height of the caller: beside it, or past the edge of the caller's tree when a card of that tree is in the way. */
@@ -187,28 +139,73 @@ function besideCaller(caller: LayoutPositionedNode, side: Side, top: number, tre
 
 type Call = Pick<CalledTicket, 'id' | 'taskId' | 'callerId' | 'side'>;
 
+/** The tree of the selected task as it is shown, and the links between all tickets. */
+export interface Ground {
+  own: TicketLayoutResult;
+  links: readonly LayoutTicketEdgeInput[];
+}
+
 /**
  * Puts a ticket of another task on the canvas, under the folder of its task; the first one brings the folder with it.
- * `own` is the tree of the selected task as it is shown. Nothing already standing moves. `fallback` is the wanted place
- * when the caller is not on the canvas.
+ * Nothing already standing moves. `fallback` is the wanted place when the caller is not on the canvas.
  */
-export function callTicket(walk: Walk, own: readonly LayoutPositionedNode[], call: Call, fallback: Place = { x: 0, y: 0 }): Walk {
-  const taken = [...own, ...shownNodes(walk)];
+export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Place = { x: 0, y: 0 }): Walk {
+  const { own, links } = ground;
+  const ownIds = own.nodes.map((n) => n.id);
+  const shown = addWalk(own, walk, walkLinks(ownIds, walk, links));
+  const taken = shown.nodes;
+  const ticket = { ...call, order: nextOrder(walk) };
+  const added = walkLinks(ownIds, { tickets: [...walk.tickets, { ...ticket, x: 0, y: 0 }], trees: walk.trees }, links);
+  const ends = added.links.filter((link) => link.from === call.id || link.to === call.id);
+  const byId = new Map(taken.map((n) => [n.id, n]));
+  const lines = shown.edges.map((edge) => drawnLine(edge.from, edge.to, edge.path));
+  /** What the ticket does to the arrows when it stands at `card`: to its own ones, and to the others under `block`. */
+  const harmWith = (card: LayoutPositionedNode, block: readonly LayoutPositionedNode[], fromFolder: readonly DrawnLine[]) => {
+    const nodes = [...taken, ...block];
+    const drawn = [...lines, ...fromFolder];
+    let sum = 0;
+    for (const { from, to, kind } of ends) {
+      const [u, v] = [from === card.id ? card : byId.get(from)!, to === card.id ? card : byId.get(to)!];
+      const { line, harm } = openWay(u, v, kind === 'tree' ? TREE_PORT : ARC_PORT, nodes, drawn);
+      drawn.push(line);
+      sum += harm;
+    }
+    for (const line of lines) for (const n of block) if (runsUnder(line.points, n)) sum += CARD_HARM;
+    return sum;
+  };
+
   const standing = walk.folders.get(call.taskId);
   if (standing) {
-    const folder = taken.find((n) => n.id === folderIdOf(call.taskId))!;
-    const place = findPlace({ x: folder.x, y: folder.y + FOLDER_H + FOLDER_GAP }, CARD_W, CARD_H, taken, joining(standing.side));
-    return { ...walk, tickets: [...walk.tickets, { ...call, ...place, order: nextOrder(walk) }] };
+    const folder = byId.get(folderIdOf(call.taskId))!;
+    // The line of a folder may run under a ticket of the same task: it belongs there as well.
+    const same = new Set(taskNodes(walk, call.taskId).map((n) => n.id));
+    const foreign = taken.filter((n) => !same.has(n.id));
+    const tied = !added.parents.has(call.id);
+    // Right under a folder or a ticket of another task it would be taken for one of that task.
+    const others = shownNodes(walk).filter((n) => !same.has(n.id));
+    const strays = ({ x, y }: Place) => others.some((n) => n.x < x + CARD_W && n.x + n.width > x && n.y < y && y - n.y - n.height < FOLDER_GAP + GAP_Y);
+    const harmAt = (place: Place) => {
+      const card = nodeAt(call.id, place, CARD_H, NO_OFFSETS);
+      const tie = tied ? openWay(folder, card, TREE_PORT, foreign, lines) : null;
+      return harmWith(card, [card], tie ? [tie.line] : []) + (tie?.harm ?? 0) + (strays(place) ? CARD_HARM : 0);
+    };
+    const place = findOpenPlace({ x: folder.x, y: folder.y + FOLDER_H + FOLDER_GAP }, CARD_W, CARD_H, taken, joining(standing.side), harmAt);
+    return { ...walk, tickets: [...walk.tickets, { ...ticket, ...place }] };
   }
   const above = FOLDER_H + FOLDER_GAP;
-  const caller = taken.find((n) => n.id === call.callerId);
+  const caller = byId.get(call.callerId);
   const y = (caller ?? fallback).y - above;
-  const tree = [own, ...[...walk.trees.keys()].map((taskId) => taskNodes(walk, taskId))].find((nodes) => nodes.some((n) => n.id === call.callerId));
+  const tree = [own.nodes, ...[...walk.trees.keys()].map((taskId) => taskNodes(walk, taskId))].find((nodes) => nodes.some((n) => n.id === call.callerId));
   const x = caller ? besideCaller(caller, call.side, y, tree ?? []) : fallback.x;
-  const place = findPlace({ x, y }, CARD_W, above + CARD_H, taken, beside(call.side));
+  const harmAt = (place: Place) => {
+    const card = nodeAt(call.id, { x: place.x, y: place.y + above }, CARD_H, NO_OFFSETS);
+    const folder = nodeAt(folderIdOf(call.taskId), place, FOLDER_H, NO_OFFSETS);
+    return harmWith(card, [folder, card], [drawnLine(folder.id, card.id, linkCurve(folder, card))]);
+  };
+  const place = findOpenPlace({ x, y }, CARD_W, above + CARD_H, taken, beside(call.side), harmAt);
   return {
     ...walk,
-    tickets: [...walk.tickets, { ...call, x: place.x, y: place.y + above, order: nextOrder(walk) }],
+    tickets: [...walk.tickets, { ...ticket, x: place.x, y: place.y + above }],
     folders: new Map(walk.folders).set(call.taskId, { ...place, side: call.side }),
   };
 }
@@ -235,17 +232,6 @@ export function taskTree(ids: readonly string[], links: readonly TicketLink[]): 
   return { key: computeLayoutStructuralKey(inputs, links), layout: layoutTicketGraph(inputs, links) };
 }
 
-/** The drags that leave the given cards, those of them the owner has dragged, where `walk` shows them, now that `next` has other places for them. */
-function keepDragged(walk: Walk, next: Walk, taskId: number): CardOffsets {
-  const shown = new Map(taskNodes(walk, taskId).map((n) => [n.id, n]));
-  const offsets = new Map(walk.offsets);
-  for (const { id, x, y } of taskNodes({ ...next, offsets: new Map() }, taskId)) {
-    const n = shown.get(id);
-    if (n && isShifted(walk.offsets, id)) offsets.set(id, { dx: n.x - x, dy: n.y - y });
-  }
-  return offsets;
-}
-
 /** Puts the tree of a task with its folder on the free place nearest to where the folder stands now. What the owner has dragged stays. */
 function seatTree(walk: Walk, own: readonly LayoutPositionedNode[], taskId: number, tree: TaskTree & { order: number }): Walk {
   const { layout } = tree;
@@ -266,7 +252,8 @@ function seatTree(walk: Walk, own: readonly LayoutPositionedNode[], taskId: numb
   const ideal = { x: folder.x - slot.x + PAD_X, y: folder.y - slot.y + top };
   const place = findPlace(ideal, right - PAD_X, layout.height - PAD_Y - top, taken, NEAREST);
   const next = { ...walk, trees: new Map(walk.trees).set(taskId, { ...tree, x: place.x - PAD_X, y: place.y - top }) };
-  return { ...next, offsets: keepDragged(walk, next, taskId) };
+  const kept = keepDragged(taskNodes(walk, taskId), taskNodes({ ...next, offsets: NO_OFFSETS }, taskId), walk.offsets);
+  return { ...next, offsets: new Map([...walk.offsets, ...kept]) };
 }
 
 /** Shows all tickets of a called task as its tree. Nothing else on the canvas moves. */
@@ -284,48 +271,28 @@ export function foldTask(walk: Walk, own: readonly LayoutPositionedNode[], taskI
   return folded.folders.has(taskId) ? settle(folded, own, taskNodes(folded, taskId)) : folded;
 }
 
-function overlap(a: LayoutPositionedNode, b: LayoutPositionedNode): boolean {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-}
-
-/** The tickets or links of an unfolded task have changed: its tree is laid out anew under the same folder. */
-export function growTree(walk: Walk, own: readonly LayoutPositionedNode[], taskId: number, tree: TaskTree): Walk {
+/**
+ * The tickets or links of an unfolded task have changed: its tree is laid out anew and put where most of what `isSeen`
+ * stays in place. What the owner has dragged stays in any case, and a new ticket never lies on another card.
+ */
+export function growTree(walk: Walk, own: readonly LayoutPositionedNode[], taskId: number, tree: TaskTree, isSeen?: (n: LayoutPositionedNode) => boolean): Walk {
   const old = walk.trees.get(taskId)!;
-  const [from, to] = [folderSlot(old.layout), folderSlot(tree.layout)];
-  const next = { ...walk, trees: new Map(walk.trees).set(taskId, { ...old, ...tree, x: old.x + from.x - to.x, y: old.y + from.y - to.y }) };
-  const drag = walk.offsets.get(folderIdOf(taskId));
-  const together = drag && old.layout.nodes.every((n) => {
-    const offset = walk.offsets.get(n.id);
-    return offset && Math.abs(offset.dx - drag.dx) < EPSILON && Math.abs(offset.dy - drag.dy) < EPSILON;
-  });
-  if (together) {
-    // The whole tree has been dragged by its folder: a new ticket goes with it.
-    const offsets = new Map(walk.offsets);
-    for (const n of tree.layout.nodes) offsets.set(n.id, drag);
-    return { ...next, offsets };
-  }
-  const offsets = new Map(keepDragged(walk, next, taskId));
-  const known = new Set(old.layout.nodes.map((n) => n.id));
-  for (const { id, primaryParentId } of tree.layout.nodes) {
-    if (known.has(id)) continue;
-    // A new ticket stands by its parent, also a dragged one, and never on a card dragged to its place.
-    const parentDrag = offsets.get(primaryParentId ?? folderIdOf(taskId));
-    const { x, y } = taskNodes({ ...next, offsets: new Map() }, taskId).find((n) => n.id === id)!;
-    const wanted = nodeAt(id, { x, y }, CARD_H, new Map(parentDrag && [[id, parentDrag]]));
-    const siblings = taskNodes({ ...next, offsets }, taskId).filter((n) => n.id !== id);
-    const taken = parentDrag ? [...own, ...shownNodes({ ...next, offsets }).filter((n) => n.id !== id)] : siblings;
-    const place = taken.some((n) => overlap(n, wanted)) ? findPlace(wanted, CARD_W, CARD_H, taken, NEAREST) : wanted;
-    if (place.x !== x || place.y !== y) offsets.set(id, { dx: place.x - x, dy: place.y - y });
-  }
-  return { ...next, offsets };
+  const put = (at: Place) => ({ ...walk, offsets: NO_OFFSETS, trees: new Map(walk.trees).set(taskId, { ...old, ...tree, ...at }) });
+  const shown = taskNodes(walk, taskId);
+  const shift = stayShift(shown.filter((n) => !isShifted(walk.offsets, n.id)), treeNodes(put(old), taskId), isSeen);
+  const next = put({ x: old.x + shift.x, y: old.y + shift.y });
+  const inTask = new Set(shown.map((n) => n.id));
+  const others = [...own, ...shownNodes(walk).filter((n) => !inTask.has(n.id))];
+  const kept = keepPlaces(shown, treeNodes(next, taskId), walk.offsets, others, (n) => isShifted(walk.offsets, n.id));
+  return { ...next, offsets: new Map([...walk.offsets, ...kept]) };
 }
 
 /** `Reset Layout`: everything called is placed anew, in the order of the calls, and an unfolded task stays unfolded. */
-export function placeAnew(walk: Walk, own: readonly LayoutPositionedNode[]): Walk {
+export function placeAnew(walk: Walk, ground: Ground): Walk {
   const steps = [
     // A caller may be closed by now: then the ticket stays about where it was.
-    ...walk.tickets.map(({ x, y, order, ...call }) => ({ order, run: (next: Walk) => callTicket(next, own, call, { x, y }) })),
-    ...[...walk.trees].map(([taskId, { key, layout, order }]) => ({ order, run: (next: Walk) => unfoldTask(next, own, taskId, { key, layout }) })),
+    ...walk.tickets.map(({ x, y, order, ...call }) => ({ order, run: (next: Walk) => callTicket(next, ground, call, { x, y }) })),
+    ...[...walk.trees].map(([taskId, { key, layout, order }]) => ({ order, run: (next: Walk) => unfoldTask(next, ground.own.nodes, taskId, { key, layout }) })),
   ];
   return steps.sort((a, b) => a.order - b.order).reduce((next, step) => step.run(next), NO_WALK);
 }
@@ -355,11 +322,13 @@ function settle(walk: Walk, own: readonly LayoutPositionedNode[], moving: readon
 
 /**
  * After a change of the tree or of an unfolded task: what it has grown onto moves to the nearest free place, an unfolded
- * task as a whole, unless the owner has dragged it.
+ * task as a whole, unless the owner has dragged it. What already lay so in `before` stays: the owner has put it there.
  */
-export function stepAside(walk: Walk, own: readonly LayoutPositionedNode[]): Walk {
+export function stepAside(walk: Walk, own: readonly LayoutPositionedNode[], before: readonly LayoutPositionedNode[] = []): Walk {
   const standing = [...own];
-  const covered = (n: LayoutPositionedNode) => !isShifted(walk.offsets, n.id) && standing.some((o) => overlap(o, n));
+  const was = new Map(before.map((n) => [n.id, n]));
+  const lay = (a?: LayoutPositionedNode, b?: LayoutPositionedNode) => a !== undefined && b !== undefined && overlap(a, b);
+  const covered = (n: LayoutPositionedNode) => !isShifted(walk.offsets, n.id) && standing.some((o) => overlap(o, n) && !lay(was.get(o.id), was.get(n.id)));
   let next = walk;
   for (const [taskId, tree] of walk.trees) {
     if (taskNodes(next, taskId).some(covered)) next = seatTree(next, own, taskId, tree);
@@ -396,24 +365,6 @@ export function walkLinks(ownIds: readonly string[], { tickets, trees }: Pick<Wa
   return { links: [...back.filter((link) => isNew(link) && !repeatsPath(link)), ...arcs.filter(isNew)], parents };
 }
 
-/** The short way between two cards: from side to side, or from edge to edge when one stands over the other. It may run under other cards. */
-function shortWay(u: LayoutPositionedNode, v: LayoutPositionedNode, port: number): { path: string; middle: Place } {
-  const toRight = v.x + v.width / 2 >= u.x + u.width / 2;
-  const [left, right] = toRight ? [u, v] : [v, u];
-  if (right.x - left.x - left.width < SIDE_GAP) {
-    const down = v.y + v.height / 2 >= u.y + u.height / 2;
-    const middle = { x: (u.x + u.width / 2 + v.x + v.width / 2) / 2, y: down ? (u.y + u.height + v.y) / 2 : (v.y + v.height + u.y) / 2 };
-    if (down) return { path: linkCurve(u, v), middle };
-    const [x1, y1, x2, y2] = [u.x + u.width / 2, u.y, v.x + v.width / 2, v.y + v.height];
-    const bend = Math.max(40, Math.abs(y1 - y2) * 0.52);
-    return { path: `M ${x1} ${y1} C ${x1} ${y1 - bend}, ${x2} ${y2 + bend}, ${x2} ${y2}`, middle };
-  }
-  const [x1, y1] = [toRight ? u.x + u.width : u.x, u.y + u.height * port];
-  const [x2, y2] = [toRight ? v.x : v.x + v.width, v.y + v.height * port];
-  const bend = (x2 - x1) / 2;
-  return { path: `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`, middle: { x: (x1 + x2) / 2, y: (y1 + y2) / 2 } };
-}
-
 /** The tree as it is shown, together with everything called. Without a called ticket it is the tree itself. */
 export function addWalk(own: TicketLayoutResult, walk: Walk, { links, parents }: WalkLinks): TicketLayoutResult {
   if (walk.tickets.length === 0) return own;
@@ -421,6 +372,7 @@ export function addWalk(own: TicketLayoutResult, walk: Walk, { links, parents }:
   const trees = new Map([...walk.trees].map(([taskId, tree]) => [taskId, applyCardOffsets(moveLayout(tree.layout, tree), walk.offsets)]));
   const called: LayoutPositionedNode[] = [];
   const folderOf = new Map<string, LayoutPositionedNode>();
+  const taskOf = new Map<string, string>();
   for (const taskId of walk.folders.keys()) {
     const [folder, ...single] = taskNodes(walk, taskId);
     const cards = (trees.get(taskId)?.nodes ?? single).map((n) => ({
@@ -430,24 +382,33 @@ export function addWalk(own: TicketLayoutResult, walk: Walk, { links, parents }:
     }));
     for (const n of cards) if (n.primaryParentId === folder.id) folderOf.set(n.id, folder);
     called.push(folder, ...cards);
+    for (const n of cards) taskOf.set(n.id, folder.id);
   }
   const nodes = [...own.nodes, ...called];
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const inTree = new Set([...trees.values()].flatMap((tree) => tree.nodes.map((n) => n.id)));
 
+  const standing = [...own.edges, ...[...trees.values()].flatMap((tree) => tree.edges)];
+  // Every next line keeps clear of those before it.
+  const lines = standing.map((edge) => drawnLine(edge.from, edge.to, edge.path));
   const edges: LayoutRoutedEdge[] = [];
-  for (const { from, to, kind, strength, sections } of links) {
-    const { path, middle } = shortWay(byId.get(from)!, byId.get(to)!, kind === 'tree' ? TREE_PORT : ARC_PORT);
-    const labelPos = kind === 'cycle' ? { x: middle.x - 23, y: middle.y } : undefined;
-    edges.push({ id: `${from}->${to}:${kind}`, from, to, kind, strength, sections, path, labelPos });
-  }
-  for (const tree of trees.values()) edges.push(...tree.edges);
   for (const node of called) {
     const folder = folderOf.get(node.id);
     if (!folder) continue;
     // The lines of a tree fan out from under its folder; a single ticket may stand beside.
-    const path = inTree.has(node.id) && node.y > folder.y + folder.height ? linkCurve(folder, node) : shortWay(folder, node, TREE_PORT).path;
+    const path =
+      inTree.has(node.id) && node.y > folder.y + folder.height
+        ? linkCurve(folder, node)
+        : openWay(folder, node, TREE_PORT, nodes.filter((n) => taskOf.get(n.id) !== folder.id), lines).path;
+    lines.push(drawnLine(folder.id, node.id, path));
     edges.push({ id: `${folder.id}->${node.id}`, from: folder.id, to: node.id, kind: 'folder', strength: 'strong', sections: [], path });
+  }
+  for (const { from, to, kind, strength, sections } of links) {
+    const { path, line } = openWay(byId.get(from)!, byId.get(to)!, kind === 'tree' ? TREE_PORT : ARC_PORT, nodes, lines);
+    lines.push(line);
+    const middle = 2 * Math.floor(line.points.length / 4);
+    const labelPos = kind === 'cycle' ? { x: line.points[middle] - 23, y: line.points[middle + 1] } : undefined;
+    edges.push({ id: `${from}->${to}:${kind}`, from, to, kind, strength, sections, path, labelPos });
   }
 
   const drawn = [own, ...trees.values()];
@@ -456,7 +417,7 @@ export function addWalk(own: TicketLayoutResult, walk: Walk, { links, parents }:
   return {
     ...own,
     nodes,
-    edges: [...own.edges, ...edges],
+    edges: [...standing, ...edges],
     left,
     top,
     width: Math.max(...drawn.map((tree) => tree.left + tree.width), ...called.map((n) => n.x + n.width + PAD_X)) - left,

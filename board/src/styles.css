@@ -57,7 +57,11 @@ main{padding:24px 28px;display:grid;grid-template-columns:minmax(0,1fr);gap:26px
 main>*{min-width:0}
 h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
 #roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-#lanes{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
+/* the headers of all columns share one row, and the cards below begin at one height also when a narrow header wraps */
+#lanes{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));grid-template-rows:auto 1fr;gap:0 12px;overflow-x:auto;padding-bottom:6px}
+#lanes>.lane{grid-row:span 2}
+#lanes>.lane:not(.lane-compressed){display:grid;grid-template:subgrid/minmax(0,1fr)}
+#lanes>.lane:not(.lane-compressed)>.lane-head{align-content:start}
 .under{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;min-width:0}
 /* The page must be long enough to bring the header of a short task to the top of the window. */
 .under:not(.full):has(>.d-head){min-height:100vh}

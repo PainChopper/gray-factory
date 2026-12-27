@@ -9,8 +9,8 @@ const CURVE_PIECES = 24;
 /** The points of the drawn lines, x and y in turn; the lines of a layout are kept as objects while they stay in place. */
 const pointsByEdge = new WeakMap<object, number[]>();
 
-/** The points of a path made of `M`, `L`, `Q` and `C`, all the commands the layout draws with. */
-function pathPoints(path: string): number[] {
+/** The points of a path made of `M`, `L`, `Q` and `C`, all the commands the layout draws with: x and y in turn. */
+export function pathPoints(path: string): number[] {
   const points: number[] = [];
   for (const [, command, args] of path.matchAll(/([MLQC])([^MLQC]*)/g)) {
     const n = (args.match(/-?[\d.]+(?:e[+-]?\d+)?/g) ?? []).map(Number);

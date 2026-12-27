@@ -1235,20 +1235,15 @@ export function branchIds(nodes: readonly LayoutPositionedNode[], rootId: string
   return ids;
 }
 
-/** Starts a drag of one card, or of its branch. The returned function gives the offsets for a pointer shift in canvas units since the start. */
-export function startCardDrag(
-  nodes: readonly LayoutPositionedNode[],
-  offsets: CardOffsets,
-  cardId: string,
-  withBranch = false,
-): (dx: number, dy: number) => CardOffsets {
-  const ids = withBranch ? branchIds(nodes, cardId) : [cardId];
-  return (dx, dy) => {
-    const next = new Map(offsets);
-    for (const id of ids) {
-      const from = offsets.get(id) ?? { dx: 0, dy: 0 };
-      next.set(id, { dx: from.dx + dx, dy: from.dy + dy });
-    }
-    return next;
-  };
+/** The drags after the card `cardId` has been brought to `to`, and the rest of `ids` as far with it. */
+export function dragCards(nodes: readonly LayoutPositionedNode[], offsets: CardOffsets, ids: ReadonlySet<string>, cardId: string, to: { x: number; y: number }): CardOffsets {
+  const card = nodes.find((n) => n.id === cardId);
+  if (!card) return offsets;
+  const next = new Map(offsets);
+  for (const { id } of nodes) {
+    if (!ids.has(id)) continue;
+    const from = offsets.get(id) ?? { dx: 0, dy: 0 };
+    next.set(id, { dx: from.dx + to.x - card.x, dy: from.dy + to.y - card.y });
+  }
+  return next;
 }

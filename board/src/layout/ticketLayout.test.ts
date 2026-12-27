@@ -3,9 +3,10 @@ import test from 'node:test';
 import type { TicketLink } from '../model';
 import {
   applyCardOffsets,
+  branchIds,
   computeLayoutStructuralKey,
+  dragCards,
   layoutTicketGraph,
-  startCardDrag,
   type CardOffsets,
   type LayoutPositionedNode,
   type LayoutTicketEdgeInput,
@@ -385,8 +386,8 @@ test('links of a dragged card start and end on its new edges and the other tree 
 
 test('a branch drag keeps the places of the branch relative to each other, and the canvas grows left and up with it', () => {
   const layout = dragSample();
-  const drag = startCardDrag(layout.nodes, new Map(), 'T0002', true);
-  const offsets: CardOffsets = drag(-10_000, -10_000);
+  const { x, y } = byIdMap(layout.nodes).get('T0002')!;
+  const offsets: CardOffsets = dragCards(layout.nodes, new Map(), branchIds(layout.nodes, 'T0002'), 'T0002', { x: x - 10_000, y: y - 10_000 });
   assert.deepStrictEqual([...offsets.keys()].sort(), ['T0002', 'T0003']);
   const before = byIdMap(layout.nodes);
   const moved = applyCardOffsets(layout, offsets);
