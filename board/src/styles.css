@@ -668,11 +668,22 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
   .under.full .d-stats{grid-area:2 / 1 / auto / -1;flex-wrap:wrap;min-height:0}
 }
 
-/* back to the task cards: below the task panel in full screen (9) and the ticket window (10) */
-.back-to-cards{position:fixed;top:10px;z-index:8;width:300px;height:86px;white-space:nowrap;cursor:pointer;user-select:none;
-  font:700 32px/1 system-ui;color:#fff;text-shadow:0 1px 3px #000,0 0 10px #000;background:#e5262b59;border:2px solid #ffffff8c;border-radius:43px;
-  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility .4s}
-.back-to-cards.on{opacity:1;visibility:visible}
-.back-to-cards.ready{pointer-events:auto}
-.back-to-cards.ready:active{background:#e5262b;border-color:#fff;box-shadow:0 8px 26px #000c}
-@media (prefers-reduced-motion:reduce){.back-to-cards{transition:none}}
+/* the buttons that scroll back to the task cards and down to the selected task: below the task panel in full screen (9) and the ticket window (10) */
+.scroll-button{position:fixed;z-index:8;width:120px;height:86px;padding:0;display:grid;place-items:center;cursor:pointer;user-select:none;
+  background:#10201fd1;border:3px solid #4fc9c0;border-radius:24px;color:#4fc9c0;box-shadow:0 6px 18px #0009;
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility .4s,background-color .12s,border-color .12s,color .12s}
+.scroll-button.up{top:10px}
+.scroll-button.down{bottom:10px}
+.scroll-button.on{opacity:1;visibility:visible}
+.scroll-button.ready{pointer-events:auto}
+.scroll-button svg{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s;pointer-events:none}
+.scroll-button svg :nth-child(2){opacity:.8}
+.scroll-button svg :nth-child(3){opacity:.65}
+.scroll-button.down svg{transform:rotate(180deg)}
+.scroll-button.up:hover svg{transform:translateY(-3px)}
+.scroll-button.down:hover svg{transform:rotate(180deg) translateY(-3px)}
+.scroll-button:hover{background:#173f3c;color:#8ff0e8;border-color:#8ff0e8}
+.scroll-button:hover svg *{opacity:1}
+.scroll-button.ready:active{background:#4fc9c0;color:#0d1b1a;border-color:#c9fbf6}
+.scroll-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.scroll-button,.scroll-button svg{transition:none}}
