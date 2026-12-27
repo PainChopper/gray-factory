@@ -1,4 +1,4 @@
-import type { BoardTask, BoardTicket, Role, TaskState, TicketState } from './model';
+import type { BoardTask, BoardTicket, Role, TaskState, TicketDocuments, TicketLink, TicketState } from './model';
 
 /** Sample data for the stories only; the page itself shows the data of the host. */
 export const NOW = '2026-12-14T21:30:00Z';
@@ -48,6 +48,32 @@ export function ticket(overrides: Partial<BoardTicket> = {}): BoardTicket {
     hasBlocked: false,
     hasOutOfScope: false,
     ...overrides,
+  };
+}
+
+/** The texts of a ticket that names what it is linked with; they come after a moment, as from the host. */
+export async function sampleDocuments(ticketId: string, links: readonly TicketLink[] = []): Promise<TicketDocuments> {
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  const named = links.filter((link) => link.to === ticketId);
+  // A weak link is only a number in a list of folders.
+  const reads = named.filter((link) => link.strength === 'strong').map((link) => `- \`MAIL/CODER/OUT/${link.from}_20261214-0100_CODER_sample_report.md\` \u2014 the measured numbers and the limits this ticket starts from.`);
+  const folders = named.filter((link) => link.strength === 'weak').map((link) => `- \`BUILD/${link.from}/\``);
+  return {
+    ticketId,
+    role: 'CODER',
+    name: 'sample',
+    state: 'DONE',
+    hasTicket: true,
+    ticketPath: null,
+    ticketText: ['# Sample', '## RequiredReads', ...reads, '## ReadAllowlist', ...folders].join('\n'),
+    hasReport: true,
+    reportPath: null,
+    reportText: [
+      '## BLOCKED',
+      '- The host does not answer on port `5180`: the last check waits for a restart.',
+      '## OUT_OF_SCOPE',
+      ...Array.from({ length: 14 }, (_, i) => `${i + 1}. **Finding ${i + 1}.** The label of \`Reset Layout\` is cut in a narrow window.`),
+    ].join('\n'),
   };
 }
 

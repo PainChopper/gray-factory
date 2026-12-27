@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { fetchBoard, fetchDocuments, postReview } from './api';
 import { AgeLegend } from './components/AgeLegend';
 import { BackToCards } from './components/BackToCards';
+import { BalloonProvider } from './components/Balloon';
 import { computeLaneGridTemplate, toggleLaneExpand, type ExpandedLane, type LaneExpandMode } from './components/laneWidth';
 import { revealSelectedCard } from './components/revealCard';
 import { RoleBox } from './components/RoleBox';
@@ -239,7 +240,7 @@ export function App() {
   const selectedTask = selection.taskId === null ? null : (tasksById.get(selection.taskId) ?? null);
 
   return (
-    <>
+    <BalloonProvider ticketsByNumber={ticketsByNumber} links={links} loadDocuments={fetchDocuments} onNavigateTicket={navigateToTicket}>
       <header className="top">
         <h1>Board</h1>
         <span className="source">
@@ -328,6 +329,6 @@ export function App() {
           onClose={closeTicket}
         />
       )}
-    </>
+    </BalloonProvider>
   );
 }

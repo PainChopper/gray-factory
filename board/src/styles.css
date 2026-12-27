@@ -381,6 +381,7 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .node-mini.foreign[data-st="CANCELLED"]{color:#59646a;border-color:#475156}
 .node-card.in-branch[data-st="REJECTED"],.node-card.in-branch[data-st="CANCELLED"]{opacity:.95}
 .mini-blocked{position:absolute;top:0;right:0;width:58px;height:58px;fill:#ffe14d;stroke:#14181a;stroke-width:5}
+.mini-blocked svg{display:block}
 
 .n-top{display:flex;flex:none;align-items:center;gap:6px;margin-bottom:4px}
 .n-id{font-family:var(--mono);font-weight:800;font-size:.9em;color:#f1f6f6}
@@ -551,6 +552,26 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
   background:var(--panel2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:.82em;
 }
 .dlg-cli-strip + .rel-strip{border-top:0}
+
+/* The balloon of a line, a chip or a mark: one on the page, over everything, its text can be selected and scrolled */
+.balloon{
+  position:fixed;z-index:200;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;user-select:text;cursor:auto;
+  background:#14191c;border:1px solid #3c4a52;border-radius:10px;padding:10px 13px;
+  box-shadow:0 14px 36px #000c;font-size:.88em;line-height:1.4;color:var(--ink);
+}
+.bl-top{display:flex;align-items:center;gap:8px}
+.bl-name{font-weight:600;margin-top:2px;overflow-wrap:anywhere}
+.bl-out{color:#9eb0b5;font-size:.94em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bl-arrow{color:var(--accent);font-size:.92em;margin:5px 0 3px}
+.bl-quote{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
+.bl-src{font-family:var(--mono);font-size:.86em;color:var(--muted)}
+.bl-text{margin-top:3px;overflow-wrap:anywhere}
+.bl-text mark{background:#4fc9c02c;color:#7ee8df;font:700 .95em var(--mono);border-radius:4px;padding:0 3px}
+.bl-note{color:var(--muted)}
+.bl-sticky{position:sticky;top:-10px;margin:-10px -13px 8px;padding:9px 13px 7px;background:#14191c;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:8px}
+.balloon .md>:first-child{margin-top:0}
+.balloon .md>:last-child{margin-bottom:0}
+.balloon .md ul,.balloon .md ol{padding-left:20px}
 
 /* Fixed portal tooltip for client activity */
 .cli-tooltip{

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
+import { nearestEdge } from '../layout/edgeHit';
 import { applyCardOffsets, branchIds, startCardDrag, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import {
   addWalk,
@@ -18,6 +19,7 @@ import {
   type Walk,
 } from '../layout/walk';
 import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTask, type BoardTicket, type TaskState, type TicketLink } from '../model';
+import { useBalloon, type BalloonSubject } from './Balloon';
 import { ClientIndicator } from './ClientIndicator';
 import type { DocumentTab } from './Markdown';
 import { ReportBadges } from './ReportBadges';
@@ -38,6 +40,12 @@ export type SignalFilter = null | 'cycles';
 
 /** A press on a card becomes a drag after this many screen pixels. */
 const CARD_DRAG_THRESHOLD = 4;
+
+/** How near to a line, in screen pixels, the pointer finds it. */
+const LINE_REACH = 8;
+
+/** The line whose balloon is open, in screen pixels. */
+const TOLD_LINE_WIDTH = 3.4;
 
 /** The bottom of the viewport taken by the zoom buttons. */
 const ZOOM_BAR_ROOM = 56;
@@ -150,6 +158,12 @@ export function TicketTreeView({
     () => new Map([...walk.folders.keys()].flatMap((id) => tasksById.get(id) ?? []).map((task) => [folderIdOf(task.id), task])),
     [walk.folders, tasksById],
   );
+  // The lines of a folder stand for no link in a text.
+  const linkLines = useMemo(() => layout.edges.filter((edge) => edge.kind !== 'folder'), [layout]);
+  const balloon = useBalloon();
+  /** The line the balloon tells about. */
+  const [toldLine, setToldLine] = useState<string | null>(null);
+  const restedLineRef = useRef<BalloonSubject | null>(null);
   const { left: canvasLeft, top: canvasTop, width: canvasWidth, height: canvasHeight } = layout;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -309,6 +323,7 @@ export function TicketTreeView({
       return;
     }
     const origin = dragOriginRef.current;
+    if (!origin) restOnLine(event);
     if (!origin || origin.pointerId !== event.pointerId) return;
     const dx = event.clientX - origin.startX;
     const dy = event.clientY - origin.startY;
@@ -317,6 +332,26 @@ export function TicketTreeView({
       x: origin.viewX + dx,
       y: origin.viewY + dy,
     }));
+  };
+
+  const leaveLine = () => {
+    if (restedLineRef.current) balloon.leave(restedLineRef.current);
+    restedLineRef.current = null;
+  };
+
+  /** Lines are thin and lie under the cards, so the nearest one is found by its place, not by an element under the pointer. */
+  const restOnLine = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const vp = event.currentTarget;
+    const onField = event.buttons === 0 && !(event.target as HTMLElement).closest('.tree-node, .tree-zoom-bar, .tree-legend');
+    const rect = vp.getBoundingClientRect();
+    const point = { x: (event.clientX - rect.left - vp.clientLeft - view.x) / view.scale, y: (event.clientY - rect.top - vp.clientTop - view.y) / view.scale };
+    const line = onField ? nearestEdge(linkLines, point, LINE_REACH / view.scale) : undefined;
+    const rested = restedLineRef.current;
+    if (rested && !(rested.kind === 'link' && rested.from === line?.from && rested.to === line.to)) leaveLine();
+    if (!line) return;
+    const subject: BalloonSubject = { kind: 'link', from: line.from, to: line.to };
+    restedLineRef.current = subject;
+    balloon.rest(subject, { x: event.clientX, y: event.clientY }, (shown) => setToldLine(shown ? line.id : null));
   };
 
   const endCardDrag = () => {
@@ -466,6 +501,7 @@ export function TicketTreeView({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onPointerLeave={leaveLine}
       >
         <div
           className={mini ? 'tree-stage mini' : 'tree-stage'}
@@ -495,7 +531,8 @@ export function TicketTreeView({
             </defs>
 
             {layout.edges.map((edge) => {
-              const isHi = highlight.active && highlight.edges.has(edge.id);
+              const isTold = edge.id === toldLine;
+              const isHi = isTold || (highlight.active && highlight.edges.has(edge.id));
               const isDim = highlight.active && !isHi;
               const inBranch = branch?.edges.has(edge.id) ?? false;
               const marker = edge.kind === 'folder'
@@ -513,7 +550,9 @@ export function TicketTreeView({
                 <g key={edge.id}>
                   <path
                     d={edge.path}
-                    className={`edge-path ${edge.kind}${isHi ? ' hi' : ''}${isDim ? ' dimmed' : ''}${inBranch ? ' branch' : ''}`}
+                    className={`edge-path ${edge.kind}${isHi ? ' hi' : ''}${isDim ? ' dimmed' : ''}${inBranch ? ' branch' : ''}${isTold ? ' told' : ''}`}
+                    // As thick on the screen at any zoom.
+                    style={isTold ? { strokeWidth: TOLD_LINE_WIDTH / view.scale } : undefined}
                     markerEnd={marker}
                   />
                 </g>
@@ -599,11 +638,15 @@ export function TicketTreeView({
                   className="chip ext-link"
                   disabled={!ref.target}
                   aria-pressed={ticketById.has(ref.ticketId)}
-                  title={
-                    ref.target
-                      ? `${ref.ticketId} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`
-                      : `External ticket ${ref.ticketId}`
-                  }
+                  title={ref.target ? undefined : `External ticket ${ref.ticketId}`}
+                  aria-label={ref.target && `${label} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`}
+                  {...(ref.target &&
+                    balloon.mark({
+                      kind: 'link',
+                      from: ref.direction === 'in' ? ref.ticketId : node.id,
+                      to: ref.direction === 'in' ? node.id : ref.ticketId,
+                      about: ref.ticketId,
+                    }))}
                   onClick={(event) => {
                     if (!isStrayPress(event, event.currentTarget)) pressRef(ref, node.id);
                   }}
@@ -652,9 +695,12 @@ export function TicketTreeView({
                   <>
                     <span className="mini-num">{shortTicketNumber(ticket.ticketId)}</span>
                     {showsBlockedMark(cardTaskState, ticket) && (
-                      <svg className="mini-blocked" viewBox="0 0 60 60" aria-hidden="true">
-                        <path d="M0 0H41a19 19 0 0 1 19 19V60Z" />
-                      </svg>
+                      // The empty title keeps the tooltip of the card from coming up over the balloon.
+                      <span className="mini-blocked" title="" {...balloon.mark({ kind: 'section', ticketId: ticket.ticketId, section: 'BLOCKED' })}>
+                        <svg viewBox="0 0 60 60" aria-hidden="true">
+                          <path d="M0 0H41a19 19 0 0 1 19 19V60Z" />
+                        </svg>
+                      </span>
                     )}
                   </>
                 ) : (

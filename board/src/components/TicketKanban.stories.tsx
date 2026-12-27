@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { DAY, HOUR, NOW, ago, ticket } from '../sample';
+import { DAY, HOUR, NOW, ago, sampleDocuments, ticket } from '../sample';
+import { BalloonProvider } from './Balloon';
 import { KanbanCard } from './KanbanCard';
 import { TicketKanban } from './TicketKanban';
 
@@ -8,10 +9,12 @@ const meta = {
   component: TicketKanban,
   args: { now: NOW, tickets: [] },
   decorators: [
-    (Story) => (
-      <div style={{ width: 1100 }}>
-        <Story />
-      </div>
+    (Story, { args }) => (
+      <BalloonProvider ticketsByNumber={new Map(args.tickets.map((t) => [t.ticketId, t]))} links={[]} loadDocuments={sampleDocuments}>
+        <div style={{ width: 1100 }}>
+          <Story />
+        </div>
+      </BalloonProvider>
     ),
   ],
 } satisfies Meta<typeof TicketKanban>;
@@ -34,7 +37,7 @@ export const AllStates: Story = {
   },
 };
 
-/** Report badges beside a long role name in a narrow column. */
+/** Report badges beside a long role name in a narrow column; a pointer resting on one shows its section of the report. */
 export const ReportBadgesInNarrowColumns: Story = {
   args: {
     tickets: [

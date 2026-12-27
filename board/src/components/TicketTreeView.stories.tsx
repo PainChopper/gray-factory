@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
 import type { BoardTicket, TicketLink } from '../model';
-import { DAY, HOUR, NOW, ago, task, ticket } from '../sample';
+import { DAY, HOUR, NOW, ago, sampleDocuments, task, ticket } from '../sample';
+import { BalloonProvider } from './Balloon';
 import { TaskDetail } from './TaskDetail';
 
 const meta = {
@@ -16,10 +17,17 @@ const meta = {
     onOpenTicket: () => undefined,
   },
   decorators: [
-    (Story) => (
-      <div style={{ padding: 20, maxWidth: 1260, margin: '0 auto' }}>
-        <Story />
-      </div>
+    // A pointer resting on a line, a chip or a mark brings the balloon.
+    (Story, { args }) => (
+      <BalloonProvider
+        ticketsByNumber={new Map([...args.tickets.map((t) => [t.ticketId, t] as const), ...(args.allTicketsById ?? [])])}
+        links={args.links ?? []}
+        loadDocuments={(ticketId) => sampleDocuments(ticketId, args.links)}
+      >
+        <div style={{ padding: 20, maxWidth: 1260, margin: '0 auto' }}>
+          <Story />
+        </div>
+      </BalloonProvider>
     ),
   ],
 } satisfies Meta<typeof TaskDetail>;
