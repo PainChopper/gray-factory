@@ -7,6 +7,7 @@ import { regrowTree } from './regrow.ts';
 import {
   addWalk,
   callTicket,
+  closeStrays,
   closeTask,
   closeTicket,
   folderIdOf,
@@ -18,6 +19,7 @@ import {
   stepAside,
   taskTree,
   unfoldTask,
+  withoutStrays,
   walkLinks,
   type Ground,
   type Side,
@@ -468,4 +470,67 @@ test('Shift on the folder of an unfolded task takes its whole tree, on a ticket 
   const taken = (id: string) => [...dragBy(nodes, walk.offsets, id, 30, 10).keys()].sort();
   assert.deepStrictEqual(taken('folder:7'), [...SEVEN, 'folder:7']);
   assert.deepStrictEqual(taken('T0051'), ['T0051', 'T0053']);
+});
+
+/** T0050 is called from the own tree, T0060 from T0050 and T0070 from T0060; `extra` are more links between them. */
+function chain(...extra: TicketLink[]) {
+  const links = [...OWN_LINKS, link('T0050', 'T0102'), link('T0060', 'T0050'), link('T0070', 'T0060'), ...extra];
+  const calls: [string, number, string][] = [['T0050', 7, 'T0102'], ['T0060', 8, 'T0050'], ['T0070', 9, 'T0060']];
+  const walk = calls.reduce((cur, [id, taskId, callerId]) => callTicket(cur, { own, links }, { id, taskId, callerId, side: 'left' }), NO_WALK);
+  return { links, walk };
+}
+
+const standing = ({ tickets, folders }: Walk) => [tickets.map((ticket) => ticket.id), [...folders.keys()]];
+
+for (const [closed, left, tasks] of [
+  ['T0050', [], []],
+  ['T0060', ['T0050'], [7]],
+  ['T0070', ['T0050', 'T0060'], [7, 8]],
+] as const) {
+  test(`with ${closed} of a chain closed, what only it tied to the tree leaves with it and the rest stays in place`, () => {
+    const { links, walk } = chain();
+    const after = closeStrays(closeTicket(walk, closed), OWN, links);
+    assert.deepStrictEqual(standing(after), [left, tasks]);
+    assert.deepStrictEqual(after.tickets, walk.tickets.filter((ticket) => (left as readonly string[]).includes(ticket.id)));
+  });
+}
+
+test('a card with another way to the tree stays, and one the owner has dragged leaves like any other', () => {
+  const tied = chain(link('T0070', 'T0104'));
+  assert.deepStrictEqual(standing(closeStrays(closeTask(tied.walk, 7), OWN, tied.links)), [['T0060', 'T0070'], [8, 9]]);
+
+  const loose = chain();
+  const dragged = { ...loose.walk, offsets: new Map([['T0060', { dx: -40, dy: 0 }]]) };
+  const after = closeStrays(closeTicket(dragged, 'T0050'), OWN, loose.links);
+  assert.deepStrictEqual([standing(after), [...after.offsets]], [[[], []], []]);
+});
+
+test('the lines of a folder tie the tickets of its task, and an unfolded task counts with all of its own', () => {
+  // T0051 has no way to the tree but the folder of task 7, which it shares with T0050; T0060 hangs on T0051.
+  const links = [...OWN_LINKS, link('T0050', 'T0102'), link('T0060', 'T0051')];
+  const calls: [string, number, string][] = [['T0050', 7, 'T0102'], ['T0051', 7, 'T0103'], ['T0060', 8, 'T0051']];
+  const two = calls.reduce((cur, [id, taskId, callerId]) => callTicket(cur, { own, links }, { id, taskId, callerId, side: 'left' }), NO_WALK);
+  assert.deepStrictEqual(standing(closeStrays(two, OWN, links)), [['T0050', 'T0051', 'T0060'], [7, 8]]);
+  assert.deepStrictEqual(standing(closeStrays(closeTicket(two, 'T0050'), OWN, links)), [[], []]);
+
+  // T0052 is in the unfolded task 8 and nowhere called: its link to the tree holds the task and what hangs on it.
+  const { links: chained, walk } = chain();
+  const unfolded = unfoldTask(walk, own.nodes, 8, taskTree(['T0060', 'T0052'], []));
+  const held = closeStrays(closeTicket(unfolded, 'T0050'), OWN, [...chained, link('T0052', 'T0103')]);
+  assert.deepStrictEqual([standing(held), [...held.trees.keys()]], [[['T0060', 'T0070'], [8, 9]], [8]]);
+  const gone = closeStrays(closeTicket(unfolded, 'T0050'), OWN, chained);
+  assert.deepStrictEqual([standing(gone), gone.trees.size], [[[], []], 0]);
+});
+
+test('a folded task takes along the cards called from what only its tree showed, the rest stays in place', () => {
+  // T0070 and T0080 are called from T0061, which no chip has called; T0080 has its own way to the tree as well.
+  const links = [...OWN_LINKS, link('T0060', 'T0102'), link('T0070', 'T0061'), link('T0080', 'T0061'), link('T0080', 'T0104')];
+  const start = callTicket(NO_WALK, { own, links }, { id: 'T0060', taskId: 8, callerId: 'T0102', side: 'left' });
+  const unfolded = unfoldTask(start, own.nodes, 8, taskTree(['T0060', 'T0061'], []));
+  const called = (['T0070', 'T0080'] as const).reduce((cur, id, i) => callTicket(cur, { own, links }, { id, taskId: 9 + i, callerId: 'T0061', side: 'left' }), unfolded);
+  const folded = foldTask(called, own.nodes, 8);
+  const after = withoutStrays(called, folded, OWN, links);
+  assert.deepStrictEqual(standing(after), [['T0060', 'T0080'], [8, 10]]);
+  assert.deepStrictEqual(after.tickets, folded.tickets.filter((ticket) => ticket.id !== 'T0070'));
+  assert.strictEqual(withoutStrays(start, unfolded, OWN, links), unfolded);
 });

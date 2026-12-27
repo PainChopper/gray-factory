@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
 import { applyCardOffsets, computeLayoutStructuralKey, isShifted, layoutTicketGraph, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import { regrowTree } from '../layout/regrow';
-import { growTree, NO_WALK, shownNodes, stepAside, taskTree, type Walk } from '../layout/walk';
+import { growTree, NO_WALK, shownNodes, stepAside, taskTree, withoutStrays, type Walk } from '../layout/walk';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups } from '../taskLinks';
 import type { Reviews } from '../useReviews';
@@ -242,6 +242,10 @@ function SelectedTaskDetail({
     setWalk(stepAside(next, { own, links }, before));
   }
 
+  // Closing a called card or folder, or folding a task, may leave cards with no line to the tree: they go along.
+  const changeWalk = (action: SetStateAction<Walk>) =>
+    setWalk((cur) => withoutStrays(cur, typeof action === 'function' ? action(cur) : action, layoutInputs.map((n) => n.id), links));
+
   const stateCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const t of tickets) counts.set(t.state, (counts.get(t.state) ?? 0) + 1);
@@ -379,7 +383,7 @@ function SelectedTaskDetail({
             cardOffsets={cardOffsets}
             onCardOffsetsChange={setCardOffsets}
             walk={walk}
-            onWalkChange={setWalk}
+            onWalkChange={changeWalk}
             allTicketsById={allTicketsById}
             ticketIdsOf={ticketIdsOf}
             now={now}

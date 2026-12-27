@@ -218,22 +218,33 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 [data-age="0"]{--ag:#a3e635}[data-age="1"]{--ag:#5db83a}[data-age="2"]{--ag:#d8cc45}
 [data-age="3"]{--ag:#eba33a}[data-age="4"]{--ag:#f0693a}[data-age="5"]{--ag:#ff2b2b}
 .card[data-age]:not([data-age="-1"]){--bw:2px;border:var(--bw) solid var(--ag)}
-/* A task's card is a folder. The tab takes the border of the card and covers the top line under itself, so the
-   outline is one line; `--tab` is the colour of the card where the tab meets it. The tab fills
+/* A task's card is a folder. The frame and the tab are drawn over the card's box, not as its border: the browser rounds
+   a border to whole screen pixels, so a tab placed by `--bw` misses it at most zooms. The tab covers the top line under
+   itself, so the outline is one line; `--tab` is the colour of the card where the tab meets it. The tab fills
    the top margin. */
-.card[data-age]{position:relative;margin-top:9px;padding-top:7px;border-top-left-radius:0}
+.card[data-age]{position:relative;margin-top:9px;border-top-left-radius:0}
 .card[data-age="-1"]{--bw:1px}
+.card[data-age][data-st]{border-width:0;padding:calc(7px + var(--bw)) calc(10px + var(--bw)) calc(9px + var(--bw))}
+.card[data-age]::before,.card[data-age]::after{content:'';position:absolute;box-sizing:border-box;border:var(--bw) solid;border-color:inherit}
+.card[data-age]::after{inset:0;border-radius:inherit;pointer-events:none}
 .card[data-age]::before{
-  content:'';position:absolute;bottom:100%;left:calc(-1 * var(--bw));box-sizing:border-box;width:42%;height:calc(9px + var(--bw));
-  border:inherit;border-bottom:0;border-radius:8px 8px 0 0;background:var(--tab,var(--card));transition:border-color .14s;
+  z-index:1;top:-9px;left:0;width:calc(42% - var(--bw));height:12px;
+  border-bottom:0;border-radius:8px 8px 0 0;background:var(--tab,var(--card));
+  /* The tab reaches past the card's top line, however the line is rounded; its right side stops one pixel below the
+     card's top, or it would stick out under the line. */
+  clip-path:polygon(0 0,100% 0,100% 10px,calc(100% - var(--bw)) 10px,calc(100% - var(--bw)) 100%,0 100%);
 }
-.card[data-st="DONE"]::before{box-shadow:inset 3px 0 0 #2ee8a5}
-.card[data-st="DONE"]:hover::before{box-shadow:inset 3px 0 0 #66ffca}
-.card[data-st="REJECTED"]::before{box-shadow:inset 3px 0 0 #f43f5e}
-.card[data-st="CANCELLED"]::before{box-shadow:inset 3px 0 0 #94a3b8}
-.card.sel::before{box-shadow:none}
-/* the browser's focus ring is drawn over the border of the body: the tab takes its colour, or the outline would break */
-.card[data-age]:focus-visible::before{border-color:#101010}
+.card[data-st="DONE"]::before,.card[data-st="DONE"]::after{box-shadow:inset 3px 0 0 #2ee8a5}
+.card[data-st="DONE"]:hover::before,.card[data-st="DONE"]:hover::after{box-shadow:inset 3px 0 0 #66ffca}
+.card[data-st="REJECTED"]::before,.card[data-st="REJECTED"]::after{box-shadow:inset 3px 0 0 #f43f5e}
+.card[data-st="CANCELLED"]::before,.card[data-st="CANCELLED"]::after{box-shadow:inset 3px 0 0 #94a3b8}
+.card.sel::before,.card.sel::after{box-shadow:none}
+/* the accent of a closed task is on the frame, inside its line: the card keeps its drop shadow only */
+.card[data-age][data-st="DONE"]:not(.sel){box-shadow:0 3px 12px #00000044}
+.card[data-age][data-st="DONE"]:not(.sel):hover{box-shadow:0 6px 18px #0000005c}
+.card[data-age][data-st="REJECTED"]:not(.sel),.card[data-age][data-st="CANCELLED"]:not(.sel){box-shadow:none}
+/* the browser's focus ring lies under the drawn frame and tab: both take its colour */
+.card[data-age]:focus-visible::before,.card[data-age]:focus-visible::after{border-color:#101010}
 /* a ticket's card of the kanban has a role and no age: a thin edge, as in the tree */
 .card[data-role]{border-color:#313d44}
 .legend{display:inline-flex;gap:12px;align-items:center;color:var(--muted);font-size:.78em;white-space:nowrap;flex-wrap:wrap}

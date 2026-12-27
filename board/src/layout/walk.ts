@@ -228,6 +228,34 @@ export function closeTask(walk: Walk, taskId: number): Walk {
   return closeWhere(walk, (ticket) => ticket.taskId === taskId);
 }
 
+/**
+ * After a close or a fold: takes off the canvas the tasks that no line, a folder's included, leads from to the tree of the selected
+ * task. The lines of a folder tie all tickets of its task, so a task stays or leaves as a whole.
+ */
+export function closeStrays(walk: Walk, ownIds: readonly string[], links: readonly LayoutTicketEdgeInput[]): Walk {
+  const taskOf = new Map(walk.tickets.map((ticket) => [ticket.id, ticket.taskId]));
+  for (const [taskId, tree] of walk.trees) for (const n of tree.layout.nodes) taskOf.set(n.id, taskId);
+  // `null` stands for the selected task.
+  const own = new Set(ownIds);
+  const nodeOf = (id: string) => (own.has(id) ? null : taskOf.get(id));
+  const ties = links.map(({ from, to }) => [nodeOf(from), nodeOf(to)]);
+  const tied = new Set<number | null | undefined>([null]);
+  // A set visits also what is added on the way.
+  for (const cur of tied) {
+    for (const [a, b] of ties) {
+      if (a === cur && b !== undefined) tied.add(b);
+      if (b === cur && a !== undefined) tied.add(a);
+    }
+  }
+  return closeWhere(walk, (ticket) => !tied.has(ticket.taskId));
+}
+
+/** A change of the walk that has taken something off the canvas, a close or a folded task, takes the strays along. */
+export function withoutStrays(before: Walk, after: Walk, ownIds: readonly string[], links: readonly LayoutTicketEdgeInput[]): Walk {
+  const taken = after.tickets.length < before.tickets.length || after.trees.size < before.trees.size;
+  return taken ? closeStrays(after, ownIds, links) : after;
+}
+
 export function taskTree(ids: readonly string[], links: readonly TicketLink[]): TaskTree {
   const inputs = ids.map((id) => ({ id }));
   return { key: computeLayoutStructuralKey(inputs, links), layout: layoutTicketGraph(inputs, links) };
