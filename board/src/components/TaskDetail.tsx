@@ -3,7 +3,7 @@ import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
 import { applyCardOffsets, computeLayoutStructuralKey, isShifted, layoutTicketGraph, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import { regrowTree } from '../layout/regrow';
-import { growTree, NO_WALK, shownNodes, stepAside, taskTree, withoutStrays, type Walk } from '../layout/walk';
+import { NO_WALK, shownNodes, stepAside, withoutStrays, type Walk } from '../layout/walk';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups } from '../taskLinks';
 import type { Reviews } from '../useReviews';
@@ -213,36 +213,16 @@ function SelectedTaskDetail({
     savedOffsets.set(task.id, cardOffsets);
   }, [savedOffsets, task.id, cardOffsets]);
   const isSeenRef = useRef<IsSeen | null>(null);
-  const ticketIdsByTask = useMemo(() => {
-    const ids = new Map<number, string[]>();
-    for (const { ticketId, taskId } of allTicketsById?.values() ?? []) ids.set(taskId, [...(ids.get(taskId) ?? []), ticketId]);
-    return ids;
-  }, [allTicketsById]);
-  const ticketIdsOf = (taskId: number) => ticketIdsByTask.get(taskId) ?? [];
-  // The unfolded tasks whose tickets or links have changed since they were laid out.
-  const grown = useMemo(
-    () =>
-      [...walk.trees].filter(([id, tree]) => {
-        const inputs = (ticketIdsByTask.get(id) ?? []).map((ticketId) => ({ id: ticketId }));
-        return computeLayoutStructuralKey(inputs, links) !== tree.key;
-      }),
-    [walk.trees, ticketIdsByTask, links],
-  );
-  if (tree.auto !== layout || grown.length > 0) {
-    const isSeen = isSeenRef.current ?? undefined;
-    const before = [...applyCardOffsets(tree.layout, cardOffsets).nodes, ...shownNodes(walk)];
-    let shown = { layout: tree.layout, offsets: cardOffsets };
-    if (tree.auto !== layout) {
-      shown = regrowTree(shown, layout, shownNodes(walk), (n) => isShifted(walk.offsets, n.id), isSeen);
-      setTree({ auto: layout, layout: shown.layout });
-      setCardOffsets(shown.offsets);
-    }
-    const own = applyCardOffsets(shown.layout, shown.offsets);
-    const next = grown.reduce((cur, [id]) => growTree(cur, own.nodes, id, taskTree(ticketIdsOf(id), links), isSeen), walk);
-    setWalk(stepAside(next, { own, links }, before));
+  if (tree.auto !== layout) {
+    const called = shownNodes(walk);
+    const before = [...applyCardOffsets(tree.layout, cardOffsets).nodes, ...called];
+    const next = regrowTree({ layout: tree.layout, offsets: cardOffsets }, layout, called, (n) => isShifted(walk.offsets, n.id), isSeenRef.current ?? undefined);
+    setTree({ auto: layout, layout: next.layout });
+    setCardOffsets(next.offsets);
+    setWalk(stepAside(walk, { own: applyCardOffsets(next.layout, next.offsets), links }, before));
   }
 
-  // Closing a called card or folder, or folding a task, may leave cards with no line to the tree: they go along.
+  // Closing a called card or folder may leave cards with no line to the tree: they go along.
   const changeWalk = (action: SetStateAction<Walk>) =>
     setWalk((cur) => withoutStrays(cur, typeof action === 'function' ? action(cur) : action, layoutInputs.map((n) => n.id), links));
 
@@ -385,7 +365,6 @@ function SelectedTaskDetail({
             walk={walk}
             onWalkChange={changeWalk}
             allTicketsById={allTicketsById}
-            ticketIdsOf={ticketIdsOf}
             now={now}
             onOpenTicket={onOpenTicket}
             onPickTask={onPickTask}

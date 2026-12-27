@@ -88,7 +88,7 @@ const treeTickets: BoardTicket[] = [
   ticket({ ticketId: 'T0056', taskId: 4, role: 'REVIEWER', name: 'board-tree-review', state: 'NEW', updatedAt: ago(20), outcome: null, hasBlocked: true, hasOutOfScope: true }),
 ];
 
-/** T0076 is linked with the tree below; the others show when its folder is unfolded. */
+/** T0076 is linked with the tree below; the others only count in the label of its folder. */
 const externalTickets: BoardTicket[] = [
   ticket({ ticketId: 'T0075', taskId: 3, role: 'ANALYST', name: 'viewer-research', state: 'DONE', outcome: 'Compared Markdown renderers.' }),
   ticket({ ticketId: 'T0076', taskId: 3, role: 'CODER', name: 'board-ticket-viewer', state: 'DONE', outcome: 'Modal ticket and report viewer.' }),
@@ -117,7 +117,7 @@ const treeLinks = [
   link('T0076', 'T0078'),
 ];
 
-/** Tree with two-parent tickets, a forward link (calm arc), a mutual dependency (coral arc), report badges, REJECTED ticket, and external task chip: a click on it calls T0076 and its folder, the + of the folder shows the whole task #3. */
+/** Tree with two-parent tickets, a forward link (calm arc), a mutual dependency (coral arc), report badges, REJECTED ticket, and external task chip: a click on it calls T0076 and its folder, which says "1 of 4 tickets". */
 export const LinksAndCycle: Story = {
   args: {
     task: task({ id: 4, externalId: 'GF-44', title: 'Task tree with cycle & cross-task ref', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR) }),

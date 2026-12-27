@@ -10,7 +10,7 @@ const SLIP = 20;
  * How far to move a tree laid out anew, so that its cards leave their places as little as possible: a new ticket at the
  * edge of a tree gives other places to all the rest. `before` are the cards that may stay, those in sight first.
  */
-export function stayShift(before: readonly LayoutPositionedNode[], after: readonly LayoutPositionedNode[], isSeen: (n: LayoutPositionedNode) => boolean = () => true): Place {
+function stayShift(before: readonly LayoutPositionedNode[], after: readonly LayoutPositionedNode[], isSeen: (n: LayoutPositionedNode) => boolean = () => true): Place {
   const places = new Map(after.map((n) => [n.id, n]));
   const shifts = before.flatMap((n) => {
     const now = places.get(n.id);
@@ -26,7 +26,7 @@ export function stayShift(before: readonly LayoutPositionedNode[], after: readon
 }
 
 /** The drags that leave the cards the owner has dragged where they were `shown`, now that the tree gives them other places. */
-export function keepDragged(shown: readonly LayoutPositionedNode[], places: readonly LayoutPositionedNode[], offsets: CardOffsets): Map<string, CardOffset> {
+function keepDragged(shown: readonly LayoutPositionedNode[], places: readonly LayoutPositionedNode[], offsets: CardOffsets): Map<string, CardOffset> {
   const before = new Map(shown.map((n) => [n.id, n]));
   return new Map(
     places.flatMap(({ id, x, y }) => {
@@ -42,13 +42,13 @@ export function keepDragged(shown: readonly LayoutPositionedNode[], places: read
  * the dragged cards of the tree and those of `others` that `stays` tells of; it goes aside or down then, and never above
  * its parents by `edges`. A card the owner has laid another one over stays under it, unless it gets much deeper.
  */
-export function keepPlaces(
+function keepPlaces(
   shown: readonly LayoutPositionedNode[],
   places: readonly LayoutPositionedNode[],
   edges: readonly LayoutRoutedEdge[],
   offsets: CardOffsets,
   others: readonly LayoutPositionedNode[],
-  stays: (n: LayoutPositionedNode) => boolean = () => false,
+  stays: (n: LayoutPositionedNode) => boolean,
 ): Map<string, CardOffset> {
   const before = new Map(shown.map((n) => [n.id, n]));
   const kept = keepDragged(shown, places, offsets);

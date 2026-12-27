@@ -53,15 +53,3 @@ export function computeZoomScale(prevScale: number, factor: number): number {
   const lowerBound = Math.min(MIN_SCALE, prevScale);
   return Math.max(lowerBound, Math.min(MAX_SCALE, prevScale * factor));
 }
-
-/** Moves the view just enough to show the whole rectangle of the canvas; a view that shows it stays. */
-export function revealRect(
-  view: ViewTransform,
-  viewport: { width: number; height: number },
-  rect: { x: number; y: number; width: number; height: number },
-): ViewTransform {
-  const shift = (start: number, size: number, room: number) => (start < 0 ? -start : Math.min(0, room - start - size));
-  const dx = shift(view.x + rect.x * view.scale, rect.width * view.scale, viewport.width);
-  const dy = shift(view.y + rect.y * view.scale, rect.height * view.scale, viewport.height);
-  return dx === 0 && dy === 0 ? view : { ...view, x: view.x + dx, y: view.y + dy };
-}

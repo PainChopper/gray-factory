@@ -172,7 +172,7 @@ const ARC_CARD_GAP = 22;
 const ARC_LINE_GAP = 12;
 const ARC_CLEAR = 4;
 const ARC_LABEL_DX = 5;
-export const ARC_LABEL_W = 84;
+const ARC_LABEL_W = 84;
 const ARC_LABEL_HALF_H = 7;
 const ARC_RADIUS = 12;
 /** A `forward` link between neighbours of a row is a straight arrow, and the layout keeps this much room for it. */

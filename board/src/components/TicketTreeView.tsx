@@ -9,12 +9,8 @@ import {
   closeTask,
   closeTicket,
   folderIdOf,
-  foldTask,
   hasShift,
   placeAnew,
-  shownFolder,
-  taskTree,
-  unfoldTask,
   walkLinks,
   type Walk,
 } from '../layout/walk';
@@ -32,7 +28,6 @@ import {
   computeInitialView,
   computeZoomScale,
   isMiniScale,
-  revealRect,
   type TreeViewMetrics,
   type ViewTransform,
 } from './treeViewportMath';
@@ -47,9 +42,6 @@ const LINE_REACH = 8;
 
 /** The line whose balloon is open, in screen pixels. */
 const TOLD_LINE_WIDTH = 3.4;
-
-/** The bottom of the viewport taken by the zoom buttons. */
-const ZOOM_BAR_ROOM = 56;
 
 interface TicketTreeViewProps {
   /** The state of the task whose tickets these are. */
@@ -66,8 +58,6 @@ interface TicketTreeViewProps {
   walk: Walk;
   onWalkChange: Dispatch<SetStateAction<Walk>>;
   allTicketsById?: ReadonlyMap<string, BoardTicket>;
-  /** The numbers of all tickets of a task. */
-  ticketIdsOf: (taskId: number) => string[];
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
   /** A double click on the folder of another task. */
@@ -100,7 +90,6 @@ export function TicketTreeView({
   walk,
   onWalkChange,
   allTicketsById,
-  ticketIdsOf,
   now,
   onOpenTicket,
   onPickTask,
@@ -121,13 +110,12 @@ export function TicketTreeView({
   // Every ticket on the canvas: those of the task and those called from other tasks.
   const ticketById = useMemo(() => {
     const map = new Map<string, BoardTicket>(tickets.map((t) => [t.ticketId, t]));
-    const called = [...walk.tickets.map(({ id }) => id), ...[...walk.trees.values()].flatMap((tree) => tree.layout.nodes.map(({ id }) => id))];
-    for (const id of called) {
+    for (const { id } of walk.tickets) {
       const ticket = allTicketsById?.get(id);
       if (ticket) map.set(id, ticket);
     }
     return map;
-  }, [tickets, walk.tickets, walk.trees, allTicketsById]);
+  }, [tickets, walk.tickets, allTicketsById]);
 
   // Cross-task mentions displayed as external chips on each ticket card.
   const externalRefsByTicket = useMemo(() => {
@@ -158,8 +146,14 @@ export function TicketTreeView({
   }, [links, ticketById, allTicketsById]);
 
   const ownLayout = useMemo(() => applyCardOffsets(autoLayout, cardOffsets), [autoLayout, cardOffsets]);
-  const calledLinks = useMemo(() => walkLinks([...ownIds], { tickets: walk.tickets, trees: walk.trees }, links), [ownIds, walk.tickets, walk.trees, links]);
+  const calledLinks = useMemo(() => walkLinks([...ownIds], walk.tickets, links), [ownIds, walk.tickets, links]);
   const layout = useMemo(() => addWalk(ownLayout, walk, calledLinks), [ownLayout, walk, calledLinks]);
+  // How many tickets each task has on the whole board, for the folders.
+  const ticketCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const { taskId } of allTicketsById?.values() ?? []) counts.set(taskId, (counts.get(taskId) ?? 0) + 1);
+    return counts;
+  }, [allTicketsById]);
   const folderTasks = useMemo(
     () => new Map([...walk.folders.keys()].flatMap((id) => tasksById.get(id) ?? []).map((task) => [folderIdOf(task.id), task])),
     [walk.folders, tasksById],
@@ -403,25 +397,14 @@ export function TicketTreeView({
   const isStrayPress = (event: ReactMouseEvent, button: Element | null) => event.detail > 1 && clicksRef.current.first !== button;
 
   const pressRef = (ref: ExternalRef, cardId: string) => {
-    // Our tickets and those of an unfolded task are there without a call.
-    if (!ref.target || ownIds.has(ref.ticketId) || walk.trees.has(ref.target.taskId)) return;
+    // Our tickets are there without a call.
+    if (!ref.target || ownIds.has(ref.ticketId)) return;
     if (ticketById.has(ref.ticketId)) {
       onWalkChange(closeTicket(walk, ref.ticketId));
       return;
     }
     const side = ref.direction === 'in' ? 'left' : 'right';
     onWalkChange(callTicket(walk, { own: ownLayout, links }, { id: ref.ticketId, taskId: ref.target.taskId, callerId: cardId, side }));
-  };
-
-  const toggleTask = (taskId: number) => {
-    const next = walk.trees.has(taskId)
-      ? foldTask(walk, ownLayout.nodes, taskId)
-      : unfoldTask(walk, ownLayout.nodes, taskId, taskTree(ticketIdsOf(taskId), links));
-    onWalkChange(next);
-    const vp = viewportRef.current;
-    if (!vp || !next.folders.has(taskId)) return;
-    // The folder may have gone out of sight with its tree.
-    setView((prev) => revealRect(prev, { width: vp.clientWidth, height: vp.clientHeight - ZOOM_BAR_ROOM }, shownFolder(next, taskId)));
   };
 
   // Compute highlighted path (ancestors + descendants on hover, or signal filter).
@@ -627,11 +610,8 @@ export function TicketTreeView({
                     width={node.width}
                     height={node.height}
                     mini={mini}
-                    ticketCount={ticketIdsOf(folderTask.id).length}
-                    unfolded={walk.trees.has(folderTask.id)}
-                    onToggle={(event) => {
-                      if (!isStrayPress(event, event.currentTarget)) toggleTask(folderTask.id);
-                    }}
+                    shownCount={walk.tickets.filter((called) => called.taskId === folderTask.id).length}
+                    ticketCount={ticketCounts.get(folderTask.id) ?? 0}
                     onClose={() => onWalkChange(closeTask(walk, folderTask.id))}
                   />
                 </div>
