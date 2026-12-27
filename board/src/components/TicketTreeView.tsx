@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from 'react';
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
-import { nearestEdge } from '../layout/edgeHit';
+import { nearestEdge, pathPoints } from '../layout/edgeHit';
 import { applyCardOffsets, branchIds, dragCards, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import {
   addWalk,
@@ -20,6 +20,7 @@ import {
 } from '../layout/walk';
 import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTask, type BoardTicket, type TaskState, type TicketLink } from '../model';
 import { useBalloon, type BalloonSubject } from './Balloon';
+import { lineInSight } from './balloonPlace';
 import { ClientIndicator } from './ClientIndicator';
 import type { DocumentTab } from './Markdown';
 import { ReportBadges } from './ReportBadges';
@@ -368,7 +369,11 @@ export function TicketTreeView({
     if (!line) return;
     const subject: BalloonSubject = { kind: 'link', from: line.from, to: line.to };
     restedLineRef.current = subject;
-    balloon.rest(subject, { x: event.clientX, y: event.clientY }, (shown) => setToldLine(shown ? line.id : null));
+    // The balloon keeps off what the field shows of the line.
+    const [left, top] = [rect.left + vp.clientLeft, rect.top + vp.clientTop];
+    const field = { left: Math.max(0, left), top: Math.max(0, top), right: Math.min(window.innerWidth, left + vp.clientWidth), bottom: Math.min(window.innerHeight, top + vp.clientHeight) };
+    const inSight = () => lineInSight(pathPoints(line.path), { x: left + view.x, y: top + view.y, scale: view.scale }, field);
+    balloon.rest(subject, { x: event.clientX, y: event.clientY, line: inSight }, (shown) => setToldLine(shown ? line.id : null));
   };
 
   const endCardDrag = () => {

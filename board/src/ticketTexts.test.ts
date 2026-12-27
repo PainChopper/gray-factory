@@ -4,10 +4,10 @@ import { createDocumentMemory, findMention, reportSection } from './ticketTexts.
 
 const quoteOf = (text: string, id = 'T0061') => {
   const found = findMention(text, id);
-  return found.kind === 'quote' ? `${found.section}: ${found.text}` : `${found.kind}: ${found.kind === 'bare' ? found.sections.join() : ''}`;
+  return found.kind === 'quote' ? found.parts.map((part) => `${part.section}: ${part.texts.join(' | ')}`).join('; ') : `${found.kind}: ${found.kind === 'bare' ? found.sections.join() : ''}`;
 };
 
-test('of several mentions the quote is the one with an explanation, `Inputs` and `RequiredReads` first', () => {
+test('every section that explains the number is quoted, in the order of the text; lists and access lists are not', () => {
   const text = [
     '# `T0067` — Выкладка после T0061',
     '## Summary',
@@ -19,8 +19,23 @@ test('of several mentions the quote is the one with an explanation, `Inputs` and
     '## ReadAllowlist',
     '- `BUILD/T0061/`, только команды чтения прошлого прогона',
   ].join('\n');
-  assert.equal(quoteOf(text), 'Inputs: Гипотеза из T0061: процесс получает номер сессии слишком рано.');
-  assert.equal(quoteOf(text.replace(/- Гипотеза.*/, '')), 'Summary: Повторить прогон из T0061 на новой сборке сервера.');
+  assert.equal(quoteOf(text), 'Summary: Повторить прогон из T0061 на новой сборке сервера.; Inputs: Гипотеза из T0061: процесс получает номер сессии слишком рано.');
+});
+
+test('several places of one section stand under one name, what repeats or overlaps is not said twice', () => {
+  const inputs = (...lines: string[]) => quoteOf(['## Inputs', ...lines].join('\n'));
+  assert.equal(
+    inputs('- Гипотеза из T0061: процесс получает номер слишком рано.', '- Замер скорости повторить так же, как в T0061.'),
+    'Inputs: Гипотеза из T0061: процесс получает номер слишком рано. | Замер скорости повторить так же, как в T0061.',
+  );
+  assert.equal(inputs('Сборка из T0061 чистая. Проверки из T0061 повторять незачем.'), 'Inputs: Сборка из T0061 чистая. Проверки из T0061 повторять незачем.');
+  assert.equal(inputs('- Порядок запуска взят из T0061.', '- Порядок запуска взят из T0061.'), 'Inputs: Порядок запуска взят из T0061.');
+  // Longer than what a sentence takes along.
+  const filler = `Дальше идёт ${'очень '.repeat(40)}длинное предложение про сборку. `;
+  assert.equal(
+    inputs(`Порядок запуска взят из T0061. ${filler}Замер скорости повторить как в T0061.`),
+    'Inputs: Порядок запуска взят из T0061. | Замер скорости повторить как в T0061.',
+  );
 });
 
 test('a document of `RequiredReads` is quoted with what follows its dash, its path is short', () => {
@@ -46,8 +61,9 @@ test('a short sentence brings its neighbours, a long one is cut around the numbe
   const words = 'слово '.repeat(120);
   const long = findMention(`## Inputs\n${words}по отчёту T0061 ${words}`, 'T0061');
   assert.ok(long.kind === 'quote');
-  assert.ok(long.text.length <= 304 && long.text.startsWith('\u2026 ') && long.text.endsWith(' \u2026'));
-  assert.ok(Math.abs(long.text.indexOf('T0061') - long.text.length / 2) < 60);
+  const [cut] = long.parts[0].texts;
+  assert.ok(cut.length <= 304 && cut.startsWith('\u2026 ') && cut.endsWith(' \u2026'));
+  assert.ok(Math.abs(cut.indexOf('T0061') - cut.length / 2) < 60);
 });
 
 test('Markdown marks are left out of a quote, a row of a table becomes a line', () => {

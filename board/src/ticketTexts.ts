@@ -1,6 +1,7 @@
 /** What a ticket says about another one, picked from its text for a balloon. A section is a `##` heading, `null` before the first one. */
 export type LinkMention =
-  | { kind: 'quote'; section: string | null; text: string }
+  /** Every place with an explanation: the sections in the order of the text, each with its fragments. */
+  | { kind: 'quote'; parts: { section: string | null; texts: string[] }[] }
   /** The number stands only in lists and paths, without a word about it. */
   | { kind: 'bare'; sections: (string | null)[] }
   | { kind: 'none' };
@@ -11,14 +12,6 @@ const HEADING = /^ {0,3}##\s+(.+?)[\s#]*$/;
 const ACCESS = /^(?:(?:read|write)?allowlist|outputs|разрешено (?:читать|писать|менять))$/i;
 const ACCESS_LINE = /^(?:read|write)?allowlist\b/i;
 const READING = /RequiredReads|Обязательное чтение/i;
-/** Parallel work, what is not to be touched and what is left out: the last thing to quote. */
-const ASIDE = /не трога|не меня|параллельно|do not touch|исключено|не входит|вне scope|out of scope/i;
-/** Where an explanation is usually the best one. */
-const SECTION_WEIGHT: [RegExp, number][] = [
-  [/^inputs\b|^context$|входы|RequiredReads|Обязательное чтение/i, 4],
-  [/summary|сводка/i, 3],
-  [/scope|steps|что входит|постановка|задание/i, 2],
-];
 /** Words that only name a document or tell to read it. */
 const LISTING = new Set(
   (
@@ -90,12 +83,13 @@ function trimQuote(text: string, ticketId: string): string {
   return `${from > 0 ? '\u2026 ' : ''}${words.slice(from, to)}${to < words.length ? ' \u2026' : ''}`;
 }
 
-/** Finds the line where the text of a ticket explains why it names `ticketId`. */
+/** Finds the places where the text of a ticket explains why it names `ticketId`. */
 export function findMention(text: string, ticketId: string): LinkMention {
   const inFence = fenceReader();
   const sections: (string | null)[] = [];
+  const parts: { section: string | null; texts: string[] }[] = [];
+  const quoted = new Set<string>();
   let section: string | null = null;
-  let best: { section: string | null; text: string; score: number } | null = null;
   for (const line of text.split(/\r?\n/)) {
     if (inFence(line)) continue;
     const heading = HEADING.exec(line);
@@ -105,33 +99,39 @@ export function findMention(text: string, ticketId: string): LinkMention {
     }
     if (!line.includes(ticketId)) continue;
     const sentences = splitSentences(plainLine(line));
+    /** The first sentence of the line that no fragment has taken yet. */
+    let free = 0;
     for (const [i, sentence] of sentences.entries()) {
       const mention = [...sentence.matchAll(TICKET_ID)].find((m) => m[0] === ticketId);
       if (!mention) continue;
       if (!sections.includes(section)) sections.push(section);
       const name = section ?? '';
-      if (ACCESS.test(name) || ACCESS_LINE.test(sentence)) continue;
+      if (i < free || ACCESS.test(name) || ACCESS_LINE.test(sentence)) continue;
       const isReading = READING.test(name) || READING.test(sentence.slice(0, 24));
       const words = isReading ? countItemWords(sentence, mention.index) : countWords(sentence);
       if (words < (isReading ? MIN_LISTED_WORDS : MIN_WORDS)) continue;
-      const weight = SECTION_WEIGHT.find(([pattern]) => pattern.test(name))?.[1] ?? 1;
-      const score = weight * 3 + Math.min(words, 12) / 2 - (ASIDE.test(sentence) ? 6 : 0);
-      if (best !== null && score <= best.score) continue;
-      best = { section, text: isReading ? sentence : joinNeighbours(sentences, i), score };
+      const [first, last] = isReading ? [i, i] : joinNeighbours(sentences, i, free);
+      free = last + 1;
+      const fragment = trimQuote(sentences.slice(first, last + 1).join(' '), ticketId);
+      if (quoted.has(fragment)) continue;
+      quoted.add(fragment);
+      const part = parts.find((p) => p.section === section);
+      if (part) part.texts.push(fragment);
+      else parts.push({ section, texts: [fragment] });
     }
   }
-  if (best) return { kind: 'quote', section: best.section, text: trimQuote(best.text, ticketId) };
+  if (parts.length > 0) return { kind: 'quote', parts };
   return sections.length > 0 ? { kind: 'bare', sections } : { kind: 'none' };
 }
 
-/** A sentence with the ones around it while they are short enough: alone it often lacks its subject. */
-function joinNeighbours(sentences: readonly string[], index: number): string {
+/** The first and the last of the sentences around one while they are short enough: alone it often lacks its subject. */
+function joinNeighbours(sentences: readonly string[], index: number, from: number): [number, number] {
   let [first, last, length] = [index, index, sentences[index].length];
   const fits = (sentence: string | undefined) => sentence !== undefined && !ACCESS_LINE.test(sentence) && length + sentence.length < JOINED_LENGTH;
   for (;;) {
-    if (fits(sentences[first - 1])) length += sentences[--first].length + 1;
+    if (first > from && fits(sentences[first - 1])) length += sentences[--first].length + 1;
     else if (fits(sentences[last + 1])) length += sentences[++last].length + 1;
-    else return sentences.slice(first, last + 1).join(' ');
+    else return [first, last];
   }
 }
 

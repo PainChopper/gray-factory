@@ -1,8 +1,10 @@
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -20,6 +22,8 @@ import { StatePill } from './StatePill';
 
 /** How long the pointer rests on a mark before the balloon comes up. */
 const DELAY = 330;
+/** How long the balloon of a line waits for its text out of sight, to be placed by the size it takes with it. */
+const READ_WAIT = 700;
 /** The time to get from the mark to the balloon; the next mark may be waited for meanwhile. */
 const GRACE = 300;
 /** The room kept free around the pointer on a line, in pixels. */
@@ -30,7 +34,8 @@ export type BalloonSubject =
   | { kind: 'link'; from: string; to: string; about?: string }
   | { kind: 'section'; ticketId: string; section: 'OUT_OF_SCOPE' | 'BLOCKED' };
 
-type BalloonTarget = Element | { x: number; y: number };
+/** An element, or a place of the pointer on a line with the points of that line in sight. */
+type BalloonTarget = Element | { x: number; y: number; line?: () => readonly number[] };
 
 interface BalloonApi {
   /** The pointer is on the mark; `onShown` tells when its balloon comes up and goes. */
@@ -77,6 +82,14 @@ function markOf(target: BalloonTarget): BalloonMark {
   return { left: target.x, right: target.x, top: target.y - POINTER_ROOM, bottom: target.y + POINTER_ROOM };
 }
 
+/** Out of sight, as wide as its text asks for within the usual limits. */
+const UNPLACED = { left: 8, top: 8, width: 'max-content', maxWidth: 'min(440px, calc(100vw - 16px))', maxHeight: 380, visibility: 'hidden' } as const;
+
+/** From the pointer to the nearest point the balloon surely has, the near edge of it; in pixels. */
+function distanceTo({ left, width, top, bottom }: BalloonPlace, { x, y }: { x: number; y: number }, pageHeight: number): number {
+  return Math.hypot(Math.max(left - x, 0, x - left - width), y - (top ?? pageHeight - bottom!));
+}
+
 interface BalloonProviderProps {
   ticketsByNumber: ReadonlyMap<string, BoardTicket>;
   links: readonly TicketLink[];
@@ -94,9 +107,17 @@ interface Asked {
   focused: boolean;
 }
 
+interface Open {
+  subject: BalloonSubject;
+  key: string;
+  target: BalloonTarget;
+  /** Missing while the balloon of a line is out of sight, reading its text. */
+  place?: BalloonPlace;
+}
+
 /** The only balloon of the page: it tells about the line, the chip or the mark the pointer rests on. */
 export function BalloonProvider({ ticketsByNumber, links, loadDocuments, onNavigateTicket, children }: BalloonProviderProps) {
-  const [open, setOpen] = useState<{ subject: BalloonSubject; key: string; place: BalloonPlace } | null>(null);
+  const [open, setOpen] = useState<Open | null>(null);
   const balloonRef = useRef<HTMLDivElement | null>(null);
   const [memory] = useState<DocumentMemory<TicketDocuments>>(() => createDocumentMemory((ticketId) => loadDocuments(ticketId)));
 
@@ -106,6 +127,8 @@ export function BalloonProvider({ ticketsByNumber, links, loadDocuments, onNavig
     let shown: Asked | null = null;
     let closing: number | undefined;
     let over = false;
+    /** The time to get to the open balloon: one that had to stand off its line is farther. */
+    let grace = GRACE;
 
     const forget = () => {
       window.clearTimeout(waiting?.timer);
@@ -128,7 +151,7 @@ export function BalloonProvider({ ticketsByNumber, links, loadDocuments, onNavig
       close();
     };
     const closeSoon = () => {
-      if (shown && !over) closing ??= window.setTimeout(close, GRACE);
+      if (shown && !over) closing ??= window.setTimeout(close, grace);
     };
     const show = () => {
       const asked = waiting!;
@@ -136,7 +159,12 @@ export function BalloonProvider({ ticketsByNumber, links, loadDocuments, onNavig
       if (asked.target instanceof Element && !asked.target.isConnected) return;
       shown = asked;
       asked.onShown?.(true);
-      setOpen({ subject: asked.subject, key: asked.key, place: placeBalloon(markOf(asked.target), { width: window.innerWidth, height: window.innerHeight }) });
+      const { subject, key, target } = asked;
+      grace = GRACE;
+      // The balloon of a line is placed when its text is there.
+      const ofLine = !(target instanceof Element) && target.line !== undefined;
+      const place = ofLine ? undefined : placeBalloon(markOf(target), { width: window.innerWidth, height: window.innerHeight });
+      setOpen({ subject, key, target, place });
     };
     const rest = (subject: BalloonSubject, target: BalloonTarget, onShown?: (shown: boolean) => void, focused = false) => {
       const key = keyOf(subject);
@@ -171,6 +199,10 @@ export function BalloonProvider({ ticketsByNumber, links, loadDocuments, onNavig
         closeSoon();
       },
       isShown: () => shown !== null,
+      /** A balloon that stands off its line is farther from the pointer. */
+      farther: (distance: number) => {
+        grace = GRACE + distance;
+      },
       /** Bringing a focused mark into view scrolls the page: its balloon only waits for the end of that. */
       scrolled: () => {
         if (!waiting?.focused) hide();
@@ -229,6 +261,28 @@ export function BalloonProvider({ ticketsByNumber, links, loadDocuments, onNavig
     };
   }, [control]);
 
+  /** Puts the balloon of a line by the size it has: of its text, or the largest while the text is not there. */
+  const placeByLine = useCallback(
+    (textThere: boolean) => {
+      const element = balloonRef.current;
+      if (!element || !open || open.place || open.target instanceof Element) return;
+      if (textThere && element.querySelector('[data-reading]')) return;
+      const page = { width: window.innerWidth, height: window.innerHeight };
+      const box = element.getBoundingClientRect();
+      const size = textThere ? { width: Math.ceil(box.width), height: Math.ceil(box.height) } : undefined;
+      const place = placeBalloon(markOf(open.target), page, open.target.line?.(), size);
+      control.farther(distanceTo(place, open.target, page.height));
+      setOpen({ ...open, place });
+    },
+    [control, open],
+  );
+  useLayoutEffect(() => {
+    if (!open || open.place) return;
+    placeByLine(true);
+    const timer = window.setTimeout(() => placeByLine(false), READ_WAIT);
+    return () => window.clearTimeout(timer);
+  }, [open, placeByLine]);
+
   const navigate = useCallback(
     (ticketId: string, tab: DocumentTab) => {
       control.hide();
@@ -248,14 +302,14 @@ export function BalloonProvider({ ticketsByNumber, links, loadDocuments, onNavig
             ref={balloonRef}
             className="balloon"
             role="tooltip"
-            style={open.place}
+            style={open.place ?? UNPLACED}
             onPointerEnter={control.enter}
             onPointerLeave={(event) => {
               if (event.buttons === 0) control.exit();
             }}
           >
             {open.subject.kind === 'link' ? (
-              <LinkBalloon {...open.subject} {...sources} />
+              <LinkBalloon {...open.subject} {...sources} onRead={() => placeByLine(true)} />
             ) : (
               <SectionBalloon {...open.subject} {...sources} onNavigate={onNavigateTicket && navigate} />
             )}
@@ -321,21 +375,14 @@ function TicketLines({ ticketId, ticketsByNumber }: { ticketId: string } & Pick<
   );
 }
 
-function LinkBalloon({ from, to, about, ...sources }: { from: string; to: string; about?: string } & Sources) {
+/** A chip tells which ticket it leads to; a line joins two cards that are in sight, so it gives the words alone. */
+function LinkBalloon({ from, to, about, onRead, ...sources }: { from: string; to: string; about?: string; onRead: () => void } & Sources) {
   const isMutual = sources.links.some((link) => link.mutual && ((link.from === from && link.to === to) || (link.from === to && link.to === from)));
   return (
     <>
-      {about ? (
-        <TicketLines ticketId={about} ticketsByNumber={sources.ticketsByNumber} />
-      ) : (
-        <>
-          <TicketLines ticketId={from} ticketsByNumber={sources.ticketsByNumber} />
-          <div className="bl-arrow">{isMutual ? '\u2195 name each other' : '\u2193 is named by'}</div>
-          <TicketLines ticketId={to} ticketsByNumber={sources.ticketsByNumber} />
-        </>
-      )}
-      <Mention ticketId={from} by={to} {...sources} />
-      {isMutual && <Mention ticketId={to} by={from} {...sources} />}
+      {about && <TicketLines ticketId={about} ticketsByNumber={sources.ticketsByNumber} />}
+      <Mention ticketId={from} by={to} onRead={onRead} {...sources} />
+      {isMutual && <Mention ticketId={to} by={from} onRead={onRead} {...sources} />}
     </>
   );
 }
@@ -343,29 +390,42 @@ function LinkBalloon({ from, to, about, ...sources }: { from: string; to: string
 const sectionName = (section: string | null) => section ?? 'heading';
 
 /** The words of the ticket `by` about the ticket `ticketId`. */
-function Mention({ ticketId, by, ...sources }: { ticketId: string; by: string } & Sources) {
+function Mention({ ticketId, by, onRead, ...sources }: { ticketId: string; by: string; onRead: () => void } & Sources) {
   const { documents, error } = useTexts(by, sources);
+  const reading = !documents && error === undefined;
+  useLayoutEffect(() => {
+    if (!reading) onRead();
+  }, [reading]);
   const text = documents?.ticketText;
   const mention = useMemo(() => (text ? findMention(text, ticketId) : null), [text, ticketId]);
-  let source = by;
-  let content: ReactNode;
-  if (error !== undefined) content = <span className="bl-note">Cannot read the text: {error}</span>;
-  else if (!documents) content = <span className="bl-note">Reading the text&hellip;</span>;
-  else if (!mention) content = <span className="bl-note">The ticket file was not found.</span>;
-  else if (mention.kind === 'quote') {
-    source = `${by} \u00b7 ${sectionName(mention.section)}`;
-    content = mention.text.split(ticketId).flatMap((part, i) => (i === 0 ? [part] : [<mark key={i}>{ticketId}</mark>, part]));
-  } else {
-    content = (
-      <span className="bl-note">
-        {mention.kind === 'bare' ? `Only names ${ticketId} in a list, without an explanation: ${mention.sections.map(sectionName).join(', ')}.` : `The text does not name ${ticketId} any more.`}
-      </span>
-    );
-  }
+  let note: string | undefined;
+  if (error !== undefined) note = `Cannot read the text: ${error}`;
+  else if (!documents) note = 'Reading the text\u2026';
+  else if (!mention) note = 'The ticket file was not found.';
+  else if (mention.kind === 'bare') note = `Only names ${ticketId} in a list, without an explanation: ${mention.sections.map(sectionName).join(', ')}.`;
+  else if (mention.kind === 'none') note = `The text does not name ${ticketId} any more.`;
+  const marked = (text: string) => text.split(ticketId).flatMap((part, i) => (i === 0 ? [part] : [<mark key={i}>{ticketId}</mark>, part]));
   return (
-    <div className="bl-quote">
-      <div className="bl-src">{source}</div>
-      <div className="bl-text">{content}</div>
+    <div className="bl-quote" data-reading={reading || undefined}>
+      {mention?.kind === 'quote' && note === undefined ? (
+        mention.parts.map(({ section, texts }) => (
+          <Fragment key={section}>
+            <div className="bl-src">
+              {by} &middot; {sectionName(section)}
+            </div>
+            {texts.map((quote) => (
+              <div key={quote} className="bl-text">
+                {marked(quote)}
+              </div>
+            ))}
+          </Fragment>
+        ))
+      ) : (
+        <>
+          <div className="bl-src">{by}</div>
+          <div className="bl-text bl-note">{note}</div>
+        </>
+      )}
     </div>
   );
 }
