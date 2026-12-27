@@ -113,7 +113,7 @@ export const MergesAndCycle: Story = {
   },
 };
 
-/** The same tree in a closed task: grey marks, and after Fit grey corners on the small cards. */
+/** The same tree in a closed task: `OUT_OF_SCOPE` is grey, `BLOCKED` is not shown, also after Fit on the small cards. */
 export const ClosedTaskMarks: Story = {
   args: {
     ...MergesAndCycle.args,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { ticketNumber, type TicketLayoutResult } from '../layout/ticketLayout';
-import { blockedBadgeTone, isOpenTicket, shortTicketNumber, type BoardTicket, type TaskState, type TicketLink } from '../model';
+import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTicket, type TaskState, type TicketLink } from '../model';
 import { ClientIndicator } from './ClientIndicator';
 import type { DocumentTab } from './Markdown';
 import { ReportBadges } from './ReportBadges';
@@ -422,8 +422,8 @@ export function TicketTreeView({
                 {mini ? (
                   <>
                     <span className="mini-num">{shortTicketNumber(ticket.ticketId)}</span>
-                    {ticket.hasBlocked && (
-                      <svg className={blockedBadgeTone(taskState, ticket) === 'closed' ? 'mini-blocked closed' : 'mini-blocked'} viewBox="0 0 60 60" aria-hidden="true">
+                    {showsBlockedMark(taskState, ticket) && (
+                      <svg className="mini-blocked" viewBox="0 0 60 60" aria-hidden="true">
                         <path d="M0 0H41a19 19 0 0 1 19 19V60Z" />
                       </svg>
                     )}

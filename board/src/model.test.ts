@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockedBadgeTone, orderLaneTasks, reportBadgeTone, shortTicketNumber, taskBlockedCount } from './model.ts';
+import { orderLaneTasks, reportBadgeTone, shortTicketNumber, showsBlockedMark, taskBlockedCount } from './model.ts';
 import type { BoardTask, TaskState } from './model.ts';
 
 function laneTask(id: number, state: TaskState, updatedAt: string): BoardTask {
@@ -45,11 +45,12 @@ test('report marks are grey in a closed task and coloured otherwise', () => {
   assert.deepStrictEqual(states.map(reportBadgeTone), ['open', 'open', 'open', 'open', 'open', 'closed', 'closed']);
 });
 
-test('the BLOCKED mark is coloured only while both the task and the ticket are open', () => {
-  const tones = (taskState: TaskState) =>
-    (['NEW', 'IN_PROGRESS', 'DONE', 'REJECTED', 'CANCELLED'] as const).map((state) => blockedBadgeTone(taskState, { state }));
-  assert.deepStrictEqual(tones('IN_PROGRESS'), ['open', 'open', 'closed', 'closed', 'closed']);
-  assert.deepStrictEqual(tones('DONE'), ['closed', 'closed', 'closed', 'closed', 'closed']);
+test('the BLOCKED mark is shown only while both the task and the ticket are open', () => {
+  const shown = (taskState: TaskState, hasBlocked = true) =>
+    (['NEW', 'IN_PROGRESS', 'DONE', 'REJECTED', 'CANCELLED'] as const).map((state) => showsBlockedMark(taskState, { state, hasBlocked }));
+  assert.deepStrictEqual(shown('IN_PROGRESS'), [true, true, false, false, false]);
+  assert.deepStrictEqual(shown('DONE'), [false, false, false, false, false]);
+  assert.deepStrictEqual(shown('IN_PROGRESS', false), [false, false, false, false, false]);
 });
 
 test('an open task counts its open tickets with BLOCKED', () => {

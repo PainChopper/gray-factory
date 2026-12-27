@@ -38,14 +38,14 @@ export const AllStates: Story = {
 export const ReportBadgesInNarrowColumns: Story = {
   args: {
     tickets: [
-      ticket({ ticketId: 'T0558', role: 'REVIEWER', name: 'blocked-and-out-of-scope', state: 'DONE', hasBlocked: true, hasOutOfScope: true }),
+      ticket({ ticketId: 'T0558', role: 'REVIEWER', name: 'blocked-and-out-of-scope', state: 'IN_PROGRESS', hasBlocked: true, hasOutOfScope: true }),
       ticket({ ticketId: 'T0557', role: 'ANALYST', name: 'out-of-scope-only', state: 'DONE', hasOutOfScope: true }),
     ],
   },
   decorators: [(Story) => <div style={{ width: 900 }}><Story /></div>],
 };
 
-/** The same marks in a closed task: both grey. */
+/** The same tickets in a closed task: `OUT_OF_SCOPE` is grey, `BLOCKED` is not shown. */
 export const ReportBadgesInClosedTask: Story = {
   args: { ...ReportBadgesInNarrowColumns.args, taskState: 'DONE' },
 };

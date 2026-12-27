@@ -9,7 +9,7 @@ import { StateIcon } from './StateIcon';
 interface KanbanCardProps {
   ticket: BoardTicket;
   now: string;
-  /** The state of the ticket's task: it chooses the colour of the report marks. */
+  /** The state of the ticket's task: in a closed one `OUT_OF_SCOPE` is grey and `BLOCKED` is not shown. */
   taskState?: TaskState;
   /** Called when the card is clicked or opened from the keyboard. */
   onOpen?: (ticket: BoardTicket) => void;

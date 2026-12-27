@@ -84,19 +84,19 @@ export function isOpenTicket(ticket: Pick<BoardTicket, 'state'>): boolean {
 
 export type ReportBadgeTone = 'open' | 'closed';
 
-/** A task's say in the report marks: coloured in an open task, grey in a `DONE` or `CANCELLED` one. */
+/** A task's say in the report marks: `closed` in a `DONE` or `CANCELLED` task, where `OUT_OF_SCOPE` is grey and `BLOCKED` is not shown. */
 export function reportBadgeTone(taskState: TaskState): ReportBadgeTone {
   return taskState === 'DONE' || taskState === 'CANCELLED' ? 'closed' : 'open';
 }
 
-/** The `BLOCKED` mark is coloured only while both the task and the ticket itself are open. */
-export function blockedBadgeTone(taskState: TaskState, ticket: Pick<BoardTicket, 'state'>): ReportBadgeTone {
-  return isOpenTicket(ticket) ? reportBadgeTone(taskState) : 'closed';
+/** The `BLOCKED` mark is shown only while both the task and the ticket itself are open. */
+export function showsBlockedMark(taskState: TaskState, ticket: Pick<BoardTicket, 'state' | 'hasBlocked'>): boolean {
+  return ticket.hasBlocked && isOpenTicket(ticket) && reportBadgeTone(taskState) === 'open';
 }
 
-/** The number on the task card: its tickets whose `BLOCKED` mark is coloured. */
+/** The number on the task card: its tickets that show the `BLOCKED` mark. */
 export function taskBlockedCount(taskState: TaskState, tickets: ReadonlyArray<Pick<BoardTicket, 'state' | 'hasBlocked'>>): number {
-  return tickets.filter((ticket) => ticket.hasBlocked && blockedBadgeTone(taskState, ticket) === 'open').length;
+  return tickets.filter((ticket) => showsBlockedMark(taskState, ticket)).length;
 }
 
 /** `T0421` as `421`, for the small cards of the tree. */
