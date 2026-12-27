@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { applyCardOffsets, branchIds, startCardDrag, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
@@ -37,8 +37,6 @@ interface TicketTreeViewProps {
   fullScreen: boolean;
   showTransitive: boolean;
   onShowTransitiveChange: (show: boolean) => void;
-  collapsedRoots: ReadonlySet<string>;
-  onCollapseChange: Dispatch<SetStateAction<Set<string>>>;
   signalFilter: SignalFilter;
 }
 
@@ -61,8 +59,6 @@ export function TicketTreeView({
   fullScreen,
   showTransitive,
   onShowTransitiveChange,
-  collapsedRoots,
-  onCollapseChange,
   signalFilter,
 }: TicketTreeViewProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -272,15 +268,6 @@ export function TicketTreeView({
     setDragging(false);
   };
 
-  const toggleCollapseBranch = useCallback((rootId: string) => {
-    onCollapseChange((prev) => {
-      const next = new Set(prev);
-      if (next.has(rootId)) next.delete(rootId);
-      else next.add(rootId);
-      return next;
-    });
-  }, [onCollapseChange]);
-
   // Compute highlighted path (ancestors + descendants on hover, or signal filter).
   // While a card is dragged, the pointer is captured and the highlight stays on that card.
   const focusId = draggedCard?.id ?? hoveredId;
@@ -370,11 +357,6 @@ export function TicketTreeView({
               {layout.stats.transitiveEdgeCount > 0 ? ` (${layout.stats.transitiveEdgeCount})` : ''}
             </span>
           </label>
-          {collapsedRoots.size > 0 && (
-            <button type="button" className="btn ghost tree-btn" onClick={() => onCollapseChange(new Set())}>
-              Expand all ({collapsedRoots.size})
-            </button>
-          )}
         </div>
       </div>
 
@@ -454,7 +436,7 @@ export function TicketTreeView({
             const isDim = highlight.active && !highlight.nodes.has(node.id);
             const extRefs = externalRefsByTicket.get(node.id) ?? [];
             const ticketActivity = resolveTicketClientActivity(ticket);
-            const hasBadges = node.hasCycle || node.collapsibleDoneCount > 0 || extRefs.length > 0;
+            const hasBadges = node.hasCycle || extRefs.length > 0;
             const hasClient = ticketActivity.leadClient !== null;
             const classNames = ['tree-node', mini ? 'node-mini' : 'node-card'];
             if (node.hasCycle) classNames.push('warn-cycle');
@@ -536,23 +518,6 @@ export function TicketTreeView({
                               <span className="chip cyc" title="Mutual dependency: the tickets name each other in RequiredReads">
                                 &#x21BB; cycle
                               </span>
-                            )}
-                            {node.collapsibleDoneCount > 0 && (
-                              <button
-                                type="button"
-                                className={`chip branch-btn${node.collapsedCount > 0 ? ' is-collapsed' : ''}`}
-                                title={
-                                  node.collapsedCount > 0
-                                    ? `Expand ${node.collapsedCount} hidden DONE tickets`
-                                    : `Collapse ${node.collapsibleDoneCount} DONE tickets below`
-                                }
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  toggleCollapseBranch(node.id);
-                                }}
-                              >
-                                {node.collapsedCount > 0 ? `\u25b8 +${node.collapsedCount} DONE` : `\u25be \u2212${node.collapsibleDoneCount} DONE`}
-                              </button>
                             )}
                             {extRefs.slice(0, 2).map((ref) => {
                               const targetTaskLabel = ref.target?.taskId !== null && ref.target?.taskId !== undefined ? `#${ref.target.taskId}: ` : '';

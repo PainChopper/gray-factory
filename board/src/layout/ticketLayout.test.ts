@@ -12,8 +12,8 @@ import {
   type LayoutTicketNodeInput,
 } from './ticketLayout.ts';
 
-function node(id: string, state: LayoutTicketNodeInput['state'] = 'DONE'): LayoutTicketNodeInput {
-  return { id, state };
+function node(id: string): LayoutTicketNodeInput {
+  return { id };
 }
 
 function edge(
@@ -56,16 +56,16 @@ function assertNoNodeOverlaps(nodes: readonly LayoutPositionedNode[]): void {
 
 test('WideFanWrapped aligns T0208 under T0206 and T0209 under T0207 with zero crossings or overlaps', () => {
   const nodes: LayoutTicketNodeInput[] = [
-    node('T0200', 'DONE'),
-    node('T0201', 'DONE'),
-    node('T0202', 'DONE'),
-    node('T0203', 'DONE'),
-    node('T0204', 'DONE'),
-    node('T0205', 'DONE'),
-    node('T0206', 'IN_PROGRESS'),
-    node('T0207', 'NEW'),
-    node('T0208', 'NEW'),
-    node('T0209', 'NEW'),
+    node('T0200'),
+    node('T0201'),
+    node('T0202'),
+    node('T0203'),
+    node('T0204'),
+    node('T0205'),
+    node('T0206'),
+    node('T0207'),
+    node('T0208'),
+    node('T0209'),
   ];
   const edges: LayoutTicketEdgeInput[] = [
     edge('T0200', 'T0201'),
@@ -115,7 +115,7 @@ test('WideFanWrapped aligns T0208 under T0206 and T0209 under T0207 with zero cr
 
 test('20-ticket linear chain assigns 20 strictly descending ranks and consistent vertical geometry', () => {
   const nodes: LayoutTicketNodeInput[] = Array.from({ length: 20 }, (_, i) =>
-    node(`T${String(301 + i).padStart(4, '0')}`, i < 18 ? 'DONE' : i === 18 ? 'IN_PROGRESS' : 'NEW'),
+    node(`T${String(301 + i).padStart(4, '0')}`),
   );
   const edges: LayoutTicketEdgeInput[] = Array.from({ length: 19 }, (_, i) =>
     edge(`T${String(301 + i).padStart(4, '0')}`, `T${String(302 + i).padStart(4, '0')}`),
@@ -188,7 +188,7 @@ test('transitive reduction hides redundant shortcut by default and reveals it wi
 });
 
 test('a forward mention is a calm forward arc without breaking rank order', () => {
-  const nodes = [node('T0001'), node('T0002', 'REJECTED'), node('T0003', 'IN_PROGRESS')];
+  const nodes = [node('T0001'), node('T0002'), node('T0003')];
   const edges = [
     edge('T0001', 'T0002'),
     edge('T0002', 'T0003'),
@@ -330,64 +330,6 @@ for (const { name, ids, edges, besideId } of nearArcCases) {
   });
 }
 
-test('manual collapsing hides self-contained DONE subtrees while forbidding breaking active or shared paths', () => {
-  const closedNodes = [node('T0101', 'DONE'), node('T0102', 'DONE'), node('T0103', 'DONE'), node('T0104', 'DONE')];
-  const closedEdges = [edge('T0101', 'T0102'), edge('T0102', 'T0103'), edge('T0102', 'T0104')];
-
-  const expanded = layoutTicketGraph(closedNodes, closedEdges);
-  const expRoot = byIdMap(expanded.nodes).get('T0101')!;
-  assert.strictEqual(expRoot.collapsibleDoneCount, 3);
-  assert.strictEqual(expRoot.collapsedCount, 0);
-
-  const collapsed = layoutTicketGraph(closedNodes, closedEdges, {
-    collapsedBranchRoots: new Set(['T0101']),
-  });
-  assert.deepStrictEqual(
-    collapsed.nodes.map((n) => n.id),
-    ['T0101'],
-  );
-  assert.strictEqual(collapsed.nodes[0].collapsedCount, 3);
-  assert.strictEqual(collapsed.edges.length, 0);
-
-  // Active non-DONE descendant inside subtree cannot be collapsed.
-  const activeDescNodes = [node('T0101', 'DONE'), node('T0102', 'DONE'), node('T0103', 'IN_PROGRESS')];
-  const activeDescEdges = [edge('T0101', 'T0102'), edge('T0102', 'T0103')];
-  const activeBlocked = layoutTicketGraph(activeDescNodes, activeDescEdges, {
-    collapsedBranchRoots: new Set(['T0101']),
-  });
-  assert.strictEqual(activeBlocked.nodes.length, 3);
-  assert.strictEqual(byIdMap(activeBlocked.nodes).get('T0101')!.collapsibleDoneCount, 0);
-  assert.strictEqual(byIdMap(activeBlocked.nodes).get('T0101')!.collapsedCount, 0);
-
-  // DONE child shared with an external active parent cannot be collapsed under T0101.
-  const sharedChildNodes = [
-    node('T0100', 'IN_PROGRESS'),
-    node('T0101', 'DONE'),
-    node('T0102', 'DONE'),
-    node('T0103', 'DONE'),
-  ];
-  const sharedChildEdges = [edge('T0100', 'T0102'), edge('T0101', 'T0102'), edge('T0102', 'T0103')];
-  const sharedBlocked = layoutTicketGraph(sharedChildNodes, sharedChildEdges, {
-    collapsedBranchRoots: new Set(['T0101']),
-  });
-  assert.strictEqual(sharedBlocked.nodes.length, 4);
-  assert.strictEqual(byIdMap(sharedBlocked.nodes).get('T0101')!.collapsibleDoneCount, 0);
-
-  // DONE subtree with outgoing edge to an external active ticket with a second parent cannot be collapsed either.
-  const escapeNodes = [
-    node('T0100', 'DONE'),
-    node('T0101', 'DONE'),
-    node('T0102', 'DONE'),
-    node('T0104', 'IN_PROGRESS'),
-  ];
-  const escapeEdges = [edge('T0101', 'T0102'), edge('T0102', 'T0104'), edge('T0100', 'T0104')];
-  const escapeBlocked = layoutTicketGraph(escapeNodes, escapeEdges, {
-    collapsedBranchRoots: new Set(['T0101']),
-  });
-  assert.strictEqual(escapeBlocked.nodes.length, 4);
-  assert.strictEqual(byIdMap(escapeBlocked.nodes).get('T0101')!.collapsibleDoneCount, 0);
-});
-
 test('empty task returns empty layout with positive dimensions and zeroed stats', () => {
   const result = layoutTicketGraph([], []);
 
@@ -404,20 +346,15 @@ test('empty task returns empty layout with positive dimensions and zeroed stats'
   });
 });
 
-test('computeLayoutStructuralKey is invariant across non-DONE state transitions and changes on DONE/collapse', () => {
-  const baseNodes = [node('T0001', 'DONE'), node('T0002', 'NEW')];
-  const inProgressNodes = [node('T0001', 'DONE'), node('T0002', 'IN_PROGRESS')];
-  const doneNodes = [node('T0001', 'DONE'), node('T0002', 'DONE')];
+test('computeLayoutStructuralKey ignores the order of tickets and changes with the links and the transitive toggle', () => {
+  const nodes = [node('T0001'), node('T0002')];
   const edges = [edge('T0001', 'T0002')];
 
-  const kNew = computeLayoutStructuralKey(baseNodes, edges);
-  const kInProgress = computeLayoutStructuralKey(inProgressNodes, edges);
-  const kDone = computeLayoutStructuralKey(doneNodes, edges);
-  const kCollapsed = computeLayoutStructuralKey(doneNodes, edges, { collapsedBranchRoots: new Set(['T0001']) });
+  const key = computeLayoutStructuralKey(nodes, edges);
 
-  assert.strictEqual(kNew, kInProgress);
-  assert.notStrictEqual(kInProgress, kDone);
-  assert.notStrictEqual(kDone, kCollapsed);
+  assert.strictEqual(computeLayoutStructuralKey([...nodes].reverse(), edges), key);
+  assert.notStrictEqual(computeLayoutStructuralKey(nodes, []), key);
+  assert.notStrictEqual(computeLayoutStructuralKey(nodes, edges, { showTransitive: true }), key);
 });
 
 /** A tree of three, a second branch and a forward arc from T0002 to T0004. */

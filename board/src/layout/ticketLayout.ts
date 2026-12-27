@@ -1,8 +1,7 @@
-import type { LinkDirection, LinkStrength, TicketLink, TicketState } from '../model';
+import type { LinkDirection, LinkStrength, TicketLink } from '../model';
 
 export interface LayoutTicketNodeInput {
   id: string;
-  state: TicketState;
 }
 
 export interface LayoutTicketEdgeInput {
@@ -20,7 +19,6 @@ export interface LayoutTicketGraphOptions {
   fanWrapThreshold?: number;
   fanColumns?: number;
   showTransitive?: boolean;
-  collapsedBranchRoots?: ReadonlySet<string>;
 }
 
 export type LayoutEdgeKind = 'tree' | 'cycle' | 'forward' | 'transitive';
@@ -35,8 +33,6 @@ export interface LayoutPositionedNode {
   primaryParentId: string | null;
   /** A real mutual dependency runs through this ticket. */
   hasCycle: boolean;
-  collapsibleDoneCount: number;
-  collapsedCount: number;
 }
 
 export interface LayoutRoutedEdge {
@@ -72,7 +68,6 @@ export interface TicketLayoutResult {
 interface InternalNode {
   id: string;
   num: number;
-  state: TicketState;
   w: number;
   h: number;
   x: number;
@@ -181,20 +176,19 @@ export function ticketNumber(id: string): number {
 export function computeLayoutStructuralKey(
   nodes: readonly LayoutTicketNodeInput[],
   links: readonly TicketLink[],
-  options: Pick<LayoutTicketGraphOptions, 'showTransitive' | 'collapsedBranchRoots'> = {},
+  options: Pick<LayoutTicketGraphOptions, 'showTransitive'> = {},
 ): string {
   const nodeIds = new Set(nodes.map((n) => n.id));
   const nodePart = [...nodes]
     .sort((a, b) => ticketNumber(a.id) - ticketNumber(b.id) || a.id.localeCompare(b.id))
-    .map((n) => `${n.id}:${n.state === 'DONE' ? 'D' : 'O'}`)
+    .map((n) => n.id)
     .join(',');
   const edgePart = links
     .filter((l) => l.from !== l.to && nodeIds.has(l.from) && nodeIds.has(l.to))
     .map((l) => `${l.from}>${l.to}:${l.strength[0]}:${l.direction[0]}${l.mutual ? 'm' : ''}`)
     .sort()
     .join(',');
-  const collapsedPart = options.collapsedBranchRoots ? [...options.collapsedBranchRoots].sort().join(',') : '';
-  return `${nodePart}|${edgePart}|${options.showTransitive ? 'T' : 'F'}|${collapsedPart}`;
+  return `${nodePart}|${edgePart}|${options.showTransitive ? 'T' : 'F'}`;
 }
 
 type CardRect = Pick<LayoutPositionedNode, 'id' | 'x' | 'y' | 'width' | 'height'>;
@@ -326,7 +320,6 @@ export function layoutTicketGraph(
   const fanThreshold = options.fanWrapThreshold ?? 5;
   const fanCols = options.fanColumns ?? 3;
   const showTransitive = options.showTransitive ?? false;
-  const collapsedRoots = options.collapsedBranchRoots ?? new Set<string>();
 
   if (inputNodes.length === 0) {
     return {
@@ -344,10 +337,7 @@ export function layoutTicketGraph(
     };
   }
 
-  const allNodeMap = new Map<string, LayoutTicketNodeInput>();
-  for (const n of inputNodes) {
-    allNodeMap.set(n.id, n);
-  }
+  const nodeIds = new Set(inputNodes.map((n) => n.id));
 
   // 1. Scope edges to the task's tickets and separate forward arcs from chronological back edges.
   const backEdges: InternalEdge[] = [];
@@ -356,7 +346,7 @@ export function layoutTicketGraph(
   const seenArc = new Set<string>();
 
   for (const raw of inputEdges) {
-    if (raw.from === raw.to || !allNodeMap.has(raw.from) || !allNodeMap.has(raw.to)) {
+    if (raw.from === raw.to || !nodeIds.has(raw.from) || !nodeIds.has(raw.to)) {
       continue;
     }
     const isForward = raw.direction === 'forward' || ticketNumber(raw.from) >= ticketNumber(raw.to);
@@ -427,94 +417,38 @@ export function layoutTicketGraph(
   }
   const directBackEdges = backEdges.filter((e) => !e.transitive);
 
-  // 3. Compute exclusively-owned, self-contained DONE subtrees for manual collapsing (never auto-collapsed).
-  const fullDirectParents = new Map<string, string[]>();
-  const fullDirectChildren = new Map<string, string[]>();
-  for (const n of inputNodes) {
-    fullDirectParents.set(n.id, []);
-    fullDirectChildren.set(n.id, []);
-  }
-  for (const e of directBackEdges) {
-    fullDirectParents.get(e.to)!.push(e.from);
-    fullDirectChildren.get(e.from)!.push(e.to);
-  }
+  const cardNodes: InternalNode[] = inputNodes.map((n) => ({
+    id: n.id,
+    num: ticketNumber(n.id),
+    w: CARD_W,
+    h: CARD_H,
+    x: 0,
+    y: 0,
+    isDummy: false,
+    bary: 0,
+  }));
 
-  const collapsibleMap = new Map<string, Set<string>>();
-  for (const root of inputNodes) {
-    const owned = new Set<string>([root.id]);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const candidate of inputNodes) {
-        if (owned.has(candidate.id)) continue;
-        const parents = fullDirectParents.get(candidate.id)!;
-        if (parents.length > 0 && parents.every((p) => owned.has(p))) {
-          owned.add(candidate.id);
-          grew = true;
-        }
-      }
-    }
-    owned.delete(root.id);
-    if (
-      owned.size > 0 &&
-      [...owned].every(
-        (id) =>
-          allNodeMap.get(id)?.state === 'DONE' &&
-          (fullDirectChildren.get(id) ?? []).every((child) => owned.has(child)),
-      )
-    ) {
-      collapsibleMap.set(root.id, owned);
-    }
-  }
+  const byId = new Map<string, InternalNode>(cardNodes.map((n) => [n.id, n]));
+  const shownTransitive = showTransitive ? backEdges.filter((e) => e.transitive) : [];
 
-  const hiddenIds = new Set<string>();
-  const collapsedCountByRoot = new Map<string, number>();
-  for (const rootId of collapsedRoots) {
-    const sub = collapsibleMap.get(rootId);
-    if (sub && sub.size > 0) {
-      collapsedCountByRoot.set(rootId, sub.size);
-      for (const id of sub) hiddenIds.add(id);
-    }
-  }
-
-  // Filter visible nodes and edges.
-  const visibleNodes: InternalNode[] = inputNodes
-    .filter((n) => !hiddenIds.has(n.id))
-    .map((n) => ({
-      id: n.id,
-      num: ticketNumber(n.id),
-      state: n.state,
-      w: CARD_W,
-      h: CARD_H,
-      x: 0,
-      y: 0,
-      isDummy: false,
-      bary: 0,
-    }));
-
-  const byId = new Map<string, InternalNode>(visibleNodes.map((n) => [n.id, n]));
-  const visibleDirect = directBackEdges.filter((e) => byId.has(e.from) && byId.has(e.to));
-  const visibleTransitive = showTransitive ? backEdges.filter((e) => e.transitive && byId.has(e.from) && byId.has(e.to)) : [];
-  const visibleArcs = arcEdges.filter((e) => byId.has(e.from) && byId.has(e.to));
-
-  // 4. Longest-path rank assignment + slack tightening on visible direct DAG.
+  // 3. Longest-path rank assignment + slack tightening on the direct DAG.
   const rank = new Map<string, number>();
   const inDeg = new Map<string, number>();
   const outAdj = new Map<string, string[]>();
   const inEdges = new Map<string, InternalEdge[]>();
-  for (const n of visibleNodes) {
+  for (const n of cardNodes) {
     rank.set(n.id, 0);
     inDeg.set(n.id, 0);
     outAdj.set(n.id, []);
     inEdges.set(n.id, []);
   }
-  for (const e of visibleDirect) {
+  for (const e of directBackEdges) {
     outAdj.get(e.from)!.push(e.to);
     inEdges.get(e.to)!.push(e);
     inDeg.set(e.to, inDeg.get(e.to)! + 1);
   }
 
-  const queue = visibleNodes
+  const queue = cardNodes
     .filter((n) => inDeg.get(n.id) === 0)
     .sort((a, b) => a.num - b.num)
     .map((n) => n.id);
@@ -538,17 +472,17 @@ export function layoutTicketGraph(
       if (rank.get(u)! < minChildRank - 1) rank.set(u, minChildRank - 1);
     }
   }
-  const minRank = Math.min(...visibleNodes.map((n) => rank.get(n.id)!));
+  const minRank = Math.min(...cardNodes.map((n) => rank.get(n.id)!));
   let maxRank = 0;
-  for (const n of visibleNodes) {
+  for (const n of cardNodes) {
     const normalized = rank.get(n.id)! - minRank;
     rank.set(n.id, normalized);
     if (normalized > maxRank) maxRank = normalized;
   }
 
-  // 5. Choose primary parent per node.
+  // 4. Choose primary parent per node.
   const primaryParent = new Map<string, string | null>();
-  for (const n of visibleNodes) {
+  for (const n of cardNodes) {
     const inc = inEdges.get(n.id)!;
     if (inc.length === 0) {
       primaryParent.set(n.id, null);
@@ -563,9 +497,9 @@ export function layoutTicketGraph(
     primaryParent.set(n.id, inc[0].from);
   }
 
-  // 6. Insert dummy nodes for multi-rank edges, then run barycenter + adjacent transpose crossing reduction.
+  // 5. Insert dummy nodes for multi-rank edges, then run barycenter + adjacent transpose crossing reduction.
   const layerItems: InternalNode[][] = Array.from({ length: maxRank + 1 }, () => []);
-  for (const n of visibleNodes) layerItems[rank.get(n.id)!].push(n);
+  for (const n of cardNodes) layerItems[rank.get(n.id)!].push(n);
 
   const edgeChains: Array<{ orig: InternalEdge; items: InternalNode[] }> = [];
   const predsOf = new Map<string, InternalNode[]>();
@@ -582,7 +516,7 @@ export function layoutTicketGraph(
   let dummySeq = 0;
   const transitiveDummyPred = new Map<string, InternalNode>();
   const transitiveOut = new Set<string>();
-  for (const e of [...visibleDirect, ...visibleTransitive]) {
+  for (const e of [...directBackEdges, ...shownTransitive]) {
     if (e.transitive) transitiveOut.add(e.from);
     const r1 = rank.get(e.from)!;
     const r2 = rank.get(e.to)!;
@@ -591,7 +525,6 @@ export function layoutTicketGraph(
       const dNode: InternalNode = {
         id: `__d${dummySeq++}`,
         num: 900_000 + dummySeq,
-        state: 'DONE',
         w: DUMMY_W,
         h: 10,
         x: 0,
@@ -613,7 +546,7 @@ export function layoutTicketGraph(
   // Initial BFS ordering keeps subtrees untangled before sweeps.
   const bfsOrder = new Map<string, number>();
   let bfsSeq = 0;
-  const bfsQ = visibleNodes.filter((n) => rank.get(n.id) === 0).sort((a, b) => a.num - b.num);
+  const bfsQ = cardNodes.filter((n) => rank.get(n.id) === 0).sort((a, b) => a.num - b.num);
   const bfsSeen = new Set<string>(bfsQ.map((n) => n.id));
   while (bfsQ.length > 0) {
     const cur = bfsQ.shift()!;
@@ -714,7 +647,7 @@ export function layoutTicketGraph(
   }
   for (let r = 0; r <= maxRank; r++) layerItems[r] = bestOrder[r];
 
-  // 7. Symmetric X assignment without rightward drift.
+  // 6. Symmetric X assignment without rightward drift.
   for (const arr of layerItems) {
     const totalW = arr.reduce((s, it, idx) => s + it.w + (idx > 0 ? (arr[idx - 1].isDummy || it.isDummy ? DUMMY_GAP : gapX) : 0), 0);
     let curX = -totalW / 2;
@@ -757,7 +690,7 @@ export function layoutTicketGraph(
     for (let r = maxRank - 1; r >= 0; r--) relaxLayer(layerItems[r], succsOf);
   }
 
-  // 8. Detect wide fans (>=5 single-parent children on one layer) and pack them into 3 columns.
+  // 7. Detect wide fans (>=5 single-parent children on one layer) and pack them into 3 columns.
   const fanGroups: FanGroup[] = [];
   const wrappedInfo = new Map<string, { fg: FanGroup; row: number; col: number }>();
 
@@ -799,7 +732,7 @@ export function layoutTicketGraph(
   };
 
   // Per-parent ticket fans.
-  for (const parent of visibleNodes) {
+  for (const parent of cardNodes) {
     const targetRank = rank.get(parent.id)! + 1;
     const singleParentKids = (outAdj.get(parent.id) ?? [])
       .map((id) => byId.get(id)!)
@@ -952,7 +885,7 @@ export function layoutTicketGraph(
     fg.gridStartX += shiftX;
   }
 
-  // 9. Compute Y per layer (respecting multi-row wrapped fan heights).
+  // 8. Compute Y per layer (respecting multi-row wrapped fan heights).
   const layerY: number[] = [];
   const layerMaxH: number[] = [];
   for (let r = 0; r <= maxRank; r++) {
@@ -976,7 +909,7 @@ export function layoutTicketGraph(
     }
   }
 
-  // 10. Route edges cleanly (comb/bus-bar for wrapped fan rows >= 1, bypass lanes for blocked upper fan nodes, cubic Beziers for standard/dummy chains, arcs to the right of their cards).
+  // 9. Route edges cleanly (comb/bus-bar for wrapped fan rows >= 1, bypass lanes for blocked upper fan nodes, cubic Beziers for standard/dummy chains, arcs to the right of their cards).
   const routedEdges: LayoutRoutedEdge[] = [];
   for (const ch of edgeChains) {
     const e = ch.orig;
@@ -1071,22 +1004,20 @@ export function layoutTicketGraph(
   }
 
   const cycleNodeSet = new Set<string>();
-  for (const edge of visibleArcs) {
+  for (const edge of arcEdges) {
     if (edge.mutual) {
       cycleNodeSet.add(edge.from);
       cycleNodeSet.add(edge.to);
     }
   }
   const arcs = routeSideArcs(
-    visibleArcs,
-    visibleNodes.map((n) => ({ id: n.id, x: n.x, y: n.y, width: n.w, height: n.h })),
+    arcEdges,
+    cardNodes.map((n) => ({ id: n.id, x: n.x, y: n.y, width: n.w, height: n.h })),
   );
   routedEdges.push(...arcs.edges);
 
-  // 11. Finalize nodes and bounding box.
-  const positionedNodes: LayoutPositionedNode[] = visibleNodes.map((n) => {
-    const collapsibleDoneCount = collapsibleMap.get(n.id)?.size ?? 0;
-    const collapsedCount = collapsedCountByRoot.get(n.id) ?? 0;
+  // 10. Finalize nodes and bounding box.
+  const positionedNodes: LayoutPositionedNode[] = cardNodes.map((n) => {
     return {
       id: n.id,
       x: n.x,
@@ -1096,14 +1027,12 @@ export function layoutTicketGraph(
       rank: rank.get(n.id)!,
       primaryParentId: primaryParent.get(n.id) ?? null,
       hasCycle: cycleNodeSet.has(n.id),
-      collapsibleDoneCount,
-      collapsedCount,
     };
   });
 
   const maxY = Math.max(...positionedNodes.map((n) => n.y + n.height));
   const width = Math.max(
-    ...visibleNodes.map((n) => n.x + n.w + PAD_X),
+    ...cardNodes.map((n) => n.x + n.w + PAD_X),
     ...fanGroups.map((fg) => fg.gridStartX + fg.gridW + fg.extraRightW + PAD_X),
     arcs.right,
   );
@@ -1115,8 +1044,8 @@ export function layoutTicketGraph(
     width,
     height,
     stats: {
-      directEdgeCount: visibleDirect.length,
-      cycleEdgeCount: visibleArcs.filter((edge) => edge.mutual).length,
+      directEdgeCount: directBackEdges.length,
+      cycleEdgeCount: arcEdges.filter((edge) => edge.mutual).length,
       transitiveEdgeCount,
       cycleNodeIds: [...cycleNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
       wrappedFanCount: fanGroups.length,

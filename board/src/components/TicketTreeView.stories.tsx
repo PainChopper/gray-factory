@@ -36,7 +36,7 @@ const link = (
   mutual = false,
 ): TicketLink => ({ from, to, strength, direction, sections, mutual });
 
-/** Pure downward tree with no cycles and collapsible DONE branches. */
+/** Pure downward tree with no cycles. */
 export const CleanTree: Story = {
   args: {
     task: task({ id: 10, externalId: 'GF-10', title: 'Full-text search index (clean tree)', state: 'IN_PROGRESS', updatedAt: ago(4 * HOUR) }),
@@ -141,7 +141,7 @@ function TaskSwitchingExample(args: ComponentProps<typeof TaskDetail>) {
   );
 }
 
-/** Three roots, an independent collapsible branch, and a task switch that clears graph filters and collapse state. */
+/** Three roots, an independent branch, and a task switch that clears graph filters. */
 export const ForestAndTaskSwitch: Story = {
   args: {
     task: task({

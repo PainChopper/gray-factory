@@ -191,18 +191,17 @@ function SelectedTaskDetail({
   reviews,
   ticketDialogOpen,
 }: SelectedTaskDetailProps) {
-  const [collapsedRoots, setCollapsedRoots] = useState<Set<string>>(() => new Set());
   const [signalFilter, setSignalFilter] = useState<SignalFilter>(null);
 
   // `App` hands over fresh arrays on every poll, so the key is computed each render; the cache keeps the same layout object while the structure is the same.
-  const layoutInputs = tickets.map((t) => ({ id: t.ticketId, state: t.state }));
-  const layoutKey = computeLayoutStructuralKey(layoutInputs, links, { showTransitive, collapsedBranchRoots: collapsedRoots });
+  const layoutInputs = tickets.map((t) => ({ id: t.ticketId }));
+  const layoutKey = computeLayoutStructuralKey(layoutInputs, links, { showTransitive });
   const layoutCacheRef = useRef<{ key: string; result: TicketLayoutResult } | null>(null);
   let layout: TicketLayoutResult;
   if (layoutCacheRef.current?.key === layoutKey) {
     layout = layoutCacheRef.current.result;
   } else {
-    layout = layoutTicketGraph(layoutInputs, links, { showTransitive, collapsedBranchRoots: collapsedRoots });
+    layout = layoutTicketGraph(layoutInputs, links, { showTransitive });
     layoutCacheRef.current = { key: layoutKey, result: layout };
   }
 
@@ -316,8 +315,6 @@ function SelectedTaskDetail({
             fullScreen={fullScreen}
             showTransitive={showTransitive}
             onShowTransitiveChange={onShowTransitiveChange}
-            collapsedRoots={collapsedRoots}
-            onCollapseChange={setCollapsedRoots}
             signalFilter={signalFilter}
           />
         )

@@ -332,9 +332,6 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .chip.ext-link{color:#7ee8df;border-color:#4fc9c055;background:#4fc9c014;cursor:pointer}
 .chip.ext-link:hover:not(:disabled){background:#4fc9c02c;border-color:var(--accent);color:#fff}
 .chip.ext-link:disabled{cursor:default;opacity:.7}
-.chip.branch-btn{color:#66ffca;border-color:#2ee8a555;background:#2ee8a516;cursor:pointer;font-weight:700}
-.chip.branch-btn:hover{background:#2ee8a52c;border-color:#2ee8a5}
-.chip.branch-btn.is-collapsed{background:#2ee8a52c;border-color:#2ee8a5aa;color:#eafff8}
 
 /* ticket dialog: a modal window over the dimmed board that can fill the screen */
 .row-click{cursor:pointer}
