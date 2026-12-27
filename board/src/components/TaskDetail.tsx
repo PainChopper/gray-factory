@@ -3,7 +3,7 @@ import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
 import { applyCardOffsets, computeLayoutStructuralKey, isShifted, layoutTicketGraph, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import { regrowTree } from '../layout/regrow';
-import { NO_WALK, shownNodes, stepAside, withoutStrays, type Walk } from '../layout/walk';
+import { enterTask, NO_WALK, shownNodes, stepAside, withoutStrays, type Walk } from '../layout/walk';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups } from '../taskLinks';
 import type { Reviews } from '../useReviews';
@@ -32,8 +32,10 @@ interface TaskDetailProps {
   tasksById?: ReadonlyMap<number, BoardTask>;
   /** A click on a task link. */
   onOpenTask?: (taskId: number) => void;
-  /** A double click on the folder of another task in the tree: the same as a click on its card in the lanes. */
-  onPickTask?: (taskId: number) => void;
+  /** A double click on the folder of another task in the tree: its task is selected and the canvas stays. */
+  onEnterTask?: (taskId: number) => void;
+  /** Another number starts the tree from a clean canvas; without it every task has a canvas of its own. */
+  canvas?: number;
   /** The task the back button returns to; null hides the button. */
   backTaskId?: number | null;
   onBack?: () => void;
@@ -56,7 +58,8 @@ export function TaskDetail({
   taskLinks = NO_TASK_LINKS,
   tasksById = NO_TASKS,
   onOpenTask,
-  onPickTask,
+  onEnterTask,
+  canvas,
   backTaskId = null,
   onBack,
   allTicketsById,
@@ -125,14 +128,14 @@ export function TaskDetail({
 
   return (
     <SelectedTaskDetail
-      key={task.id}
+      key={canvas ?? task.id}
       task={task}
       tickets={tickets}
       links={links}
       taskLinks={taskLinks}
       tasksById={tasksById}
       onOpenTask={onOpenTask}
-      onPickTask={onPickTask}
+      onEnterTask={onEnterTask}
       backTaskId={backTaskId}
       onBack={onBack}
       allTicketsById={allTicketsById}
@@ -152,7 +155,7 @@ export function TaskDetail({
   );
 }
 
-interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'allTicketsById' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onPickTask' | 'onBack'> {
+interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'allTicketsById' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onEnterTask' | 'onBack'> {
   taskLinks: readonly TaskLink[];
   tasksById: ReadonlyMap<number, BoardTask>;
   backTaskId: number | null;
@@ -174,7 +177,7 @@ function SelectedTaskDetail({
   taskLinks,
   tasksById,
   onOpenTask,
-  onPickTask,
+  onEnterTask,
   backTaskId,
   onBack,
   allTicketsById,
@@ -204,20 +207,30 @@ function SelectedTaskDetail({
     layoutCacheRef.current = { key: layoutKey, result: layout };
   }
 
-  // The tickets of other tasks called onto the canvas: kept while this task stays selected.
+  // The tickets of other tasks called onto the canvas: kept until the canvas starts clean.
   const [walk, setWalk] = useState<Walk>(NO_WALK);
   // The tree on the canvas: `auto` is the layout it comes from, put where most of the cards have stayed after the last change.
-  const [tree, setTree] = useState({ auto: layout, layout });
+  const [tree, setTree] = useState({ taskId: task.id, auto: layout, layout });
   const [cardOffsets, setCardOffsets] = useState(() => savedOffsets.get(task.id) ?? NO_OFFSETS);
   useEffect(() => {
     savedOffsets.set(task.id, cardOffsets);
   }, [savedOffsets, task.id, cardOffsets]);
   const isSeenRef = useRef<IsSeen | null>(null);
-  if (tree.auto !== layout) {
+  if (tree.taskId !== task.id) {
+    // The folder of another task has been double-clicked.
+    const offsets = savedOffsets.get(task.id) ?? NO_OFFSETS;
+    const former = { taskId: tree.taskId, own: applyCardOffsets(tree.layout, cardOffsets), walk };
+    const entered = enterTask(former, task.id, { layout, offsets }, links, (id) => allTicketsById?.get(id)?.taskId, isSeenRef.current ?? undefined);
+    setTree({ taskId: task.id, auto: layout, layout: entered.layout });
+    setCardOffsets(offsets);
+    setWalk(entered.walk);
+    setSignalFilter(null);
+    setDescriptionOpen(false);
+  } else if (tree.auto !== layout) {
     const called = shownNodes(walk);
     const before = [...applyCardOffsets(tree.layout, cardOffsets).nodes, ...called];
     const next = regrowTree({ layout: tree.layout, offsets: cardOffsets }, layout, called, (n) => isShifted(walk.offsets, n.id), isSeenRef.current ?? undefined);
-    setTree({ auto: layout, layout: next.layout });
+    setTree({ taskId: task.id, auto: layout, layout: next.layout });
     setCardOffsets(next.offsets);
     setWalk(stepAside(walk, { own: applyCardOffsets(next.layout, next.offsets), links }, before));
   }
@@ -337,10 +350,11 @@ function SelectedTaskDetail({
           )}
         </div>
         {reviews && (
-          <ReviewBar task={task} openTickets={tickets.filter(isOpenTicket)} reviews={reviews} ticketDialogOpen={ticketDialogOpen} />
+          <ReviewBar key={`review-${task.id}`} task={task} openTickets={tickets.filter(isOpenTicket)} reviews={reviews} ticketDialogOpen={ticketDialogOpen} />
         )}
         {!fullScreen && (
           <TaskContent
+            key={`content-${task.id}`}
             description={task.description}
             groups={taskLinkGroups(task, taskLinks, tasksById)}
             onOpenTask={onOpenTask}
@@ -355,6 +369,7 @@ function SelectedTaskDetail({
           <div className="empty">No tickets in task #{task.id} yet.</div>
         ) : (
           <TicketTreeView
+            taskId={task.id}
             taskState={task.state}
             tickets={tickets}
             tasksById={tasksById}
@@ -367,7 +382,7 @@ function SelectedTaskDetail({
             allTicketsById={allTicketsById}
             now={now}
             onOpenTicket={onOpenTicket}
-            onPickTask={onPickTask}
+            onEnterTask={onEnterTask}
             fullScreen={fullScreen}
             signalFilter={signalFilter}
             isSeenRef={isSeenRef}

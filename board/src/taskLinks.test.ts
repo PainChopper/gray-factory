@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BoardTask, TaskLink, TaskState } from './model.ts';
-import { NO_SELECTION, blockTone, followLink, goBack, openBlockers, pickTask, revealDelta, taskLinkGroups } from './taskLinks.ts';
+import { NO_SELECTION, blockTone, enterFolder, followLink, goBack, openBlockers, pickTask, revealDelta, taskLinkGroups } from './taskLinks.ts';
 
 function linked(id: number, state: TaskState): BoardTask {
   return {
@@ -85,11 +85,17 @@ test('the card mark: open blockers of an open task only', () => {
 });
 
 test('following links keeps the way back; picking a card forgets it', () => {
-  const walked = followLink(followLink(pickTask(1), 2), 3);
-  assert.deepStrictEqual(walked, { taskId: 3, back: [1, 2] });
-  assert.deepStrictEqual(goBack(walked), { taskId: 2, back: [1] });
-  assert.deepStrictEqual(pickTask(7), { taskId: 7, back: [] });
+  const walked = followLink(followLink(pickTask(NO_SELECTION, 1), 2), 3);
+  assert.deepStrictEqual(walked, { taskId: 3, back: [1, 2], canvas: 3 });
+  assert.deepStrictEqual(goBack(walked), { taskId: 2, back: [1], canvas: 4 });
+  assert.deepStrictEqual(pickTask(walked, 7), { taskId: 7, back: [], canvas: 4 });
   assert.strictEqual(goBack(NO_SELECTION), NO_SELECTION);
+});
+
+test('a folder keeps the canvas, and so does a click on the card of the selected task', () => {
+  const entered = enterFolder(followLink(pickTask(NO_SELECTION, 1), 2), 3);
+  assert.deepStrictEqual(entered, { taskId: 3, back: [], canvas: 2 });
+  assert.deepStrictEqual(pickTask(entered, 3), entered);
 });
 
 test('a lane scrolls just far enough to show the card', () => {

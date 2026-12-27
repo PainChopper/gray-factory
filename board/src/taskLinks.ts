@@ -100,20 +100,28 @@ export function openBlockers(taskId: number, links: readonly TaskLink[], tasksBy
 export interface TaskSelection {
   taskId: number | null;
   back: number[];
+  /** Changes when the tree starts from a clean canvas; a double click on a folder keeps it. */
+  canvas: number;
 }
 
-export const NO_SELECTION: TaskSelection = { taskId: null, back: [] };
+export const NO_SELECTION: TaskSelection = { taskId: null, back: [], canvas: 0 };
 
-export function pickTask(taskId: number): TaskSelection {
-  return { taskId, back: [] };
+export function pickTask(selection: TaskSelection, taskId: number): TaskSelection {
+  return { taskId, back: [], canvas: selection.canvas + (selection.taskId === taskId ? 0 : 1) };
+}
+
+/** The folder of a task on the canvas has been double-clicked: what stands there stays. */
+export function enterFolder(selection: TaskSelection, taskId: number): TaskSelection {
+  return { taskId, back: [], canvas: selection.canvas };
 }
 
 export function followLink(selection: TaskSelection, taskId: number): TaskSelection {
-  return { taskId, back: selection.taskId === null ? selection.back : [...selection.back, selection.taskId] };
+  return { taskId, back: selection.taskId === null ? selection.back : [...selection.back, selection.taskId], canvas: selection.canvas + 1 };
 }
 
 export function goBack(selection: TaskSelection): TaskSelection {
-  return selection.back.length === 0 ? selection : { taskId: selection.back[selection.back.length - 1], back: selection.back.slice(0, -1) };
+  if (selection.back.length === 0) return selection;
+  return { taskId: selection.back[selection.back.length - 1], back: selection.back.slice(0, -1), canvas: selection.canvas + 1 };
 }
 
 /** How far to scroll a box so that an item becomes visible along one axis; an item larger than the box shows its start. */

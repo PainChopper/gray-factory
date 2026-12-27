@@ -11,7 +11,7 @@ import { TicketDialog, type DialogTab, type TicketHistoryEntry } from './compone
 import { TaskLane } from './components/TaskLane';
 import { formatMoment } from './age';
 import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskState, type TicketDocuments } from './model';
-import { NO_SELECTION, followLink, goBack, openBlockers, pickTask, type TaskSelection } from './taskLinks';
+import { NO_SELECTION, enterFolder, followLink, goBack, openBlockers, pickTask, type TaskSelection } from './taskLinks';
 import { useReviews } from './useReviews';
 
 export function App() {
@@ -120,7 +120,13 @@ export function App() {
 
   const selectTask = useCallback((taskId: number) => {
     scrollBeforePick.current = window.scrollY;
-    setSelection(pickTask(taskId));
+    setSelection((prev) => pickTask(prev, taskId));
+    setPicks((count) => count + 1);
+  }, []);
+
+  // The scroll buttons keep their place: a double click on a folder is made at the tree, not at the cards.
+  const enterTask = useCallback((taskId: number) => {
+    setSelection((prev) => enterFolder(prev, taskId));
     setPicks((count) => count + 1);
   }, []);
 
@@ -299,7 +305,8 @@ export function App() {
               taskLinks={snapshot.taskLinks}
               tasksById={tasksById}
               onOpenTask={openTask}
-              onPickTask={selectTask}
+              onEnterTask={enterTask}
+              canvas={selection.canvas}
               backTaskId={selection.back.at(-1) ?? null}
               onBack={backToTask}
               allTicketsById={ticketsByNumber}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from 'react';
+import { flushSync } from 'react-dom';
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { nearestEdge, pathPoints } from '../layout/edgeHit';
@@ -28,6 +29,7 @@ import {
   computeInitialView,
   computeZoomScale,
   isMiniScale,
+  revealRect,
   type TreeViewMetrics,
   type ViewTransform,
 } from './treeViewportMath';
@@ -43,7 +45,11 @@ const LINE_REACH = 8;
 /** The line whose balloon is open, in screen pixels. */
 const TOLD_LINE_WIDTH = 3.4;
 
+/** The bottom of the viewport taken by the zoom buttons. */
+const ZOOM_BAR_ROOM = 56;
+
 interface TicketTreeViewProps {
+  taskId: number;
   /** The state of the task whose tickets these are. */
   taskState: TaskState;
   tickets: BoardTicket[];
@@ -61,7 +67,7 @@ interface TicketTreeViewProps {
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
   /** A double click on the folder of another task. */
-  onPickTask?: (taskId: number) => void;
+  onEnterTask?: (taskId: number) => void;
   fullScreen: boolean;
   signalFilter: SignalFilter;
   /** Tells whether a card is in the visible part of the canvas; `null` while the tree is not drawn. */
@@ -80,6 +86,7 @@ interface ExternalRef {
 const SHOWN_REFS = 4;
 
 export function TicketTreeView({
+  taskId,
   taskState,
   tickets,
   tasksById,
@@ -92,7 +99,7 @@ export function TicketTreeView({
   allTicketsById,
   now,
   onOpenTicket,
-  onPickTask,
+  onEnterTask,
   fullScreen,
   signalFilter,
   isSeenRef,
@@ -216,6 +223,28 @@ export function TicketTreeView({
       fittedFullScreenRef.current = fullScreen;
     }
   }, [fullScreen, applyViewportFit]);
+
+  /** Set by a double click on a folder: where the viewport stood in the window, and a called card of that task. */
+  const enteredRef = useRef<{ top: number; cardId: string } | null>(null);
+  // In the next frame, before it is painted: by then the page is scrolled to the header of the new task, and the header has its height.
+  useEffect(() => {
+    const entered = enteredRef.current;
+    enteredRef.current = null;
+    if (!entered) return;
+    const frame = requestAnimationFrame(() => {
+      const vp = viewportRef.current;
+      if (!vp) return;
+      const dy = entered.top - vp.getBoundingClientRect().top;
+      const card = layout.nodes.find((n) => n.id === entered.cardId);
+      flushSync(() =>
+        setView((prev) => {
+          const next = { ...prev, y: prev.y + dy };
+          return card ? revealRect(next, { width: vp.clientWidth, height: vp.clientHeight - ZOOM_BAR_ROOM }, card) : next;
+        }),
+      );
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [taskId]);
 
   useLayoutEffect(() => {
     isSeenRef.current = ({ x, y, width, height }) => {
@@ -600,7 +629,9 @@ export function TicketTreeView({
                   style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
                   {...handlers}
                   onDoubleClick={(event) => {
-                    if (!event.shiftKey && !clicksRef.current.onButton) onPickTask?.(folderTask.id);
+                    if (event.shiftKey || clicksRef.current.onButton || !onEnterTask) return;
+                    enteredRef.current = { top: viewportRef.current!.getBoundingClientRect().top, cardId: walk.tickets.find((ticket) => ticket.taskId === folderTask.id)!.id };
+                    onEnterTask(folderTask.id);
                   }}
                 >
                   <TaskFolder

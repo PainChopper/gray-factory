@@ -10,7 +10,7 @@ const SLIP = 20;
  * How far to move a tree laid out anew, so that its cards leave their places as little as possible: a new ticket at the
  * edge of a tree gives other places to all the rest. `before` are the cards that may stay, those in sight first.
  */
-function stayShift(before: readonly LayoutPositionedNode[], after: readonly LayoutPositionedNode[], isSeen: (n: LayoutPositionedNode) => boolean = () => true): Place {
+export function stayShift(before: readonly LayoutPositionedNode[], after: readonly LayoutPositionedNode[], isSeen: (n: LayoutPositionedNode) => boolean = () => true): Place {
   const places = new Map(after.map((n) => [n.id, n]));
   const shifts = before.flatMap((n) => {
     const now = places.get(n.id);

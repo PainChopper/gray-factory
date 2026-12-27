@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { computeFitView, computeInitialView, computeZoomScale, isMiniScale, MIN_SCALE, MAX_SCALE, VIEW_PAD } from './treeViewportMath.ts';
+import { computeFitView, computeInitialView, computeZoomScale, isMiniScale, MIN_SCALE, MAX_SCALE, revealRect, VIEW_PAD } from './treeViewportMath.ts';
 
 test('computeInitialView preserves minimum 0.7 scale on deep graphs', () => {
   const view = computeInitialView({
@@ -75,4 +75,13 @@ test('computeZoomScale does not zoom in when pressing minus after a deep Fit (< 
 
 test('mini cards below a shown zoom of 65%, ordinary cards from 65% up', () => {
   assert.deepStrictEqual([0.11, 0.644, 0.646, 0.65, 0.7, 1].map(isMiniScale), [true, true, false, false, false, false]);
+});
+
+test('a card outside the view moves the view just enough to show it, a visible one does not', () => {
+  const view = { x: 100, y: 50, scale: 0.5 };
+  const viewport = { width: 1000, height: 600 };
+  const card = { x: 0, y: 0, width: 220, height: 96 };
+  assert.equal(revealRect(view, viewport, card), view);
+  assert.deepStrictEqual(revealRect(view, viewport, { ...card, x: -400, y: 1200 }), { x: 200, y: 600 - 648, scale: 0.5 });
+  assert.deepStrictEqual(revealRect(view, viewport, { ...card, x: 2000, y: -300 }), { x: 1000 - 1110, y: 150, scale: 0.5 });
 });

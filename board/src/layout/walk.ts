@@ -1,9 +1,11 @@
 import {
+  applyCardOffsets,
   CARD_H,
   CARD_W,
   DIRECT_GAP,
   isShifted,
   linkCurve,
+  moveLayout,
   PAD_X,
   PAD_Y,
   pathRepeatTest,
@@ -16,7 +18,8 @@ import {
   type LayoutTicketEdgeInput,
   type TicketLayoutResult,
 } from './ticketLayout.ts';
-import { beside, findOpenPlace, findPlace, GAP_X, GAP_Y, joining, overlap, type Place } from './freePlace.ts';
+import { beside, findOpenPlace, findPlace, GAP_X, GAP_Y, joining, NEAREST, overlap, type Place } from './freePlace.ts';
+import { stayShift } from './regrow.ts';
 import { pathPoints } from './edgeHit.ts';
 import { ARC_PORT, CARD_HARM, drawnLine, openWay, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
 
@@ -348,4 +351,99 @@ export function addWalk(own: TicketLayoutResult, walk: Walk, { links, parents }:
     width: Math.max(own.left + own.width, ...called.map((n) => n.x + n.width + PAD_X)) - left,
     height: Math.max(own.top + own.height, ...called.map((n) => n.y + n.height + PAD_Y)) - top,
   };
+}
+
+/** The canvas as it is shown when the folder of another task is double-clicked. */
+export interface Leaving {
+  /** The task that has been the tree. */
+  taskId: number;
+  own: TicketLayoutResult;
+  walk: Walk;
+}
+
+type TaskOf = (ticketId: string) => number | undefined;
+
+/** The other ends of the links that lead to another task. */
+function crossLinks(links: readonly LayoutTicketEdgeInput[], taskOf: TaskOf): Map<string, string[]> {
+  const ends = new Map<string, string[]>();
+  for (const { from, to } of links) {
+    if (taskOf(from) === taskOf(to)) continue;
+    ends.set(from, [...(ends.get(from) ?? []), to]);
+    ends.set(to, [...(ends.get(to) ?? []), from]);
+  }
+  return ends;
+}
+
+/** The step of the search for the room of a whole tree. */
+const TREE_STEP = 24;
+
+/** The shortest way to move a tree so that none of its cards comes onto `taken`. */
+function clearShift(tree: readonly LayoutPositionedNode[], taken: readonly LayoutPositionedNode[]): Place {
+  const isFree = (dx: number, dy: number) =>
+    !tree.some((n) =>
+      taken.some((o) => n.x + dx < o.x + o.width + GAP_X && o.x < n.x + dx + n.width + GAP_X && n.y + dy < o.y + o.height + GAP_Y && o.y < n.y + dy + n.height + GAP_Y),
+    );
+  for (let ring = 0; ; ring++) {
+    let best: Place | undefined;
+    for (let i = -ring; i <= ring; i++) {
+      for (const [x, y] of [[i, -ring], [i, ring], [-ring, i], [ring, i]]) {
+        const place = { x: x * TREE_STEP, y: y * TREE_STEP };
+        if ((!best || Math.hypot(place.x, place.y) < Math.hypot(best.x, best.y)) && isFree(place.x, place.y)) best = place;
+      }
+    }
+    if (best) return best;
+  }
+}
+
+/**
+ * The folder of `taskId` has been double-clicked: its task becomes the tree, and the former one a folder like any other.
+ * Everything called stays, and of the former task the tickets with a link to anything on the canvas. All of it keeps its
+ * place; the new tree opens round its called cards, or as near to them as it finds room.
+ */
+export function enterTask(
+  { taskId: formerId, own, walk }: Leaving,
+  taskId: number,
+  { layout, offsets }: { layout: TicketLayoutResult; offsets: CardOffsets },
+  links: readonly LayoutTicketEdgeInput[],
+  taskOf: TaskOf,
+  isSeen?: (n: LayoutPositionedNode) => boolean,
+): { layout: TicketLayoutResult; walk: Walk } {
+  const cards = taskNodes(walk, taskId).slice(1);
+  const ends = crossLinks(links, taskOf);
+  const called = walk.tickets.filter((ticket) => ticket.taskId !== taskId);
+  const onCanvas = new Set([...called.map((ticket) => ticket.id), ...layout.nodes.map((n) => n.id)]);
+  const former = own.nodes.filter((n) => ends.get(n.id)?.some((id) => onCanvas.has(id)));
+
+  // The former task gets its folder over the ticket nearest to the clicked task.
+  const centre = cards[0];
+  const away = (n: Place) => Math.hypot(n.x - centre.x, n.y - centre.y);
+  const folders = new Map([...walk.folders].filter(([id]) => id !== taskId));
+  // A poll may have taken away the last link of the former task.
+  if (former.length > 0) {
+    const others = [...folders.keys()].flatMap((id) => taskNodes(walk, id));
+    const nearest = former.reduce((a, b) => (away(b) < away(a) ? b : a));
+    const above = { x: nearest.x, y: nearest.y - FOLDER_GAP - FOLDER_H };
+    const { x, y } = findPlace(above, CARD_W, FOLDER_H, [...former, ...others, ...cards], NEAREST);
+    folders.set(formerId, { x, y, side: x < centre.x ? 'left' : 'right' });
+  }
+
+  // The calls now start from the new tree, so that `Reset Layout` can lay them out from there.
+  const places = new Map<string, Place>([...called, ...former].map(({ id, x, y }) => [id, { x, y }]));
+  const tickets: CalledTicket[] = [];
+  const front = [...cards, ...layout.nodes].map((n) => n.id);
+  const left = new Set(places.keys());
+  for (const cur of front) {
+    for (const id of [...left]) {
+      if (!ends.get(id)?.includes(cur) && taskOf(id) !== taskOf(cur)) continue;
+      left.delete(id);
+      front.push(id);
+      const side: Side = links.some((link) => link.from === id && link.to === cur) ? 'left' : 'right';
+      tickets.push({ id, taskId: taskOf(id)!, callerId: cur, side, ...places.get(id)! });
+    }
+  }
+  // Drops what a poll has left without a link, an empty folder and the drags of what is no longer foreign.
+  const next = closeWhere({ tickets, folders, offsets: walk.offsets }, () => false);
+
+  const wanted = moveLayout(layout, stayShift(cards, applyCardOffsets(layout, offsets).nodes, isSeen));
+  return { layout: moveLayout(wanted, clearShift(applyCardOffsets(wanted, offsets).nodes, shownNodes(next))), walk: next };
 }

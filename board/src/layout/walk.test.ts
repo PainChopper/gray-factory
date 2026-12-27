@@ -10,6 +10,7 @@ import {
   closeStrays,
   closeTask,
   closeTicket,
+  enterTask,
   hasShift,
   NO_WALK,
   placeAnew,
@@ -341,4 +342,80 @@ test('only a close takes the strays along', () => {
   const closed = closeTicket(walk, 'T0050');
   assert.deepStrictEqual(standing(withoutStrays(walk, closed, OWN, links)), [[], []]);
   assert.strictEqual(withoutStrays(closed, walk, OWN, links), walk);
+});
+
+/** The tree is task 1; T0050 of task 7 is called from T0102, and T0060 of task 8 from T0050. */
+const TASKS: Record<number, string[]> = { 1: OWN, 7: ['T0050', 'T0051'], 8: ['T0060', 'T0061'] };
+const taskOf = (id: string) => Number(Object.keys(TASKS).find((taskId) => TASKS[Number(taskId)].includes(id)));
+const CROSS = [...OWN_LINKS, link('T0050', 'T0102'), link('T0060', 'T0050'), link('T0051', 'T0050'), link('T0061', 'T0060')];
+
+function walked(...calls: [string, string][]): Walk {
+  return calls.reduce((cur, [id, callerId]) => callTicket(cur, { own, links: CROSS }, { id, taskId: taskOf(id), callerId, side: 'right' }), NO_WALK);
+}
+
+/** The folder of `taskId` is double-clicked while `formerId` is the tree. */
+function enter(formerId: number, shown: typeof own, walk: Walk, taskId: number, links = CROSS, offsets: CardOffsets = new Map()) {
+  const layout = layoutTicketGraph(TASKS[taskId].map((id) => ({ id })), links);
+  return enterTask({ taskId: formerId, own: shown, walk }, taskId, { layout, offsets }, links, taskOf);
+}
+
+function canvas(taskId: number, layout: typeof own, walk: Walk, links = CROSS) {
+  return addWalk(layout, walk, walkLinks(TASKS[taskId], walk.tickets, links));
+}
+
+const places = (nodes: readonly LayoutPositionedNode[]) => Object.fromEntries(nodes.map(({ id, x, y }) => [id, [x, y]]));
+
+test('the folder of a linked task is entered: of the former task the linked ticket stays in its place, the rest leaves', () => {
+  const walk = walked(['T0050', 'T0102']);
+  const before = places(canvas(1, own, walk).nodes);
+  const next = enter(1, own, walk, 7);
+  assert.deepStrictEqual(standing(next.walk), [['T0102'], [1]]);
+  const after = places(canvas(7, next.layout, next.walk).nodes);
+  for (const id of ['T0102', 'T0050']) assert.deepStrictEqual(after[id], before[id]);
+  assertApart(canvas(7, next.layout, next.walk).nodes);
+});
+
+test('a chain through a third task: the ticket it hangs on stays, all that was called stands where it stood, and the way back gives the same picture', () => {
+  const dragged = { ...walked(['T0050', 'T0102'], ['T0060', 'T0050']), offsets: new Map([['T0050', { dx: 0, dy: 90 }]]) };
+  const picture = canvas(1, own, dragged);
+  const there = enter(1, own, dragged, 8);
+  assert.deepStrictEqual(standing(there.walk), [['T0050', 'T0102'], [7, 1]]);
+  const after = canvas(8, there.layout, there.walk).nodes;
+  for (const id of ['folder:7', 'T0050', 'T0102']) assert.deepStrictEqual(places(after)[id], places(picture.nodes)[id]);
+  assertApart(after);
+
+  const back = enter(8, there.layout, there.walk, 1);
+  assert.deepStrictEqual(places(canvas(1, back.layout, back.walk).nodes), places(picture.nodes));
+});
+
+test('a tree with no room round its called card stands aside, and nothing grey moves', () => {
+  const wide = ['T0052', 'T0053', 'T0054', 'T0055', 'T0056', 'T0057'];
+  const links = [...CROSS, ...wide.map((id) => link('T0050', id))];
+  // Dragged close to the tree: the children of T0050 would come onto the grey card.
+  const walk = { ...walked(['T0050', 'T0102']), offsets: new Map([['T0050', { dx: -520, dy: 0 }]]) };
+  const layout = layoutTicketGraph(['T0050', ...wide].map((id) => ({ id })), links);
+  const next = enterTask({ taskId: 1, own, walk }, 7, { layout, offsets: new Map() }, links, (id) => (wide.includes(id) ? 7 : taskOf(id)));
+  const { nodes } = addWalk(next.layout, next.walk, walkLinks(['T0050', ...wide], next.walk.tickets, links));
+  assert.deepStrictEqual(places(nodes).T0102, places(own.nodes).T0102);
+  assert.ok(String(places(nodes).T0050) !== String(places(canvas(1, own, walk).nodes).T0050));
+  assertApart(nodes);
+});
+
+test('a close after the switch takes the cards left without a line to the new tree', () => {
+  const next = enter(1, own, walked(['T0050', 'T0102'], ['T0060', 'T0050']), 8);
+  const after = closeStrays(closeTicket(next.walk, 'T0050'), TASKS[8], CROSS);
+  assert.deepStrictEqual(standing(after), [[], []]);
+});
+
+test('a former task whose link a poll has taken away leaves without an empty folder', () => {
+  const links = CROSS.filter(({ to }) => to !== 'T0102');
+  const next = enter(1, own, walked(['T0050', 'T0102'], ['T0060', 'T0050']), 8, links);
+  assert.deepStrictEqual(standing(next.walk), [['T0050'], [7]]);
+});
+
+test('Reset Layout after the switch places everything anew round the new tree', () => {
+  const next = enter(1, own, walked(['T0050', 'T0102'], ['T0060', 'T0050']), 8);
+  const anew = placeAnew(next.walk, { own: next.layout, links: CROSS });
+  assert.deepStrictEqual(standing(anew), standing(next.walk));
+  assertApart(canvas(8, next.layout, anew).nodes);
 });
