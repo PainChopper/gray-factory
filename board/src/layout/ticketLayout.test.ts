@@ -406,3 +406,107 @@ test('a branch drag keeps the places of the branch relative to each other and st
   const link = (l: typeof layout) => l.edges.find((e) => e.id === 'T0002->T0003:tree')!.path;
   assert.equal(pathEnds(link(moved))[0], pathEnds(link(layout))[0] + offsets.get('T0002')!.dx);
 });
+
+/** T0001 with the children `ids`, and a forward mention between two of them. */
+function row(ids: string[], from: string, to: string) {
+  return layoutTicketGraph(
+    ['T0001', ...ids].map((id) => node(id)),
+    [...ids.map((id) => edge('T0001', id)), edge(from, to, 'weak', 'forward')],
+  );
+}
+
+/** The free room between two cards of one row. */
+function gapBetween(result: ReturnType<typeof layoutTicketGraph>, a: string, b: string): number {
+  const [left, right] = [a, b].map((id) => byIdMap(result.nodes).get(id)!).sort((u, v) => u.x - v.x);
+  return right.x - left.x - left.width;
+}
+
+function forwardArc(result: ReturnType<typeof layoutTicketGraph>) {
+  return result.edges.find((e) => e.kind === 'forward')!;
+}
+
+for (const [way, from, to] of [['left', 'T0003', 'T0002'], ['right', 'T0002', 'T0003']]) {
+  test(`neighbours in a row move apart for a straight arrow that points ${way}`, () => {
+    const result = row(['T0002', 'T0003'], from, to);
+    const map = byIdMap(result.nodes);
+    const [u, v] = [map.get(from)!, map.get(to)!];
+    const [x1, y1, x2, y2] = pathEnds(forwardArc(result).path);
+
+    assert.strictEqual(gapBetween(result, from, to), 72);
+    assert.strictEqual(forwardArc(result).laneX, undefined);
+    assert.strictEqual(y1, y2);
+    assert.deepStrictEqual([x1, x2], u.x > v.x ? [u.x, v.x + v.width] : [u.x + u.width, v.x]);
+  });
+}
+
+test('with a card between its ends a forward arc goes round, and the row keeps its gaps', () => {
+  const result = row(['T0002', 'T0003', 'T0004'], 'T0004', 'T0002');
+
+  assert.ok(forwardArc(result).laneX !== undefined);
+  assert.deepStrictEqual([gapBetween(result, 'T0002', 'T0003'), gapBetween(result, 'T0003', 'T0004')], [24, 24]);
+});
+
+test('neighbours in a wrapped fan move apart too', () => {
+  const ids = ['T0002', 'T0003', 'T0004', 'T0005', 'T0006'];
+  const result = row(ids, 'T0003', 'T0002');
+
+  assert.strictEqual(gapBetween(result, 'T0002', 'T0003'), 72);
+  assert.strictEqual(gapBetween(result, 'T0003', 'T0004'), 20);
+  assert.strictEqual(forwardArc(result).laneX, undefined);
+});
+
+test('a straight arrow keeps off the heights at which side arcs use the same card edge', () => {
+  const nodes = ['T0001', 'T0002', 'T0003', 'T0004'].map((id) => node(id));
+  const result = layoutTicketGraph(nodes, [
+    edge('T0001', 'T0002'),
+    edge('T0001', 'T0003'),
+    edge('T0003', 'T0004'),
+    edge('T0003', 'T0002', 'weak', 'forward'),
+    edge('T0004', 'T0002', 'weak', 'forward'),
+  ]);
+  const card = byIdMap(result.nodes).get('T0002')!;
+  const arrow = result.edges.find((e) => e.from === 'T0003' && e.kind === 'forward')!;
+  const height = pathEnds(arrow.path)[1];
+
+  assert.strictEqual(arrow.laneX, undefined);
+  for (const used of [0.35, 0.45]) assert.ok(Math.abs(height - (card.y + card.height * used)) >= 20);
+});
+
+test('a drag into a row and out of it switches between the straight arrow and the side arc', () => {
+  const layout = row(['T0002', 'T0003', 'T0004'], 'T0004', 'T0002');
+  const map = byIdMap(layout.nodes);
+  const beside = map.get('T0002')!.x + 220 + 40 - map.get('T0004')!.x;
+  const lane = (dx: number, dy: number) =>
+    forwardArc(applyCardOffsets(layout, new Map([['T0004', { dx, dy }], ['T0003', { dx: 900, dy: 0 }]]))).laneX;
+
+  assert.strictEqual(lane(beside, 0), undefined);
+  assert.strictEqual(lane(beside, 40), undefined);
+  assert.ok(lane(beside, 100) !== undefined, 'apart in height');
+  assert.ok(lane(beside - 30, 0) !== undefined, 'no room for an arrow');
+  assert.ok(forwardArc(applyCardOffsets(layout, new Map([['T0004', { dx: 500, dy: 0 }], ['T0003', { dx: 0, dy: 1 }]]))).laneX !== undefined, 'a card between');
+});
+
+test('a spread row takes the lines passing through it along, so no card slides onto one', () => {
+  // The long line T0003 -> T0006 passes the row of T0004 and T0005.
+  const result = layoutTicketGraph(
+    ['T0001', 'T0002', 'T0003', 'T0004', 'T0005', 'T0006'].map((id) => node(id)),
+    [
+      edge('T0001', 'T0002'),
+      edge('T0001', 'T0003'),
+      edge('T0003', 'T0004'),
+      edge('T0002', 'T0005'),
+      edge('T0005', 'T0006'),
+      edge('T0003', 'T0006'),
+      edge('T0005', 'T0004', 'weak', 'forward'),
+    ],
+    { showTransitive: true },
+  );
+  assert.strictEqual(forwardArc(result).laneX, undefined);
+  // The point of a long line in a row is where one curve of its path ends and the next one begins.
+  for (const line of result.edges.filter((e) => e.laneX === undefined && e.kind !== 'forward')) {
+    for (const [, x, y] of line.path.matchAll(/, (-?[\d.]+) (-?[\d.]+) C/g)) {
+      const hit = result.nodes.find((n) => +x > n.x && +x < n.x + n.width && +y >= n.y && +y <= n.y + n.height);
+      assert.strictEqual(hit, undefined, `${line.from}->${line.to} goes through ${hit?.id}`);
+    }
+  }
+});

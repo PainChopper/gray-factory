@@ -93,6 +93,8 @@ interface FanGroup {
   kids: InternalNode[];
   cols: number;
   colCardW: number;
+  /** The gap after each column but the last. */
+  colGaps: number[];
   gridW: number;
   gridStartX: number;
   extraRightW: number;
@@ -106,6 +108,11 @@ interface PackBlock {
   desiredX: number;
   width: number;
   gapAfter: number;
+}
+
+/** The left edge of a fan column, from the left edge of its grid. */
+function colLeft(fg: FanGroup, col: number): number {
+  return fg.colGaps.slice(0, col).reduce((s, g) => s + fg.colCardW + g, 0);
 }
 
 /** Projects desired X positions onto non-overlapping intervals with minimum squared displacement (PAVA). */
@@ -166,6 +173,10 @@ const ARC_LABEL_DX = 5;
 const ARC_LABEL_W = 84;
 const ARC_LABEL_HALF_H = 7;
 const ARC_RADIUS = 12;
+/** A `forward` link between neighbours of a row is a straight arrow, and the layout keeps this much room for it. */
+const DIRECT_GAP = 72;
+/** Cards dragged closer than this leave no room for a straight arrow: the link goes round as a side arc. */
+const DIRECT_MIN_GAP = 24;
 
 export function ticketNumber(id: string): number {
   const digits = Number.parseInt(id.slice(1), 10);
@@ -195,12 +206,32 @@ type CardRect = Pick<LayoutPositionedNode, 'id' | 'x' | 'y' | 'width' | 'height'
 type SideLink = Pick<LayoutRoutedEdge, 'from' | 'to' | 'kind' | 'strength' | 'sections'>;
 
 /**
- * Routes the `forward` and `cycle` arcs to the right of their cards; it depends only on the links and the card places.
- * `right` is the canvas width the arcs ask for.
+ * The straight path from one card to another at about the same height with no card between them, or nothing. It keeps off
+ * the heights at which side arcs leave (0.45) and enter (0.35) the right edge of the left card.
+ */
+function directPath(u: CardRect, v: CardRect, cards: readonly CardRect[]): string | undefined {
+  const [left, right] = u.x < v.x ? [u, v] : [v, u];
+  const leftEnd = left.x + left.width;
+  if (right.x - leftEnd < DIRECT_MIN_GAP || Math.abs(left.y - right.y) > left.height / 2) return undefined;
+  let y = left.y + left.height * 0.65;
+  if (y > right.y + right.height - 10) y = left.y + left.height * 0.2;
+  const blocked = cards.some(
+    (c) => c !== left && c !== right && c.x < right.x && c.x + c.width > leftEnd && c.y < y && c.y + c.height > y,
+  );
+  if (blocked) return undefined;
+  return u === left ? `M ${leftEnd} ${y} L ${right.x} ${y}` : `M ${right.x} ${y} L ${leftEnd} ${y}`;
+}
+
+/**
+ * Routes the `forward` and `cycle` arcs: a `forward` link between neighbours goes straight, the rest go to the right of
+ * their cards. It depends only on the links and the card places. `right` is the canvas width the side arcs ask for.
  */
 function routeSideArcs(links: readonly SideLink[], cards: readonly CardRect[]): { edges: LayoutRoutedEdge[]; right: number } {
   const byId = new Map<string, CardRect>(cards.map((c) => [c.id, c]));
-  const arcs = links.map((edge) => {
+  const straight = links.map((edge) =>
+    edge.kind === 'forward' ? directPath(byId.get(edge.from)!, byId.get(edge.to)!, cards) : undefined,
+  );
+  const arcs = links.filter((_, i) => straight[i] === undefined).map((edge) => {
     const u = byId.get(edge.from)!;
     const v = byId.get(edge.to)!;
     const from = { x: u.x + u.width, y: u.y + u.height * 0.45 };
@@ -283,7 +314,7 @@ function routeSideArcs(links: readonly SideLink[], cards: readonly CardRect[]): 
     arc.labelY = findLabelY(arc, arc.x, placed.filter((o) => o !== arc))!;
   }
 
-  const edges = arcs.map(({ edge, from, to, top, bottom, x, labelY }): LayoutRoutedEdge => {
+  const sideEdges = arcs.map(({ edge, from, to, top, bottom, x, labelY }): LayoutRoutedEdge => {
     const down = to.y >= from.y ? 1 : -1;
     const r = Math.min(ARC_RADIUS, (bottom - top) / 2);
     const path =
@@ -301,6 +332,13 @@ function routeSideArcs(links: readonly SideLink[], cards: readonly CardRect[]): 
       labelPos: labelY === undefined ? undefined : { x: x + ARC_LABEL_DX, y: labelY },
       laneX: x,
     };
+  });
+  let side = 0;
+  const edges = links.map((edge, i): LayoutRoutedEdge => {
+    const path = straight[i];
+    if (path === undefined) return sideEdges[side++];
+    const { from, to, kind, strength, sections } = edge;
+    return { id: `${from}->${to}:${kind}`, from, to, kind, strength, sections, path };
   });
   const right = Math.max(0, ...arcs.map((arc) => arc.x + (arc.labelY === undefined ? 0 : ARC_LABEL_DX + ARC_LABEL_W) + 8));
   return { edges, right };
@@ -429,6 +467,8 @@ export function layoutTicketGraph(
   }));
 
   const byId = new Map<string, InternalNode>(cardNodes.map((n) => [n.id, n]));
+  const forwardPairs = new Set(arcEdges.filter((e) => e.kind === 'forward').map((e) => `${e.from} ${e.to}`));
+  const linked = (a: string, b: string): boolean => forwardPairs.has(`${a} ${b}`) || forwardPairs.has(`${b} ${a}`);
   const shownTransitive = showTransitive ? backEdges.filter((e) => e.transitive) : [];
 
   // 3. Longest-path rank assignment + slack tightening on the direct DAG.
@@ -701,7 +741,13 @@ export function layoutTicketGraph(
     eligible.sort((a, b) => (outAdj.get(a.id)?.length ?? 0) - (outAdj.get(b.id)?.length ?? 0) || a.num - b.num);
     const cols = Math.min(fanCols, eligible.length);
     const colCardW = Math.max(CARD_W, ...eligible.map((k) => k.w));
-    const gridW = cols * colCardW + (cols - 1) * FAN_GAP_X;
+    // A column gap with a `forward` pair in any row is widened for all rows, to keep the columns straight.
+    const colGaps = Array.from({ length: cols - 1 }, (_, col) =>
+      eligible.some((k, i) => i % cols === col && i + 1 < eligible.length && linked(k.id, eligible[i + 1].id))
+        ? DIRECT_GAP
+        : FAN_GAP_X,
+    );
+    const gridW = cols * colCardW + colGaps.reduce((s, g) => s + g, 0);
     const rowCount = Math.ceil(eligible.length / cols);
     const rowHeights: number[] = [];
     const rowOffsets: number[] = [];
@@ -719,6 +765,7 @@ export function layoutTicketGraph(
       kids: eligible,
       cols,
       colCardW,
+      colGaps,
       gridW,
       gridStartX: 0,
       extraRightW: 0,
@@ -762,8 +809,8 @@ export function layoutTicketGraph(
     for (const [col, list] of colBlocked) {
       // Bottom-most blocked row takes the leftmost lane inside the gap so downward exits never cross.
       list.sort((a, b) => b.row - a.row);
-      const colRight = col * (fg.colCardW + FAN_GAP_X) + fg.colCardW;
-      const gapMid = colRight + FAN_GAP_X / 2;
+      const colRight = colLeft(fg, col) + fg.colCardW;
+      const gapMid = colRight + (fg.colGaps[col] ?? FAN_GAP_X) / 2;
       const count = list.length;
       const step = count <= 1 ? 0 : Math.min(5, 12 / (count - 1));
       list.forEach((entry, idx) => {
@@ -868,11 +915,56 @@ export function layoutTicketGraph(
           block.fg.gridStartX = xs[i] + FAN_GUTTER;
           block.fg.kids.forEach((k, idx) => {
             const col = idx % block.fg.cols;
-            k.x = block.fg.gridStartX + col * (block.fg.colCardW + FAN_GAP_X) + (block.fg.colCardW - k.w) / 2;
+            k.x = block.fg.gridStartX + colLeft(block.fg, col) + (block.fg.colCardW - k.w) / 2;
           });
         }
       });
     }
+  }
+
+  // Two cards with a `forward` link standing side by side, with only vertical lines between, are put `DIRECT_GAP` apart.
+  // Only their row is spread, with the lines passing through it, half to each side; the other rows stay.
+  for (let r = 0; r <= maxRank; r++) {
+    // A block is a card, a point of a long line or a whole wrapped fan; `first` and `last` are its outer cards by fan row.
+    const blocks = [
+      ...layerItems[r]
+        .filter((it) => !wrappedInfo.has(it.id))
+        .map((it) => {
+          const cards = it.isDummy ? [] : [it];
+          return { x: it.x, first: cards, last: cards, move: (d: number) => void (it.x += d) };
+        }),
+      ...fanGroups
+        .filter((fg) => fg.rank === r)
+        .map((fg) => {
+          const first = fg.kids.filter((_, i) => i % fg.cols === 0);
+          return {
+            x: fg.gridStartX,
+            first,
+            last: first.map((_, row) => fg.kids[Math.min((row + 1) * fg.cols, fg.kids.length) - 1]),
+            move: (d: number) => {
+              fg.gridStartX += d;
+              fg.gutterX += d;
+              for (const k of fg.kids) k.x += d;
+            },
+          };
+        }),
+    ].sort((a, b) => a.x - b.x);
+    let spread = 0;
+    let before: InternalNode[] = [];
+    for (const block of blocks) {
+      block.move(spread);
+      const missing = Math.max(
+        0,
+        ...before.map((left, row) => {
+          const right = block.first[row];
+          return right && linked(left.id, right.id) ? DIRECT_GAP - (right.x - left.x - left.w) : 0;
+        }),
+      );
+      block.move(missing);
+      spread += missing;
+      if (block.last.length > 0) before = block.last;
+    }
+    if (spread > 0) for (const block of blocks) block.move(-spread / 2);
   }
 
   // Normalize X across all items and fan gutters.
@@ -1088,7 +1180,7 @@ export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffset
 
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const arcs = routeSideArcs(
-    layout.edges.filter((e) => e.laneX !== undefined),
+    layout.edges.filter((e) => e.kind === 'forward' || e.kind === 'cycle'),
     nodes,
   );
   const arcById = new Map(arcs.edges.map((e) => [e.id, e]));
