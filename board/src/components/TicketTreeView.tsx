@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
-import { ticketNumber, type TicketLayoutResult } from '../layout/ticketLayout';
+import { applyCardOffsets, branchIds, startCardDrag, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTicket, type TaskState, type TicketLink } from '../model';
 import { ClientIndicator } from './ClientIndicator';
 import type { DocumentTab } from './Markdown';
@@ -19,6 +19,9 @@ import {
 
 export type SignalFilter = null | 'cycles';
 
+/** A press on a card becomes a drag after this many screen pixels. */
+const CARD_DRAG_THRESHOLD = 4;
+
 interface TicketTreeViewProps {
   /** The state of the task whose tickets these are. */
   taskState: TaskState;
@@ -26,6 +29,8 @@ interface TicketTreeViewProps {
   /** All links from the board snapshot, including cross-task references. */
   links: readonly TicketLink[];
   layout: TicketLayoutResult;
+  cardOffsets: CardOffsets;
+  onCardOffsetsChange: (offsets: CardOffsets) => void;
   allTicketsById?: ReadonlyMap<string, BoardTicket>;
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
@@ -47,7 +52,9 @@ export function TicketTreeView({
   taskState,
   tickets,
   links,
-  layout,
+  layout: autoLayout,
+  cardOffsets,
+  onCardOffsetsChange,
   allTicketsById,
   now,
   onOpenTicket,
@@ -89,12 +96,31 @@ export function TicketTreeView({
     return map;
   }, [links, ticketById, allTicketsById]);
 
+  const layout = useMemo(() => applyCardOffsets(autoLayout, cardOffsets), [autoLayout, cardOffsets]);
   const { width: canvasWidth, height: canvasHeight } = layout;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const [view, setView] = useState<ViewTransform>({ x: 0, y: 0, scale: 1 });
   const [dragging, setDragging] = useState(false);
   const dragOriginRef = useRef<{ pointerId: number; startX: number; startY: number; viewX: number; viewY: number } | null>(null);
+  const cardDragRef = useRef<{
+    pointerId: number;
+    cardId: string;
+    withBranch: boolean;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastY: number;
+    /** The pointer shift since the start in canvas units. */
+    dx: number;
+    dy: number;
+    moved: boolean;
+    move: (dx: number, dy: number) => CardOffsets;
+  } | null>(null);
+  const [draggedCard, setDraggedCard] = useState<{ id: string; withBranch: boolean } | null>(null);
+  const [shiftHeld, setShiftHeld] = useState(false);
+  /** The click that ends a drag does not open the ticket. */
+  const suppressClickRef = useRef(false);
   const fittedFullScreenRef = useRef<boolean | null>(null);
   const mini = isMiniScale(view.scale);
 
@@ -154,6 +180,37 @@ export function TicketTreeView({
     return () => vp.removeEventListener('wheel', onWheel);
   }, [zoomAt]);
 
+  // `Shift` shows what a drag would take. A pointer move tells it too: the key may have gone down in another window.
+  useEffect(() => {
+    const read = (event: KeyboardEvent | PointerEvent) => setShiftHeld(event.shiftKey);
+    const drop = () => setShiftHeld(false);
+    const events = ['keydown', 'keyup', 'pointermove'] as const;
+    for (const name of events) window.addEventListener(name, read);
+    window.addEventListener('blur', drop);
+    return () => {
+      for (const name of events) window.removeEventListener(name, read);
+      window.removeEventListener('blur', drop);
+    };
+  }, []);
+
+  const onCardPointerDown = (event: ReactPointerEvent<HTMLDivElement>, cardId: string) => {
+    suppressClickRef.current = false;
+    if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input, label')) return;
+    cardDragRef.current = {
+      pointerId: event.pointerId,
+      cardId,
+      withBranch: event.shiftKey,
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      dx: 0,
+      dy: 0,
+      moved: false,
+      move: startCardDrag(autoLayout, cardOffsets, cardId, event.shiftKey),
+    };
+  };
+
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     const target = event.target as HTMLElement | null;
@@ -170,6 +227,27 @@ export function TicketTreeView({
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const card = cardDragRef.current;
+    if (card && card.pointerId === event.pointerId) {
+      // The button was released where the viewport did not hear it, before the drag had started.
+      if (event.buttons === 0) {
+        endCardDrag();
+        return;
+      }
+      if (!card.moved) {
+        if (Math.hypot(event.clientX - card.startX, event.clientY - card.startY) <= CARD_DRAG_THRESHOLD) return;
+        card.moved = true;
+        suppressClickRef.current = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDraggedCard({ id: card.cardId, withBranch: card.withBranch });
+      }
+      card.dx += (event.clientX - card.lastX) / view.scale;
+      card.dy += (event.clientY - card.lastY) / view.scale;
+      card.lastX = event.clientX;
+      card.lastY = event.clientY;
+      onCardOffsetsChange(card.move(card.dx, card.dy));
+      return;
+    }
     const origin = dragOriginRef.current;
     if (!origin || origin.pointerId !== event.pointerId) return;
     const dx = event.clientX - origin.startX;
@@ -181,7 +259,13 @@ export function TicketTreeView({
     }));
   };
 
+  const endCardDrag = () => {
+    cardDragRef.current = null;
+    setDraggedCard(null);
+  };
+
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (cardDragRef.current?.pointerId === event.pointerId) endCardDrag();
     const origin = dragOriginRef.current;
     if (!origin || origin.pointerId !== event.pointerId) return;
     dragOriginRef.current = null;
@@ -198,9 +282,19 @@ export function TicketTreeView({
   }, [onCollapseChange]);
 
   // Compute highlighted path (ancestors + descendants on hover, or signal filter).
+  // While a card is dragged, the pointer is captured and the highlight stays on that card.
+  const focusId = draggedCard?.id ?? hoveredId;
+  const branchFocus = draggedCard?.withBranch ?? shiftHeld;
   const highlight = useMemo(() => {
-    if (hoveredId && layout.nodes.some((node) => node.id === hoveredId)) {
-      const nodes = new Set<string>([hoveredId]);
+    if (focusId && layout.nodes.some((node) => node.id === focusId)) {
+      if (branchFocus) {
+        const nodes = branchIds(layout.nodes, focusId);
+        const edges = new Set(
+          layout.edges.filter((e) => e.kind !== 'transitive' && nodes.has(e.from) && nodes.has(e.to)).map((e) => e.id),
+        );
+        return { active: true, nodes, edges };
+      }
+      const nodes = new Set<string>([focusId]);
       const edges = new Set<string>();
       const parents = new Map<string, Array<{ id: string; edgeId: string }>>();
       const children = new Map<string, Array<{ id: string; edgeId: string }>>();
@@ -213,7 +307,7 @@ export function TicketTreeView({
         cs.push({ id: e.to, edgeId: e.id });
         children.set(e.from, cs);
       }
-      const upQ = [hoveredId];
+      const upQ = [focusId];
       while (upQ.length > 0) {
         const cur = upQ.pop()!;
         for (const p of parents.get(cur) ?? []) {
@@ -224,7 +318,7 @@ export function TicketTreeView({
           }
         }
       }
-      const downQ = [hoveredId];
+      const downQ = [focusId];
       while (downQ.length > 0) {
         const cur = downQ.pop()!;
         for (const c of children.get(cur) ?? []) {
@@ -243,7 +337,7 @@ export function TicketTreeView({
       return { active: nodes.size > 0, nodes, edges };
     }
     return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
-  }, [hoveredId, signalFilter, layout]);
+  }, [focusId, branchFocus, signalFilter, layout]);
 
   return (
     <div className="tree-shell">
@@ -286,7 +380,7 @@ export function TicketTreeView({
 
       <div
         ref={viewportRef}
-        className={dragging ? 'tree-viewport is-dragging' : 'tree-viewport'}
+        className={dragging || draggedCard !== null ? 'tree-viewport is-dragging' : 'tree-viewport'}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -365,6 +459,7 @@ export function TicketTreeView({
             const classNames = ['tree-node', mini ? 'node-mini' : 'node-card'];
             if (node.hasCycle) classNames.push('warn-cycle');
             if (isDim) classNames.push('dimmed');
+            if (node.id === draggedCard?.id) classNames.push('dragged');
 
             return (
               <div
@@ -384,7 +479,14 @@ export function TicketTreeView({
                 }}
                 onMouseEnter={() => setHoveredId(node.id)}
                 onMouseLeave={() => setHoveredId((cur) => (cur === node.id ? null : cur))}
-                onClick={() => onOpenTicket?.(ticket)}
+                onPointerDown={(event) => onCardPointerDown(event, node.id)}
+                onMouseDown={(event) => {
+                  // A `Shift` press would stretch the text selection of the page up to the card.
+                  if (event.shiftKey) event.preventDefault();
+                }}
+                onClick={(event) => {
+                  if (!event.shiftKey && !suppressClickRef.current) onOpenTicket?.(ticket);
+                }}
                 onKeyDown={(event) => {
                   if (event.target !== event.currentTarget) return;
                   if (onOpenTicket && (event.key === 'Enter' || event.key === ' ')) {

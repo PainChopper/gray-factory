@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
 import {
+  applyCardOffsets,
   computeLayoutStructuralKey,
   layoutTicketGraph,
+  startCardDrag,
+  type CardOffsets,
   type LayoutPositionedNode,
   type LayoutTicketEdgeInput,
   type LayoutTicketNodeInput,
@@ -415,4 +418,54 @@ test('computeLayoutStructuralKey is invariant across non-DONE state transitions 
   assert.strictEqual(kNew, kInProgress);
   assert.notStrictEqual(kInProgress, kDone);
   assert.notStrictEqual(kDone, kCollapsed);
+});
+
+/** A tree of three, a second branch and a forward arc from T0002 to T0004. */
+function dragSample() {
+  return layoutTicketGraph(
+    ['T0001', 'T0002', 'T0003', 'T0004'].map((id) => node(id)),
+    [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0001', 'T0004'), edge('T0002', 'T0004', 'weak', 'forward')],
+  );
+}
+
+/** The first and the last point of a path. */
+function pathEnds(path: string): number[] {
+  const numbers = path.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  return [...numbers.slice(0, 2), ...numbers.slice(-2)];
+}
+
+test('without a moved card the layout is returned as it is', () => {
+  const layout = dragSample();
+  assert.equal(applyCardOffsets(layout, new Map()), layout);
+  assert.equal(applyCardOffsets(layout, new Map([['T0003', { dx: 0, dy: 0 }], ['T0999', { dx: 5, dy: 5 }]])), layout);
+});
+
+test('links of a dragged card start and end on its new edges and the other tree links stay', () => {
+  const layout = dragSample();
+  const moved = applyCardOffsets(layout, new Map([['T0002', { dx: 400, dy: 300 }]]));
+  const card = byIdMap(moved.nodes).get('T0002')!;
+  const path = (id: string) => moved.edges.find((e) => e.id === id)!.path;
+  assert.deepStrictEqual(pathEnds(path('T0001->T0002:tree')).slice(2), [centerX(card), card.y]);
+  assert.deepStrictEqual(pathEnds(path('T0002->T0003:tree')).slice(0, 2), [centerX(card), card.y + card.height]);
+  assert.equal(path('T0001->T0004:tree'), layout.edges.find((e) => e.id === 'T0001->T0004:tree')!.path);
+  const arc = moved.edges.find((e) => e.kind === 'forward')!;
+  const other = byIdMap(moved.nodes).get('T0004')!;
+  assert.ok(arc.laneX! > card.x + card.width && arc.laneX! > other.x + other.width);
+  assert.ok(moved.width > card.x + card.width && moved.height > card.y + card.height);
+});
+
+test('a branch drag keeps the places of the branch relative to each other and stops at the canvas edge', () => {
+  const layout = dragSample();
+  const drag = startCardDrag(layout, new Map(), 'T0002', true);
+  const offsets: CardOffsets = drag(-10_000, -10_000);
+  assert.deepStrictEqual([...offsets.keys()].sort(), ['T0002', 'T0003']);
+  const before = byIdMap(layout.nodes);
+  const moved = applyCardOffsets(layout, offsets);
+  const after = byIdMap(moved.nodes);
+  for (const axis of ['x', 'y'] as const) {
+    assert.equal(after.get('T0003')![axis] - after.get('T0002')![axis], before.get('T0003')![axis] - before.get('T0002')![axis]);
+    assert.equal(Math.min(after.get('T0002')![axis], after.get('T0003')![axis]), 0);
+  }
+  const link = (l: typeof layout) => l.edges.find((e) => e.id === 'T0002->T0003:tree')!.path;
+  assert.equal(pathEnds(link(moved))[0], pathEnds(link(layout))[0] + offsets.get('T0002')!.dx);
 });

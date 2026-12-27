@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
-import { computeLayoutStructuralKey, layoutTicketGraph, type TicketLayoutResult } from '../layout/ticketLayout';
+import { computeLayoutStructuralKey, layoutTicketGraph, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups } from '../taskLinks';
 import type { Reviews } from '../useReviews';
@@ -19,6 +19,7 @@ export type TaskViewMode = 'tree' | 'kanban';
 const NO_LINKS: readonly TicketLink[] = [];
 const NO_TASK_LINKS: readonly TaskLink[] = [];
 const NO_TASKS: ReadonlyMap<number, BoardTask> = new Map();
+const NO_OFFSETS: CardOffsets = new Map();
 
 interface TaskDetailProps {
   task: BoardTask | null;
@@ -64,6 +65,8 @@ export function TaskDetail({
   const [mode, setMode] = useState<TaskViewMode>(initialMode);
   const [fullScreenRequested, setFullScreenRequested] = useState(initialFullScreen);
   const [showTransitive, setShowTransitive] = useState(false);
+  // Dragged cards by task: kept while the page is open, a reload starts over.
+  const [cardOffsets, setCardOffsets] = useState<ReadonlyMap<number, CardOffsets>>(() => new Map());
   const hasTask = task !== null;
   const fullScreen = fullScreenRequested && hasTask;
 
@@ -139,6 +142,8 @@ export function TaskDetail({
       }}
       showTransitive={showTransitive}
       onShowTransitiveChange={setShowTransitive}
+      cardOffsets={cardOffsets.get(task.id) ?? NO_OFFSETS}
+      onCardOffsetsChange={(offsets) => setCardOffsets((all) => new Map(all).set(task.id, offsets))}
       reviews={reviews}
       ticketDialogOpen={ticketDialogOpen}
     />
@@ -157,6 +162,8 @@ interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'all
   onToggleFullScreen: () => void;
   showTransitive: boolean;
   onShowTransitiveChange: (show: boolean) => void;
+  cardOffsets: CardOffsets;
+  onCardOffsetsChange: (offsets: CardOffsets) => void;
   reviews?: Reviews;
   ticketDialogOpen: boolean;
 }
@@ -179,6 +186,8 @@ function SelectedTaskDetail({
   onToggleFullScreen,
   showTransitive,
   onShowTransitiveChange,
+  cardOffsets,
+  onCardOffsetsChange,
   reviews,
   ticketDialogOpen,
 }: SelectedTaskDetailProps) {
@@ -299,6 +308,8 @@ function SelectedTaskDetail({
             tickets={tickets}
             links={links}
             layout={layout}
+            cardOffsets={cardOffsets}
+            onCardOffsetsChange={onCardOffsetsChange}
             allTicketsById={allTicketsById}
             now={now}
             onOpenTicket={onOpenTicket}

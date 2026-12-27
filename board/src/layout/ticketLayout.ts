@@ -197,6 +197,121 @@ export function computeLayoutStructuralKey(
   return `${nodePart}|${edgePart}|${options.showTransitive ? 'T' : 'F'}|${collapsedPart}`;
 }
 
+type CardRect = Pick<LayoutPositionedNode, 'id' | 'x' | 'y' | 'width' | 'height'>;
+type SideLink = Pick<LayoutRoutedEdge, 'from' | 'to' | 'kind' | 'strength' | 'sections'>;
+
+/**
+ * Routes the `forward` and `cycle` arcs to the right of their cards; it depends only on the links and the card places.
+ * `right` is the canvas width the arcs ask for.
+ */
+function routeSideArcs(links: readonly SideLink[], cards: readonly CardRect[]): { edges: LayoutRoutedEdge[]; right: number } {
+  const byId = new Map<string, CardRect>(cards.map((c) => [c.id, c]));
+  const arcs = links.map((edge) => {
+    const u = byId.get(edge.from)!;
+    const v = byId.get(edge.to)!;
+    const from = { x: u.x + u.width, y: u.y + u.height * 0.45 };
+    const to = { x: v.x + v.width, y: v.y + v.height * 0.35 };
+    return { edge, from, to, top: Math.min(from.y, to.y), bottom: Math.max(from.y, to.y), x: 0, labelY: undefined as number | undefined };
+  });
+
+  type Arc = (typeof arcs)[number];
+  const placed: Arc[] = [];
+
+  const labelMeets = (x: number, y: number, left: number, right: number, top: number, bottom: number): boolean =>
+    x + ARC_LABEL_DX < right + ARC_CLEAR &&
+    x + ARC_LABEL_DX + ARC_LABEL_W > left - ARC_CLEAR &&
+    y - ARC_LABEL_HALF_H < bottom &&
+    y + ARC_LABEL_HALF_H > top;
+
+  const lineFits = (arc: Arc, x: number): boolean =>
+    cards.every((c) => c.y >= arc.bottom || c.y + c.height <= arc.top || x >= c.x + c.width + ARC_CARD_GAP || x <= c.x - 2 * ARC_CLEAR) &&
+    placed.every(
+      (o) =>
+        (Math.abs(o.x - x) >= ARC_LINE_GAP || o.top > arc.bottom + ARC_LINE_GAP || arc.top > o.bottom + ARC_LINE_GAP) &&
+        (o.labelY === undefined || !labelMeets(o.x, o.labelY, x, x, arc.top, arc.bottom)),
+    );
+
+  /**
+   * The height for the label of an arc at `x`, nearest to the middle of the arc and clear of cards, lines and labels.
+   * A height where no other arc runs across the label is preferred. A short arc has no free place between its ends:
+   * the label may then sit just above or below them.
+   */
+  const findLabelY = (arc: Arc, x: number, others: readonly Arc[]): number | undefined => {
+    const middle = (arc.top + arc.bottom) / 2;
+    let crossed: number | undefined;
+    for (let offset = 0; offset <= (arc.bottom - arc.top) / 2 + 2 * ARC_LABEL_HALF_H; offset++) {
+      for (const y of [middle - offset, middle + offset]) {
+        const free =
+          cards.every((c) => !labelMeets(x, y, c.x, c.x + c.width, c.y, c.y + c.height)) &&
+          others.every(
+            (o) =>
+              !labelMeets(x, y, o.x, o.x, o.top, o.bottom) &&
+              (o.labelY === undefined ||
+                !labelMeets(x, y, o.x + ARC_LABEL_DX, o.x + ARC_LABEL_DX + ARC_LABEL_W, o.labelY - ARC_LABEL_HALF_H, o.labelY + ARC_LABEL_HALF_H)),
+          );
+        if (!free) continue;
+        const clear = others.every((o) =>
+          [o.from, o.to].every((end) => !labelMeets(x, y, end.x, o.x, end.y - 1, end.y + 1)),
+        );
+        if (clear) return y;
+        crossed ??= y;
+      }
+    }
+    return crossed;
+  };
+
+  // Short arcs go first and take the nearer places. Each takes the leftmost place right of both of its cards.
+  for (const arc of [...arcs].sort((a, b) => a.bottom - a.top - (b.bottom - b.top) || a.top - b.top)) {
+    const minX = Math.max(arc.from.x, arc.to.x) + ARC_CARD_GAP;
+    // A place can only open right after something: a card, a line or a label.
+    const rights = [
+      ...cards.map((c) => c.x + c.width),
+      ...placed.flatMap((o) => (o.labelY === undefined ? [o.x] : [o.x, o.x + ARC_LABEL_DX + ARC_LABEL_W])),
+    ];
+    const candidates = rights
+      .flatMap((right) => [right + ARC_CLEAR - ARC_LABEL_DX, right + ARC_CLEAR, right + ARC_LINE_GAP, right + ARC_CARD_GAP])
+      .filter((x) => x > minX)
+      .sort((a, b) => a - b);
+    // The last candidate is right of everything, so one of them always fits.
+    for (const x of [minX, ...candidates]) {
+      if (!lineFits(arc, x)) continue;
+      const labelY = arc.edge.kind === 'cycle' ? findLabelY(arc, x, placed) : undefined;
+      if (arc.edge.kind === 'cycle' && labelY === undefined) continue;
+      arc.x = x;
+      arc.labelY = labelY;
+      placed.push(arc);
+      break;
+    }
+  }
+
+  // With every line in place, labels step off the horizontal runs of the arcs placed after them.
+  for (const arc of placed.filter((o) => o.edge.kind === 'cycle')) {
+    arc.labelY = findLabelY(arc, arc.x, placed.filter((o) => o !== arc))!;
+  }
+
+  const edges = arcs.map(({ edge, from, to, top, bottom, x, labelY }): LayoutRoutedEdge => {
+    const down = to.y >= from.y ? 1 : -1;
+    const r = Math.min(ARC_RADIUS, (bottom - top) / 2);
+    const path =
+      `M ${from.x} ${from.y} L ${x - r} ${from.y} Q ${x} ${from.y} ${x} ${from.y + down * r} ` +
+      `L ${x} ${to.y - down * r} Q ${x} ${to.y} ${x - r} ${to.y} L ${to.x} ${to.y}`;
+
+    return {
+      id: `${edge.from}->${edge.to}:${edge.kind}`,
+      from: edge.from,
+      to: edge.to,
+      kind: edge.kind,
+      strength: edge.strength,
+      sections: edge.sections,
+      path,
+      labelPos: labelY === undefined ? undefined : { x: x + ARC_LABEL_DX, y: labelY },
+      laneX: x,
+    };
+  });
+  const right = Math.max(0, ...arcs.map((arc) => arc.x + (arc.labelY === undefined ? 0 : ARC_LABEL_DX + ARC_LABEL_W) + 8));
+  return { edges, right };
+}
+
 /**
  * Isolated layered layout engine for a task's ticket graph (zero external dependencies).
  * Replacing the internal implementation with `@dagrejs/dagre` requires edits only in this file.
@@ -956,113 +1071,17 @@ export function layoutTicketGraph(
   }
 
   const cycleNodeSet = new Set<string>();
-  const arcs = visibleArcs.map((edge) => {
-    const u = byId.get(edge.from)!;
-    const v = byId.get(edge.to)!;
+  for (const edge of visibleArcs) {
     if (edge.mutual) {
       cycleNodeSet.add(edge.from);
       cycleNodeSet.add(edge.to);
     }
-    const from = { x: u.x + u.w, y: u.y + u.h * 0.45 };
-    const to = { x: v.x + v.w, y: v.y + v.h * 0.35 };
-    return { edge, from, to, top: Math.min(from.y, to.y), bottom: Math.max(from.y, to.y), x: 0, labelY: undefined as number | undefined };
-  });
-
-  type Arc = (typeof arcs)[number];
-  const cards = visibleNodes;
-  const placed: Arc[] = [];
-
-  const labelMeets = (x: number, y: number, left: number, right: number, top: number, bottom: number): boolean =>
-    x + ARC_LABEL_DX < right + ARC_CLEAR &&
-    x + ARC_LABEL_DX + ARC_LABEL_W > left - ARC_CLEAR &&
-    y - ARC_LABEL_HALF_H < bottom &&
-    y + ARC_LABEL_HALF_H > top;
-
-  const lineFits = (arc: Arc, x: number): boolean =>
-    cards.every((c) => c.y >= arc.bottom || c.y + c.h <= arc.top || x >= c.x + c.w + ARC_CARD_GAP || x <= c.x - 2 * ARC_CLEAR) &&
-    placed.every(
-      (o) =>
-        (Math.abs(o.x - x) >= ARC_LINE_GAP || o.top > arc.bottom + ARC_LINE_GAP || arc.top > o.bottom + ARC_LINE_GAP) &&
-        (o.labelY === undefined || !labelMeets(o.x, o.labelY, x, x, arc.top, arc.bottom)),
-    );
-
-  /**
-   * The height for the label of an arc at `x`, nearest to the middle of the arc and clear of cards, lines and labels.
-   * A height where no other arc runs across the label is preferred. A short arc has no free place between its ends:
-   * the label may then sit just above or below them.
-   */
-  const findLabelY = (arc: Arc, x: number, others: readonly Arc[]): number | undefined => {
-    const middle = (arc.top + arc.bottom) / 2;
-    let crossed: number | undefined;
-    for (let offset = 0; offset <= (arc.bottom - arc.top) / 2 + 2 * ARC_LABEL_HALF_H; offset++) {
-      for (const y of [middle - offset, middle + offset]) {
-        const free =
-          cards.every((c) => !labelMeets(x, y, c.x, c.x + c.w, c.y, c.y + c.h)) &&
-          others.every(
-            (o) =>
-              !labelMeets(x, y, o.x, o.x, o.top, o.bottom) &&
-              (o.labelY === undefined ||
-                !labelMeets(x, y, o.x + ARC_LABEL_DX, o.x + ARC_LABEL_DX + ARC_LABEL_W, o.labelY - ARC_LABEL_HALF_H, o.labelY + ARC_LABEL_HALF_H)),
-          );
-        if (!free) continue;
-        const clear = others.every((o) =>
-          [o.from, o.to].every((end) => !labelMeets(x, y, end.x, o.x, end.y - 1, end.y + 1)),
-        );
-        if (clear) return y;
-        crossed ??= y;
-      }
-    }
-    return crossed;
-  };
-
-  // Short arcs go first and take the nearer places. Each takes the leftmost place right of both of its cards.
-  for (const arc of [...arcs].sort((a, b) => a.bottom - a.top - (b.bottom - b.top) || a.top - b.top)) {
-    const minX = Math.max(arc.from.x, arc.to.x) + ARC_CARD_GAP;
-    // A place can only open right after something: a card, a line or a label.
-    const rights = [
-      ...cards.map((c) => c.x + c.w),
-      ...placed.flatMap((o) => (o.labelY === undefined ? [o.x] : [o.x, o.x + ARC_LABEL_DX + ARC_LABEL_W])),
-    ];
-    const candidates = rights
-      .flatMap((right) => [right + ARC_CLEAR - ARC_LABEL_DX, right + ARC_CLEAR, right + ARC_LINE_GAP, right + ARC_CARD_GAP])
-      .filter((x) => x > minX)
-      .sort((a, b) => a - b);
-    // The last candidate is right of everything, so one of them always fits.
-    for (const x of [minX, ...candidates]) {
-      if (!lineFits(arc, x)) continue;
-      const labelY = arc.edge.mutual ? findLabelY(arc, x, placed) : undefined;
-      if (arc.edge.mutual && labelY === undefined) continue;
-      arc.x = x;
-      arc.labelY = labelY;
-      placed.push(arc);
-      break;
-    }
   }
-
-  // With every line in place, labels step off the horizontal runs of the arcs placed after them.
-  for (const arc of placed.filter((o) => o.edge.mutual)) {
-    arc.labelY = findLabelY(arc, arc.x, placed.filter((o) => o !== arc))!;
-  }
-
-  for (const { edge, from, to, top, bottom, x, labelY } of arcs) {
-    const down = to.y >= from.y ? 1 : -1;
-    const r = Math.min(ARC_RADIUS, (bottom - top) / 2);
-    const path =
-      `M ${from.x} ${from.y} L ${x - r} ${from.y} Q ${x} ${from.y} ${x} ${from.y + down * r} ` +
-      `L ${x} ${to.y - down * r} Q ${x} ${to.y} ${x - r} ${to.y} L ${to.x} ${to.y}`;
-
-    routedEdges.push({
-      id: `${edge.from}->${edge.to}:${edge.kind}`,
-      from: edge.from,
-      to: edge.to,
-      kind: edge.kind,
-      strength: edge.strength,
-      sections: edge.sections,
-      path,
-      labelPos: labelY === undefined ? undefined : { x: x + ARC_LABEL_DX, y: labelY },
-      laneX: x,
-    });
-  }
+  const arcs = routeSideArcs(
+    visibleArcs,
+    visibleNodes.map((n) => ({ id: n.id, x: n.x, y: n.y, width: n.w, height: n.h })),
+  );
+  routedEdges.push(...arcs.edges);
 
   // 11. Finalize nodes and bounding box.
   const positionedNodes: LayoutPositionedNode[] = visibleNodes.map((n) => {
@@ -1086,7 +1105,7 @@ export function layoutTicketGraph(
   const width = Math.max(
     ...visibleNodes.map((n) => n.x + n.w + PAD_X),
     ...fanGroups.map((fg) => fg.gridStartX + fg.gridW + fg.extraRightW + PAD_X),
-    ...arcs.map((arc) => arc.x + (arc.labelY === undefined ? 0 : ARC_LABEL_DX + ARC_LABEL_W) + 8),
+    arcs.right,
   );
   const height = maxY + PAD_Y;
 
@@ -1102,5 +1121,111 @@ export function layoutTicketGraph(
       cycleNodeIds: [...cycleNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
       wrappedFanCount: fanGroups.length,
     },
+  };
+}
+
+/** How far the owner has dragged a card from the place the layout gave it. */
+export interface CardOffset {
+  dx: number;
+  dy: number;
+}
+
+export type CardOffsets = ReadonlyMap<string, CardOffset>;
+
+const SHIFT_EPSILON = 0.01;
+
+/** All numbers of the paths built here are `x y` pairs. */
+function translatePath(path: string, { dx, dy }: CardOffset): string {
+  return path.replace(/(-?[\d.e+-]+) (-?[\d.e+-]+)/g, (_, x, y) => `${Number(x) + dx} ${Number(y) + dy}`);
+}
+
+/**
+ * The layout with the dragged cards moved, never left of or above the canvas. A link between two cards moved alike keeps
+ * its route; a link with otherwise moved ends becomes a plain curve from the bottom of one card to the top of the other.
+ * Without a moved card the layout itself is returned.
+ */
+export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffsets): TicketLayoutResult {
+  const shifts = new Map<string, CardOffset>();
+  const nodes = layout.nodes.map((node) => {
+    const offset = offsets.get(node.id);
+    if (!offset) return node;
+    const x = Math.max(0, node.x + offset.dx);
+    const y = Math.max(0, node.y + offset.dy);
+    if (Math.abs(x - node.x) < SHIFT_EPSILON && Math.abs(y - node.y) < SHIFT_EPSILON) return node;
+    shifts.set(node.id, { dx: x - node.x, dy: y - node.y });
+    return { ...node, x, y };
+  });
+  if (shifts.size === 0) return layout;
+
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const arcs = routeSideArcs(
+    layout.edges.filter((e) => e.laneX !== undefined),
+    nodes,
+  );
+  const arcById = new Map(arcs.edges.map((e) => [e.id, e]));
+  const still: CardOffset = { dx: 0, dy: 0 };
+  const edges = layout.edges.map((edge) => {
+    const arc = arcById.get(edge.id);
+    if (arc) return arc;
+    if (!shifts.has(edge.from) && !shifts.has(edge.to)) return edge;
+    const a = shifts.get(edge.from) ?? still;
+    const b = shifts.get(edge.to) ?? still;
+    if (Math.abs(a.dx - b.dx) < SHIFT_EPSILON && Math.abs(a.dy - b.dy) < SHIFT_EPSILON) {
+      return { ...edge, path: translatePath(edge.path, a) };
+    }
+    const u = byId.get(edge.from)!;
+    const v = byId.get(edge.to)!;
+    const x1 = u.x + u.width / 2;
+    const y1 = u.y + u.height;
+    const x2 = v.x + v.width / 2;
+    const y2 = v.y;
+    const bend = Math.max(40, Math.abs(y2 - y1) * 0.52);
+    return { ...edge, path: `M ${x1} ${y1} C ${x1} ${y1 + bend}, ${x2} ${y2 - bend}, ${x2} ${y2}` };
+  });
+
+  return {
+    ...layout,
+    nodes,
+    edges,
+    width: Math.max(arcs.right, ...nodes.map((n) => n.x + n.width + PAD_X)),
+    height: Math.max(...nodes.map((n) => n.y + n.height)) + PAD_Y,
+  };
+}
+
+/** The card and every card under it by the primary parent: what a branch drag moves. */
+export function branchIds(nodes: readonly LayoutPositionedNode[], rootId: string): Set<string> {
+  const ids = new Set([rootId]);
+  for (const id of ids) {
+    for (const n of nodes) if (n.primaryParentId === id) ids.add(n.id);
+  }
+  return ids;
+}
+
+/**
+ * Starts a drag of one card, or of its branch. The returned function gives the offsets for a pointer shift in canvas
+ * units since the start; the shift of the whole group stops where a shown card reaches the left or the top edge.
+ */
+export function startCardDrag(
+  layout: TicketLayoutResult,
+  offsets: CardOffsets,
+  cardId: string,
+  withBranch = false,
+): (dx: number, dy: number) => CardOffsets {
+  const shown = applyCardOffsets(layout, offsets).nodes;
+  const ids = withBranch ? branchIds(shown, cardId) : new Set([cardId]);
+  const start = new Map<string, CardOffset>();
+  let minDx = -Infinity;
+  let minDy = -Infinity;
+  shown.forEach((n, i) => {
+    if (!ids.has(n.id)) return;
+    // The offset the card really has: the stored one may reach past the edge after a new layout.
+    start.set(n.id, { dx: n.x - layout.nodes[i].x, dy: n.y - layout.nodes[i].y });
+    minDx = Math.max(minDx, -n.x);
+    minDy = Math.max(minDy, -n.y);
+  });
+  return (dx, dy) => {
+    const next = new Map(offsets);
+    for (const [id, from] of start) next.set(id, { dx: from.dx + Math.max(dx, minDx), dy: from.dy + Math.max(dy, minDy) });
+    return next;
   };
 }
