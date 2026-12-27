@@ -64,7 +64,6 @@ export function TaskDetail({
 }: TaskDetailProps) {
   const [mode, setMode] = useState<TaskViewMode>(initialMode);
   const [fullScreenRequested, setFullScreenRequested] = useState(initialFullScreen);
-  const [showTransitive, setShowTransitive] = useState(false);
   // Dragged cards by task: kept while the page is open, a reload starts over.
   const [cardOffsets, setCardOffsets] = useState<ReadonlyMap<number, CardOffsets>>(() => new Map());
   const hasTask = task !== null;
@@ -140,8 +139,6 @@ export function TaskDetail({
         if (!fullScreen) savedScrollRef.current = window.scrollY;
         setFullScreenRequested(!fullScreen);
       }}
-      showTransitive={showTransitive}
-      onShowTransitiveChange={setShowTransitive}
       cardOffsets={cardOffsets.get(task.id) ?? NO_OFFSETS}
       onCardOffsetsChange={(offsets) => setCardOffsets((all) => new Map(all).set(task.id, offsets))}
       reviews={reviews}
@@ -160,8 +157,6 @@ interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'all
   onModeChange: (mode: TaskViewMode) => void;
   fullScreen: boolean;
   onToggleFullScreen: () => void;
-  showTransitive: boolean;
-  onShowTransitiveChange: (show: boolean) => void;
   cardOffsets: CardOffsets;
   onCardOffsetsChange: (offsets: CardOffsets) => void;
   reviews?: Reviews;
@@ -184,8 +179,6 @@ function SelectedTaskDetail({
   onModeChange,
   fullScreen,
   onToggleFullScreen,
-  showTransitive,
-  onShowTransitiveChange,
   cardOffsets,
   onCardOffsetsChange,
   reviews,
@@ -195,13 +188,13 @@ function SelectedTaskDetail({
 
   // `App` hands over fresh arrays on every poll, so the key is computed each render; the cache keeps the same layout object while the structure is the same.
   const layoutInputs = tickets.map((t) => ({ id: t.ticketId }));
-  const layoutKey = computeLayoutStructuralKey(layoutInputs, links, { showTransitive });
+  const layoutKey = computeLayoutStructuralKey(layoutInputs, links);
   const layoutCacheRef = useRef<{ key: string; result: TicketLayoutResult } | null>(null);
   let layout: TicketLayoutResult;
   if (layoutCacheRef.current?.key === layoutKey) {
     layout = layoutCacheRef.current.result;
   } else {
-    layout = layoutTicketGraph(layoutInputs, links, { showTransitive });
+    layout = layoutTicketGraph(layoutInputs, links);
     layoutCacheRef.current = { key: layoutKey, result: layout };
   }
 
@@ -313,8 +306,6 @@ function SelectedTaskDetail({
             now={now}
             onOpenTicket={onOpenTicket}
             fullScreen={fullScreen}
-            showTransitive={showTransitive}
-            onShowTransitiveChange={onShowTransitiveChange}
             signalFilter={signalFilter}
           />
         )

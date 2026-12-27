@@ -64,7 +64,7 @@ export const CleanTree: Story = {
       link('T0104', 'T0107', 'weak'),
       link('T0104', 'T0108'),
       link('T0105', 'T0109'),
-      // Transitive shortcut (hidden unless "Transitive links" is checked):
+      // Redundant shortcut: the tree does not draw it.
       link('T0101', 'T0104', 'weak'),
     ],
   },

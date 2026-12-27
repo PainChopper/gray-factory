@@ -35,8 +35,6 @@ interface TicketTreeViewProps {
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
   fullScreen: boolean;
-  showTransitive: boolean;
-  onShowTransitiveChange: (show: boolean) => void;
   signalFilter: SignalFilter;
 }
 
@@ -60,8 +58,6 @@ export function TicketTreeView({
   now,
   onOpenTicket,
   fullScreen,
-  showTransitive,
-  onShowTransitiveChange,
   signalFilter,
 }: TicketTreeViewProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -288,7 +284,7 @@ export function TicketTreeView({
     if (!branchFocus || !focusId || !layout.nodes.some((node) => node.id === focusId)) return null;
     const nodes = branchIds(layout.nodes, focusId);
     const edges = new Set(
-      layout.edges.filter((e) => e.kind !== 'transitive' && nodes.has(e.from) && nodes.has(e.to)).map((e) => e.id),
+      layout.edges.filter((e) => nodes.has(e.from) && nodes.has(e.to)).map((e) => e.id),
     );
     return { nodes, edges };
   }, [branchFocus, focusId, layout]);
@@ -301,7 +297,6 @@ export function TicketTreeView({
       const parents = new Map<string, Array<{ id: string; edgeId: string }>>();
       const children = new Map<string, Array<{ id: string; edgeId: string }>>();
       for (const e of layout.edges) {
-        if (e.kind === 'transitive') continue;
         const ps = parents.get(e.to) ?? [];
         ps.push({ id: e.from, edgeId: e.id });
         parents.set(e.to, ps);
@@ -364,15 +359,6 @@ export function TicketTreeView({
             Cycle (mutual dependency)
           </span>
         </div>
-        <div className="tree-controls">
-          <label className="tree-toggle">
-            <input type="checkbox" checked={showTransitive} onChange={(e) => onShowTransitiveChange(e.target.checked)} />
-            <span>
-              Transitive links
-              {layout.stats.transitiveEdgeCount > 0 ? ` (${layout.stats.transitiveEdgeCount})` : ''}
-            </span>
-          </label>
-        </div>
       </div>
 
       <div
@@ -420,9 +406,7 @@ export function TicketTreeView({
                   ? 'url(#gf-arr-cycle)'
                   : edge.kind === 'forward'
                     ? 'url(#gf-arr-forward)'
-                    : edge.kind === 'transitive'
-                      ? undefined
-                      : isHi
+                    : isHi
                         ? 'url(#gf-arr-hi)'
                         : 'url(#gf-arr-tree)';
               return (

@@ -128,7 +128,6 @@ test('20-ticket linear chain assigns 20 strictly descending ranks and consistent
   assert.strictEqual(result.edges.length, 19);
   assert.strictEqual(result.stats.directEdgeCount, 19);
   assert.strictEqual(result.stats.cycleEdgeCount, 0);
-  assert.strictEqual(result.stats.transitiveEdgeCount, 0);
   assert.strictEqual(result.height, 20 * 132 + 19 * 54 + 24 * 2);
 
   const baseX = map.get('T0301')!.x;
@@ -169,22 +168,17 @@ test('both links into a ticket with two parents are of one kind', () => {
   );
 });
 
-test('transitive reduction hides redundant shortcut by default and reveals it with showTransitive', () => {
+test('transitive reduction does not draw a redundant shortcut', () => {
   const nodes = [node('T0001'), node('T0002'), node('T0003')];
   const edges = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0001', 'T0003', 'weak')];
 
-  const hidden = layoutTicketGraph(nodes, edges, { showTransitive: false });
-  assert.strictEqual(hidden.stats.transitiveEdgeCount, 1);
-  assert.strictEqual(hidden.stats.directEdgeCount, 2);
-  assert.strictEqual(hidden.edges.length, 2);
-  assert.ok(!hidden.edges.some((e) => e.from === 'T0001' && e.to === 'T0003'));
+  const result = layoutTicketGraph(nodes, edges);
 
-
-  const shown = layoutTicketGraph(nodes, edges, { showTransitive: true });
-  assert.strictEqual(shown.edges.length, 3);
-  const shortcut = shown.edges.find((e) => e.from === 'T0001' && e.to === 'T0003');
-  assert.ok(shortcut);
-  assert.strictEqual(shortcut.kind, 'transitive');
+  assert.strictEqual(result.stats.directEdgeCount, 2);
+  assert.deepStrictEqual(
+    result.edges.map((e) => `${e.from}->${e.to}`),
+    ['T0001->T0002', 'T0002->T0003'],
+  );
 });
 
 test('a forward mention is a calm forward arc without breaking rank order', () => {
@@ -340,13 +334,12 @@ test('empty task returns empty layout with positive dimensions and zeroed stats'
   assert.deepStrictEqual(result.stats, {
     directEdgeCount: 0,
     cycleEdgeCount: 0,
-    transitiveEdgeCount: 0,
     cycleNodeIds: [],
     wrappedFanCount: 0,
   });
 });
 
-test('computeLayoutStructuralKey ignores the order of tickets and changes with the links and the transitive toggle', () => {
+test('computeLayoutStructuralKey ignores the order of tickets and changes with the links', () => {
   const nodes = [node('T0001'), node('T0002')];
   const edges = [edge('T0001', 'T0002')];
 
@@ -354,7 +347,6 @@ test('computeLayoutStructuralKey ignores the order of tickets and changes with t
 
   assert.strictEqual(computeLayoutStructuralKey([...nodes].reverse(), edges), key);
   assert.notStrictEqual(computeLayoutStructuralKey(nodes, []), key);
-  assert.notStrictEqual(computeLayoutStructuralKey(nodes, edges, { showTransitive: true }), key);
 });
 
 /** A tree of three, a second branch and a forward arc from T0002 to T0004. */
@@ -499,7 +491,6 @@ test('a spread row takes the lines passing through it along, so no card slides o
       edge('T0003', 'T0006'),
       edge('T0005', 'T0004', 'weak', 'forward'),
     ],
-    { showTransitive: true },
   );
   assert.strictEqual(forwardArc(result).laneX, undefined);
   // The point of a long line in a row is where one curve of its path ends and the next one begins.

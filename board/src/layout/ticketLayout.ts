@@ -18,10 +18,9 @@ export interface LayoutTicketGraphOptions {
   rankGap?: number;
   fanWrapThreshold?: number;
   fanColumns?: number;
-  showTransitive?: boolean;
 }
 
-export type LayoutEdgeKind = 'tree' | 'cycle' | 'forward' | 'transitive';
+export type LayoutEdgeKind = 'tree' | 'cycle' | 'forward';
 
 export interface LayoutPositionedNode {
   id: string;
@@ -52,7 +51,6 @@ export interface LayoutRoutedEdge {
 export interface TicketLayoutStats {
   directEdgeCount: number;
   cycleEdgeCount: number;
-  transitiveEdgeCount: number;
   cycleNodeIds: string[];
   wrappedFanCount: number;
 }
@@ -82,7 +80,6 @@ interface InternalEdge {
   strength: LinkStrength;
   direction: LinkDirection;
   sections: string[];
-  transitive: boolean;
   mutual: boolean;
   kind: LayoutEdgeKind;
 }
@@ -187,7 +184,6 @@ export function ticketNumber(id: string): number {
 export function computeLayoutStructuralKey(
   nodes: readonly LayoutTicketNodeInput[],
   links: readonly TicketLink[],
-  options: Pick<LayoutTicketGraphOptions, 'showTransitive'> = {},
 ): string {
   const nodeIds = new Set(nodes.map((n) => n.id));
   const nodePart = [...nodes]
@@ -199,7 +195,7 @@ export function computeLayoutStructuralKey(
     .map((l) => `${l.from}>${l.to}:${l.strength[0]}:${l.direction[0]}${l.mutual ? 'm' : ''}`)
     .sort()
     .join(',');
-  return `${nodePart}|${edgePart}|${options.showTransitive ? 'T' : 'F'}`;
+  return `${nodePart}|${edgePart}`;
 }
 
 type CardRect = Pick<LayoutPositionedNode, 'id' | 'x' | 'y' | 'width' | 'height'>;
@@ -357,7 +353,6 @@ export function layoutTicketGraph(
   const rankGap = options.rankGap ?? DEFAULT_RANK_GAP;
   const fanThreshold = options.fanWrapThreshold ?? 5;
   const fanCols = options.fanColumns ?? 3;
-  const showTransitive = options.showTransitive ?? false;
 
   if (inputNodes.length === 0) {
     return {
@@ -368,7 +363,6 @@ export function layoutTicketGraph(
       stats: {
         directEdgeCount: 0,
         cycleEdgeCount: 0,
-        transitiveEdgeCount: 0,
         cycleNodeIds: [],
         wrappedFanCount: 0,
       },
@@ -398,7 +392,6 @@ export function layoutTicketGraph(
           strength: raw.strength,
           direction: raw.direction,
           sections: [...raw.sections],
-          transitive: false,
           mutual: raw.mutual,
           kind: raw.mutual ? 'cycle' : 'forward',
         });
@@ -411,7 +404,6 @@ export function layoutTicketGraph(
         strength: raw.strength,
         direction: raw.direction,
         sections: [...raw.sections],
-        transitive: false,
         mutual: raw.mutual,
         kind: 'tree',
       });
@@ -445,15 +437,7 @@ export function layoutTicketGraph(
     return false;
   };
 
-  let transitiveEdgeCount = 0;
-  for (const e of backEdges) {
-    if (canReachViaOther(e.from, e.to)) {
-      e.transitive = true;
-      e.kind = 'transitive';
-      transitiveEdgeCount++;
-    }
-  }
-  const directBackEdges = backEdges.filter((e) => !e.transitive);
+  const directBackEdges = backEdges.filter((e) => !canReachViaOther(e.from, e.to));
 
   const cardNodes: InternalNode[] = inputNodes.map((n) => ({
     id: n.id,
@@ -469,7 +453,6 @@ export function layoutTicketGraph(
   const byId = new Map<string, InternalNode>(cardNodes.map((n) => [n.id, n]));
   const forwardPairs = new Set(arcEdges.filter((e) => e.kind === 'forward').map((e) => `${e.from} ${e.to}`));
   const linked = (a: string, b: string): boolean => forwardPairs.has(`${a} ${b}`) || forwardPairs.has(`${b} ${a}`);
-  const shownTransitive = showTransitive ? backEdges.filter((e) => e.transitive) : [];
 
   // 3. Longest-path rank assignment + slack tightening on the direct DAG.
   const rank = new Map<string, number>();
@@ -554,10 +537,7 @@ export function layoutTicketGraph(
   };
 
   let dummySeq = 0;
-  const transitiveDummyPred = new Map<string, InternalNode>();
-  const transitiveOut = new Set<string>();
-  for (const e of [...directBackEdges, ...shownTransitive]) {
-    if (e.transitive) transitiveOut.add(e.from);
+  for (const e of directBackEdges) {
     const r1 = rank.get(e.from)!;
     const r2 = rank.get(e.to)!;
     const chain: InternalNode[] = [byId.get(e.from)!];
@@ -573,14 +553,11 @@ export function layoutTicketGraph(
         bary: 0,
       };
       layerItems[r].push(dNode);
-      if (e.transitive) transitiveDummyPred.set(dNode.id, chain[chain.length - 1]);
       chain.push(dNode);
     }
     chain.push(byId.get(e.to)!);
     edgeChains.push({ orig: e, items: chain });
-    if (!e.transitive) {
-      for (let i = 0; i < chain.length - 1; i++) registerSeg(chain[i], chain[i + 1]);
-    }
+    for (let i = 0; i < chain.length - 1; i++) registerSeg(chain[i], chain[i + 1]);
   }
 
   // Initial BFS ordering keeps subtrees untangled before sweeps.
@@ -800,7 +777,7 @@ export function layoutTicketGraph(
     for (const k of fg.kids) {
       const info = wrappedInfo.get(k.id)!;
       const maxR = maxRowInCol.get(info.col) ?? info.row;
-      if (info.row < maxR && ((outAdj.get(k.id)?.length ?? 0) > 0 || transitiveOut.has(k.id))) {
+      if (info.row < maxR && (outAdj.get(k.id)?.length ?? 0) > 0) {
         const list = colBlocked.get(info.col) ?? [];
         list.push({ node: k, row: info.row });
         colBlocked.set(info.col, list);
@@ -842,10 +819,6 @@ export function layoutTicketGraph(
         const ps = predsOf.get(it.id);
         if (ps && ps.length > 0) {
           return ps.reduce((s, p) => s + getExitAnchorX(p), 0) / ps.length;
-        }
-        if (it.isDummy) {
-          const dp = transitiveDummyPred.get(it.id);
-          if (dp) return getExitAnchorX(dp);
         }
         return it.x + it.w / 2;
       };
@@ -1033,7 +1006,7 @@ export function layoutTicketGraph(
       }
     }
 
-    if (dstWrap && dstWrap.fg.parentId === e.from && !e.transitive) {
+    if (dstWrap && dstWrap.fg.parentId === e.from) {
       const parent = byId.get(e.from)!;
       const child = byId.get(e.to)!;
       const px = parent.x + parent.w / 2;
@@ -1138,7 +1111,6 @@ export function layoutTicketGraph(
     stats: {
       directEdgeCount: directBackEdges.length,
       cycleEdgeCount: arcEdges.filter((edge) => edge.mutual).length,
-      transitiveEdgeCount,
       cycleNodeIds: [...cycleNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
       wrappedFanCount: fanGroups.length,
     },
