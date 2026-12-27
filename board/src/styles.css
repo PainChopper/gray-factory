@@ -11,7 +11,7 @@ html,body{margin:0}
   /* Role plates Schema D (approved) */
   --r-ANALYST:#e9d58a;--r-CODER:#b5d99c;--r-TESTER:#f0b48f;--r-REVIEWER:#e8a0c4;
   /* Tree edge colors */
-  --edge-tree:#4b6169;--edge-tree-hi:#4fc9c0;--edge-cycle:#fb7185;--edge-forward:#8da2d6;--edge-trans:#64748b;
+  --edge-tree:#4b6169;--edge-tree-hi:#4fc9c0;--edge-cycle:#fb7185;--edge-forward:#8da2d6;--edge-trans:#64748b;--branch:#ffb454;
   /* Client palette (Color Accent & Quiet Monochrome) */
   --c-claude:#e68867;--c-claude-hi:#f8b89f;
   --c-ag:#7aa8ff;--c-ag-hi:#bfd6ff;
@@ -261,6 +261,9 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .edge-path.forward.hi{stroke:#c3d0f5;stroke-width:2.6}
 .edge-path.transitive{stroke:var(--edge-trans);stroke-width:1.4;stroke-dasharray:2 4;opacity:.65}
 .edge-path.dimmed{opacity:.12}
+/* the links and cards of the branch a `Shift` drag takes */
+.edge-path.branch{stroke:var(--branch)}
+#gf-arr-branch path{fill:var(--branch)}
 .arc-label{font-family:var(--mono);font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
 .arc-label.cycle{fill:#fda4af}
 .arc-label.dimmed{opacity:.2}
@@ -312,6 +315,13 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .node-mini.dimmed{opacity:.22}
 .node-mini.warn-cycle{outline:10px solid #fb7185}
 .node-mini.warn-cycle:not([data-age="-1"]){outline-offset:14px}
+/* The branch frame stands off the card, outside its age border and cycle ring; a mini card's is as thick as its scale asks. */
+.tree-node.in-branch::after{content:'';position:absolute;pointer-events:none;border:solid var(--branch)}
+.node-card.in-branch::after{inset:-8px;border-width:3px;border-radius:16px}
+.node-card.in-branch.warn-cycle::after{inset:-10px}
+.node-mini.in-branch::after{inset:-30px;border-width:12px;border-radius:44px}
+.node-mini.in-branch.warn-cycle::after{inset:-40px}
+.node-card.in-branch[data-st="REJECTED"],.node-card.in-branch[data-st="CANCELLED"]{opacity:.95}
 .mini-blocked{position:absolute;top:0;right:0;width:58px;height:58px;fill:#ffe14d;stroke:#14181a;stroke-width:5}
 
 .n-top{display:flex;flex:none;align-items:center;gap:6px;margin-bottom:4px}

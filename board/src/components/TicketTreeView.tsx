@@ -272,15 +272,19 @@ export function TicketTreeView({
   // While a card is dragged, the pointer is captured and the highlight stays on that card.
   const focusId = draggedCard?.id ?? hoveredId;
   const branchFocus = draggedCard?.withBranch ?? shiftHeld;
+  // What a branch drag takes: framed on its own, with nothing else dimmed.
+  const branch = useMemo(() => {
+    if (!branchFocus || !focusId || !layout.nodes.some((node) => node.id === focusId)) return null;
+    const nodes = branchIds(layout.nodes, focusId);
+    const edges = new Set(
+      layout.edges.filter((e) => e.kind !== 'transitive' && nodes.has(e.from) && nodes.has(e.to)).map((e) => e.id),
+    );
+    return { nodes, edges };
+  }, [branchFocus, focusId, layout]);
+
   const highlight = useMemo(() => {
+    if (branch) return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
     if (focusId && layout.nodes.some((node) => node.id === focusId)) {
-      if (branchFocus) {
-        const nodes = branchIds(layout.nodes, focusId);
-        const edges = new Set(
-          layout.edges.filter((e) => e.kind !== 'transitive' && nodes.has(e.from) && nodes.has(e.to)).map((e) => e.id),
-        );
-        return { active: true, nodes, edges };
-      }
       const nodes = new Set<string>([focusId]);
       const edges = new Set<string>();
       const parents = new Map<string, Array<{ id: string; edgeId: string }>>();
@@ -324,7 +328,7 @@ export function TicketTreeView({
       return { active: nodes.size > 0, nodes, edges };
     }
     return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
-  }, [focusId, branchFocus, signalFilter, layout]);
+  }, [branch, focusId, signalFilter, layout]);
 
   return (
     <div className="tree-shell">
@@ -387,6 +391,9 @@ export function TicketTreeView({
               <marker id="gf-arr-cycle" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#fb7185" />
               </marker>
+              <marker id="gf-arr-branch" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 1 1.5 L 9 5 L 1 8.5 z" />
+              </marker>
               <marker id="gf-arr-forward" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#8da2d6" />
               </marker>
@@ -395,8 +402,10 @@ export function TicketTreeView({
             {layout.edges.map((edge) => {
               const isHi = highlight.active && highlight.edges.has(edge.id);
               const isDim = highlight.active && !isHi;
-              const marker =
-                edge.kind === 'cycle'
+              const inBranch = branch?.edges.has(edge.id) ?? false;
+              const marker = inBranch
+                ? 'url(#gf-arr-branch)'
+                : edge.kind === 'cycle'
                   ? 'url(#gf-arr-cycle)'
                   : edge.kind === 'forward'
                     ? 'url(#gf-arr-forward)'
@@ -409,7 +418,7 @@ export function TicketTreeView({
                 <g key={edge.id}>
                   <path
                     d={edge.path}
-                    className={`edge-path ${edge.kind}${isHi ? ' hi' : ''}${isDim ? ' dimmed' : ''}`}
+                    className={`edge-path ${edge.kind}${isHi ? ' hi' : ''}${isDim ? ' dimmed' : ''}${inBranch ? ' branch' : ''}`}
                     markerEnd={marker}
                   />
                 </g>
@@ -441,6 +450,7 @@ export function TicketTreeView({
             const classNames = ['tree-node', mini ? 'node-mini' : 'node-card'];
             if (node.hasCycle) classNames.push('warn-cycle');
             if (isDim) classNames.push('dimmed');
+            if (branch?.nodes.has(node.id)) classNames.push('in-branch');
             if (node.id === draggedCard?.id) classNames.push('dragged');
 
             return (
