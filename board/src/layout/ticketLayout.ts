@@ -404,17 +404,22 @@ export function pathRepeatTest(back: readonly CanvasLink[]): (link: CanvasLink) 
   return ({ from, to }) => leads(after(from).filter((next) => next !== to), to);
 }
 
+/** The links between the cards of the picture that have no arrow there. It is read from the picture, not decided anew. */
+export function undrawnLinks({ nodes, edges }: TicketLayoutResult, links: readonly LayoutTicketEdgeInput[]): CanvasLink[] {
+  const drawn = new Set(edges.map(({ id }) => id));
+  const { back, arcs } = splitLinks(new Set(nodes.map((n) => n.id)), links);
+  return [...back, ...arcs].filter(({ from, to, kind }) => !drawn.has(`${from}->${to}:${kind}`));
+}
+
 /**
  * The links without an arrow of their own, by the arrows that tell about them: for the id of an arrow `X -> Y` every
  * ticket Z, by number, whose link `Z -> Y` is not drawn while a path from Z comes into Y through X. What is drawn is
  * read from the picture, not decided anew.
  */
-export function hiddenLinks({ nodes, edges }: TicketLayoutResult, links: readonly LayoutTicketEdgeInput[]): ReadonlyMap<string, string[]> {
-  const { back } = splitLinks(new Set(nodes.map((n) => n.id)), links);
-  const { leads } = waysAlong(back);
-  const arrows = edges.filter((edge) => edge.kind === 'tree');
-  const drawn = new Set(arrows.map(({ from, to }) => `${from}->${to}`));
-  const hidden = back.filter(({ from, to }) => !drawn.has(`${from}->${to}`)).sort((a, b) => ticketNumber(a.from) - ticketNumber(b.from));
+export function hiddenLinks(layout: TicketLayoutResult, links: readonly LayoutTicketEdgeInput[]): ReadonlyMap<string, string[]> {
+  const { leads } = waysAlong(splitLinks(new Set(layout.nodes.map((n) => n.id)), links).back);
+  const arrows = layout.edges.filter((edge) => edge.kind === 'tree');
+  const hidden = undrawnLinks(layout, links).sort((a, b) => ticketNumber(a.from) - ticketNumber(b.from));
   const byArrow = new Map<string, string[]>();
   for (const { id, from, to } of arrows) {
     const tickets = hidden.filter((link) => link.to === to && leads([link.from], from)).map((link) => link.from);
@@ -1160,7 +1165,7 @@ export function isShifted(offsets: CardOffsets, id: string): boolean {
 }
 
 /** All numbers of the paths built here are `x y` pairs. */
-function translatePath(path: string, { dx, dy }: CardOffset): string {
+export function translatePath(path: string, { dx, dy }: CardOffset): string {
   return path.replace(/(-?[\d.e+-]+) (-?[\d.e+-]+)/g, (_, x, y) => `${Number(x) + dx} ${Number(y) + dy}`);
 }
 
@@ -1241,7 +1246,7 @@ export function linkCurve(u: LayoutPositionedNode, v: LayoutPositionedNode): str
 }
 
 /** The straight piece a line needs before its tip: a little more than the widest arrow is long. */
-const TIP = 15;
+export const TIP = 15;
 /** A line that keeps this near to the direction of its tip, as far back as the tip reaches, comes straight into it. */
 const TIP_STRAY = 1;
 /** How high a line may rise to come down into its card, and what share of the way across it takes for that. */

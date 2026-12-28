@@ -142,7 +142,11 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .d-sub{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:.9em;overflow-wrap:anywhere}
 .d-sub .cli-trail{min-width:0}
 .d-sub .cli-sess-badge{flex-wrap:wrap;min-width:0}
-.d-stats{display:flex;flex-basis:100%;gap:6px;flex-wrap:wrap}
+.d-stats{display:flex;flex:1 1 calc(100% - 170px);gap:6px;flex-wrap:wrap;min-width:0}
+/* in the line of the counters, under the view switch, and no higher than they are */
+.tree-toggle{display:inline-flex;align-items:center;gap:6px;height:20px;box-sizing:border-box;padding:0 9px;font-size:.82em;color:var(--muted);cursor:pointer;border:1px solid var(--line);border-radius:8px;background:var(--panel);user-select:none;white-space:nowrap}
+.tree-toggle:hover{color:var(--ink);border-color:#44525a}
+.tree-toggle input{accent-color:var(--accent);margin:0}
 
 /* task links and description at the bottom of the task header */
 .d-back{font:400 .66em/1.4 var(--font);vertical-align:middle;margin-right:8px;padding:1px 8px;color:var(--accent);background:none;border:1px solid var(--line);border-radius:7px;cursor:pointer}
@@ -202,6 +206,7 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .under.full .d-back{flex:none;margin-right:0}
 .under.full .d-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .under.full .d-stats{grid-area:1 / 2;flex-wrap:nowrap;align-items:center;min-height:36px}
+.under.full .tree-toggle{grid-area:1 / 4;justify-self:end;margin:8px 0}
 .under.full .d-tools{grid-area:1 / 5;flex-wrap:nowrap;min-height:36px}
 .under.full .tree-shell{flex:1 1 0;min-height:0}
 .under.full .tree-viewport{min-height:0}

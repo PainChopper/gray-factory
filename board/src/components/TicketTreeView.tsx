@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from 'react-dom';
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
+import { drawAllLinks, type AddedLinks } from '../layout/allLinks';
 import { nearestEdge, pathPoints } from '../layout/edgeHit';
 import { applyCardOffsets, branchIds, dragCards, hiddenLinks, straightTips, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import {
@@ -68,6 +69,8 @@ interface TicketTreeViewProps {
   /** A double click on the folder of another task. */
   onEnterTask?: (taskId: number) => void;
   fullScreen: boolean;
+  /** Every link has an arrow of its own, also one that repeats a path. */
+  showAllLinks: boolean;
   signalFilter: SignalFilter;
   /** Tells whether a card is in the visible part of the canvas; `null` while the tree is not drawn. */
   isSeenRef: RefObject<IsSeen | null>;
@@ -100,6 +103,7 @@ export function TicketTreeView({
   onOpenTicket,
   onEnterTask,
   fullScreen,
+  showAllLinks,
   signalFilter,
   isSeenRef,
 }: TicketTreeViewProps) {
@@ -154,7 +158,13 @@ export function TicketTreeView({
   const ownLayout = useMemo(() => applyCardOffsets(autoLayout, cardOffsets), [autoLayout, cardOffsets]);
   const calledLinks = useMemo(() => walkLinks([...ownIds], walk.tickets, links), [ownIds, walk.tickets, links]);
   // The picture only: the search of a place reads the lines as they are routed.
-  const layout = useMemo(() => straightTips(addWalk(ownLayout, walk, calledLinks)), [ownLayout, walk, calledLinks]);
+  const drawn = useMemo(() => straightTips(addWalk(ownLayout, walk, calledLinks)), [ownLayout, walk, calledLinks]);
+  const [draggedCard, setDraggedCard] = useState<{ id: string; withBranch: boolean } | null>(null);
+  const addedLinksRef = useRef<AddedLinks | null>(null);
+  const layout = useMemo(
+    () => (showAllLinks ? drawAllLinks(drawn, links, draggedCard !== null, addedLinksRef) : drawn),
+    [drawn, links, draggedCard, showAllLinks],
+  );
   // How many tickets each task has on the whole board, for the folders.
   const ticketCounts = useMemo(() => {
     const counts = new Map<number, number>();
@@ -193,7 +203,6 @@ export function TicketTreeView({
     y: number;
     moved: boolean;
   } | null>(null);
-  const [draggedCard, setDraggedCard] = useState<{ id: string; withBranch: boolean } | null>(null);
   const [shiftHeld, setShiftHeld] = useState(false);
   /**
    * The running series of clicks: the button it began on, and whether it touched any button. A button may move from under

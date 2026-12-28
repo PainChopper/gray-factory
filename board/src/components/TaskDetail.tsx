@@ -6,6 +6,7 @@ import { regrowTree } from '../layout/regrow';
 import { enterTask, NO_WALK, shownNodes, stepAside, withoutStrays, type Walk } from '../layout/walk';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups } from '../taskLinks';
+import { readShowAllLinks, saveShowAllLinks } from '../showAllLinks';
 import type { Reviews } from '../useReviews';
 import { ClientTrail } from './ClientTrail';
 import type { DocumentTab } from './Markdown';
@@ -71,6 +72,7 @@ export function TaskDetail({
   reviews,
 }: TaskDetailProps) {
   const [mode, setMode] = useState<TaskViewMode>(initialMode);
+  const [showAllLinks, setShowAllLinks] = useState(readShowAllLinks);
   const [fullScreenRequested, setFullScreenRequested] = useState(initialFullScreen);
   // Dragged cards by task: kept while the page is open, a reload starts over.
   const [savedOffsets] = useState(() => new Map<number, CardOffsets>());
@@ -143,6 +145,11 @@ export function TaskDetail({
       onOpenTicket={onOpenTicket}
       mode={mode}
       onModeChange={setMode}
+      showAllLinks={showAllLinks}
+      onShowAllLinksChange={(on) => {
+        setShowAllLinks(on);
+        saveShowAllLinks(on);
+      }}
       fullScreen={fullScreen}
       onToggleFullScreen={() => {
         if (!fullScreen) savedScrollRef.current = window.scrollY;
@@ -163,6 +170,8 @@ interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'all
   links: readonly TicketLink[];
   mode: TaskViewMode;
   onModeChange: (mode: TaskViewMode) => void;
+  showAllLinks: boolean;
+  onShowAllLinksChange: (on: boolean) => void;
   fullScreen: boolean;
   onToggleFullScreen: () => void;
   savedOffsets: Map<number, CardOffsets>;
@@ -185,6 +194,8 @@ function SelectedTaskDetail({
   onOpenTicket,
   mode,
   onModeChange,
+  showAllLinks,
+  onShowAllLinksChange,
   fullScreen,
   onToggleFullScreen,
   savedOffsets,
@@ -349,6 +360,12 @@ function SelectedTaskDetail({
             </button>
           )}
         </div>
+        {mode === 'tree' && tickets.length > 0 && (
+          <label className="tree-toggle" title="Draw an arrow also for the links that repeat a path through other tickets">
+            <input type="checkbox" checked={showAllLinks} onChange={(event) => onShowAllLinksChange(event.target.checked)} />
+            Show all links
+          </label>
+        )}
         {reviews && (
           <ReviewBar key={`review-${task.id}`} task={task} openTickets={tickets.filter(isOpenTicket)} reviews={reviews} ticketDialogOpen={ticketDialogOpen} />
         )}
@@ -384,6 +401,7 @@ function SelectedTaskDetail({
             onOpenTicket={onOpenTicket}
             onEnterTask={onEnterTask}
             fullScreen={fullScreen}
+            showAllLinks={showAllLinks}
             signalFilter={signalFilter}
             isSeenRef={isSeenRef}
           />

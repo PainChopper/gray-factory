@@ -11,11 +11,11 @@ export const ARC_PORT = 0.75;
 const CORNER = 26;
 const CORNER_MIN = 14;
 /** A line nearer than this to a card looks tied to it. */
-const CLEARANCE = 6;
+export const CLEARANCE = 6;
 /** How far a way may bulge out of the space between its cards. */
 const REACH = 40;
 /** Lines nearer than this look like one, when they go so for longer than the length below. */
-const MERGE_GAP = 6;
+export const MERGE_GAP = 6;
 const MERGE_LENGTH = 16;
 /** A piece of a curve that leans less than this goes for a straight one. */
 const MERGE_SLOPE = 0.1;
@@ -73,19 +73,25 @@ function shortWays(u: LayoutPositionedNode, v: LayoutPositionedNode, port: numbe
   const ways = [{ path: `M ${sx1} ${sy1} C ${middle} ${sy1}, ${middle} ${sy2}, ${sx2} ${sy2}`, harm: 0 }];
   const out = elbow(u, v, port);
   const into = elbow(v, u, port)?.reverse();
-  if (out) ways.push({ path: roundCorner(out), harm: out[1].y > out[0].y ? 0 : WRONG_SIDE_HARM });
-  if (into) ways.push({ path: roundCorner(into), harm: into[1].y < into[2].y ? 0 : WRONG_SIDE_HARM });
+  if (out) ways.push({ path: roundCorners(out, CORNER), harm: out[1].y > out[0].y ? 0 : WRONG_SIDE_HARM });
+  if (into) ways.push({ path: roundCorners(into, CORNER), harm: into[1].y < into[2].y ? 0 : WRONG_SIDE_HARM });
   if ((down ? y2 - y1 : y1 - y2) >= SIDE_GAP) ways.push({ path: upright, harm: down ? 0 : WRONG_SIDE_HARM });
   return ways;
 }
 
-function roundCorner([a, b, c]: readonly Place[]): string {
-  const r = Math.min(CORNER, Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - b.x, c.y - b.y));
-  const near = (p: Place) => {
-    const k = r / Math.hypot(p.x - b.x, p.y - b.y);
-    return `${b.x + (p.x - b.x) * k} ${b.y + (p.y - b.y) * k}`;
-  };
-  return `M ${a.x} ${a.y} L ${near(a)} Q ${b.x} ${b.y}, ${near(c)} L ${c.x} ${c.y}`;
+/** A line through the points, its corners rounded by `radius` where there is room for that. */
+export function roundCorners(points: readonly Place[], radius: number): string {
+  const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+  // Two corners share the piece between them.
+  const room = (i: number) => (i === 0 || i === lengths.length - 1 ? lengths[i] : lengths[i] / 2);
+  let path = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const b = points[i];
+    const r = Math.min(radius, room(i - 1), room(i));
+    const near = (p: Place, length: number) => `${b.x + (p.x - b.x) * (r / length)} ${b.y + (p.y - b.y) * (r / length)}`;
+    path += ` L ${near(points[i - 1], lengths[i - 1])} Q ${b.x} ${b.y}, ${near(points[i + 1], lengths[i])}`;
+  }
+  return `${path} L ${points.at(-1)!.x} ${points.at(-1)!.y}`;
 }
 
 /** A straight piece of a line, up and down or from side to side. */
@@ -127,7 +133,11 @@ export function drawnLine(from: string, to: string, path: string): DrawnLine {
 
 /** The two lines merge for a while, though they neither begin nor end at the same card. */
 function runsAlong(a: DrawnLine, b: DrawnLine): boolean {
-  if (a.from === b.from || a.to === b.to) return false;
+  return a.from !== b.from && a.to !== b.to && merge(a, b);
+}
+
+/** The two lines look like one for a while. */
+export function merge(a: DrawnLine, b: DrawnLine): boolean {
   return a.runs.some((p) => b.runs.some((q) => p.upright === q.upright && Math.abs(p.at - q.at) < MERGE_GAP && Math.min(p.end, q.end) - Math.max(p.start, q.start) > MERGE_LENGTH));
 }
 
