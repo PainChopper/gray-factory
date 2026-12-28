@@ -1148,7 +1148,7 @@ export function layoutTicketGraph(
   };
 }
 
-/** How far the owner has dragged a card from the place the layout gave it. */
+/** How far a card stands from the place the layout gave it: the owner has dragged it, or the board has moved it. */
 export interface CardOffset {
   dx: number;
   dy: number;
@@ -1158,7 +1158,7 @@ export type CardOffsets = ReadonlyMap<string, CardOffset>;
 
 const SHIFT_EPSILON = 0.01;
 
-/** The owner has dragged the card away from its place, and it is not back there. */
+/** The card stands away from its place. */
 export function isShifted(offsets: CardOffsets, id: string): boolean {
   const offset = offsets.get(id);
   return offset !== undefined && (Math.abs(offset.dx) >= SHIFT_EPSILON || Math.abs(offset.dy) >= SHIFT_EPSILON);

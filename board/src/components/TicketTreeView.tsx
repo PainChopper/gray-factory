@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { drawAllLinks, type AddedLinks } from '../layout/allLinks';
+import { NO_DRAGS, type Drags } from '../layout/regrow';
 import { nearestEdge, pathPoints } from '../layout/edgeHit';
 import { applyCardOffsets, branchIds, dragCards, hiddenLinks, straightTips, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import {
@@ -58,11 +59,11 @@ interface TicketTreeViewProps {
   /** All links from the board snapshot, including cross-task references. */
   links: readonly TicketLink[];
   layout: TicketLayoutResult;
-  cardOffsets: CardOffsets;
-  onCardOffsetsChange: (offsets: CardOffsets) => void;
+  drags: Drags;
+  onDragsChange: (drags: Drags) => void;
   /** The tickets of other tasks called by the chips. */
   walk: Walk;
-  onWalkChange: Dispatch<SetStateAction<Walk>>;
+  onWalkChange: (walk: Walk) => void;
   allTicketsById?: ReadonlyMap<string, BoardTicket>;
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
@@ -94,8 +95,8 @@ export function TicketTreeView({
   tasksById,
   links,
   layout: autoLayout,
-  cardOffsets,
-  onCardOffsetsChange,
+  drags,
+  onDragsChange,
   walk,
   onWalkChange,
   allTicketsById,
@@ -155,7 +156,7 @@ export function TicketTreeView({
     return map;
   }, [links, ticketById, allTicketsById]);
 
-  const ownLayout = useMemo(() => applyCardOffsets(autoLayout, cardOffsets), [autoLayout, cardOffsets]);
+  const ownLayout = useMemo(() => applyCardOffsets(autoLayout, drags.offsets), [autoLayout, drags.offsets]);
   const calledLinks = useMemo(() => walkLinks([...ownIds], walk.tickets, links), [ownIds, walk.tickets, links]);
   // The picture only: the search of a place reads the lines as they are routed.
   const drawn = useMemo(() => straightTips(addWalk(ownLayout, walk, calledLinks)), [ownLayout, walk, calledLinks]);
@@ -369,7 +370,7 @@ export function TicketTreeView({
       // Taken from the canvas as it is now: a poll may have changed it since the last move.
       if (card.withBranch) for (const id of branchIds(layout.nodes, card.cardId)) card.ids.add(id);
       const drag = (offsets: CardOffsets) => dragCards(layout.nodes, offsets, card.ids, card.cardId, card);
-      if (ownIds.has(card.cardId)) onCardOffsetsChange(drag(cardOffsets));
+      if (ownIds.has(card.cardId)) onDragsChange({ ...drags, offsets: drag(drags.offsets), byOwner: new Set([...drags.byOwner, ...card.ids]) });
       else onWalkChange({ ...walk, offsets: drag(walk.offsets) });
       return;
     }
@@ -841,7 +842,7 @@ export function TicketTreeView({
             // Without a moved card the layout is the automatic one itself.
             disabled={ownLayout === autoLayout && !hasShift(walk)}
             onClick={() => {
-              onCardOffsetsChange(new Map());
+              onDragsChange(NO_DRAGS);
               onWalkChange(placeAnew(walk, { own: autoLayout, links }));
             }}
           >

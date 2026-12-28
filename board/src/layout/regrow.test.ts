@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { regrowTree } from './regrow.ts';
+import { NO_DRAGS, regrowTree, type Drags } from './regrow.ts';
 import { applyCardOffsets, dragCards, layoutTicketGraph, type CardOffsets, type LayoutPositionedNode, type LayoutTicketEdgeInput, type TicketLayoutResult } from './ticketLayout.ts';
 
 const link = (from: string, to: string): LayoutTicketEdgeInput => ({ from, to, strength: 'strong', direction: 'back', sections: ['RequiredReads'], mutual: false });
@@ -12,9 +12,11 @@ const LINKS = IDS.slice(1).map((id) => link('T0010', id));
 const before = treeOf(IDS, LINKS);
 const after = treeOf([...IDS, 'T0011'], [...LINKS, link('T0010', 'T0011')]);
 const NO_OFFSETS: CardOffsets = new Map();
+/** The drags the owner has made. */
+const dragged = (offsets: CardOffsets): Drags => ({ ...NO_DRAGS, offsets, byOwner: new Set(offsets.keys()) });
 const none = () => false;
 
-const shown = ({ layout, offsets }: { layout: TicketLayoutResult; offsets: CardOffsets }) => applyCardOffsets(layout, offsets).nodes;
+const shown = ({ layout, drags }: { layout: TicketLayoutResult; drags: Drags }) => applyCardOffsets(layout, drags.offsets).nodes;
 const placeOf = (nodes: readonly LayoutPositionedNode[], id: string) => {
   const { x, y } = nodes.find((n) => n.id === id)!;
   return [Math.round(x), Math.round(y)];
@@ -27,7 +29,7 @@ function assertClear(nodes: readonly LayoutPositionedNode[], id: string): void {
 
 test('a new ticket does not carry the tree away: most of the cards stay, those in sight before the others', () => {
   assert.ok(placeOf(after.nodes, 'T0021')[0] > placeOf(before.nodes, 'T0021')[0]);
-  const tree = { layout: before, offsets: NO_OFFSETS };
+  const tree = { layout: before, drags: NO_DRAGS };
   const most = shown(regrowTree(tree, after, [], none));
   for (const id of IDS.slice(1)) assert.deepStrictEqual(placeOf(most, id), placeOf(before.nodes, id));
   const seen = shown(regrowTree(tree, after, [], none, (n) => n.id === 'T0010'));
@@ -44,7 +46,7 @@ test('what the owner has laid stays, the new ticket comes beside its dragged par
     [new Map([['T0023', { dx: top.x - 230 - last.x, dy: top.y - last.y }]]), 'T0010'],
   ];
   for (const [offsets, moved] of cases) {
-    const next = shown(regrowTree({ layout: before, offsets }, after, [], none));
+    const next = shown(regrowTree({ layout: before, drags: dragged(offsets) }, after, [], none));
     const old = applyCardOffsets(before, offsets).nodes;
     for (const id of offsets.keys()) assert.deepStrictEqual(placeOf(next, id), placeOf(old, id));
     assertClear(next, moved);
@@ -55,7 +57,7 @@ test('a card the owner has laid another one over does not jump out from under it
   const [top, last] = ['T0010', 'T0023'].map((id) => before.nodes.find((n) => n.id === id)!);
   const keptAt = (dx: number) => {
     const offsets = new Map([['T0023', { dx: top.x + dx - last.x, dy: top.y + 20 - last.y }]]);
-    return [...regrowTree({ layout: before, offsets }, after, [], none).offsets.keys()];
+    return [...regrowTree({ layout: before, drags: dragged(offsets) }, after, [], none).drags.offsets.keys()];
   };
   assert.deepStrictEqual(keptAt(60), ['T0023']);
   // It lay under the edge and would vanish under the card now.
@@ -74,9 +76,9 @@ test('a card that cannot have its place goes below its parents, also a dragged o
     const ties = links.split(' ').map((pair) => pair.split('>').map((n) => `T03${n}`)).map(([from, to]) => link(from, to));
     const [layout, next] = [treeOf(all.slice(0, -1), ties), treeOf(all, ties)];
     const [from, to] = [parent, child].map((id) => layout.nodes.find((n) => n.id === id)!);
-    const grown = regrowTree({ layout, offsets: new Map([[parent, { dx: to.x + 230 - from.x, dy: to.y + 10 - from.y }]]) }, next, [], none);
+    const grown = regrowTree({ layout, drags: dragged(new Map([[parent, { dx: to.x + 230 - from.x, dy: to.y + 10 - from.y }]])) }, next, [], none);
     const nodes = shown(grown);
-    const displaced = [...grown.offsets.keys()].filter((id) => id !== parent);
+    const displaced = [...grown.drags.offsets.keys()].filter((id) => id !== parent);
     assert.ok(displaced.length > 0);
     for (const id of displaced) {
       assertClear(nodes, id);
@@ -89,19 +91,44 @@ test('a card that cannot have its place goes below its parents, also a dragged o
 
 test('a new ticket of a dragged branch keeps clear of the called cards that stay', () => {
   const offsets = new Map(IDS.map((id) => [id, { dx: 700, dy: 60 }]));
-  const free = shown(regrowTree({ layout: before, offsets }, after, [], none)).find((n) => n.id === 'T0011')!;
+  const free = shown(regrowTree({ layout: before, drags: dragged(offsets) }, after, [], none)).find((n) => n.id === 'T0011')!;
   const called = { ...free, id: 'T0900', x: free.x + 20 };
-  const next = shown(regrowTree({ layout: before, offsets }, after, [called], none));
+  const next = shown(regrowTree({ layout: before, drags: dragged(offsets) }, after, [called], none));
   assertClear([...next, called], 'T0011');
 });
 
 test('a drag goes on over a poll: the card comes to where the pointer has it, and what the poll has brought stays', () => {
   const start = placeOf(before.nodes, 'T0022');
   const first = dragCards(before.nodes, NO_OFFSETS, new Set(['T0022']), 'T0022', { x: start[0] + 60, y: start[1] + 30 });
-  const grown = regrowTree({ layout: before, offsets: first }, after, [], none);
+  const grown = regrowTree({ layout: before, drags: dragged(first) }, after, [], none);
   assert.deepStrictEqual(placeOf(shown(grown), 'T0022'), [start[0] + 60, start[1] + 30]);
-  const added = new Map(grown.offsets).set('T0011', { dx: -500, dy: 0 });
-  const offsets = dragCards(shown({ ...grown, offsets: added }), added, new Set(['T0022']), 'T0022', { x: start[0] + 61, y: start[1] + 30 });
-  assert.deepStrictEqual(placeOf(shown({ ...grown, offsets }), 'T0022'), [start[0] + 61, start[1] + 30]);
+  const added = new Map(grown.drags.offsets).set('T0011', { dx: -500, dy: 0 });
+  const offsets = dragCards(shown({ ...grown, drags: dragged(added) }), added, new Set(['T0022']), 'T0022', { x: start[0] + 61, y: start[1] + 30 });
+  assert.deepStrictEqual(placeOf(shown({ ...grown, drags: dragged(offsets) }), 'T0022'), [start[0] + 61, start[1] + 30]);
   assert.deepStrictEqual(offsets.get('T0011'), { dx: -500, dy: 0 });
+});
+
+test('a card the board has pushed aside lays itself out again at the next change, the dragged one stays', () => {
+  const [top, last] = ['T0010', 'T0023'].map((id) => before.nodes.find((n) => n.id === id)!);
+  const offsets = new Map([['T0023', { dx: top.x - 230 - last.x, dy: top.y - last.y }]]);
+  const grown = regrowTree({ layout: before, drags: dragged(offsets) }, after, [], none);
+  assert.ok(grown.drags.offsets.has('T0010'), 'the case needs a pushed card');
+  assert.deepStrictEqual([...grown.drags.byOwner], ['T0023']);
+  const back = regrowTree(grown, before, [], none);
+  assert.deepStrictEqual(placeOf(shown(back), 'T0010'), placeOf(back.layout.nodes, 'T0010'));
+  assert.deepStrictEqual(placeOf(shown(back), 'T0023'), placeOf(shown(grown), 'T0023'));
+});
+
+test('a new ticket by a dragged parent stays with it at the next changes, without becoming a dragged one', () => {
+  const offsets = new Map([['T0010', { dx: 40, dy: 300 }]]);
+  const grown = regrowTree({ layout: before, drags: dragged(offsets) }, after, [], none);
+  assert.deepStrictEqual([[...grown.drags.byOwner], [...grown.drags.byParent]], [['T0010'], ['T0011']]);
+  const beside = placeOf(shown(grown), 'T0011');
+  const more = treeOf([...IDS, 'T0011', 'T0024'], [...LINKS, link('T0010', 'T0011'), link('T0010', 'T0024')]);
+  const next = regrowTree(grown, more, [], none);
+  assert.ok(next.drags.byParent.has('T0011') && !next.drags.byOwner.has('T0011'));
+  assert.ok(placeOf(shown(next), 'T0011')[1] > beside[1] - 1, `T0011 has left its parent: ${placeOf(shown(next), 'T0011')}`);
+  // With the parent back at its place it goes back too.
+  const reset = regrowTree({ ...next, drags: { ...next.drags, offsets: new Map(), byOwner: new Set() } }, after, [], none);
+  assert.deepStrictEqual([reset.drags.offsets.size, reset.drags.byParent.size], [0, 0]);
 });

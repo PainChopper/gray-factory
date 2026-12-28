@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
-import { applyCardOffsets, computeLayoutStructuralKey, isShifted, layoutTicketGraph, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
-import { regrowTree } from '../layout/regrow';
+import { applyCardOffsets, computeLayoutStructuralKey, isShifted, layoutTicketGraph, type TicketLayoutResult } from '../layout/ticketLayout';
+import { NO_DRAGS, regrowTree, type Drags } from '../layout/regrow';
 import { enterTask, NO_WALK, shownNodes, stepAside, withoutStrays, type Walk } from '../layout/walk';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups } from '../taskLinks';
@@ -22,7 +22,6 @@ export type TaskViewMode = 'tree' | 'kanban';
 const NO_LINKS: readonly TicketLink[] = [];
 const NO_TASK_LINKS: readonly TaskLink[] = [];
 const NO_TASKS: ReadonlyMap<number, BoardTask> = new Map();
-const NO_OFFSETS: CardOffsets = new Map();
 
 interface TaskDetailProps {
   task: BoardTask | null;
@@ -74,8 +73,8 @@ export function TaskDetail({
   const [mode, setMode] = useState<TaskViewMode>(initialMode);
   const [showAllLinks, setShowAllLinks] = useState(readShowAllLinks);
   const [fullScreenRequested, setFullScreenRequested] = useState(initialFullScreen);
-  // Dragged cards by task: kept while the page is open, a reload starts over.
-  const [savedOffsets] = useState(() => new Map<number, CardOffsets>());
+  // The drags of the cards by task: kept while the page is open, a reload starts over.
+  const [savedDrags] = useState(() => new Map<number, Drags>());
   const hasTask = task !== null;
   const fullScreen = fullScreenRequested && hasTask;
 
@@ -155,7 +154,7 @@ export function TaskDetail({
         if (!fullScreen) savedScrollRef.current = window.scrollY;
         setFullScreenRequested(!fullScreen);
       }}
-      savedOffsets={savedOffsets}
+      savedDrags={savedDrags}
       reviews={reviews}
       ticketDialogOpen={ticketDialogOpen}
     />
@@ -174,7 +173,7 @@ interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'all
   onShowAllLinksChange: (on: boolean) => void;
   fullScreen: boolean;
   onToggleFullScreen: () => void;
-  savedOffsets: Map<number, CardOffsets>;
+  savedDrags: Map<number, Drags>;
   reviews?: Reviews;
   ticketDialogOpen: boolean;
 }
@@ -198,7 +197,7 @@ function SelectedTaskDetail({
   onShowAllLinksChange,
   fullScreen,
   onToggleFullScreen,
-  savedOffsets,
+  savedDrags,
   reviews,
   ticketDialogOpen,
 }: SelectedTaskDetailProps) {
@@ -222,33 +221,32 @@ function SelectedTaskDetail({
   const [walk, setWalk] = useState<Walk>(NO_WALK);
   // The tree on the canvas: `auto` is the layout it comes from, put where most of the cards have stayed after the last change.
   const [tree, setTree] = useState({ taskId: task.id, auto: layout, layout });
-  const [cardOffsets, setCardOffsets] = useState(() => savedOffsets.get(task.id) ?? NO_OFFSETS);
+  const [drags, setDrags] = useState(() => savedDrags.get(task.id) ?? NO_DRAGS);
   useEffect(() => {
-    savedOffsets.set(task.id, cardOffsets);
-  }, [savedOffsets, task.id, cardOffsets]);
+    savedDrags.set(task.id, drags);
+  }, [savedDrags, task.id, drags]);
   const isSeenRef = useRef<IsSeen | null>(null);
   if (tree.taskId !== task.id) {
     // The folder of another task has been double-clicked.
-    const offsets = savedOffsets.get(task.id) ?? NO_OFFSETS;
-    const former = { taskId: tree.taskId, own: applyCardOffsets(tree.layout, cardOffsets), walk };
-    const entered = enterTask(former, task.id, { layout, offsets }, links, (id) => allTicketsById?.get(id)?.taskId, isSeenRef.current ?? undefined);
+    const saved = savedDrags.get(task.id) ?? NO_DRAGS;
+    const former = { taskId: tree.taskId, own: applyCardOffsets(tree.layout, drags.offsets), walk };
+    const entered = enterTask(former, task.id, { layout, offsets: saved.offsets }, links, (id) => allTicketsById?.get(id)?.taskId, isSeenRef.current ?? undefined);
     setTree({ taskId: task.id, auto: layout, layout: entered.layout });
-    setCardOffsets(offsets);
+    setDrags(saved);
     setWalk(entered.walk);
     setSignalFilter(null);
     setDescriptionOpen(false);
   } else if (tree.auto !== layout) {
     const called = shownNodes(walk);
-    const before = [...applyCardOffsets(tree.layout, cardOffsets).nodes, ...called];
-    const next = regrowTree({ layout: tree.layout, offsets: cardOffsets }, layout, called, (n) => isShifted(walk.offsets, n.id), isSeenRef.current ?? undefined);
+    const before = [...applyCardOffsets(tree.layout, drags.offsets).nodes, ...called];
+    const next = regrowTree({ layout: tree.layout, drags }, layout, called, (n) => isShifted(walk.offsets, n.id), isSeenRef.current ?? undefined);
     setTree({ taskId: task.id, auto: layout, layout: next.layout });
-    setCardOffsets(next.offsets);
-    setWalk(stepAside(walk, { own: applyCardOffsets(next.layout, next.offsets), links }, before));
+    setDrags(next.drags);
+    setWalk(stepAside(walk, { own: applyCardOffsets(next.layout, next.drags.offsets), links }, before));
   }
 
   // Closing a called card or folder may leave cards with no line to the tree: they go along.
-  const changeWalk = (action: SetStateAction<Walk>) =>
-    setWalk((cur) => withoutStrays(cur, typeof action === 'function' ? action(cur) : action, layoutInputs.map((n) => n.id), links));
+  const changeWalk = (next: Walk) => setWalk((cur) => withoutStrays(cur, next, layoutInputs.map((n) => n.id), links));
 
   const stateCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -392,8 +390,8 @@ function SelectedTaskDetail({
             tasksById={tasksById}
             links={links}
             layout={tree.layout}
-            cardOffsets={cardOffsets}
-            onCardOffsetsChange={setCardOffsets}
+            drags={drags}
+            onDragsChange={setDrags}
             walk={walk}
             onWalkChange={changeWalk}
             allTicketsById={allTicketsById}

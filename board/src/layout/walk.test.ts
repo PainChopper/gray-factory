@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { TicketLink } from '../model';
 import { pathPoints } from './edgeHit.ts';
 import { applyCardOffsets, branchIds, dragCards, hiddenLinks, layoutTicketGraph, moveLayout, type CardOffsets, type LayoutPositionedNode } from './ticketLayout.ts';
-import { regrowTree } from './regrow.ts';
+import { NO_DRAGS, regrowTree } from './regrow.ts';
 import {
   addWalk,
   callTicket,
@@ -248,7 +248,7 @@ test('a folder the tree has grown onto takes its ticket along, and a new place t
   const pairs = [['T0401', 'T0403'], ['T0402', 'T0403'], ['T0402', 'T0406'], ['T0402', 'T0407'], ['T0403', 'T0404'], ['T0403', 'T0407'], ['T0404', 'T0406']];
   const links = pairs.map(([from, to]) => link(from, to));
   const treeOf = (count: number) => layoutTicketGraph(ids.slice(0, count).map((id) => ({ id })), links);
-  const before = { layout: treeOf(3), offsets: new Map() as CardOffsets };
+  const before = { layout: treeOf(3), drags: NO_DRAGS };
   const called = callTicket(NO_WALK, { own: before.layout, links }, { id: 'T0403', taskId: 7, callerId: 'T0401' });
   const tree = regrowTree(before, treeOf(ids.length), [], () => false).layout;
   assert.ok(hiddenLines(addWalk(tree, called, walkLinks(ids, called.tickets, links))).length > 0);
