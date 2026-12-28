@@ -10,6 +10,9 @@ public static class BoardHost
     public const string RuntimeFileRoute = "/api/runtime-file";
     public const string ReviewRoute = "/api/tasks/{taskId}/review";
 
+    // No page may show an answer of this host in a frame; nothing else is restricted.
+    private const string NoFraming = "frame-ancestors 'none'";
+
     /// <summary>
     /// Builds the host. It listens on <paramref name="url"/> (a loopback address), serves the files of
     /// <paramref name="webRoot"/>, answers <c>GET /api/board</c> with the snapshot of <paramref name="reader"/>,
@@ -17,7 +20,8 @@ public static class BoardHost
     /// and <c>GET /api/runtime-file</c> with read-only image files inside <paramref name="runtimeRoot"/>.
     /// <c>POST /api/tasks/{taskId}/review</c> accepts or returns a task through the commands of the core and saves the
     /// attached files under <c>MAIL/LEAD/IN/</c>. Only requests for the loopback host names are answered, so that a
-    /// page on a foreign name that resolves to this machine can neither read nor write.
+    /// page on a foreign name that resolves to this machine can neither read nor write. No answer may be shown in a
+    /// frame, and an image file opened as a page is sandboxed, so that a script inside an SVG does not run.
     /// </summary>
     public static WebApplication Build(
         ITrackingStore store, string databasePath, string runtimeRoot, string webRoot, string url, TimeProvider timeProvider)
@@ -36,6 +40,11 @@ public static class BoardHost
         builder.Services.AddSingleton(new RuntimeFileResolver(runtimeRoot));
 
         WebApplication app = builder.Build();
+        app.Use((context, next) =>
+        {
+            context.Response.Headers.ContentSecurityPolicy = NoFraming;
+            return next(context);
+        });
         app.UseDefaultFiles();
         app.UseStaticFiles();
         app.MapGet(SnapshotRoute, (BoardSnapshotReader snapshots) => snapshots.Read());
@@ -56,6 +65,8 @@ public static class BoardHost
             {
                 case RuntimeFileOutcome.Found:
                     httpContext.Response.Headers.CacheControl = "no-cache";
+                    httpContext.Response.Headers.ContentSecurityPolicy = $"{NoFraming}; sandbox";
+                    httpContext.Response.Headers.XContentTypeOptions = "nosniff";
                     return Results.File(result.FullPath!, result.ContentType!);
                 case RuntimeFileOutcome.InvalidPath:
                     return Results.BadRequest(new { error = "The path must be a relative image file inside the runtime root." });
