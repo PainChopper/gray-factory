@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ComponentPropsWithoutRef } fro
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import type { Element } from 'hast';
 import remarkGfm from 'remark-gfm';
+import { classifyLink, DRIVE_PATH_RE } from '../markdown/linkTarget';
 import type { BoardTicket } from '../model';
 import { remarkTicketLinks } from '../markdown/remarkTicketLinks';
 import { resolveRuntimeImageSrc } from '../markdown/runtimeImageSrc';
@@ -26,11 +27,13 @@ const InsideLinkContext = createContext(false);
 function transformTicketAwareUrl(url: string, key: string, node: Readonly<Element>): string {
   if (TICKET_LINK_URL_RE.test(url)) return url;
   if (key === 'src' && node.tagName === 'img' && SAFE_IMAGE_DATA_URL_RE.test(url)) return url;
+  // Kept so that the path can be shown; `MarkdownAnchor` never makes it a link.
+  if (key === 'href' && DRIVE_PATH_RE.test(url)) return url;
   return defaultUrlTransform(url);
 }
 
 function MarkdownAnchor({ href, children }: ComponentPropsWithoutRef<'a'>) {
-  const { ticketsByNumber, onOpenTicket } = useContext(MarkdownRenderContext);
+  const { documentPath, ticketsByNumber, onOpenTicket } = useContext(MarkdownRenderContext);
   const match = href ? TICKET_LINK_URL_RE.exec(href) : null;
   if (match && onOpenTicket) {
     const ticketId = match[1];
@@ -59,10 +62,16 @@ function MarkdownAnchor({ href, children }: ComponentPropsWithoutRef<'a'>) {
       </a>
     );
   }
-  const isExternal = Boolean(href && /^https?:\/\//i.test(href));
+  // The host serves only images, so a link to any other file would replace the board with "not found".
+  const target = classifyLink(href, documentPath);
+  if (target.kind === 'file') {
+    return <span title={target.path}>{children}</span>;
+  }
+  const url = target.kind === 'image' ? target.url : href;
+  const newTab = target.kind === 'image' || Boolean(href && /^https?:\/\//i.test(href));
   return (
     <InsideLinkContext.Provider value={true}>
-      <a href={href} target={isExternal ? '_blank' : undefined} rel={isExternal ? 'noreferrer' : undefined}>
+      <a href={url} target={newTab ? '_blank' : undefined} rel={newTab ? 'noreferrer' : undefined}>
         {children}
       </a>
     </InsideLinkContext.Provider>
