@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef } from 'react';
 import { downWorth, edgeAt, upWorth, type Side } from './scrollRules';
 
 const DWELL = 400;
@@ -8,11 +8,10 @@ const CONTROLS = 'button,a,input,textarea,select,summary,label,[role=button]';
 
 /**
  * Two half-transparent buttons that come up when the mouse rests at an edge of the window. The top one, while the task
- * cards are above the window, scrolls the page back to `scrollBeforePick`. The bottom one, while the header of the
- * selected task is far below, scrolls to it and records the place it left in `scrollBeforePick`. Only one is up at a
- * time, and it goes out when the mouse is led away.
+ * cards are above the window, scrolls the page to its very top. The bottom one, while the header of the selected task
+ * is far below, scrolls to it. Only one is up at a time, and it goes out when the mouse is led away.
  */
-export function ScrollButtons({ scrollBeforePick }: { scrollBeforePick: RefObject<number> }) {
+export function ScrollButtons() {
   const upRef = useRef<HTMLButtonElement>(null);
   const downRef = useRef<HTMLButtonElement>(null);
 
@@ -120,11 +119,10 @@ export function ScrollButtons({ scrollBeforePick }: { scrollBeforePick: RefObjec
     };
     const toCards = () => {
       hide();
-      window.scrollTo({ top: scrollBeforePick.current, behavior: behavior() });
+      window.scrollTo({ top: 0, behavior: behavior() });
     };
     const toTask = () => {
       hide();
-      scrollBeforePick.current = window.scrollY;
       document.querySelector('.d-head')?.scrollIntoView({ behavior: behavior() });
     };
 
@@ -143,7 +141,7 @@ export function ScrollButtons({ scrollBeforePick }: { scrollBeforePick: RefObjec
       buttons.up.removeEventListener('click', toCards);
       buttons.down.removeEventListener('click', toTask);
     };
-  }, [scrollBeforePick]);
+  }, []);
 
   // Three chevrons one above another; the bottom button turns them over in the stylesheet.
   const chevrons = (

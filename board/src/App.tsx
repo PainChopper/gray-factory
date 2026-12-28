@@ -24,8 +24,6 @@ export function App() {
   // Counts the clicks on task cards, a repeated one too: after each one the page is scrolled to the header of the selected task.
   const [picks, setPicks] = useState(0);
   const lanesRef = useRef<HTMLDivElement>(null);
-  // Where the page stood before it was last scrolled to the task: by a click on a task card or by the bottom scroll button.
-  const scrollBeforePick = useRef(0);
   const [expandedLane, setExpandedLane] = useState<ExpandedLane>(null);
   const [nav, setNav] = useState<{ stack: TicketHistoryEntry[]; index: number }>({ stack: [], index: -1 });
   const [documents, setDocuments] = useState<TicketDocuments | null>(null);
@@ -119,12 +117,10 @@ export function App() {
   );
 
   const selectTask = useCallback((taskId: number) => {
-    scrollBeforePick.current = window.scrollY;
     setSelection((prev) => pickTask(prev, taskId));
     setPicks((count) => count + 1);
   }, []);
 
-  // The scroll buttons keep their place: a double click on a folder is made at the tree, not at the cards.
   const enterTask = useCallback((taskId: number) => {
     setSelection((prev) => enterFolder(prev, taskId));
     setPicks((count) => count + 1);
@@ -318,7 +314,7 @@ export function App() {
           </>
         )}
       </main>
-      <ScrollButtons scrollBeforePick={scrollBeforePick} />
+      <ScrollButtons />
       {openedTicket && currentNav && (
         <TicketDialog
           ticket={openedTicket}
