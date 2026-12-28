@@ -199,6 +199,21 @@ export function withoutStrays(before: Walk, after: Walk, ownIds: readonly string
   return after.tickets.length < before.tickets.length ? closeStrays(after, ownIds, links) : after;
 }
 
+/**
+ * A click on the chip of the card `callerId` that leads to the ticket `id`. A ticket not yet on the canvas is called; a
+ * called one is closed. The card of the chip goes instead when its ticket is one of the tree, which is there anyway, or
+ * when closing the named ticket would leave the card with no line to the tree and take it off too.
+ */
+export function pressChip(walk: Walk, ground: Ground, call: Call): Walk {
+  const ownIds = ground.own.nodes.map((n) => n.id);
+  if (ownIds.includes(call.id)) return closeTicket(walk, call.callerId);
+  if (!walk.tickets.some((ticket) => ticket.id === call.id)) return callTicket(walk, ground, call);
+  const closed = closeTicket(walk, call.id);
+  const holdsCaller = ({ tickets }: Walk) => tickets.some((ticket) => ticket.id === call.callerId);
+  // A card of the tree is not among the called ones and never goes.
+  return holdsCaller(closed) && !holdsCaller(closeStrays(closed, ownIds, ground.links)) ? closeTicket(walk, call.callerId) : closed;
+}
+
 /** `Reset Layout`: everything called is placed anew, in the order of the calls. */
 export function placeAnew(walk: Walk, ground: Ground): Walk {
   // A caller may be closed by now: then the ticket stays about where it was.

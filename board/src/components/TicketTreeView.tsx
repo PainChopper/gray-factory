@@ -6,12 +6,11 @@ import { nearestEdge, pathPoints } from '../layout/edgeHit';
 import { applyCardOffsets, branchIds, dragCards, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import {
   addWalk,
-  callTicket,
   closeTask,
-  closeTicket,
   folderIdOf,
   hasShift,
   placeAnew,
+  pressChip,
   walkLinks,
   type Walk,
 } from '../layout/walk';
@@ -426,14 +425,9 @@ export function TicketTreeView({
   const isStrayPress = (event: ReactMouseEvent, button: Element | null) => event.detail > 1 && clicksRef.current.first !== button;
 
   const pressRef = (ref: ExternalRef, cardId: string) => {
-    // Our tickets are there without a call.
-    if (!ref.target || ownIds.has(ref.ticketId)) return;
-    if (ticketById.has(ref.ticketId)) {
-      onWalkChange(closeTicket(walk, ref.ticketId));
-      return;
-    }
+    if (!ref.target) return;
     const side = ref.direction === 'in' ? 'left' : 'right';
-    onWalkChange(callTicket(walk, { own: ownLayout, links }, { id: ref.ticketId, taskId: ref.target.taskId, callerId: cardId, side }));
+    onWalkChange(pressChip(walk, { own: ownLayout, links }, { id: ref.ticketId, taskId: ref.target.taskId, callerId: cardId, side }));
   };
 
   // Compute highlighted path (ancestors + descendants on hover, or signal filter).

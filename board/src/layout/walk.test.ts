@@ -14,6 +14,7 @@ import {
   hasShift,
   NO_WALK,
   placeAnew,
+  pressChip,
   stepAside,
   withoutStrays,
   walkLinks,
@@ -418,4 +419,31 @@ test('Reset Layout after the switch places everything anew round the new tree', 
   const anew = placeAnew(next.walk, { own: next.layout, links: CROSS });
   assert.deepStrictEqual(standing(anew), standing(next.walk));
   assertApart(canvas(8, next.layout, anew).nodes);
+});
+
+/** Presses, in `chain`, the chip of `callerId` that leads to `id`, and gives what is left on the canvas. */
+function press({ walk, links }: ReturnType<typeof chain>, callerId: string, id: string) {
+  const after = pressChip(walk, { own, links }, { id, taskId: 7, callerId, side: 'right' });
+  return standing(withoutStrays(walk, after, OWN, links));
+}
+
+test('a lit chip whose ticket holds its own card takes only that card off', () => {
+  // T0070 names T0050, two steps back.
+  assert.deepStrictEqual(press(chain(link('T0050', 'T0070')), 'T0070', 'T0050'), [['T0050', 'T0060'], [7, 8]]);
+});
+
+test('a lit chip takes the named ticket off when its own card has another way to the tree', () => {
+  assert.deepStrictEqual(press(chain(link('T0050', 'T0070'), link('T0070', 'T0104')), 'T0070', 'T0050'), [['T0060', 'T0070'], [8, 9]]);
+});
+
+test('what hangs only on the card that a lit chip takes off leaves with it', () => {
+  assert.deepStrictEqual(press(chain(), 'T0060', 'T0050'), [['T0050'], [7]]);
+});
+
+test('a lit chip on a card of the tree takes the named ticket off with all that hung on it', () => {
+  assert.deepStrictEqual(press(chain(), 'T0102', 'T0050'), [[], []]);
+});
+
+test('a chip that leads to a ticket of the tree takes its own card off, with what only that card tied to the tree', () => {
+  assert.deepStrictEqual(press(chain(link('T0060', 'T0104')), 'T0060', 'T0104'), [['T0050'], [7]]);
 });
