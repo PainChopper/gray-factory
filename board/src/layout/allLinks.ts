@@ -99,6 +99,8 @@ function wayRound(u: LayoutPositionedNode, v: LayoutPositionedNode, all: readonl
   const cards = all.filter((n) => n.x < right && n.x + n.width > left && n.y < bottom && n.y + n.height > top);
   const starts = portsOf(u, v, 'out', cards, lines);
   const goals = portsOf(v, u, 'in', cards, lines);
+  // Without goals nothing steers the search, and it would go over the whole field.
+  if (starts.length === 0 || goals.length === 0) return undefined;
   const offs = [...starts, ...goals].map(({ off }) => off);
   const xs = lanesOf(offs.map(({ x }) => x), cards.map((n) => [n.x, n.x + n.width]), left, right);
   const ys = lanesOf(offs.map(({ y }) => y), cards.map((n) => [n.y, n.y + n.height]), top, bottom);
@@ -281,7 +283,12 @@ export function drawAllLinks(layout: TicketLayoutResult, links: readonly LayoutT
       if (Math.hypot(v.x - b.x - by.dx, v.y - b.y - by.dy) > 0.01) continue;
       const path = by.dx === 0 && by.dy === 0 ? edge.path : translatePath(edge.path, by);
       const line = drawnLine(u.id, v.id, path);
-      if (nodes.some((n) => n !== u && n !== v && comesNear(line, n) && runsUnder(line.points, n))) continue;
+      // Only a card that has moved against the arrow can have got into its way: a corner passes others closely.
+      const moved = (n: LayoutPositionedNode) => {
+        const was = last!.nodes.get(n.id);
+        return !was || Math.hypot(n.x - was.x - by.dx, n.y - was.y - by.dy) > 0.01;
+      };
+      if (nodes.some((n) => moved(n) && comesNear(line, n) && runsUnder(line.points, n))) continue;
       paths.set(id, path);
       lines.push(line);
     }

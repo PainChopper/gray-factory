@@ -100,3 +100,29 @@ test('a card laid over an end of a link takes away its way, not its arrow', () =
   const laid = applyCardOffsets(chain, new Map([[idOf(1), { dx: three.x - one.x, dy: three.y - one.y }]]));
   assert.ok(lineOf(drawAllLinks(laid, LINKS), 'T0001->T0003:tree'));
 });
+
+test('a card with no free way into it takes a short arrow at once, without a search over the whole field', () => {
+  const [two, three, four, five] = [2, 3, 4, 5].map((n) => chain.nodes.find((node) => node.id === idOf(n))!);
+  const to = (n: typeof two, x: number, y: number) => [n.id, { dx: x - n.x, dy: y - n.y }] as const;
+  // T0003 stands between two cards of a row, and a third one lies over its top.
+  const beside = three.width + 24;
+  const row = applyCardOffsets(chain, new Map([to(two, three.x - beside, three.y), to(four, three.x + beside, three.y), to(five, three.x + 10, three.y - three.height)]));
+  // Cards spread far apart make the field large.
+  const spread = Array.from({ length: 6 }, (_, i) => ({ ...three, id: `T010${i}`, x: 600 + i * 263, y: 1200 + i * 171 }));
+  const started = performance.now();
+  const all = drawAllLinks({ ...row, nodes: [...row.nodes, ...spread] }, LINKS);
+  // The search over this field takes seconds, the rest a small part of one.
+  assert.ok(performance.now() - started < 1500);
+  assert.ok(lineOf(all, 'T0001->T0003:tree'));
+});
+
+test('in a drag an arrow that rounds a card closely stays while nothing moves by it', () => {
+  const laid = applyCardOffsets(chain, new Map([[idOf(3), { dx: 200, dy: -200 }]]));
+  // A card without links far from all others: its drag concerns no arrow.
+  const withFar = (x: number): TicketLayoutResult => ({ ...laid, nodes: [...laid.nodes, { ...laid.nodes[0], id: idOf(9), x, y: 3000 }] });
+  const memory: { current: AddedLinks | null } = { current: null };
+  const before = drawAllLinks(withFar(3000), LINKS, false, memory);
+  const close = drawnLine('', '', lineOf(before, 'T0002->T0006:tree')).points;
+  assert.ok(runsUnder(close, laid.nodes.find((n) => n.id === idOf(4))!), 'an arrow rounds a corner closely');
+  assert.deepStrictEqual(drawAllLinks(withFar(3100), LINKS, true, memory).edges, before.edges);
+});
