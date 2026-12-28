@@ -1298,14 +1298,14 @@ function straightTip(path: string, loop: number): string {
 }
 
 /**
- * The layout with the tips of the lines `plain` set straight; the layout itself when all of them are so already. Only a
- * dragged line takes a wider loop: a routed one was led past the cards, and the loop would take it under them.
+ * The layout with the tips of its arrows set straight; the layout itself when all of them are so already. Only a dragged
+ * line takes a wider loop: a routed one was led past the cards, and the loop would take it under them.
  */
-export function straightTips(layout: TicketLayoutResult, plain: ReadonlySet<LayoutRoutedEdge>): TicketLayoutResult {
+export function straightTips(layout: TicketLayoutResult): TicketLayoutResult {
   let top = layout.top;
   let changed = false;
   const edges = layout.edges.map((edge) => {
-    if (!plain.has(edge)) return edge;
+    if (edge.kind === 'folder') return edge;
     const path = straightTip(edge.path, edge.bent ? LOOP : 0);
     if (path === edge.path) return edge;
     changed = true;

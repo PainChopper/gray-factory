@@ -526,7 +526,7 @@ for (const [name, dy, loop] of [['a little below', CARD_H + 20, 110], ['above', 
     const map = byIdMap(layout.nodes);
     const [u, v] = [map.get('T0001')!, map.get('T0002')!];
     const moved = applyCardOffsets(layout, new Map([['T0002', { dx: u.x - 500 - v.x, dy: u.y + dy - v.y }]]));
-    const drawn = straightTips(moved, new Set(moved.edges.filter((e) => e.bent)));
+    const drawn = straightTips(moved);
     const card = byIdMap(drawn.nodes).get('T0002')!;
     const path = drawn.edges.find((e) => e.id === 'T0001->T0002:tree')!.path;
     assert.match(path, new RegExp(`, ${centerX(card)} ${card.y - 15} L ${centerX(card)} ${card.y}$`));
@@ -542,20 +542,21 @@ for (const [name, dy, loop] of [['a little below', CARD_H + 20, 110], ['above', 
 test('a routed line gets its straight piece without a wider loop, which would take it past its way', () => {
   const layout = dragSample();
   const routed = { ...layout.edges[0], path: 'M 0 0 C 0 40, -500 92, -500 132' };
-  const [drawn] = straightTips({ ...layout, edges: [routed] }, new Set([routed])).edges;
+  const [drawn] = straightTips({ ...layout, edges: [routed] }).edges;
   assert.equal(drawn.path, 'M 0 0 C 0 40, -500 77, -500 117 L -500 132');
 });
 
 test('a line that already comes straight into its card is not changed', () => {
   const layout = dragSample();
   const moved = applyCardOffsets(layout, new Map([['T0002', { dx: 20, dy: 300 }]]));
-  assert.equal(straightTips(moved, new Set(moved.edges.filter((e) => e.bent))), moved);
+  const alone = { ...moved, edges: moved.edges.filter((e) => e.id === 'T0001->T0002:tree') };
+  assert.equal(straightTips(alone), alone);
 });
 
 test('an arrow that turns once into the side of a card keeps a straight piece before its tip', () => {
   const layout = dragSample();
   const turned = { ...layout.edges[0], path: 'M 0 0 L 0 74 Q 0 100, 26 100 L 26 100' };
-  const [drawn] = straightTips({ ...layout, edges: [turned] }, new Set([turned])).edges;
+  const [drawn] = straightTips({ ...layout, edges: [turned] }).edges;
   assert.equal(drawn.path, 'M 0 0 L 0 89 Q 0 100, 11 100 L 26 100');
 });
 
