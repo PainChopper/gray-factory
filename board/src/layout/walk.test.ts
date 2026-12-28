@@ -12,6 +12,7 @@ import {
   closeTicket,
   enterTask,
   hasShift,
+  isLit,
   NO_WALK,
   placeAnew,
   pressChip,
@@ -195,9 +196,10 @@ test('Reset Layout places everything anew in the order of the calls, round the c
   const dragged = applyCardOffsets(own, new Map([['T0090', { dx: -900, dy: -300 }]]));
   const walk = { ...calls(dragged), offsets: new Map([['T0060', { dx: 5, dy: 0 }]]) };
   assert.ok(hasShift(walk));
-  const reset = placeAnew(walk, { own, links: OWN_LINKS });
+  const lit = new Set(['T0090>T0050']);
+  const reset = placeAnew({ ...walk, lit }, { own, links: OWN_LINKS });
   assert.ok(!hasShift(reset));
-  assert.deepStrictEqual(reset, calls(own));
+  assert.deepStrictEqual(reset, { ...calls(own), lit });
 });
 
 /** The tree of the task after new tickets, each with its parent. T0090 keeps its place. */
@@ -307,7 +309,7 @@ test('a drag of a folder moves it alone, with Shift together with its tickets', 
 function chain(...extra: TicketLink[]) {
   const links = [...OWN_LINKS, link('T0050', 'T0102'), link('T0060', 'T0050'), link('T0070', 'T0060'), ...extra];
   const calls: [string, number, string][] = [['T0050', 7, 'T0102'], ['T0060', 8, 'T0050'], ['T0070', 9, 'T0060']];
-  const walk = calls.reduce((cur, [id, taskId, callerId]) => callTicket(cur, { own, links }, { id, taskId, callerId }), NO_WALK);
+  const walk = calls.reduce((cur, [id, taskId, callerId]) => pressChip(cur, { own, links }, { id, taskId, callerId }), NO_WALK);
   return { links, walk };
 }
 
@@ -428,31 +430,115 @@ test('Reset Layout after the switch places everything anew round the new tree', 
   assertApart(canvas(8, next.layout, anew).nodes);
 });
 
-/** Presses, in `chain`, the chip of `callerId` that leads to `id`, and gives what is left on the canvas. */
-function press({ walk, links }: ReturnType<typeof chain>, callerId: string, id: string) {
-  const after = pressChip(walk, { own, links }, { id, taskId: 7, callerId });
-  return standing(withoutStrays(walk, after, OWN, links));
+/** Presses, one after another, the chips `callerId>id` of the tickets of `chain`. */
+function press({ walk, links }: ReturnType<typeof chain>, ...chips: string[]): Walk {
+  return chips.reduce((cur, chip) => {
+    const [callerId, id] = chip.split('>');
+    const taskId = { T0050: 7, T0060: 8, T0070: 9 }[id] ?? 0;
+    return withoutStrays(cur, pressChip(cur, { own, links }, { id, taskId, callerId }), OWN, links);
+  }, walk);
 }
 
-test('a lit chip whose ticket holds its own card takes only that card off', () => {
-  // T0070 names T0050, two steps back.
-  assert.deepStrictEqual(press(chain(link('T0050', 'T0070')), 'T0070', 'T0050'), [['T0050', 'T0060'], [7, 8]]);
+const isOn = (walk: Walk, chip: string) => {
+  const [callerId, id] = chip.split('>');
+  return isLit(walk, new Set(OWN), callerId, id);
+};
+
+test('only the pressed chip is lit, and another chip to a standing card lights up and moves nothing', () => {
+  const given = chain(link('T0050', 'T0070'));
+  assert.deepStrictEqual(['T0102>T0050', 'T0070>T0050'].map((chip) => isOn(given.walk, chip)), [true, false]);
+  const both = press(given, 'T0070>T0050');
+  assert.deepStrictEqual(['T0102>T0050', 'T0070>T0050'].map((chip) => isOn(both, chip)), [true, true]);
+  assert.strictEqual(both.tickets, given.walk.tickets);
+  assert.strictEqual(both.folders, given.walk.folders);
 });
 
-test('a lit chip takes the named ticket off when its own card has another way to the tree', () => {
-  assert.deepStrictEqual(press(chain(link('T0050', 'T0070'), link('T0070', 'T0104')), 'T0070', 'T0050'), [['T0060', 'T0070'], [8, 9]]);
+test('a lit chip on a called card goes out alone while another one holds the ticket, and the ticket leaves with the last', () => {
+  const given = chain(link('T0050', 'T0070'), link('T0070', 'T0104'));
+  // T0050 was called from a card of the tree: that call holds it too.
+  assert.deepStrictEqual(press(given, 'T0070>T0050', 'T0070>T0050'), given.walk);
+  const one = press(given, 'T0070>T0060', 'T0050>T0060');
+  assert.deepStrictEqual([standing(one), isOn(one, 'T0070>T0060')], [standing(given.walk), true]);
+  assert.deepStrictEqual(standing(press({ ...given, walk: one }, 'T0070>T0060')), [['T0050', 'T0070'], [7, 9]]);
 });
 
-test('what hangs only on the card that a lit chip takes off leaves with it', () => {
-  assert.deepStrictEqual(press(chain(), 'T0060', 'T0050'), [['T0050'], [7]]);
+test('a link a poll has taken away no longer holds its card', () => {
+  const given = chain(link('T0070', 'T0104'));
+  const walk = press(given, 'T0070>T0060');
+  const links = given.links.filter(({ from, to }) => from !== 'T0070' || to !== 'T0060');
+  assert.deepStrictEqual(standing(press({ links, walk }, 'T0050>T0060')), [['T0050', 'T0070'], [7, 9]]);
 });
 
-test('a lit chip on a card of the tree takes the named ticket off with all that hung on it', () => {
-  assert.deepStrictEqual(press(chain(), 'T0102', 'T0050'), [[], []]);
+test('a called ticket left without a lit chip stays, and a chip on a called card lights first and takes it off next', () => {
+  // With task 7 closed, T0060 and T0070 stay by links of their own, and no chip to T0060 has been pressed.
+  const given = chain(link('T0060', 'T0104'), link('T0070', 'T0103'));
+  const walk = withoutStrays(given.walk, closeTask(given.walk, 7), OWN, given.links);
+  assert.deepStrictEqual([standing(walk), isOn(walk, 'T0070>T0060')], [[['T0060', 'T0070'], [8, 9]], false]);
+  const lit = press({ ...given, walk }, 'T0070>T0060');
+  assert.deepStrictEqual([standing(lit), isOn(lit, 'T0070>T0060')], [standing(walk), true]);
+  assert.deepStrictEqual(standing(press({ ...given, walk }, 'T0070>T0060', 'T0070>T0060')), [['T0070'], [9]]);
 });
 
-test('a chip that leads to a ticket of the tree takes its own card off, with what only that card tied to the tree', () => {
-  assert.deepStrictEqual(press(chain(link('T0060', 'T0104')), 'T0060', 'T0104'), [['T0050'], [7]]);
+test('a chip on a card of the tree is lit while its ticket stands, whoever has called it, and takes it off at once', () => {
+  const given = chain(link('T0060', 'T0104'));
+  assert.deepStrictEqual([isOn(given.walk, 'T0104>T0060'), isOn(NO_WALK, 'T0104>T0060')], [true, false]);
+  assert.deepStrictEqual(standing(press(given, 'T0104>T0060')), [['T0050'], [7]]);
+});
+
+test('the last lit chip whose ticket holds its own card takes only that card off, one step back', () => {
+  // T0060 names T0050, which holds it. The call from the tree holds T0050.
+  assert.deepStrictEqual(standing(press(chain(), 'T0060>T0050', 'T0060>T0050')), standing(chain().walk));
+  // With no chip pressed before, the one on T0060 is the last.
+  const given = chain();
+  const dark = { ...given, walk: { ...given.walk, lit: new Set<string>() } };
+  assert.deepStrictEqual(standing(press(dark, 'T0060>T0050', 'T0060>T0050')), [['T0050'], [7]]);
+});
+
+test('a chip on a card of the tree takes off its ticket with all that hung on it, however many chips are lit', () => {
+  // T0060 and T0070, of two tasks, hang on T0050 alone, and the chips between all three are pressed.
+  const given = chain(link('T0050', 'T0070'));
+  const walk = press(given, 'T0070>T0050', 'T0070>T0060');
+  const none = press({ ...given, walk }, 'T0102>T0050');
+  assert.deepStrictEqual([standing(none), [...none.lit]], [[[], []], []]);
+});
+
+test('what has a second line to the tree stays when its ticket is taken off from a card of the tree', () => {
+  const given = chain(link('T0070', 'T0104'));
+  const walk = press(given, 'T0070>T0060', 'T0102>T0050');
+  assert.deepStrictEqual([standing(walk), [...walk.lit].sort()], [[['T0060', 'T0070'], [8, 9]], ['T0060>T0070', 'T0070>T0060']]);
+});
+
+test('a chip that leads to a ticket of the tree is lit and takes its own card off, with what only that card tied to the tree', () => {
+  const given = chain(link('T0060', 'T0104'));
+  assert.equal(isOn(given.walk, 'T0060>T0104'), true);
+  assert.deepStrictEqual(standing(press(given, 'T0060>T0104')), [['T0050'], [7]]);
+});
+
+test('the cross of a folder puts out every chip to its tickets and on them, and they come back dark', () => {
+  const given = chain(link('T0050', 'T0070'), link('T0070', 'T0104'));
+  const walk = press(given, 'T0070>T0050');
+  const closed = closeTask(walk, 7);
+  assert.deepStrictEqual([...closed.lit], ['T0060>T0070']);
+  assert.equal(isOn(press({ ...given, walk: closed }, 'T0102>T0050'), 'T0070>T0050'), false);
+});
+
+test('after the switch only the chips with both cards on the canvas stay lit', () => {
+  const links = [...CROSS, link('T0060', 'T0101')];
+  const walk = ([['T0104', 'T0050'], ['T0101', 'T0060'], ['T0050', 'T0060']] as const).reduce(
+    (cur, [callerId, id]) => pressChip(cur, { own, links }, { id, taskId: taskOf(id), callerId }),
+    NO_WALK,
+  );
+  assert.deepStrictEqual([...enter(1, own, walk, 8, links).walk.lit].sort(), ['T0050>T0060', 'T0101>T0060', 'T0104>T0050']);
+  const without = links.filter(({ to }) => to !== 'T0101');
+  assert.deepStrictEqual([...enter(1, own, walk, 8, without).walk.lit].sort(), ['T0050>T0060', 'T0104>T0050']);
+});
+
+test('after the switch a chip on a card of the new tree is lit for a standing ticket and takes it off', () => {
+  const next = enter(1, own, walked(['T0050', 'T0104'], ['T0060', 'T0050']), 7);
+  const tree = new Set(TASKS[7]);
+  assert.deepStrictEqual([[...next.walk.lit], isLit(next.walk, tree, 'T0050', 'T0060')], [[], true]);
+  const off = pressChip(next.walk, { own: next.layout, links: CROSS }, { id: 'T0060', taskId: 8, callerId: 'T0050' });
+  assert.deepStrictEqual(standing(off), [['T0104'], [1]]);
 });
 
 test('the arrows tell the hidden links of the tree and of the called tickets alike, and never one that is drawn', () => {

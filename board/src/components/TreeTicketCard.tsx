@@ -2,6 +2,7 @@ import { memo, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPoi
 import { formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import type { LayoutPositionedNode } from '../layout/ticketLayout';
+import { isLit, type Walk } from '../layout/walk';
 import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTicket, type TaskState } from '../model';
 import { useBalloon } from './Balloon';
 import { ClientIndicator } from './ClientIndicator';
@@ -35,8 +36,10 @@ interface TreeTicketCardProps {
   /** The owner has asked for all the chips of the card. */
   expanded: boolean;
   refs: readonly ExternalRef[];
-  /** Every ticket on the canvas, for the chips that are pressed. */
-  canvasTickets: ReadonlyMap<string, BoardTicket>;
+  /** The tickets of the tree, and the called tickets and pressed chips of the walk, for the chips that are lit. */
+  treeIds: ReadonlySet<string>;
+  called: Walk['tickets'];
+  lit: Walk['lit'];
   /** A double click and the keyboard open the ticket. */
   canOpen: boolean;
   clicksRef: RefObject<{ onButton: boolean }>;
@@ -61,7 +64,9 @@ export const TreeTicketCard = memo(function TreeTicketCard({
   dragged,
   expanded: asked,
   refs,
-  canvasTickets,
+  treeIds,
+  called,
+  lit,
   canOpen,
   clicksRef,
   isStrayPress,
@@ -89,7 +94,7 @@ export const TreeTicketCard = memo(function TreeTicketCard({
         type="button"
         className="chip ext-link"
         disabled={!ref.target}
-        aria-pressed={canvasTickets.has(ref.ticketId)}
+        aria-pressed={isLit({ tickets: called, lit }, treeIds, node.id, ref.ticketId)}
         title={ref.target ? undefined : `External ticket ${ref.ticketId}`}
         aria-label={ref.target && `${label} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`}
         {...(ref.target &&

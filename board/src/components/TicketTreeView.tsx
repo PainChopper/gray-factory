@@ -592,7 +592,9 @@ export function TicketTreeView({
                 dragged={node.id === draggedCard?.id}
                 expanded={expandedCards.has(node.id)}
                 refs={externalRefsByTicket.get(node.id) ?? NO_REFS}
-                canvasTickets={ticketById}
+                treeIds={ownIds}
+                called={walk.tickets}
+                lit={walk.lit}
                 canOpen={onOpenTicket !== undefined}
                 clicksRef={clicksRef}
                 isStrayPress={isStrayPress}

@@ -36,13 +36,34 @@ export interface Walk {
   tickets: readonly CalledTicket[];
   /** The folder of every task with a called ticket. */
   folders: ReadonlyMap<number, Place>;
+  /**
+   * The chips the owner has pressed, each as `chipKey` of its card and its ticket; both of them are on the canvas. They
+   * hold a called ticket against a chip on a called card going out, a press on a card of the tree as well.
+   */
+  lit: ReadonlySet<string>;
   /** The drags of these cards and folders; the drags of the task's own cards are kept apart. */
   offsets: CardOffsets;
 }
 
 const NO_OFFSETS: CardOffsets = new Map();
 
-export const NO_WALK: Walk = { tickets: [], folders: new Map(), offsets: new Map() };
+export const NO_WALK: Walk = { tickets: [], folders: new Map(), lit: new Set(), offsets: new Map() };
+
+const chipKey = (cardId: string, ticketId: string) => `${cardId}>${ticketId}`;
+
+/**
+ * A chip that leads to a ticket of the tree is lit always. One on a card of the tree is lit while its ticket stands, any
+ * other one when it has been pressed.
+ */
+export function isLit({ tickets, lit }: Pick<Walk, 'tickets' | 'lit'>, treeIds: ReadonlySet<string>, cardId: string, ticketId: string): boolean {
+  if (treeIds.has(ticketId)) return true;
+  return treeIds.has(cardId) ? tickets.some((ticket) => ticket.id === ticketId) : lit.has(chipKey(cardId, ticketId));
+}
+
+/** The pressed chips whose card and ticket both pass. */
+function litWhere(lit: Walk['lit'], stays: (id: string) => boolean): Set<string> {
+  return new Set([...lit].filter((key) => key.split('>').every(stays)));
+}
 
 /** A folder is as wide as a ticket card; its height takes in the tab. */
 const FOLDER_H = 96;
@@ -169,11 +190,12 @@ export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Pla
   };
 }
 
-/** Takes the given tickets off the canvas, and every folder left without a ticket. Their drags are forgotten. */
+/** Takes the given tickets off the canvas, and every folder left without a ticket. Their drags and chips are forgotten. */
 function closeWhere(walk: Walk, closes: (ticket: CalledTicket) => boolean): Walk {
   const tickets = walk.tickets.filter((ticket) => !closes(ticket));
   const folders = new Map([...walk.folders].filter(([taskId]) => tickets.some((ticket) => ticket.taskId === taskId)));
-  const next = { ...walk, tickets, folders };
+  const gone = new Set(walk.tickets.filter(closes).map((ticket) => ticket.id));
+  const next = { ...walk, tickets, folders, lit: litWhere(walk.lit, (id) => !gone.has(id)) };
   const kept = new Set(shownNodes(next).map((n) => n.id));
   return { ...next, offsets: new Map([...walk.offsets].filter(([id]) => kept.has(id))) };
 }
@@ -213,24 +235,36 @@ export function withoutStrays(before: Walk, after: Walk, ownIds: readonly string
 }
 
 /**
- * A click on the chip of the card `callerId` that leads to the ticket `id`. A ticket not yet on the canvas is called; a
- * called one is closed. The card of the chip goes instead when its ticket is one of the tree, which is there anyway, or
- * when closing the named ticket would leave the card with no line to the tree and take it off too.
+ * A click on the chip of the card `callerId` that leads to the ticket `id`. A dark chip lights up, and its ticket is
+ * called unless it stands already. A lit chip on a card of the tree takes the ticket off, whatever other chips are lit. A
+ * lit chip on a called card goes out, and the ticket is closed with the last lit chip to it; the card of the chip goes
+ * instead when closing the named ticket would leave it with no line to the tree and take it off too. A chip to a ticket of
+ * the tree takes its own card off.
  */
 export function pressChip(walk: Walk, ground: Ground, call: Call): Walk {
   const ownIds = ground.own.nodes.map((n) => n.id);
   if (ownIds.includes(call.id)) return closeTicket(walk, call.callerId);
-  if (!walk.tickets.some((ticket) => ticket.id === call.id)) return callTicket(walk, ground, call);
-  const closed = closeTicket(walk, call.id);
+  const stands = walk.tickets.some((ticket) => ticket.id === call.id);
+  if (stands && ownIds.includes(call.callerId)) return closeTicket(walk, call.id);
+  const key = chipKey(call.callerId, call.id);
+  const lit = new Set(walk.lit);
+  if (!lit.delete(key)) {
+    return { ...(stands ? walk : callTicket(walk, ground, call)), lit: lit.add(key) };
+  }
+  const out = { ...walk, lit };
+  // A poll may have taken away the link of a pressed chip: such a chip is not on its card and holds nothing.
+  const held = ground.links.some(({ from, to }) => (from === call.id && lit.has(chipKey(to, from))) || (to === call.id && lit.has(chipKey(from, to))));
+  if (held) return out;
+  const closed = closeTicket(out, call.id);
   const holdsCaller = ({ tickets }: Walk) => tickets.some((ticket) => ticket.id === call.callerId);
-  // A card of the tree is not among the called ones and never goes.
-  return holdsCaller(closed) && !holdsCaller(closeStrays(closed, ownIds, ground.links)) ? closeTicket(walk, call.callerId) : closed;
+  return holdsCaller(closed) && !holdsCaller(closeStrays(closed, ownIds, ground.links)) ? closeTicket(out, call.callerId) : closed;
 }
 
 /** `Reset Layout`: everything called is placed anew, in the order of the calls. */
 export function placeAnew(walk: Walk, ground: Ground): Walk {
   // A caller may be closed by now: then the ticket stays about where it was.
-  return walk.tickets.reduce((next, { x, y, ...call }) => callTicket(next, ground, call, { x, y }), NO_WALK);
+  const placed = walk.tickets.reduce((next, { x, y, ...call }) => callTicket(next, ground, call, { x, y }), NO_WALK);
+  return { ...placed, lit: walk.lit };
 }
 
 export function hasShift(walk: Walk): boolean {
@@ -466,8 +500,9 @@ export function enterTask(
       tickets.push({ id, taskId: taskOf(id)!, callerId: cur, ...places.get(id)! });
     }
   }
+  const onField = new Set([...layout.nodes, ...tickets].map((n) => n.id));
   // Drops what a poll has left without a link, an empty folder and the drags of what is no longer foreign.
-  const next = closeWhere({ tickets, folders, offsets: walk.offsets }, () => false);
+  const next = closeWhere({ tickets, folders, lit: litWhere(walk.lit, (id) => onField.has(id)), offsets: walk.offsets }, () => false);
 
   const wanted = moveLayout(layout, stayShift(cards, applyCardOffsets(layout, offsets).nodes, isSeen));
   return { layout: moveLayout(wanted, clearShift(applyCardOffsets(wanted, offsets).nodes, shownNodes(next))), walk: next };
