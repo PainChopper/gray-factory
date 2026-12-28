@@ -1,0 +1,292 @@
+{
+  "task": {
+    "id": 10,
+    "externalId": null,
+    "claimedInSessionId": "133dab64",
+    "state": "DONE",
+    "createdAt": "2026-12-16T18:52:39.1765142+00:00",
+    "updatedAt": "2026-12-16T20:55:43.6575797+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "133dab64",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "577ce8e7"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0117",
+      "taskId": 10,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0117_20261216-1553_TESTER_codex-lab-live.md",
+      "createdAt": "2026-12-16T18:53:07.7248142+00:00",
+      "updatedAt": "2026-12-16T18:57:55.6500456+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "133dab64",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "133dab64",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/TESTER/OUT/T0117_20261216-1553_TESTER_codex-lab-live_report.md"
+    },
+    {
+      "ticketId": "T0118",
+      "taskId": 10,
+      "role": "CODER",
+      "state": "CANCELLED",
+      "ticketPath": "MAIL/CODER/IN/T0118_20261216-1557_CODER_readme-codex-matcher.md",
+      "createdAt": "2026-12-16T18:57:55.8520205+00:00",
+      "updatedAt": "2026-12-16T18:58:55.5018784+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "133dab64",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "37c97fa3",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": null
+    },
+    {
+      "ticketId": "T0119",
+      "taskId": 10,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0119_20261216-1618_CODER_assemble-core.md",
+      "createdAt": "2026-12-16T19:18:59.6315494+00:00",
+      "updatedAt": "2026-12-16T19:21:14.0737149+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "133dab64",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "133dab64",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0119_20261216-1618_CODER_assemble-core_report.md"
+    },
+    {
+      "ticketId": "T0120",
+      "taskId": 10,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0120_20261216-1618_CODER_product-docs-core.md",
+      "createdAt": "2026-12-16T19:18:59.8385269+00:00",
+      "updatedAt": "2026-12-16T19:20:53.569253+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "133dab64",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "133dab64",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0120_20261216-1618_CODER_product-docs-core_report.md"
+    },
+    {
+      "ticketId": "T0121",
+      "taskId": 10,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0121_20261216-1620_CODER_shared-hooks-lab.md",
+      "createdAt": "2026-12-16T19:20:05.205758+00:00",
+      "updatedAt": "2026-12-16T19:24:05.0494368+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "133dab64",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "133dab64",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0121_20261216-1620_CODER_shared-hooks-lab_report.md"
+    },
+    {
+      "ticketId": "T0122",
+      "taskId": 10,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0122_20261216-1620_CODER_switch-projects-boards.md",
+      "createdAt": "2026-12-16T19:20:05.4550567+00:00",
+      "updatedAt": "2026-12-16T19:22:49.1416069+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "133dab64",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "133dab64",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0122_20261216-1620_CODER_switch-projects-boards_report.md"
+    },
+    {
+      "ticketId": "T0123",
+      "taskId": 10,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0123_20261216-1637_CODER_codex-hook-trust.md",
+      "createdAt": "2026-12-16T19:37:45.0900415+00:00",
+      "updatedAt": "2026-12-16T19:39:29.2690956+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "133dab64",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "133dab64",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0123_20261216-1637_CODER_codex-hook-trust_report.md"
+    },
+    {
+      "ticketId": "T0124",
+      "taskId": 10,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0124_20261216-1656_CODER_hook-rename-claude-codex.md",
+      "createdAt": "2026-12-16T19:56:13.691831+00:00",
+      "updatedAt": "2026-12-16T19:57:58.0951688+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "133dab64",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "133dab64",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0124_20261216-1656_CODER_hook-rename-claude-codex_report.md"
+    },
+    {
+      "ticketId": "T0125",
+      "taskId": 10,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0125_20261216-1700_TESTER_claude-subagent-probe.md",
+      "createdAt": "2026-12-16T20:00:20.8349328+00:00",
+      "updatedAt": "2026-12-16T20:01:45.8382559+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "577ce8e7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "577ce8e7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/TESTER/OUT/T0125_20261216-1700_TESTER_claude-subagent-probe_report.md"
+    },
+    {
+      "ticketId": "T0126",
+      "taskId": 10,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0126_20261216-1700_ANALYST_old-folders-contents.md",
+      "createdAt": "2026-12-16T20:00:21.0121616+00:00",
+      "updatedAt": "2026-12-16T20:16:39.9826717+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "577ce8e7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "577ce8e7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0126_20261216-1700_ANALYST_old-folders-contents_report.md"
+    },
+    {
+      "ticketId": "T0127",
+      "taskId": 10,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0127_20261216-1700_ANALYST_old-folders-references.md",
+      "createdAt": "2026-12-16T20:00:21.1789583+00:00",
+      "updatedAt": "2026-12-16T20:16:12.480253+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "577ce8e7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "577ce8e7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0127_20261216-1700_ANALYST_old-folders-references_report.md"
+    },
+    {
+      "ticketId": "T0129",
+      "taskId": 10,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0129_20261216-1717_CODER_archive-prepare.md",
+      "createdAt": "2026-12-16T20:17:44.6544075+00:00",
+      "updatedAt": "2026-12-16T20:19:13.2078008+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "577ce8e7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "577ce8e7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0129_20261216-1717_CODER_archive-prepare_report.md"
+    },
+    {
+      "ticketId": "T0132",
+      "taskId": 10,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0132_20261216-1746_CODER_archive-move-old-gf.md",
+      "createdAt": "2026-12-16T20:46:14.7831626+00:00",
+      "updatedAt": "2026-12-16T20:50:21.4700475+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "577ce8e7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "577ce8e7",
+      "hasBlocked": true,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0132_20261216-1746_CODER_archive-move-old-gf_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0117",
+      "to": "T0118",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "RequiredReads",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0117",
+      "to": "T0120",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "RequiredReads",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0119",
+      "to": "T0121",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0119",
+      "to": "T0122",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0126",
+      "to": "T0129",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0129",
+      "to": "T0132",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

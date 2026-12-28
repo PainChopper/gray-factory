@@ -1,0 +1,22 @@
+{
+  "title": "A mandatory task for every ticket (Tickets.TaskId NOT NULL)",
+  "description": null,
+  "tickets": {
+    "T0136": {
+      "name": "required-ticket-task",
+      "outcome": "TaskId is mandatory in the database (migration 0004), the model, MCP and the import; old tickets go under \"Tickets before the migration\". The carry-over of the number counter was fixed. 536/536 .NET. Codex started it, CODER Claude finished it. Not committed, live databases were not touched. Fixes from the T0139 review are in T0140."
+    },
+    "T0139": {
+      "name": "required-ticket-task-review",
+      "outcome": "CHANGES_REQUIRED: migration 0004 loses no data and needs no fixes. Two required fixes next to it: a clear refusal without taskId (ToolCallFilter) and removing the CA2100 suppression in SchemaDeploymentTests. The code, tests and migration were not run."
+    },
+    "T0140": {
+      "name": "required-task-review-fixes",
+      "outcome": "Fixes from the T0139 review: a call without a required argument gets INVALID_ARGUMENT with its name and a hint, the CA2100 suppression was removed, a migration failure explains the cause, the 0004 rollback and simultaneous startup are covered by tests. 543/543 .NET, 42/42 JS. 0001–0004 were not changed. Not committed."
+    },
+    "T0141": {
+      "name": "lab-upgrade-0004",
+      "outcome": "The lab was moved to server-0004, board-0004 and schema 0004 (code 8d008cc). The trial on a copy and the cross-check of the live database agreed: 141 tickets in place, 65 without a task moved to #15 \"Tickets before the migration\". Copy: ARCHIVE/state-20261216-before-0004.db. LoadGen and cryptan-one are on 0003."
+    }
+  }
+}

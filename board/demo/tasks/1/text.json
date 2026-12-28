@@ -1,0 +1,62 @@
+{
+  "title": "Owner board",
+  "description": null,
+  "tickets": {
+    "T0065": {
+      "name": "board-design",
+      "outcome": "Five clickable mockups of the owner board and an index in DOCS/board/ (Sea Glass, Night Desk, Ledger, Pop Board, Swiss Rail); cross-check against the server: a tool for reading the journal is missing for reads, and there is no write path for the owner's actions; five questions to the owner. Live dragging with a mouse was not checked."
+    },
+    "T0066": {
+      "name": "board-design-dark",
+      "outcome": "Two dark mockups in DOCS/board/: variant 6 Deep Sea (chosen by the owner as the base) and variant 7 Dark Rail; both have the toggles Role colours (4 schemes) and Aging (border, fill, mark, off). Three questions to the owner about aging. Live dragging with a mouse and widths other than 1500 were not checked."
+    },
+    "T0067": {
+      "name": "board-choices",
+      "outcome": "Seven captioned pictures of variant 6 in DOCS/board/choices/: roles A–D (stripe, fill, colored name, badge) and forgotten 1–3 (border, fill, icon). The mockups were not changed. Noticed: in scheme D the badges in tables sit above the line; in method 3 the T0057 row wraps."
+    },
+    "T0068": {
+      "name": "board-chosen",
+      "outcome": "Variant 6 was brought in line with the owner's choice: roles are a name in a colored badge, forgotten is a border (warming up is a thin dashed one, red is a thick solid one); the toggles and the schemes not chosen were removed; both notes were fixed. Final picture DOCS/board/board-mockup-6.png. Not checked in the Claude app window."
+    },
+    "T0069": {
+      "name": "board-new-frame",
+      "outcome": "In variant 6 a task card in NEW has a light green border while it is fresh; a selected NEW reads as both new and selected; one that has sat too long gets a reddening border. The picture of the final look was updated. After delivery the owner decided otherwise: the border color means only age in any column — that goes into the next ticket."
+    },
+    "T0070": {
+      "name": "board-age-frame",
+      "outcome": "In variant 6 the border of a task card means only age in any open column: fresh is light green, warming up is dashed, forgotten is red; closed ones have no border; the header has a legend of the three borders. Ticket rows were not changed. The picture of the final look was updated. Not checked in the Claude app window."
+    },
+    "T0071": {
+      "name": "board-age-scale",
+      "outcome": "In variant 6 open tasks and tickets have a single solid border, its color follows a six-step age scale from light green (today) to red (30 days and more); closed ones have no border; the selected card is marked by its background; the caption of variant 6 on the page and in the index was fixed. Not checked in the Claude app window."
+    },
+    "T0072": {
+      "name": "board-closed-marks",
+      "outcome": "In variant 6 completed tasks and tickets have a checkered flag drawn in the file; cancelled and rejected ones are pale with a struck-through title; the selected card is filled with teal, without a second border. Cancelled and rejected tickets are not visible in the final picture, the assignee checked them on temporary screenshots."
+    },
+    "T0073": {
+      "name": "board-data-access",
+      "outcome": "A report on how the board reads and changes the database: three options, the recommendation is our own .NET web host on top of the core (GrayFactory.Board), three missing read methods in the core, an owner mark in the journal, the first step is a read-only host and a page based on mockup 6. Seven decisions for the owner. Nothing was built or run."
+    },
+    "T0074": {
+      "name": "board-read-host",
+      "outcome": "The GrayFactory.Board host (ASP.NET Core, 127.0.0.1:5180, GET /api/board, read only), the board/ page in React based on mockup 6 on the lab's data, and a minimal Storybook without telemetry. Build without warnings, tests 21+80+158+12 pass, npm build, typecheck and build-storybook without errors. No commits. The host opens the database through SqliteTrackingStore.Open (schema and WAL), there is no strictly read-only access."
+    },
+    "T0075": {
+      "name": "board-read-check",
+      "outcome": "All checks PASS: /api/board 200 JSON, the numbers in the snapshot matched the server (tasks 1, tickets 75: DONE 72, CANCELLED 2, IN_PROGRESS 1; task 1 has 11, without a task 64); the page and scripts 200; write 405; only 127.0.0.1:5180; Storybook 200, five story groups. The processes were stopped, git status did not change. Nobody looked at it in a browser."
+    },
+    "T0078": {
+      "name": "board-task-kanban",
+      "outcome": "At the bottom of the board there is a full-width kanban of the selected task's tickets (five columns with a count), a click opens the viewer; the \"Tickets without a task\" block was removed, unused components were deleted; the Board/TicketKanban story. Typecheck, npm build, build-storybook, dotnet build without errors; checked on the lab database on port 5181. No commits."
+    },
+    "T0081": {
+      "name": "board-auto-refresh",
+      "outcome": "The board polls /api/board every 5 s while the tab is visible, and immediately on returning to it; requests do not overlap; the Refresh button stayed; an error is marked in the header; the selection, the viewer and the scroll are preserved. board/src/App.tsx and styles.css were changed; checks pass; the path with a failed request was not checked. No commits."
+    },
+    "T0082": {
+      "name": "board-task-links",
+      "outcome": "Txxxx links were measured in the task statements and reports of lab (82) and cryptan-one (527), a cacheable index without changes to state.db and clickable Txxxx in the viewer were designed, 3 clickable mockups with colored icons for 8 states were created in DOCS/board/task-view/."
+    }
+  }
+}

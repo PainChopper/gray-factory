@@ -1,0 +1,64 @@
+{
+  "task": {
+    "id": 9,
+    "externalId": null,
+    "claimedInSessionId": "133dab64",
+    "state": "DONE",
+    "createdAt": "2026-12-16T18:39:42.570288+00:00",
+    "updatedAt": "2026-12-16T18:50:49.7270826+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "133dab64",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "133dab64"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0115",
+      "taskId": 9,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0115_20261216-1538_CODER_codex-hook-client.md",
+      "createdAt": "2026-12-16T18:38:43.523509+00:00",
+      "updatedAt": "2026-12-16T18:42:18.7557398+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "133dab64",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "133dab64",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0115_20261216-1538_CODER_codex-hook-client_report.md"
+    },
+    {
+      "ticketId": "T0116",
+      "taskId": 9,
+      "role": "TESTER",
+      "state": "CANCELLED",
+      "ticketPath": "MAIL/TESTER/IN/T0116_20261216-1541_TESTER_codex-hook-live.md",
+      "createdAt": "2026-12-16T18:41:14.1215133+00:00",
+      "updatedAt": "2026-12-16T18:45:18.9368789+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "133dab64",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "133dab64",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": null
+    }
+  ],
+  "links": [
+    {
+      "from": "T0115",
+      "to": "T0116",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

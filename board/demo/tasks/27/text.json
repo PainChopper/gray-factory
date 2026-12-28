@@ -1,0 +1,14 @@
+{
+  "title": "The ticket tree and kanban stretch to the bottom of the task panel",
+  "description": "Why: the owner's bug on 23.12: \"The panel does not expand downward, for some reason it shrinks\". The task panel stretches to the window height (since release c248790), but the tree stays 560 px, the Kanban columns are no taller than 420 px, and below them it is empty. Stretching the tree by the corner does not help: the tree itself moves along with the border.\nThe owner's decision on 24.12 (\"Yes, fix it\"): the tree and Kanban columns take up the space to the bottom of the panel on their own, remove the corner.\nDone when: there is no emptiness under the tree and columns, the owner has checked it on the test instance.\nDo not touch: the scroll to the task after a click, the back-to-cards button, Full screen mode. Commit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0182": {
+      "name": "board-fill-panel-height",
+      "outcome": "The tree and Kanban columns take up the task panel to the bottom, the resize corner is removed; checked at 1887×1290, 1024×768 and 681×832. Test instance 5188, no commit."
+    },
+    "T0183": {
+      "name": "fill-panel-height-release",
+      "outcome": "Build 840dee8 is released to three live boards (5186, 5182, 5180), the tree and Kanban columns reach the bottom of the panel; downtime 16.1 s, the first responses of the new processes are long again, the cause was not established; the previous build is in ARCHIVE/board-0005-39e94b2."
+    }
+  }
+}

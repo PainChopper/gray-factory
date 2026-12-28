@@ -1,0 +1,14 @@
+{
+  "title": "Board: a balloon with text on link chips and report icons",
+  "description": "The owner on 27.12.2026 (side chat): \"when I put the cursor on an arrow, a link, that's good, of course, but there's no context at all. Maybe it would be better for a balloon to pop up with a piece of text. What is the link about, what was referred to? The same about the icon. Out of scope.\" In the LEAD chat: \"Mostly I care about the arrows, of course. You mean them too, right? The chips will be there, yes?\" He allowed starting after the four rounds of task 40 in the LEAD chat: \"Yes, start. Just make commits for every round. And for this stage too, so that we can roll back.\"\nDone when arrows between cards and external link chips show the balloon (what ticket it is and the line where the link stands), and the OUT_OF_SCOPE and BLOCKED icons show the text of their report section; there is one common balloon, you can move the cursor onto it, select and scroll the text.\nDetails: PLANS/board-balloons.md. Do it after task 40, not in parallel: the files are the same.\nA separate commit is allowed. Push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0213": {
+      "name": "link-balloons",
+      "outcome": "A balloon on arrows, ↙/↗ chips and OUT_OF_SCOPE/BLOCKED icons in the tree, kanban, the list by roles and full screen. An understandable line exists for 2159 links out of 3664 (59%): b5180 46%, b5182 68%, b5186 91%; for the rest the balloon says that the number is only in a list. Tests 118/118, Edge scenarios without failures. Test instance 5189."
+    },
+    "T0220": {
+      "name": "balloon-off-the-line",
+      "outcome": "The arrow's balloon does not cover it: on b5186 it was 78 out of 231, now 0. It has only the text explaining the link, all places by section, without ticket cards. Commit 38de1d4, tests 150/150. The arc of a mutual link was not checked: there is none on b5186."
+    }
+  }
+}

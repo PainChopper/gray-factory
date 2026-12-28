@@ -1,0 +1,58 @@
+{
+  "title": "Owner board task tree",
+  "description": null,
+  "tickets": {
+    "T0083": {
+      "name": "board-layout-algorithms",
+      "outcome": "5 graph layout approaches were compared (d3-hierarchy, @dagrejs/dagre, d3-dag, elkjs, @xyflow/react, our own layered TS), compatibility with the board/ stack was checked, a standalone visual comparison and 6 PNGs were created in DOCS/board/layout-compare/."
+    },
+    "T0084": {
+      "name": "board-link-index",
+      "outcome": "TicketLinkIndex, TicketLink and MailPathResolver were implemented in GrayFactory.Board with a cache keyed by (FullPath, LastWriteTimeUtc, Length) and all 6 filtering rules, a links field was added to GET /api/board; Release build without warnings, all 319 tests (60 in Board.Tests) passed."
+    },
+    "T0085": {
+      "name": "board-task-tree-ui",
+      "outcome": "Implemented 8 colored SVG state icons and a DONE style without the age border, our own layered layout ticketLayout.ts with 3-column packing of fans and manual collapsing of DONE branches, TicketTreeView with Pan/Zoom and a Tree|Kanban toggle, clickable Txxxx with Back history and preserved fullScreen, and Storybook stories; typecheck, vite build, build-storybook and 319 dotnet tests passed without new dependencies."
+    },
+    "T0086": {
+      "name": "board-positioning-algorithms",
+      "outcome": "A survey of 5 classes of node positioning algorithms (trees, Phase 3 Sugiyama, constrained stress, near-tree hybrids, Mental Map) with a summary table, an analysis of the Brandes-Kopf 2001/2020 bugs and a shortlist of 4 targeted improvements for ticketLayout.ts."
+    },
+    "T0087": {
+      "name": "board-tree-fit-fix",
+      "outcome": "Fixed the root height measurement (offsetHeight) and auto-Fit in TicketTreeView, isolated the horizontal scroll of #lanes/#roles in styles.css, added a read-only route GET /api/runtime-file (6 image formats, Cache-Control: no-cache, .db/traversal forbidden) and rendering of local images in Markdown/TicketDialog; typecheck, vite build, dotnet build Release and 356 tests (97 in Board.Tests) passed."
+    },
+    "T0088": {
+      "name": "board-tree-review",
+      "outcome": "The uncommitted code of T0084, T0085, T0087 was reviewed: verdict CHANGES_REQUIRED, six local required fixes (fan descendants, a busy file in the link index, the Fit zoom limit, re-creation of links in the viewer, Enter on nested buttons, the Back tooltip), a table of eight home-grown solutions and ten recommendations."
+    },
+    "T0089": {
+      "name": "board-tree-scale-fan-fix",
+      "outcome": "In TicketTreeView the initial view (>= 70% from the top with focus on the root) and the Fit button (the whole tree) were separated; in ticketLayout.ts a recalculation of the layers below packed fans (packOptimalX) and bypass channels were added — in WideFanWrapped T0209 under T0207 (48, 712) and T0208 under T0206 (528, 712) with zero offset and 0 crossings; typecheck, vite build, build-storybook and 356 dotnet tests passed."
+    },
+    "T0090": {
+      "name": "board-review-fixes",
+      "outcome": "Fixes 2-6 from the CHANGES_REQUIRED of T0088 were closed (FileShare.ReadWrite|Delete + catching IOException/UnauthorizedAccessException with ILogger in TicketLinkIndex + 3 tests; removal of MIN_SCALE in Fit + Math.min in zoomAt + a LongChain story with 20 tickets; module-level MarkdownAnchor/MarkdownImage through context; an onKeyDown guard in TicketTreeView; the Back arrow Alt+←) and 19 permanent node --test tests were added without new packages; npm test, typecheck, build, build-storybook, dotnet build (0 warnings) and 359 dotnet tests passed."
+    },
+    "T0091": {
+      "name": "board-walkthrough-video",
+      "outcome": "The video DOCS/board/board-walkthrough.mp4 (H.264 yuv420p, 1024x640, 30 fps, 29.87 s, 2.11 MB) was assembled from 18 frames of a live walk through the published board 5180 and checked with ffprobe; a reproducible ffmpeg 9.0 build script was recorded."
+    },
+    "T0093": {
+      "name": "board-tree-rereview",
+      "outcome": "The re-review of the T0089 and T0090 fixes finished with the verdict APPROVED: all 6 items of the CHANGES_REQUIRED from T0088 are closed, the permanent node --test tests (19) and 3 .NET tests for a busy file were checked, there are no violations of review-csharp.md and no regressions, the changes are ready to commit."
+    },
+    "T0094": {
+      "name": "board-lane-scroll",
+      "outcome": "Task columns have their own scroll (max-height 420px), closed tasks go newest on top (orderLaneTasks with a test). LEAD checked on the LoadGen database: 188 tasks in DONE, the page is 1497 px instead of 27788, the tree is right under the columns, the scroll survives auto-refresh. npm test 22/22 and the builds — according to the CODER report."
+    },
+    "T0096": {
+      "name": "board-lane-expand",
+      "outcome": "A control for expanding any task column by Variant A was implemented (50% and 80% without bare digits, with priority squeezing of empty columns into narrow strips and a multi-column card grid), a pure module laneWidth.ts with 7 node --test tests and Storybook stories TaskLanesExpand.stories.tsx; npm test (29/29), typecheck, vite build and build-storybook passed, orderLaneTasks was preserved."
+    },
+    "T0097": {
+      "name": "board-task-fullscreen",
+      "outcome": "IMPLEMENTED: the Full screen button expands the task panel to the whole window in the Tree and Kanban views, Esc brings it back; after rework the page returns to its previous place. npm test 29/29, checked by LEAD in the browser on LoadGen data. Boards 5180 and 5182 were updated from the uncommitted copy."
+    }
+  }
+}

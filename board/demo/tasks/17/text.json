@@ -1,0 +1,18 @@
+{
+  "title": "Board: one database read per poll",
+  "description": null,
+  "tickets": {
+    "T0143": {
+      "name": "board-poll-cost",
+      "outcome": "Files and links are 4–6% of a poll, the database about 90%, almost all of it in a separate ticket query for each task (LoadGen: 68 queries out of a 126 ms response). Links outside the open task and the ticket window are not used; an open document currently does not update. The parts were measured on a synthetic database."
+    },
+    "T0145": {
+      "name": "board-db-reads",
+      "outcome": "A board poll reads the database over one connection instead of 81 at LoadGen size: reading about 100 ms → about 14 ms on a synthetic database. The /api/board response before and after matches, 547/547 tests. Not committed and not installed; the live board was not measured."
+    },
+    "T0148": {
+      "name": "loadgen-upgrade-0004",
+      "outcome": "LoadGen on schema 0004: 68 tasks, 826 tickets and 894 journal rows matched on the trial and on the live database. Board 5182 from board-0004: median 121.8 → 27.6 ms, the response is the same. Copy: ARCHIVE/state-20261216-before-0004.db in the LoadGen runtime."
+    }
+  }
+}

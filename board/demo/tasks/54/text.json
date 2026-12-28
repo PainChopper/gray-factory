@@ -1,0 +1,14 @@
+{
+  "title": "Board: close off SVG pictures and showing in another site's frame, links do not close the board",
+  "description": "Why: an SVG picture attached to a task return can, when opened, run a script on behalf of the board, and the board itself can be shown inside someone else's site (T0166). Also an ordinary relative link in a report opens instead of the board and gives \"not found\" (T0176). WATCHDOG reminded on 28.12 (findings 3a and 3f). The owner chose on 28.12: fix it now, before the release.\n\nDone when a script inside an SVG does not run, the board is not shown in another site's frame, pictures in returns and reports are visible as before, and a click on a relative link does not take you away from the board.\n\nDo not touch: live boards. Release, push — on a separate command from the owner.",
+  "tickets": {
+    "T0248": {
+      "name": "svg-sandbox-frame-headers",
+      "outcome": "A script inside an SVG no longer runs, the board is not shown in another site's frame; pictures are visible as before. Checked in Edge before and after, tests 154/154. On live boards it will appear after the release."
+    },
+    "T0252": {
+      "name": "report-links-stay-on-board",
+      "outcome": "A click on a link to a file in a report does not close the board: a picture opens in a new tab, any other file is shown as text with the path in a tooltip. Links to tickets and external ones are the same, tests 173/173."
+    }
+  }
+}

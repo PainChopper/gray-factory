@@ -1,0 +1,18 @@
+{
+  "task": {
+    "id": 12,
+    "externalId": null,
+    "claimedInSessionId": "5274bade",
+    "state": "CANCELLED",
+    "createdAt": "2026-12-16T20:06:32.9528317+00:00",
+    "updatedAt": "2026-12-16T20:07:03.0770996+00:00",
+    "createdByClient": "codex",
+    "createdInSessionId": "5274bade",
+    "claimedByClient": "codex",
+    "lastMovedByClient": "codex",
+    "lastMovedInSessionId": "5274bade"
+  },
+  "tickets": [],
+  "links": [],
+  "taskLinks": []
+}

@@ -1,0 +1,148 @@
+{
+  "task": {
+    "id": 25,
+    "externalId": null,
+    "claimedInSessionId": "544c9416",
+    "state": "DONE",
+    "createdAt": "2026-12-23T07:47:37.8800209+00:00",
+    "updatedAt": "2026-12-23T15:02:35.7528738+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "544c9416",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "544c9416"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0176",
+      "taskId": 25,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0176_20261223-0447_ANALYST_return-pictures-mockup.md",
+      "createdAt": "2026-12-23T07:47:42.9218319+00:00",
+      "updatedAt": "2026-12-23T07:53:49.164134+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "544c9416",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "544c9416",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0176_20261223-0453_ANALYST_return-pictures-mockup_report.md"
+    },
+    {
+      "ticketId": "T0177",
+      "taskId": 25,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0177_20261223-1151_CODER_description-image-links.md",
+      "createdAt": "2026-12-23T14:51:48.8184885+00:00",
+      "updatedAt": "2026-12-23T14:56:27.7477147+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "544c9416",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "544c9416",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0177_20261223-1155_CODER_description-image-links_report.md"
+    },
+    {
+      "ticketId": "T0178",
+      "taskId": 25,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0178_20261223-1158_CODER_image-links-release.md",
+      "createdAt": "2026-12-23T14:58:45.9369344+00:00",
+      "updatedAt": "2026-12-23T15:02:21.0090906+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "544c9416",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "544c9416",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0178_20261223-1202_CODER_image-links-release_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0168",
+      "to": "T0176",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0172",
+      "to": "T0176",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0175",
+      "to": "T0176",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0172",
+      "to": "T0177",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0176",
+      "to": "T0177",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0175",
+      "to": "T0178",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0177",
+      "to": "T0178",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

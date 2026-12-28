@@ -1,0 +1,69 @@
+{
+  "task": {
+    "id": 38,
+    "externalId": null,
+    "claimedInSessionId": "1534d0c7",
+    "state": "DONE",
+    "createdAt": "2026-12-27T09:40:43.2810224+00:00",
+    "updatedAt": "2026-12-27T10:08:34.686146+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "1534d0c7",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "1534d0c7"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0203",
+      "taskId": 38,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0203_20261227-0641_CODER_external-links-expand.md",
+      "createdAt": "2026-12-27T09:41:05.3072217+00:00",
+      "updatedAt": "2026-12-27T09:58:33.105175+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0203_20261227-0651_CODER_external-links-expand_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0195",
+      "to": "T0203",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0200",
+      "to": "T0203",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0201",
+      "to": "T0203",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

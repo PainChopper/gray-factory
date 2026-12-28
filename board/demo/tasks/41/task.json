@@ -1,0 +1,92 @@
+{
+  "task": {
+    "id": 41,
+    "externalId": null,
+    "claimedInSessionId": "1534d0c7",
+    "state": "DONE",
+    "createdAt": "2026-12-27T10:26:27.26117+00:00",
+    "updatedAt": "2026-12-27T23:37:24.9698984+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "1534d0c7",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "owner",
+    "lastMovedInSessionId": null
+  },
+  "tickets": [
+    {
+      "ticketId": "T0213",
+      "taskId": 41,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0213_20261227-0845_CODER_link-balloons.md",
+      "createdAt": "2026-12-27T11:45:49.8793628+00:00",
+      "updatedAt": "2026-12-27T12:32:12.8025335+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0213_20261227-0931_CODER_link-balloons_report.md"
+    },
+    {
+      "ticketId": "T0220",
+      "taskId": 41,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0220_20261227-1922_CODER_balloon-off-the-line.md",
+      "createdAt": "2026-12-27T22:22:22.9770285+00:00",
+      "updatedAt": "2026-12-27T23:08:10.0287192+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0220_20261227-2008_CODER_balloon-off-the-line_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0212",
+      "to": "T0213",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0213",
+      "to": "T0220",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0214",
+      "to": "T0220",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0219",
+      "to": "T0220",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

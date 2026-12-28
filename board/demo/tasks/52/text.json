@@ -1,0 +1,5 @@
+{
+  "title": "Cleanup: check the Antigravity hook and move old builds to the archive",
+  "description": "Why: the Antigravity hook was replaced but not checked in real work. In D:/.DEV/gray-factory-core there are folders of old builds server-0003, server-0004, board, board-0004, which, according to WATCHDOG (28.12, finding 3g), nobody uses. The owner confirmed on 28.12: write it down for later.\n\nDone when a call from Antigravity has gone through the new hook, and the old folders are moved to the archive. Before moving, check that no process, .mcp.json, .codex/config.toml, plugin or script refers to them.\n\nAdded by LEAD on 28.12 from the T0254 report: the Storybook build left an extra node_modules folder (only .cache/storybook inside). Whether to delete it or not is for the owner to decide.\n\nDo not touch: delete nothing on disk (\"Just don't wipe anything on my machine\"), only move. Not now: only on the owner's command.",
+  "tickets": {}
+}

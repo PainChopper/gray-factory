@@ -1,0 +1,14 @@
+{
+  "title": "A hook for Codex",
+  "description": null,
+  "tickets": {
+    "T0115": {
+      "name": "codex-hook-client",
+      "outcome": "The hooks/anthropic-hook hook accepts --client <name>; without the parameter the client is claude-code, as before. Tests 530/530. A Codex section was added to the README. Not committed."
+    },
+    "T0116": {
+      "name": "codex-hook-live",
+      "outcome": "Cancelled by the owner: a live check in Codex is not needed. The assignee was stopped during preparation, there is no report."
+    }
+  }
+}

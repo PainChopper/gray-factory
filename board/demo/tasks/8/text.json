@@ -1,0 +1,14 @@
+{
+  "title": "Antigravity hook subagent restriction",
+  "description": null,
+  "tickets": {
+    "T0110": {
+      "name": "antigravity-root-conversation-probe",
+      "outcome": "Verified Antigravity PreToolUse rootConversationId contract: main chat has conversationId === rootConversationId (5/5 calls, hash d597a046...), subagent has distinct conversationId (bbba83ac...) with rootConversationId matching main chat (isRootEqual=false), hooks.json restored byte-for-byte with zero raw IDs stored."
+    },
+    "T0112": {
+      "name": "antigravity-hook-subagent",
+      "outcome": "Implemented rootConversationId-based main/subagent/fail-closed agentId resolution and sterile JSON error logging in hooks/anti-gravity-hook, added 12-tool sync test with ServerOptions, updated README and tests; 0 build warnings, 522/522 dotnet tests pass."
+    }
+  }
+}

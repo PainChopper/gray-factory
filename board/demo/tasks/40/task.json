@@ -1,0 +1,2412 @@
+{
+  "task": {
+    "id": 40,
+    "externalId": null,
+    "claimedInSessionId": "1534d0c7",
+    "state": "DONE",
+    "createdAt": "2026-12-27T10:21:10.9695336+00:00",
+    "updatedAt": "2026-12-28T10:37:58.4316671+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "1534d0c7",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "owner",
+    "lastMovedInSessionId": null
+  },
+  "tickets": [
+    {
+      "ticketId": "T0206",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0206_20261227-0721_CODER_tree-small-changes.md",
+      "createdAt": "2026-12-27T10:21:29.7398653+00:00",
+      "updatedAt": "2026-12-27T10:28:08.9714572+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0206_20261227-0727_CODER_tree-small-changes_report.md"
+    },
+    {
+      "ticketId": "T0207",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0207_20261227-0728_CODER_task-folders.md",
+      "createdAt": "2026-12-27T10:28:09.163724+00:00",
+      "updatedAt": "2026-12-27T10:37:04.2542925+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0207_20261227-0735_CODER_task-folders_report.md"
+    },
+    {
+      "ticketId": "T0208",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0208_20261227-0737_CODER_foreign-tickets-walk.md",
+      "createdAt": "2026-12-27T10:37:04.4288293+00:00",
+      "updatedAt": "2026-12-27T11:17:40.9361816+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": true,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0208_20261227-0816_CODER_foreign-tickets-walk_report.md"
+    },
+    {
+      "ticketId": "T0211",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0211_20261227-0817_CODER_foreign-task-unfold.md",
+      "createdAt": "2026-12-27T11:17:41.0982234+00:00",
+      "updatedAt": "2026-12-27T11:37:07.3836722+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0211_20261227-0836_CODER_foreign-task-unfold_report.md"
+    },
+    {
+      "ticketId": "T0214",
+      "taskId": 40,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0214_20261227-0932_TESTER_night-board-check.md",
+      "createdAt": "2026-12-27T12:32:12.9618055+00:00",
+      "updatedAt": "2026-12-27T12:49:58.3831889+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/TESTER/OUT/T0214_20261227-0950_TESTER_night-board-check_report.md"
+    },
+    {
+      "ticketId": "T0215",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0215_20261227-0949_CODER_walk-poll-and-lines.md",
+      "createdAt": "2026-12-27T12:49:58.5496671+00:00",
+      "updatedAt": "2026-12-27T14:30:33.780759+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0215_20261227-1130_CODER_walk-poll-and-lines_report.md"
+    },
+    {
+      "ticketId": "T0216",
+      "taskId": 40,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0216_20261227-1130_TESTER_night-board-recheck.md",
+      "createdAt": "2026-12-27T14:30:33.9891601+00:00",
+      "updatedAt": "2026-12-27T15:01:04.3162149+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/TESTER/OUT/T0216_20261227-1202_TESTER_night-board-recheck_report.md"
+    },
+    {
+      "ticketId": "T0217",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0217_20261227-1201_CODER_called-cards-after-poll.md",
+      "createdAt": "2026-12-27T15:01:04.4810864+00:00",
+      "updatedAt": "2026-12-27T16:07:06.4147856+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0217_20261227-1306_CODER_called-cards-after-poll_report.md"
+    },
+    {
+      "ticketId": "T0218",
+      "taskId": 40,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0218_20261227-1307_TESTER_called-cards-final-check.md",
+      "createdAt": "2026-12-27T16:07:09.1756188+00:00",
+      "updatedAt": "2026-12-27T16:21:23.7032535+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/TESTER/OUT/T0218_20261227-1321_TESTER_called-cards-final-check_report.md"
+    },
+    {
+      "ticketId": "T0219",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0219_20261227-1922_CODER_folder-edge-and-orphans.md",
+      "createdAt": "2026-12-27T22:22:22.8137675+00:00",
+      "updatedAt": "2026-12-27T23:11:42.7774789+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0219_20261227-1947_CODER_folder-edge-and-orphans_report.md"
+    },
+    {
+      "ticketId": "T0224",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0224_20261227-2009_CODER_done-header-plain.md",
+      "createdAt": "2026-12-27T23:09:14.2946847+00:00",
+      "updatedAt": "2026-12-27T23:11:42.9355692+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0224_20261227-2012_CODER_done-header-plain_report.md"
+    },
+    {
+      "ticketId": "T0225",
+      "taskId": 40,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0225_20261227-2013_ANALYST_folder-without-unfold.md",
+      "createdAt": "2026-12-27T23:13:58.9479564+00:00",
+      "updatedAt": "2026-12-27T23:26:00.5929789+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0225_20261227-2025_ANALYST_folder-without-unfold_report.md"
+    },
+    {
+      "ticketId": "T0226",
+      "taskId": 40,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0226_20261227-2015_ANALYST_keep-task-on-switch.md",
+      "createdAt": "2026-12-27T23:15:07.7437768+00:00",
+      "updatedAt": "2026-12-27T23:42:49.7203908+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/ANALYST/OUT/T0226_20261227-2041_ANALYST_keep-task-on-switch_report.md"
+    },
+    {
+      "ticketId": "T0227",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0227_20261227-2029_CODER_remove-unfold.md",
+      "createdAt": "2026-12-27T23:29:03.0578357+00:00",
+      "updatedAt": "2026-12-27T23:44:49.2602362+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0227_20261227-2044_CODER_remove-unfold_report.md"
+    },
+    {
+      "ticketId": "T0228",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0228_20261227-2032_CODER_folder-tab-colour.md",
+      "createdAt": "2026-12-27T23:32:16.684692+00:00",
+      "updatedAt": "2026-12-27T23:40:49.813414+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0228_20261227-2041_CODER_folder-tab-colour_report.md"
+    },
+    {
+      "ticketId": "T0230",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0230_20261227-2044_CODER_keep-task-on-switch.md",
+      "createdAt": "2026-12-27T23:44:54.5544658+00:00",
+      "updatedAt": "2026-12-27T23:59:04.0853795+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0230_20261227-2056_CODER_keep-task-on-switch_report.md"
+    },
+    {
+      "ticketId": "T0231",
+      "taskId": 40,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0231_20261227-2147_TESTER_walk-clicks.md",
+      "createdAt": "2026-12-28T00:47:51.9781427+00:00",
+      "updatedAt": "2026-12-28T01:04:55.2477001+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/TESTER/OUT/T0231_20261227-2202_TESTER_walk-clicks_report.md"
+    },
+    {
+      "ticketId": "T0232",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0232_20261227-2200_CODER_pressed-chip-links.md",
+      "createdAt": "2026-12-28T01:00:36.8081557+00:00",
+      "updatedAt": "2026-12-28T01:10:27.4322877+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0232_20261227-2209_CODER_pressed-chip-links_report.md"
+    },
+    {
+      "ticketId": "T0233",
+      "taskId": 40,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0233_20261228-0119_TESTER_walk-trial-build.md",
+      "createdAt": "2026-12-28T04:19:23.8233858+00:00",
+      "updatedAt": "2026-12-28T04:39:02.5173473+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/TESTER/OUT/T0233_20261228-0138_TESTER_walk-trial-build_report.md"
+    },
+    {
+      "ticketId": "T0234",
+      "taskId": 40,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0234_20261228-0135_ANALYST_lit-chip-click.md",
+      "createdAt": "2026-12-28T04:35:46.5327844+00:00",
+      "updatedAt": "2026-12-28T04:41:41.9122321+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/ANALYST/OUT/T0234_20261228-0140_ANALYST_lit-chip-click_report.md"
+    },
+    {
+      "ticketId": "T0235",
+      "taskId": 40,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0235_20261228-0135_ANALYST_called-cards-layout.md",
+      "createdAt": "2026-12-28T04:35:47.3157804+00:00",
+      "updatedAt": "2026-12-28T05:28:27.0535829+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/ANALYST/OUT/T0235_20261228-0226_ANALYST_called-cards-layout_report.md"
+    },
+    {
+      "ticketId": "T0236",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0236_20261228-0208_CODER_chip-step-back.md",
+      "createdAt": "2026-12-28T05:08:48.8945167+00:00",
+      "updatedAt": "2026-12-28T05:15:30.0873649+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0236_20261228-0214_CODER_chip-step-back_report.md"
+    },
+    {
+      "ticketId": "T0238",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0238_20261228-0429_CODER_layout-b-full-balloons.md",
+      "createdAt": "2026-12-28T07:29:12.6118187+00:00",
+      "updatedAt": "2026-12-28T07:52:44.9059354+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0238_20261228-0450_CODER_layout-b-full-balloons_report.md"
+    },
+    {
+      "ticketId": "T0239",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0239_20261228-0452_CODER_drop-empty-nearest.md",
+      "createdAt": "2026-12-28T07:52:45.1197025+00:00",
+      "updatedAt": "2026-12-28T07:54:25.8171049+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0239_20261228-0453_CODER_drop-empty-nearest_report.md"
+    },
+    {
+      "ticketId": "T0240",
+      "taskId": 40,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0240_20261228-0452_TESTER_layout-b-walk.md",
+      "createdAt": "2026-12-28T07:52:45.3271923+00:00",
+      "updatedAt": "2026-12-28T08:42:22.1627265+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/TESTER/OUT/T0240_20261228-0540_TESTER_layout-b-walk_report.md"
+    },
+    {
+      "ticketId": "T0241",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0241_20261228-0555_CODER_dim-folders-arrow-loop.md",
+      "createdAt": "2026-12-28T08:55:36.9137072+00:00",
+      "updatedAt": "2026-12-28T09:12:10.6671798+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "23bd1b26",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0241_20261228-0610_CODER_dim-folders-arrow-loop_report.md"
+    },
+    {
+      "ticketId": "T0242",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0242_20261228-0559_CODER_show-all-links-toggle.md",
+      "createdAt": "2026-12-28T08:59:32.9344824+00:00",
+      "updatedAt": "2026-12-28T09:50:31.0626667+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "23bd1b26",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0242_20261228-0649_CODER_show-all-links-toggle_report.md"
+    },
+    {
+      "ticketId": "T0243",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0243_20261228-0612_CODER_straight-tips-everywhere.md",
+      "createdAt": "2026-12-28T09:12:10.892393+00:00",
+      "updatedAt": "2026-12-28T09:16:40.4981918+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "23bd1b26",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "23bd1b26",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0243_20261228-0616_CODER_straight-tips-everywhere_report.md"
+    },
+    {
+      "ticketId": "T0246",
+      "taskId": 40,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0246_20261228-0652_TESTER_show-board-demo.md",
+      "createdAt": "2026-12-28T09:52:05.2639342+00:00",
+      "updatedAt": "2026-12-28T10:08:58.1466068+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "23bd1b26",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "23bd1b26",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/TESTER/OUT/T0246_20261228-0707_TESTER_show-board-demo_report.md"
+    },
+    {
+      "ticketId": "T0247",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0247_20261228-0655_CODER_all-links-closed-card.md",
+      "createdAt": "2026-12-28T09:55:03.6455173+00:00",
+      "updatedAt": "2026-12-28T10:07:52.7389757+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "23bd1b26",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "23bd1b26",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0247_20261228-0708_CODER_all-links-closed-card_report.md"
+    },
+    {
+      "ticketId": "T0250",
+      "taskId": 40,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0250_20261228-0706_TESTER_show-poll-shift.md",
+      "createdAt": "2026-12-28T10:06:57.7808299+00:00",
+      "updatedAt": "2026-12-28T10:37:20.2188514+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "23bd1b26",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "23bd1b26",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/TESTER/OUT/T0250_20261228-0725_TESTER_show-poll-shift_report.md"
+    },
+    {
+      "ticketId": "T0253",
+      "taskId": 40,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0253_20261228-0711_CODER_live-stand.md",
+      "createdAt": "2026-12-28T10:11:08.7204371+00:00",
+      "updatedAt": "2026-12-28T10:20:51.4371542+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "23bd1b26",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "23bd1b26",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0253_20261228-0721_CODER_live-stand_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0195",
+      "to": "T0206",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0201",
+      "to": "T0206",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0203",
+      "to": "T0206",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0204",
+      "to": "T0206",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0195",
+      "to": "T0207",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0201",
+      "to": "T0207",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0204",
+      "to": "T0207",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0206",
+      "to": "T0207",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0195",
+      "to": "T0208",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0203",
+      "to": "T0208",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0204",
+      "to": "T0208",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0206",
+      "to": "T0208",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0207",
+      "to": "T0208",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0207",
+      "to": "T0211",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0208",
+      "to": "T0211",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0211",
+      "to": "T0214",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0212",
+      "to": "T0214",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0213",
+      "to": "T0214",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0208",
+      "to": "T0215",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0211",
+      "to": "T0215",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0213",
+      "to": "T0215",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0214",
+      "to": "T0215",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs",
+        "Checks",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0214",
+      "to": "T0216",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "RequiredReads",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0215",
+      "to": "T0216",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0214",
+      "to": "T0217",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Checks",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0215",
+      "to": "T0217",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Inputs",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0216",
+      "to": "T0217",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0214",
+      "to": "T0218",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0216",
+      "to": "T0218",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "RequiredReads",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0217",
+      "to": "T0218",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0214",
+      "to": "T0219",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0217",
+      "to": "T0219",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0220",
+      "to": "T0219",
+      "strength": "strong",
+      "direction": "forward",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0195",
+      "to": "T0225",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0211",
+      "to": "T0225",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0215",
+      "to": "T0225",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0217",
+      "to": "T0225",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0219",
+      "to": "T0225",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0220",
+      "to": "T0225",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0195",
+      "to": "T0226",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0208",
+      "to": "T0226",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0217",
+      "to": "T0226",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0219",
+      "to": "T0226",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0220",
+      "to": "T0226",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0225",
+      "to": "T0226",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0217",
+      "to": "T0227",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0219",
+      "to": "T0227",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0222",
+      "to": "T0227",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0225",
+      "to": "T0227",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Scope",
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0219",
+      "to": "T0228",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0230",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0230",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0230",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0230",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0230",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0222",
+      "to": "T0230",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0226",
+      "to": "T0230",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Scope",
+        "RequiredReads",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0227",
+      "to": "T0230",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0231",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0231",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0231",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0231",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0231",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0226",
+      "to": "T0231",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0230",
+      "to": "T0231",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0232",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0232",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0232",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0232",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0232",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0230",
+      "to": "T0232",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0233",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0233",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0233",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0233",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0233",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0158",
+      "to": "T0233",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0165",
+      "to": "T0233",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0231",
+      "to": "T0233",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0232",
+      "to": "T0233",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0234",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0234",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0234",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0234",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0195",
+      "to": "T0234",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0232",
+      "to": "T0234",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Scope",
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0235",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0235",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0235",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0235",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0158",
+      "to": "T0235",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0165",
+      "to": "T0235",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0195",
+      "to": "T0235",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0232",
+      "to": "T0235",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0233",
+      "to": "T0235",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0236",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0236",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Inputs",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0236",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0236",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0236",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0232",
+      "to": "T0236",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "RequiredReads",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0233",
+      "to": "T0236",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0234",
+      "to": "T0236",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0235",
+      "to": "T0236",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0238",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0238",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0238",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0238",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0238",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0158",
+      "to": "T0238",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0165",
+      "to": "T0238",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0233",
+      "to": "T0238",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0235",
+      "to": "T0238",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0236",
+      "to": "T0238",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0237",
+      "to": "T0238",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0238",
+      "to": "T0239",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0090",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0093",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0158",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0165",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0217",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0233",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0235",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0238",
+      "to": "T0240",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0090",
+      "to": "T0241",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0091",
+      "to": "T0241",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0241",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0140",
+      "to": "T0241",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0241",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0241",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0241",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0241",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0158",
+      "to": "T0241",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0165",
+      "to": "T0241",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0233",
+      "to": "T0241",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0238",
+      "to": "T0241",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Steps",
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0240",
+      "to": "T0241",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0242",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0242",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0242",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0242",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0242",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0158",
+      "to": "T0242",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0165",
+      "to": "T0242",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0204",
+      "to": "T0242",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0238",
+      "to": "T0242",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0240",
+      "to": "T0242",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0241",
+      "to": "T0242",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0243",
+      "to": "T0242",
+      "strength": "strong",
+      "direction": "forward",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0139",
+      "to": "T0243",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0140",
+      "to": "T0243",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0241",
+      "to": "T0243",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "RequiredReads",
+        "Inputs",
+        "Steps",
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0091",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0140",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0158",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0165",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0241",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0242",
+      "to": "T0246",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0242",
+      "to": "T0247",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs",
+        "Steps",
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0245",
+      "to": "T0247",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0195",
+      "to": "T0250",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0216",
+      "to": "T0250",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0242",
+      "to": "T0250",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0246",
+      "to": "T0250",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0249",
+      "to": "T0250",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0247",
+      "to": "T0253",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": [
+    {
+      "kind": "RELATED",
+      "fromTaskId": 40,
+      "toTaskId": 48
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "title": "Ideas from comparing with Kander, BMAD and Backlog.md",
+  "description": "Why: on 28.12.2026 WATCHDOG compared Gray Factory with similar projects and proposed taking three things. The owner in the WATCHDOG chat: \"Tell him to create a task.\" Source: DOCS/research/similar-projects/20261228_similar-projects.md, the \"What is worth taking\" section.\n\n1. A review gate on the server: a task does not go to IN_REVIEW without a closed REVIEWER ticket or an explicit \"review not needed\" entry with a reason. Decide together with the T0244 findings. The owner on review there: \"I was basically saving tokens.\"\n2. Leftovers from reports as an entry in the task, with an icon on the board.\n3. A \"waiting for you\" queue on the board: the lead's questions to the owner in one place.\n\nDone when the owner has discussed each item with LEAD and said: take, postpone or throw out.\n\nNot to do: do not issue tickets, do not change code, server or rules until the owner says so. Worktree and parallel agents (decided in #46), integration with GitHub Issues and comments on diff lines are not included.",
+  "tickets": {}
+}

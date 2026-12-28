@@ -1,0 +1,14 @@
+{
+  "title": "A hint for the lead to look at open tasks before creating a new one",
+  "description": null,
+  "tickets": {
+    "T0142": {
+      "name": "list-open-tasks",
+      "outcome": "list_tasks without state and with null returns all unclosed tasks by number; advice to look at them first was added to get_or_create_task. 546/546 tests. A separate ListOpenTasks method instead of TaskState? was accepted: the board is not affected. Not committed and not published."
+    },
+    "T0144": {
+      "name": "install-open-tasks-server",
+      "outcome": "server-0004 has build e87e107, the previous one is in ARCHIVE/server-0004-8d008cc. The installed server returns unclosed tasks without arguments, 12 tools. The database, boards and settings were not changed."
+    }
+  }
+}

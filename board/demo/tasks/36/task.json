@@ -1,0 +1,70 @@
+{
+  "task": {
+    "id": 36,
+    "externalId": null,
+    "claimedInSessionId": "1534d0c7",
+    "state": "DONE",
+    "createdAt": "2026-12-27T07:14:54.3586579+00:00",
+    "updatedAt": "2026-12-27T09:29:44.3484815+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "1534d0c7",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "owner",
+    "lastMovedInSessionId": null
+  },
+  "tickets": [
+    {
+      "ticketId": "T0199",
+      "taskId": 36,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0199_20261227-0455_CODER_remove-branch-collapse.md",
+      "createdAt": "2026-12-27T07:55:44.1936345+00:00",
+      "updatedAt": "2026-12-27T07:59:57.9325227+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0199_20261227-0459_CODER_remove-branch-collapse_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0195",
+      "to": "T0199",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0197",
+      "to": "T0199",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0198",
+      "to": "T0199",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

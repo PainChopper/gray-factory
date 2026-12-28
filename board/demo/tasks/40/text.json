@@ -1,0 +1,134 @@
+{
+  "title": "Board: task folders and a walk through foreign tickets in the tree",
+  "description": "On 27.12.2026 the owner ordered four rounds in a row (the decisions were agreed in a side chat, he allowed the start in the LEAD chat: \"Yes, all four\"). His words: \"Just don't let it stop between rounds. Maybe I'll look at everything at the end. But let it report between rounds.\"\n1. Small things: no age border on tickets, a double click opens a ticket in the tree, a Reset Layout button.\n2. Folders: a task looks like a folder in the kanban and in the tree above its cluster.\n3. Walk: an external link chip puts a foreign ticket and the folder of its task on the canvas, and you can go on from them.\n4. Unfolding another task: cancelled by the owner on 27.12, the code is removed.\nAdded by the owner later: balloons on arrows and chips, laying out pulled-in cards on any side, dimming of folders, straight arrows, the Show all links checkbox.\nDetails: PLANS/tree-folders-walk.md. Done when all this works on test instance 5191, is checked on the Gray Factory database (?data=b5186) and accepted by the owner.\nNot to do: the \"Show linked tasks\" checkbox, All mode, numbers instead of foreign tickets, resetting offsets with a toggle.\nA commit after each round is allowed: \"Just make commits for every round. And for this stage too, so that we can roll back.\" Push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0206": {
+      "name": "tree-small-changes",
+      "outcome": "Round 1: tickets have no age border, a ticket in the tree is opened with a double click, there is a Reset Layout button next to Fit. Tests 80/80, Edge failed 0, the diff was cross-checked by LEAD. Test instance 5188, PID 53336."
+    },
+    "T0207": {
+      "name": "task-folders",
+      "outcome": "Round 2: task cards in the kanban and the node above the tree are shaped like a folder, lines go to the top tickets. A card is 7 px taller. Tests 82/82, 165 layouts without differences, Edge failed 0, the diff and screenshots were cross-checked by LEAD. Test instance 5188, PID 6712."
+    },
+    "T0208": {
+      "name": "foreign-tickets-walk",
+      "outcome": "A chip puts a foreign ticket and the folder of its task on the canvas, you can go on from a foreign card. The folder of its own task is removed along with the code, \"+\"/\"−\" comes last, an 8 px gap in the kanban, wrapping without hitting a stop to the left and up. Tests 94/94, 165 layouts matched 108c3f6, four Edge scenarios without failures. A new build is on 5189, test instance 5188 was not replaced."
+    },
+    "T0211": {
+      "name": "foreign-task-unfold",
+      "outcome": "A foreign folder has a \"+\"/\"−\" button with the number of tickets: the whole task as a regular cluster under the folder, a second press — only what was pulled in by chips. Tests 107/107, 400 unfoldings one at a time and 400 on top of unfolded ones without overlaps, 165 layouts matched 108c3f6, a press up to 66 ms. Test instance 5189 is on the new build."
+    },
+    "T0214": {
+      "name": "night-board-check",
+      "outcome": "All seven steps were passed on a2d0497. The main things work. Five errors: a card jumps away from the cursor on a poll, a placed card drifts off after a poll, an arrow to a foreign ticket goes under a neighboring card, an arrow goes through a folder, a new foreign ticket lands on top of cards. Nine notes on appearance."
+    },
+    "T0215": {
+      "name": "walk-poll-and-lines",
+      "outcome": "A poll no longer shifts the card under the cursor or one placed by the owner, a new foreign ticket does not land on anything. Pull-ins with a hidden arrow: 51 out of 1532 (it was 744). Column headers are of the same height. Own trees 135 of 135 as before. Tests 130/130. Test instance 5189. Remainder: in unfolded foreign tasks 409 arrows of 814 are hidden (it was 575)."
+    },
+    "T0216": {
+      "name": "night-board-recheck",
+      "outcome": "On 589d894 items 1, 2, 4, 5, 8 are gone; item 3 is gone right after pulling in, but comes back after a poll. New: after a poll a pulled-in card gets under its own one and breaks away from the folder, a child card jumps above a placed parent, some cards shift, hidden arrows remain in chains, a distant pulled-in ticket appears past the edge of the canvas."
+    },
+    "T0217": {
+      "name": "called-cards-after-poll",
+      "outcome": "After the tree grows, a covered foreign task or a task with a hidden arrow is pulled in again together with the folder; an own card does not get above its parent. A, B, C do not reproduce, tests 133/133. Remainder: with 20 or more pulled-in cards a poll with a new ticket computes positions for 0.5–3.3 s."
+    },
+    "T0218": {
+      "name": "called-cards-final-check",
+      "outcome": "On 280d42c A, B and C are gone, there are no new deviations. The freeze on a poll with a new ticket: 5 pulled-in cards — none, 10 — up to 111 ms, 20 — up to 307 ms, 40 — up to 1.1 s. Note: in A an arrow leaves from the top of a card where others arrive."
+    },
+    "T0219": {
+      "name": "folder-edge-and-orphans",
+      "outcome": "The folder border is whole at 50–150% zoom. After closing or collapsing, foreign cards from which you cannot reach your own tree along the lines leave the canvas. Commit e9c7e33, tests 151/151."
+    },
+    "T0224": {
+      "name": "done-header-plain",
+      "outcome": "The green fill of the task header in DONE is removed, the background is the same as for open tasks in the normal view and in full screen. Commit 884980b."
+    },
+    "T0225": {
+      "name": "folder-without-unfold",
+      "outcome": "Variant A is recommended: a gray \"1 of 65 tickets\" caption on a foreign folder, the sign disappears when all tickets are on the canvas. There is a list for removing the unfolding; on a copy 7317 actions gave the same layout, tests 137/137. The owner picks the letter."
+    },
+    "T0226": {
+      "name": "keep-task-on-switch",
+      "outcome": "Rule: when moving to a foreign folder everything pulled in stays in place, the former task leaves a folder with the tickets that have a link with something on the canvas. Checked on a prototype: 455 moves, gray cards did not shift. The instructions for CODER are ready, implementation waits for the owner."
+    },
+    "T0227": {
+      "name": "remove-unfold",
+      "outcome": "Unfolding another task was deleted together with the code, the folder has a \"1 of 65 tickets\" caption, at small zoom \"1 of 65\". Card positions in 16 states matched the build before the removal, 140 tests pass. A separate commit."
+    },
+    "T0228": {
+      "name": "folder-tab-colour",
+      "outcome": "There is no step under the folder tab: the color difference at the joint was up to 10 out of 255, now it is no more than 1 at 67, 90, 100 and 125%. A separate commit. The REJECTED state was not captured: there are no such tasks on b5186."
+    },
+    "T0230": {
+      "name": "keep-task-on-switch",
+      "outcome": "A double click on a foreign folder keeps gray cards in place, the former task stays as a folder with the linked tickets. On the owner's chain the gray did not shift, going back returned all cards to their places. 148 tests pass. After several moves in a row the return may be inaccurate."
+    },
+    "T0231": {
+      "name": "walk-clicks",
+      "outcome": "Both of the owner's cases were reproduced. There is no arrow from the pressed chip in 96 presses out of 914, always because of the bypass path. After returning to the first task the cards are shifted in 305 routes out of 350, median 216 px. A card expanded by \"+\" covers the one below, an arrow may go under a foreign folder after a move."
+    },
+    "T0232": {
+      "name": "pressed-chip-links",
+      "outcome": "A trial build on 5190 without a commit: the arrow from the pressed chip is always drawn, a lit chip of our ticket removes the gray card. With four pulled-in tickets about one arrow is added, with ten up to eight. 153 tests pass. Keep it or remove it is for the owner to decide."
+    },
+    "T0233": {
+      "name": "walk-trial-build",
+      "outcome": "The arrow from the pressed chip is there in 914 presses out of 914, there are no cards without lines and no empty folders. But the straight arrows spoiled the layout: in the owner's case in #14 the canvas is taller (1156 against 752 px) and there are 9 crossings against 1, across all tasks 623 crossings against 371. A lit chip removes the whole gray cluster in 834 clicks out of 2529."
+    },
+    "T0234": {
+      "name": "lit-chip-click",
+      "outcome": "Recommended: a lit chip removes the ticket named on it, and if without it the card with the chip would not stay either, it removes only that card. Now the card flies off together with the named ticket in 28–35% of such clicks. The fix is about five lines in pressChip; the choice is up to the owner."
+    },
+    "T0235": {
+      "name": "called-cards-layout",
+      "outcome": "The column on the right comes from the side rule: it does not consider spots under the card that pulled them in and left of the board. Method B is recommended: any side, the cost of a spot by arrow length, canvas growth and obstructions. On 724 canvases crossings 4245 → 2368, zoom 60% → 66%; worse by crossings on 106 canvases. Whether B is needed, the owner decides."
+    },
+    "T0236": {
+      "name": "chip-step-back",
+      "outcome": "The straight arrows were removed along with the code, the layout matched the previous one completely. A lit chip removes the named ticket, and if the card under the cursor would leave with it, only it. 153 tests pass. A trial build on 5190, no commit until the owner's word."
+    },
+    "T0238": {
+      "name": "layout-b-full-balloons",
+      "outcome": "Layout B and the full tooltips on arrows were moved into the board and committed locally: 76232c7, eea4435. On 196 canvases of b5186 the positions matched the sample. In the order the owner pulls them in, the bottom fills up little: five cards out of six are to the right of the tree."
+    },
+    "T0239": {
+      "name": "drop-empty-nearest",
+      "outcome": "The empty constant NEAREST was removed from three layout files, the behavior is the same, 157 tests of 157. Committed locally."
+    },
+    "T0240": {
+      "name": "layout-b-walk",
+      "outcome": "On the new build there are no overlaps, no cards without lines and no empty folders, the tooltips on 118 arrows are correct. New: on a poll the pulled-in cards move more often (151 against 111 with ten), in #4 a card goes far from its folder; a poll with 40 cards takes up to 0.8 s. The sample is incomplete."
+    },
+    "T0241": {
+      "name": "dim-folders-arrow-loop",
+      "outcome": "Folders darken and light up together with their cards, lines from folders are visible; dragged arrows and arrows to pulled-in cards enter straight. On untouched trees the tip is still slanted on 110 lines out of 162 — a separate ticket."
+    },
+    "T0242": {
+      "name": "show-all-links-toggle",
+      "outcome": "The Show all links checkbox: with it every link has its own arrow and its own balloon, the extra arrows go around cards; without it the board is the same as before. Cards do not move, the choice is remembered."
+    },
+    "T0243": {
+      "name": "straight-tips-everywhere",
+      "outcome": "All arrows enter a card evenly: 0 slanted tips on 226 canvases. Card positions are the same, there are no new lines under cards."
+    },
+    "T0246": {
+      "name": "show-board-demo",
+      "outcome": "The demo of the new board ran in a visible window for 5 minutes, 15 checks out of 15, no page errors. Repeat: node runtime\\BUILD\\T0246\\show.mjs"
+    },
+    "T0247": {
+      "name": "all-links-closed-card",
+      "outcome": "Moving a card with the Show all links checkbox no longer freezes: on #15 one move took more than 30 s, now it is no longer than 200 ms. Arrows the move does not touch are not searched again. The picture without a move did not change, tests 172/172."
+    },
+    "T0250": {
+      "name": "show-poll-shift",
+      "outcome": "The demo of card shifting ran in a visible window to the end. In the normal case the cards in view shift noticeably with 3 new tickets out of 8, up to 150 px; in the bad one, picked on purpose, — up to 1036 px. The decision is up to the owner: change the promise in the plan or the board's behavior."
+    },
+    "T0253": {
+      "name": "live-stand",
+      "outcome": "One test instance with live data and the latest code answers at addresses 5189–5193, view only. To update the code, one line in BUILD/live-stand/current.txt is changed."
+    }
+  }
+}

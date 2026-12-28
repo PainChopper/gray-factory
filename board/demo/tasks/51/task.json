@@ -1,0 +1,18 @@
+{
+  "task": {
+    "id": 51,
+    "externalId": null,
+    "claimedInSessionId": null,
+    "state": "NEW",
+    "createdAt": "2026-12-28T10:00:09.2390567+00:00",
+    "updatedAt": "2026-12-28T10:00:09.2390567+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "23bd1b26",
+    "claimedByClient": null,
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "23bd1b26"
+  },
+  "tickets": [],
+  "links": [],
+  "taskLinks": []
+}

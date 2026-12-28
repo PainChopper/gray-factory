@@ -1,0 +1,84 @@
+{
+  "task": {
+    "id": 8,
+    "externalId": null,
+    "claimedInSessionId": "d597a046",
+    "state": "DONE",
+    "createdAt": "2026-12-16T01:57:25.2778697+00:00",
+    "updatedAt": "2026-12-16T02:47:18.301968+00:00",
+    "createdByClient": "antigravity",
+    "createdInSessionId": "d597a046",
+    "claimedByClient": "antigravity",
+    "lastMovedByClient": "antigravity",
+    "lastMovedInSessionId": "d597a046"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0110",
+      "taskId": 8,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0110_20261215-2257_TESTER_antigravity-root-conversation-probe.md",
+      "createdAt": "2026-12-16T01:57:47.8194866+00:00",
+      "updatedAt": "2026-12-16T02:03:08.5250032+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/TESTER/OUT/T0110_20261215-2257_TESTER_antigravity-root-conversation-probe_report.md"
+    },
+    {
+      "ticketId": "T0112",
+      "taskId": 8,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0112_20261215-2336_CODER_antigravity-hook-subagent.md",
+      "createdAt": "2026-12-16T02:36:12.0476633+00:00",
+      "updatedAt": "2026-12-16T02:43:52.6576293+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0112_20261215-2336_CODER_antigravity-hook-subagent_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0099",
+      "to": "T0110",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Context"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0102",
+      "to": "T0112",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Scope"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0110",
+      "to": "T0112",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Context"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

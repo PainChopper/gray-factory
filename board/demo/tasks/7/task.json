@@ -1,0 +1,154 @@
+{
+  "task": {
+    "id": 7,
+    "externalId": null,
+    "claimedInSessionId": "d597a046",
+    "state": "PAUSED",
+    "createdAt": "2026-12-15T21:03:26.9959995+00:00",
+    "updatedAt": "2026-12-16T22:29:39.1865889+00:00",
+    "createdByClient": "antigravity",
+    "createdInSessionId": "d597a046",
+    "claimedByClient": "antigravity",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "2aa4079b"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0105",
+      "taskId": 7,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0105_20261215-1803_ANALYST_obsidian-vs-board.md",
+      "createdAt": "2026-12-15T21:03:38.1745492+00:00",
+      "updatedAt": "2026-12-15T21:18:08.0213544+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0105_20261215-1803_ANALYST_obsidian-vs-board_report.md"
+    },
+    {
+      "ticketId": "T0111",
+      "taskId": 7,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0111_20261215-2303_ANALYST_obsidian-three-projects-demo.md",
+      "createdAt": "2026-12-16T02:03:45.2660318+00:00",
+      "updatedAt": "2026-12-16T02:18:04.0344193+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0111_20261215-2303_ANALYST_obsidian-three-projects-demo_report.md"
+    },
+    {
+      "ticketId": "T0113",
+      "taskId": 7,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0113_20261216-0344_ANALYST_tracking-project-layout.md",
+      "createdAt": "2026-12-16T06:44:42.698028+00:00",
+      "updatedAt": "2026-12-16T06:51:04.3715763+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "9bf3a160",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "9bf3a160",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0113_20261216-0344_ANALYST_tracking-project-layout_report.md"
+    },
+    {
+      "ticketId": "T0114",
+      "taskId": 7,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0114_20261216-0352_CODER_tracking-folders.md",
+      "createdAt": "2026-12-16T06:52:07.5271335+00:00",
+      "updatedAt": "2026-12-16T07:00:27.0492797+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "9bf3a160",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "9bf3a160",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0114_20261216-0352_CODER_tracking-folders_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0094",
+      "to": "T0105",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Context"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0096",
+      "to": "T0105",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Context"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0097",
+      "to": "T0105",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Context"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0082",
+      "to": "T0111",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Scope"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0098",
+      "to": "T0111",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Scope"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0105",
+      "to": "T0111",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Context"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0113",
+      "to": "T0114",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

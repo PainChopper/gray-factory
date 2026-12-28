@@ -1,0 +1,10 @@
+{
+  "title": "Parallel work of agents: git worktree and merging",
+  "description": "Research only: do not change rules or code.\n\nWhy: to understand how we can use git worktree and parallel work. The owner's words on 28.12.2026 (side chat): \"Let it figure out how we can use this. … maybe frontend, backend … Or really different parts of the system. Or, actually, what rules would fit so that they work. So that you, as the leader, understand what can be run in parallel and what can't. And the question of merging, of course, is also a good question. Branches as variants, and I pick one of them. That's good. But parallel work on the same modules, who's going to merge all that?\"\n\nDone when the owner has discussed the conclusions with LEAD and said what we take from them, what we postpone and what we throw out. A finished analyst report does not close the task.\n\nThe owner's request: \"do not stash away\" the task. After the report it stays in review, LEAD reminds about it. \"…or it'll say it's closed, you accept it, I press the button and it all flies away.\" In the acceptance request, write directly what is being decided and what happens next.",
+  "tickets": {
+    "T0237": {
+      "name": "parallel-work-worktree",
+      "outcome": "Recommended: keep the order, add one second folder for trials; a worktree per ticket is not needed. Two in one module work in turn, the lead merges one branch at a time. In Cryptan One three silent merges were found, one was repeated on a clone. Four decisions from the owner are needed."
+    }
+  }
+}

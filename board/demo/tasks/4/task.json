@@ -1,0 +1,589 @@
+{
+  "task": {
+    "id": 4,
+    "externalId": null,
+    "claimedInSessionId": "d597a046",
+    "state": "DONE",
+    "createdAt": "2026-12-15T04:22:53.6077101+00:00",
+    "updatedAt": "2026-12-16T02:00:41.2778413+00:00",
+    "createdByClient": "antigravity",
+    "createdInSessionId": "d597a046",
+    "claimedByClient": "antigravity",
+    "lastMovedByClient": "antigravity",
+    "lastMovedInSessionId": "d597a046"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0083",
+      "taskId": 4,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0083_20261215-0052_ANALYST_board-layout-algorithms.md",
+      "createdAt": "2026-12-15T03:52:34.1704993+00:00",
+      "updatedAt": "2026-12-15T04:13:00.5886596+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0083_20261215-0052_ANALYST_board-layout-algorithms_report.md"
+    },
+    {
+      "ticketId": "T0084",
+      "taskId": 4,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0084_20261215-0117_CODER_board-link-index.md",
+      "createdAt": "2026-12-15T04:17:04.1262155+00:00",
+      "updatedAt": "2026-12-15T04:28:15.5481682+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0084_20261215-0117_CODER_board-link-index_report.md"
+    },
+    {
+      "ticketId": "T0085",
+      "taskId": 4,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0085_20261215-0128_CODER_board-task-tree-ui.md",
+      "createdAt": "2026-12-15T04:28:15.7563714+00:00",
+      "updatedAt": "2026-12-15T04:44:31.2310338+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0085_20261215-0128_CODER_board-task-tree-ui_report.md"
+    },
+    {
+      "ticketId": "T0086",
+      "taskId": 4,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0086_20261215-0131_ANALYST_board-positioning-algorithms.md",
+      "createdAt": "2026-12-15T04:31:50.611339+00:00",
+      "updatedAt": "2026-12-15T04:42:56.3146954+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/ANALYST/OUT/T0086_20261215-0131_ANALYST_board-positioning-algorithms_report.md"
+    },
+    {
+      "ticketId": "T0087",
+      "taskId": 4,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0087_20261215-0154_CODER_board-tree-fit-fix.md",
+      "createdAt": "2026-12-15T04:54:45.7545719+00:00",
+      "updatedAt": "2026-12-15T05:11:35.9584583+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0087_20261215-0154_CODER_board-tree-fit-fix_report.md"
+    },
+    {
+      "ticketId": "T0088",
+      "taskId": 4,
+      "role": "REVIEWER",
+      "state": "DONE",
+      "ticketPath": "MAIL/REVIEWER/IN/T0088_20261215-0218_REVIEWER_board-tree-review.md",
+      "createdAt": "2026-12-15T05:18:01.2429128+00:00",
+      "updatedAt": "2026-12-15T05:25:54.8358696+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "9bf3a160",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "9bf3a160",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/REVIEWER/OUT/T0088_20261215-0218_REVIEWER_board-tree-review_report.md"
+    },
+    {
+      "ticketId": "T0089",
+      "taskId": 4,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0089_20261215-0218_CODER_board-tree-scale-fan-fix.md",
+      "createdAt": "2026-12-15T05:18:08.1938174+00:00",
+      "updatedAt": "2026-12-15T05:32:01.6444414+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0089_20261215-0218_CODER_board-tree-scale-fan-fix_report.md"
+    },
+    {
+      "ticketId": "T0090",
+      "taskId": 4,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0090_20261215-0230_CODER_board-review-fixes.md",
+      "createdAt": "2026-12-15T05:30:59.452485+00:00",
+      "updatedAt": "2026-12-15T05:45:07.7283837+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0090_20261215-0230_CODER_board-review-fixes_report.md"
+    },
+    {
+      "ticketId": "T0091",
+      "taskId": 4,
+      "role": "TESTER",
+      "state": "DONE",
+      "ticketPath": "MAIL/TESTER/IN/T0091_20261215-0255_TESTER_board-walkthrough-video.md",
+      "createdAt": "2026-12-15T05:55:16.9457877+00:00",
+      "updatedAt": "2026-12-15T05:58:23.1782632+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/TESTER/OUT/T0091_20261215-0255_TESTER_board-walkthrough-video_report.md"
+    },
+    {
+      "ticketId": "T0093",
+      "taskId": 4,
+      "role": "REVIEWER",
+      "state": "DONE",
+      "ticketPath": "MAIL/REVIEWER/IN/T0093_20261215-0300_REVIEWER_board-tree-rereview.md",
+      "createdAt": "2026-12-15T06:00:01.9870123+00:00",
+      "updatedAt": "2026-12-15T06:07:17.1713604+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/REVIEWER/OUT/T0093_20261215-0300_REVIEWER_board-tree-rereview_report.md"
+    },
+    {
+      "ticketId": "T0094",
+      "taskId": 4,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0094_20261215-0305_CODER_board-lane-scroll.md",
+      "createdAt": "2026-12-15T06:05:30.4422279+00:00",
+      "updatedAt": "2026-12-15T06:08:17.5323965+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "9bf3a160",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "9bf3a160",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0094_20261215-0305_CODER_board-lane-scroll_report.md"
+    },
+    {
+      "ticketId": "T0096",
+      "taskId": 4,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0096_20261215-0335_CODER_board-lane-expand.md",
+      "createdAt": "2026-12-15T06:35:30.9392986+00:00",
+      "updatedAt": "2026-12-15T06:46:19.7002469+00:00",
+      "createdByClient": "antigravity",
+      "createdInSessionId": "d597a046",
+      "lastMovedByClient": "antigravity",
+      "lastMovedInSessionId": "d597a046",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0096_20261215-0335_CODER_board-lane-expand_report.md"
+    },
+    {
+      "ticketId": "T0097",
+      "taskId": 4,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0097_20261215-1552_CODER_board-task-fullscreen.md",
+      "createdAt": "2026-12-15T18:52:47.7583259+00:00",
+      "updatedAt": "2026-12-15T18:59:54.0933776+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "9bf3a160",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "9bf3a160",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0097_20261215-1552_CODER_board-task-fullscreen_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0082",
+      "to": "T0083",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0065",
+      "to": "T0084",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0074",
+      "to": "T0084",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0078",
+      "to": "T0084",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0082",
+      "to": "T0084",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0078",
+      "to": "T0085",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Scope",
+        "Inputs",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0082",
+      "to": "T0085",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0083",
+      "to": "T0085",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0084",
+      "to": "T0085",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Scope",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs",
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0082",
+      "to": "T0086",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0083",
+      "to": "T0086",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0085",
+      "to": "T0086",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0082",
+      "to": "T0087",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Scope"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0083",
+      "to": "T0088",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0084",
+      "to": "T0088",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "Scope",
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0085",
+      "to": "T0088",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "Scope",
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0087",
+      "to": "T0088",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "Scope",
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0088",
+      "to": "T0090",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0089",
+      "to": "T0090",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Scope",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0084",
+      "to": "T0091",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0088",
+      "to": "T0091",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0089",
+      "to": "T0091",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0090",
+      "to": "T0091",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0084",
+      "to": "T0093",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0085",
+      "to": "T0093",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0087",
+      "to": "T0093",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0088",
+      "to": "T0093",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "Scope",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs",
+        "Steps",
+        "Checks",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0089",
+      "to": "T0093",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "Scope",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0090",
+      "to": "T0093",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "Scope",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0093",
+      "to": "T0094",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

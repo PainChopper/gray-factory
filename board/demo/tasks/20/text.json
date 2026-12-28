@@ -1,0 +1,10 @@
+{
+  "title": "A board for cryptan-one",
+  "description": null,
+  "tickets": {
+    "T0150": {
+      "name": "cryptan-board",
+      "outcome": "The cryptan-one board runs at http://127.0.0.1:5184/ from board-0004 as a hidden process and shows 528 tickets. The first launch opened a visible terminal window, the board was restarted hidden, the window disappeared. Boards 5180 and 5182 were not affected."
+    }
+  }
+}

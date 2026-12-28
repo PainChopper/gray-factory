@@ -1,0 +1,63 @@
+{
+  "task": {
+    "id": 16,
+    "externalId": null,
+    "claimedInSessionId": "2aa4079b",
+    "state": "DONE",
+    "createdAt": "2026-12-16T21:54:09.3941295+00:00",
+    "updatedAt": "2026-12-16T22:04:03.5348697+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "2aa4079b",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "2aa4079b"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0142",
+      "taskId": 16,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0142_20261216-1854_CODER_list-open-tasks.md",
+      "createdAt": "2026-12-16T21:54:12.9777501+00:00",
+      "updatedAt": "2026-12-16T21:57:55.9700885+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0142_20261216-1854_CODER_list-open-tasks_report.md"
+    },
+    {
+      "ticketId": "T0144",
+      "taskId": 16,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0144_20261216-1901_CODER_install-open-tasks-server.md",
+      "createdAt": "2026-12-16T22:01:54.0704137+00:00",
+      "updatedAt": "2026-12-16T22:03:21.7541627+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0144_20261216-1901_CODER_install-open-tasks-server_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0141",
+      "to": "T0144",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

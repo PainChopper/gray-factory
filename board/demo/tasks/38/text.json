@@ -1,0 +1,10 @@
+{
+  "title": "Board: show all external links on a tree card",
+  "description": "The owner on 27.12.2026 (side chat) about the \"+N ext\" chip on a tree card: \"I think it's better to show something like an ellipsis after the 4th chip, or something like that, which you can click, and they all expand. And the block should spread downward.\" To the question \"on top or pushing apart\" he chose \"on top\". He allowed the work to start in the LEAD chat: \"Yes, do it\".\nDone when up to four external links show all chips without a counter, and if there are more, after the fourth there is a \"…\" with a tooltip saying how many more: a click stretches the card downward over the ones below and shows all, a second one collapses it, the ticket does not open, F5 collapses everything.\nDo not change the tree layout. Do not touch the Transitive links checkbox: there is no decision on it.\nCommit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0203": {
+      "name": "external-links-expand",
+      "outcome": "Up to four external links are visible as chips, with five or more a \"…\" button stretches the card downward over the ones below and collapses it; there is no +N ext counter. 1728 collapsed cards and the expansion on three tickets were checked, the diff and screenshots were cross-checked by LEAD. The outcome on a card with three rows of chips is almost hidden. No commit."
+    }
+  }
+}

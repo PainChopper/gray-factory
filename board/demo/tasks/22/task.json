@@ -1,0 +1,206 @@
+{
+  "task": {
+    "id": 22,
+    "externalId": null,
+    "claimedInSessionId": "b91741d0",
+    "state": "DONE",
+    "createdAt": "2026-12-23T00:43:20.1164284+00:00",
+    "updatedAt": "2026-12-23T01:41:50.9650272+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "b91741d0",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "b91741d0"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0152",
+      "taskId": 22,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0152_20261222-2143_CODER_board-report-badges-and-fixes.md",
+      "createdAt": "2026-12-23T00:43:23.719209+00:00",
+      "updatedAt": "2026-12-23T00:59:41.1479909+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0152_20261222-2158_CODER_board-report-badges-and-fixes_report.md"
+    },
+    {
+      "ticketId": "T0153",
+      "taskId": 22,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0153_20261222-2148_ANALYST_badge-and-state-color-variants.md",
+      "createdAt": "2026-12-23T00:48:52.3619578+00:00",
+      "updatedAt": "2026-12-23T00:55:06.9254975+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0153_20261222-2154_ANALYST_badge-and-state-color-variants_report.md"
+    },
+    {
+      "ticketId": "T0154",
+      "taskId": 22,
+      "role": "CODER",
+      "state": "CANCELLED",
+      "ticketPath": "MAIL/CODER/IN/T0154_20261222-2159_CODER_storybook-variant-catalog.md",
+      "createdAt": "2026-12-23T00:59:41.3002765+00:00",
+      "updatedAt": "2026-12-23T01:02:54.5979023+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": null
+    },
+    {
+      "ticketId": "T0155",
+      "taskId": 22,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0155_20261222-2203_CODER_badge-a4-and-mini-cards-b5.md",
+      "createdAt": "2026-12-23T01:03:26.5175146+00:00",
+      "updatedAt": "2026-12-23T01:08:00.2137102+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0155_20261222-2207_CODER_badge-a4-and-mini-cards-b5_report.md"
+    },
+    {
+      "ticketId": "T0156",
+      "taskId": 22,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0156_20261222-2218_CODER_publish-board-badges.md",
+      "createdAt": "2026-12-23T01:18:54.2104866+00:00",
+      "updatedAt": "2026-12-23T01:22:30.9692708+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0156_20261222-2221_CODER_publish-board-badges_report.md"
+    },
+    {
+      "ticketId": "T0157",
+      "taskId": 22,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0157_20261222-2242_CODER_legend-tree-line-color.md",
+      "createdAt": "2026-12-23T01:42:20.7335558+00:00",
+      "updatedAt": "2026-12-23T01:43:43.6506251+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0157_20261222-2243_CODER_legend-tree-line-color_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0143",
+      "to": "T0152",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0152",
+      "to": "T0153",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0152",
+      "to": "T0154",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Scope",
+        "Inputs",
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0153",
+      "to": "T0154",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Scope",
+        "RequiredReads",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0152",
+      "to": "T0155",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0153",
+      "to": "T0155",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0156",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0152",
+      "to": "T0156",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

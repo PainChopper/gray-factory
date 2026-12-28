@@ -1,0 +1,5 @@
+{
+  "title": "Lead rule: name the number of the ticket whose result the new one relies on",
+  "description": "The owner on 27.12.2026 from the tree of Cryptan One task 35: \"Isn't this a bug? Is it true there are 5 clusters there?\" The board is correct: in three tickets the link with the task's other tickets is written as a commit or not written at all, so the chain fell apart. In the dialog the owner chose \"Create a task\".\nDone when the lead rules have one phrase: if a ticket relies on the result of another one, name its number, not only the commit.\nFirst show the owner the exact phrase and place; do not change the rules before his \"yes\", they are shared by all projects. Start after the tree tasks (#34, #36, #35).\nDo not touch the board and old tickets.",
+  "tickets": {}
+}

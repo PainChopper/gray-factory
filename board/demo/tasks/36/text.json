@@ -1,0 +1,10 @@
+{
+  "title": "Board: remove collapsing of DONE branches in the tree",
+  "description": "The owner on 27.12.2026 about the \"−11 DONE\" button on card T0631 (Cryptan One, task 28): \"What's the point of this button? Why do we need to collapse the bottom? Nothing ends at this task, it does not summarize anything. Why do we need to collapse the grid? The graph, I mean.\" In the dialog he chose \"Remove completely\". Screenshot: MAIL/LEAD/IN/task36_20261227_collapse-done.webp.\nDone when the cards have no collapse button, there is no \"Expand all\", the graph is always visible in full, and the collapsing code is deleted.\nStart after T0198 (#34): the change is in the same files.\nCommit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0199": {
+      "name": "remove-branch-collapse",
+      "outcome": "Collapsing of DONE branches was deleted together with the code: buttons on cards, Expand all, branch computation in the layout, ticket state in the layout input. The graph is always visible in full, card positions and arrows are the same (330 layouts, 0 differences), tests 73/73. The changes are in the working copy, no commit."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "title": "Board: scroll buttons up to the cards and down to the task",
+  "description": "The owner on 27.12.2026 about the \"Back to cards?\" button: \"I don't really like this button either. Some kind of name. A red color for some reason. Something attention-grabbing, but in our project's color range. And little arrows. … Launch an analyst, have a dig around. The tooltip is dumb. An icon is enough. Maybe 3 little arrows, maybe 1 wide one, I don't know. The size of the button itself suits me. But it could be a bit smaller. A bit narrower, I mean. The same kind of button is worth making at the bottom too, when we are on the panel, so that it scrolls down. I mean at the bottom of the screen. When it makes sense to scroll down.\"\nDone when instead of the red button with a caption there is an icon in the board's color range, one a bit narrower than the current one, and at the bottom of the screen there is a paired button that scrolls down and appears only when it makes sense.\nRight now a study with variants for the owner to choose from is ordered. Implementation is after his choice, commit, push and release — on a separate command.",
+  "tickets": {
+    "T0210": {
+      "name": "scroll-buttons-design",
+      "outcome": "Five variants of up/down buttons on the page DOCS/board-scroll-buttons/index.html and the picture compare.png, without a caption and without red. A is recommended: three little arrows stacked, 120×86, turquoise. The condition for \"down\" to appear was checked on build T0207 in seven window sizes, 70 checks without failures. The letter is for the owner to choose."
+    },
+    "T0222": {
+      "name": "scroll-buttons",
+      "outcome": "The red button was replaced with two turquoise ones with three little arrows: up to the cards and down to the selected task. Commit 9186033, tests 154/154, headless Edge in five windows without failures. Not checked with a live mouse at the taskbar."
+    }
+  }
+}

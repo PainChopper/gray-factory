@@ -1,0 +1,14 @@
+{
+  "title": "Board: the BLOCKED mark goes out on closed tickets",
+  "description": "On 25.12.2026 the owner saw blockers on the Cryptan One board where work had not stalled: \"What's the blocker on task 28?\", \"There are as many as 3 blockers on 25.\" After the investigation he answered \"Yes, fix the board\".\nDecision: a bright BLOCKED mark and the number on the task card — only while the ticket itself is open. A closed ticket has a gray mark, as it is now in a closed task.\nDone when task 25 of Cryptan One has no bright marks and no blocker count, and an open ticket with a filled BLOCKED has a bright mark, as before.\nDo not touch: agent rules, the server, live boards and their databases. Commit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0189": {
+      "name": "blocked-mark-closed-tickets",
+      "outcome": "The BLOCKED mark is bright and counted in the number on the task card only while both the task and the ticket are open. On the cryptan-one snapshot: in #25 the three marks are gray, there is no number; in #28 T0631 is bright, number 1. The OUT_OF_SCOPE icon did not change. Tests 69/69, test instance 5188."
+    },
+    "T0190": {
+      "name": "blocked-mark-release",
+      "outcome": "Three live boards run from board-0005 with build 3cd44b5: 5186 (PID 28576), 5182 (PID 15996), 5180 (PID 29876), downtime 4.3 s. In cryptan-one the BLOCKED marks of closed tickets are gray, there are no numbers on the cards. The previous build is in ARCHIVE/board-0005-0207a2b."
+    }
+  }
+}

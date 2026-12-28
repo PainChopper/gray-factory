@@ -1,0 +1,22 @@
+{
+  "title": "General research",
+  "description": null,
+  "tickets": {
+    "T0105": {
+      "name": "obsidian-vs-board",
+      "outcome": "Compared Gray Factory Owner Board (5180/5182) with Obsidian, audited runtime directory profile, recommended Hybrid Variant C with external vault and NTFS junctions, and compiled verified internet screenshots and examples into DOCS/research/obsidian-vs-board/examples.html."
+    },
+    "T0111": {
+      "name": "obsidian-three-projects-demo",
+      "outcome": "Scanned 3,139 Markdown files across gray-factory-lab, cryptan-one, and ingestion-lab read-only (no state.db opened), discovered 8 cross-project links and 100% Txxxx ID collisions, built and validated a ready-to-open Obsidian demo vault (69 notes, 726 wikilinks, 0 broken links, graph.json, 42-node Canvas, 3-view Bases), and assessed conversion, sync, and projection rules."
+    },
+    "T0113": {
+      "name": "tracking-project-layout",
+      "outcome": "Compared four layouts of GrayFactory.Tracking on trial builds. Recommended: four folders (Model, Storage, Commands, Import) with the namespace unchanged, no edits outside the project. Namespaces per folder would touch 42 more files. The old index import is used only by the server's --import-index mode and stays in the core for now. Waiting for the owner's choice."
+    },
+    "T0114": {
+      "name": "tracking-folders",
+      "outcome": "Moved the 34 files of GrayFactory.Tracking into Model, Storage, Commands and Import with the namespace unchanged. By the owner's decision the folder-namespace rule (IDE0130) is switched off for this project only, in its own .editorconfig. Build has 0 warnings and 0 errors, 522 of 522 tests pass. Staged, not committed."
+    }
+  }
+}

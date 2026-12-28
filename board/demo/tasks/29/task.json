@@ -1,0 +1,145 @@
+{
+  "task": {
+    "id": 29,
+    "externalId": null,
+    "claimedInSessionId": "1534d0c7",
+    "state": "DONE",
+    "createdAt": "2026-12-25T10:23:39.1894074+00:00",
+    "updatedAt": "2026-12-25T10:38:29.9811669+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "1534d0c7",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "1534d0c7"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0186",
+      "taskId": 29,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0186_20261225-0724_CODER_arc-lane-near-cards.md",
+      "createdAt": "2026-12-25T10:24:25.1981033+00:00",
+      "updatedAt": "2026-12-25T10:30:35.8989212+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0186_20261225-0729_CODER_arc-lane-near-cards_report.md"
+    },
+    {
+      "ticketId": "T0187",
+      "taskId": 29,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0187_20261225-0731_CODER_arc-lane-cryptan-trial.md",
+      "createdAt": "2026-12-25T10:31:46.2427628+00:00",
+      "updatedAt": "2026-12-25T10:34:47.7103673+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0187_20261225-0735_CODER_arc-lane-cryptan-trial_report.md"
+    },
+    {
+      "ticketId": "T0188",
+      "taskId": 29,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0188_20261225-0738_CODER_arc-lane-release.md",
+      "createdAt": "2026-12-25T10:38:53.3051387+00:00",
+      "updatedAt": "2026-12-25T10:42:59.8144503+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0188_20261225-0742_CODER_arc-lane-release_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0184",
+      "to": "T0186",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0185",
+      "to": "T0187",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0186",
+      "to": "T0187",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs",
+        "Steps",
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0185",
+      "to": "T0188",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0186",
+      "to": "T0188",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0187",
+      "to": "T0188",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

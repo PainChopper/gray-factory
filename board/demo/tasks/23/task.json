@@ -1,0 +1,384 @@
+{
+  "task": {
+    "id": 23,
+    "externalId": null,
+    "claimedInSessionId": "b91741d0",
+    "state": "DONE",
+    "createdAt": "2026-12-23T01:45:28.9002831+00:00",
+    "updatedAt": "2026-12-23T04:27:56.4548238+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "b91741d0",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "b91741d0"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0158",
+      "taskId": 23,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0158_20261222-2245_ANALYST_task-description-links-server.md",
+      "createdAt": "2026-12-23T01:45:32.0806106+00:00",
+      "updatedAt": "2026-12-23T01:53:35.7138808+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0158_20261222-2252_ANALYST_task-description-links-server_report.md"
+    },
+    {
+      "ticketId": "T0159",
+      "taskId": 23,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0159_20261222-2245_ANALYST_task-description-links-board.md",
+      "createdAt": "2026-12-23T01:45:32.2416046+00:00",
+      "updatedAt": "2026-12-23T01:50:33.030565+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0159_20261222-2249_ANALYST_task-description-links-board_report.md"
+    },
+    {
+      "ticketId": "T0160",
+      "taskId": 23,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0160_20261222-2326_CODER_task-content-server.md",
+      "createdAt": "2026-12-23T02:26:32.3597255+00:00",
+      "updatedAt": "2026-12-23T02:37:10.9135964+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "c9b1c4aa",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0160_20261222-2336_CODER_task-content-server_report.md"
+    },
+    {
+      "ticketId": "T0161",
+      "taskId": 23,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0161_20261222-2329_CODER_task-content-page.md",
+      "createdAt": "2026-12-23T02:29:01.461048+00:00",
+      "updatedAt": "2026-12-23T02:38:13.7147902+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0161_20261222-2340_CODER_task-content-page_report.md"
+    },
+    {
+      "ticketId": "T0162",
+      "taskId": 23,
+      "role": "REVIEWER",
+      "state": "DONE",
+      "ticketPath": "MAIL/REVIEWER/IN/T0162_20261222-2337_REVIEWER_task-content-server-review.md",
+      "createdAt": "2026-12-23T02:37:11.1031251+00:00",
+      "updatedAt": "2026-12-23T02:40:48.7049207+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": true,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/REVIEWER/OUT/T0162_20261222-2340_REVIEWER_task-content-server-review_report.md"
+    },
+    {
+      "ticketId": "T0163",
+      "taskId": 23,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0163_20261222-2337_CODER_task-content-board-host.md",
+      "createdAt": "2026-12-23T02:37:11.2863508+00:00",
+      "updatedAt": "2026-12-23T02:41:45.9746063+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0163_20261222-2340_CODER_task-content-board-host_report.md"
+    },
+    {
+      "ticketId": "T0164",
+      "taskId": 23,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0164_20261222-2340_CODER_task-content-review-fixes.md",
+      "createdAt": "2026-12-23T02:40:58.4365268+00:00",
+      "updatedAt": "2026-12-23T02:44:56.4116328+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0164_20261222-2344_CODER_task-content-review-fixes_report.md"
+    },
+    {
+      "ticketId": "T0165",
+      "taskId": 23,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0165_20261223-0032_CODER_upgrade-projects-0005.md",
+      "createdAt": "2026-12-23T03:32:43.3177852+00:00",
+      "updatedAt": "2026-12-23T04:02:29.6463486+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "b91741d0",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "b91741d0",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0165_20261223-0037_CODER_upgrade-projects-0005_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0141",
+      "to": "T0158",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0158",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0149",
+      "to": "T0158",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0143",
+      "to": "T0159",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0158",
+      "to": "T0160",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Steps",
+        "Checks",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0155",
+      "to": "T0161",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0159",
+      "to": "T0161",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0160",
+      "to": "T0161",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0158",
+      "to": "T0162",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0160",
+      "to": "T0162",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0161",
+      "to": "T0162",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0163",
+      "to": "T0162",
+      "strength": "strong",
+      "direction": "forward",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0158",
+      "to": "T0163",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0160",
+      "to": "T0163",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0161",
+      "to": "T0163",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0160",
+      "to": "T0164",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0161",
+      "to": "T0164",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0162",
+      "to": "T0164",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0163",
+      "to": "T0164",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0165",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0148",
+      "to": "T0165",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0149",
+      "to": "T0165",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "RequiredReads"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

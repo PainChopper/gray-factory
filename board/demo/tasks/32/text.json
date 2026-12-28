@@ -1,0 +1,22 @@
+{
+  "title": "Board: closed tickets have no BLOCKED icon",
+  "description": "The owner on 27.12.2026 about the gray icon after #30: \"And do we need to keep a gray one at all? Why do we need this story? … There was a block, and now there isn't.\" To the proposal to remove it he answered \"Yes, remove it\".\nDone when closed tickets (DONE, REJECTED, CANCELLED) have neither the BLOCKED icon nor the corner on a mini tree card, in open and closed tasks. For an open ticket in an open task the icon, the corner and the number on the task card are bright, as before.\nDo not touch: the OUT_OF_SCOPE icon, agent rules, the server, live boards and their databases. Commit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0191": {
+      "name": "blocked-mark-open-only",
+      "outcome": "The BLOCKED icon, corner and number exist only for an open ticket in an open task, the gray variant was deleted from the code and styles. OUT_OF_SCOPE did not change. Tests 69/69, test instance 5188."
+    },
+    "T0192": {
+      "name": "blocked-mark-removal-review",
+      "outcome": "The gray BLOCKED was deleted, not hidden: for a closed ticket the element is not created anywhere on the board. There is one required fix: two outdated comments in styles.css and TicketTreeView.stories.tsx."
+    },
+    "T0193": {
+      "name": "blocked-mark-comments",
+      "outcome": "Five comments were fixed: the gray BLOCKED is not promised anywhere anymore. Apart from the comments nothing changed after T0191, typecheck passed."
+    },
+    "T0194": {
+      "name": "blocked-mark-open-only-release",
+      "outcome": "Build 86cbc36 is on three live boards (5186, 5182, 5180): closed tickets have no BLOCKED icon and corner. Downtime 18.3 s, no rollback was needed, the previous build is in ARCHIVE/board-0005-3cd44b5."
+    }
+  }
+}

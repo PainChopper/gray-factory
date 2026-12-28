@@ -1,0 +1,22 @@
+{
+  "title": "Board: dragging ticket cards around the tree canvas",
+  "description": "The owner on 27.12.2026: \"Launch an analyst, let him estimate the amount of work and the instructions for the coder. I want to drag ticket cubes around the canvas. Maybe I want to stretch something, move it, have a look. Is it easy to do, so that everything redraws?\"\nBased on the T0196 estimate, the owner chose in the dialog on 27.12: do it, without remembering positions (they hold while the page is open, F5 brings back the usual view); one card moves, with Shift held — the card and the whole branch under it.\nDone when tree cards move with the mouse, arrows redraw on the fly, and click, dragging the canvas, zoom and collapsing work as before.\nNot to do: saving positions, resizing cards, new packages, server and database changes.\nCommit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0196": {
+      "name": "drag-ticket-cards-estimate",
+      "outcome": "Making cards draggable is easy: offsets on top of the finished layout, recalculation of arrows only (up to 0.4 ms median). One ticket for the coder, about 240 new lines, no packages, server or database. A draft of the instructions is in the report; start after T0195."
+    },
+    "T0198": {
+      "name": "drag-ticket-cards",
+      "outcome": "Cards are dragged with the mouse, with Shift — together with the branch; arrows redraw on the fly. Shift over a card highlights the branch, a click with Shift does not open the ticket. Tests 74/74, without offsets the layout is the same as before (330 layouts). The changes are in the working copy, no commit."
+    },
+    "T0201": {
+      "name": "shift-branch-highlight",
+      "outcome": "With Shift the branch is highlighted with an amber border and amber lines, the rest of the tree does not fade; normal hover is the same. Tests 80/80, checks in Edge without notes, the diff and screenshots were cross-checked by LEAD. At small zoom the borders of neighboring cards overlap. No commit, test instance 5188 PID 12616."
+    },
+    "T0202": {
+      "name": "ticket-tree-release",
+      "outcome": "Build 0759cc3 is on three live boards (5186, 5182, 5180): the tree changes of T0195, T0197–T0201. Downtime 6.9 s, no rollback was needed, the previous build is in ARCHIVE/board-0005-86cbc36. The files and board responses were cross-checked by LEAD."
+    }
+  }
+}

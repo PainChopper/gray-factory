@@ -1,0 +1,142 @@
+{
+  "task": {
+    "id": 14,
+    "externalId": null,
+    "claimedInSessionId": "5274bade",
+    "state": "DONE",
+    "createdAt": "2026-12-16T21:14:00.0811804+00:00",
+    "updatedAt": "2026-12-16T21:47:47.3983939+00:00",
+    "createdByClient": "codex",
+    "createdInSessionId": "5274bade",
+    "claimedByClient": "codex",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "2aa4079b"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0136",
+      "taskId": 14,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0136_20261216-1814_CODER_required-ticket-task.md",
+      "createdAt": "2026-12-16T21:14:27.7607465+00:00",
+      "updatedAt": "2026-12-16T21:36:08.9846186+00:00",
+      "createdByClient": "codex",
+      "createdInSessionId": "5274bade",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0136_20261216-1814_CODER_required-ticket-task_report.md"
+    },
+    {
+      "ticketId": "T0139",
+      "taskId": 14,
+      "role": "REVIEWER",
+      "state": "DONE",
+      "ticketPath": "MAIL/REVIEWER/IN/T0139_20261216-1829_REVIEWER_required-ticket-task-review.md",
+      "createdAt": "2026-12-16T21:29:19.2562928+00:00",
+      "updatedAt": "2026-12-16T21:34:47.7895103+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/REVIEWER/OUT/T0139_20261216-1829_REVIEWER_required-ticket-task-review_report.md"
+    },
+    {
+      "ticketId": "T0140",
+      "taskId": 14,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0140_20261216-1835_CODER_required-task-review-fixes.md",
+      "createdAt": "2026-12-16T21:35:42.9478497+00:00",
+      "updatedAt": "2026-12-16T21:39:21.2145003+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0140_20261216-1835_CODER_required-task-review-fixes_report.md"
+    },
+    {
+      "ticketId": "T0141",
+      "taskId": 14,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0141_20261216-1840_CODER_lab-upgrade-0004.md",
+      "createdAt": "2026-12-16T21:40:59.8930003+00:00",
+      "updatedAt": "2026-12-16T21:46:11.437545+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0141_20261216-1840_CODER_lab-upgrade-0004_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0136",
+      "to": "T0139",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "Scope",
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0136",
+      "to": "T0140",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Scope"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0139",
+      "to": "T0140",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "Summary",
+        "Scope",
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0122",
+      "to": "T0141",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0139",
+      "to": "T0141",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

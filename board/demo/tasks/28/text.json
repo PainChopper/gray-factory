@@ -1,0 +1,14 @@
+{
+  "title": "Bugs of the client indicators on the board",
+  "description": "The owner on 24.12: \"Fix the bugs\". This is about three minor bugs from the T0108 review that LEAD named to him in the chat:\n1. Old tasks may get a false \"session changed\" mark.\n2. Esc does not close a tooltip opened with the mouse, and in full screen it collapses the task panel.\n3. In a very narrow window the tooltip slides past the left edge.\nDone when all three are fixed and checked on the test instance.\nBoard refactoring and the server are not part of the task.",
+  "tickets": {
+    "T0184": {
+      "name": "client-indicator-bugs",
+      "outcome": "Three bugs of the client indicators are fixed: the false session change mark, Esc missing a tooltip opened with the mouse, the tooltip past the left edge of a narrow window. Tests 65/65, a check in headless Edge before and after the fix, the test instance on 5188. No commit."
+    },
+    "T0185": {
+      "name": "client-indicator-release",
+      "outcome": "Build b25f27d is released to three live boards (5186, 5182, 5180), the previous one is in ARCHIVE/board-0005-840dee8. The first replacement failed on a busy e_sqlite3.dll and rolled itself back (7.54 s), the second one went through (3.44 s); the assignee repeated it on its own without waiting for LEAD's answer, as the ticket required. Esc with a tooltip was checked on the lab and cryptan-one boards, on LoadGen there are no client icons."
+    }
+  }
+}

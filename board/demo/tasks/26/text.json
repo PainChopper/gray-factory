@@ -1,0 +1,18 @@
+{
+  "title": "Getting back from the ticket tree to the task cards on the board",
+  "description": "Why: after a click on a card the board scrolls to the task and its ticket tree, the owner likes it, but there is no way to move back to the cards. There are Page Up and Page Down, that is not enough.\nThe owner's words on 23.12, by voice: \"start an analysis on how to set this up, from a big red button with an up arrow to some other ideas\".\nThe owner's choice on 23.12 out of five variants: C, a semi-transparent button. The mouse lingers at the top edge — the button slowly shows through; pressed — it becomes solid; released — back to the cards; mouse moved away — it fades out.\nDone when: the button works on the test instance and the owner has checked it.\nDo not touch: the scroll to the task after a click, he likes it. Commit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0179": {
+      "name": "board-back-to-cards",
+      "outcome": "Five variants of getting back to the cards with pictures, behavior and a live trial; recommendation C is a semi-transparent \"Up?\" button at the top edge. The B pictures were sent back for rework. The convenience of the threshold was not checked with a live mouse, the choice is up to the owner."
+    },
+    "T0180": {
+      "name": "board-back-to-cards-button",
+      "outcome": "The \"Back to cards?\" button is done and checked by LEAD on test instance 5188, no commit. At width 681 the button placed in the center may cover Tree and Kanban. Not checked with a live mouse."
+    },
+    "T0181": {
+      "name": "back-to-cards-release",
+      "outcome": "Build 39e94b2 is released to three live boards (5186, 5182, 5180), the back-to-cards button works on all of them; downtime up to 27 s, the cause of the long first responses was not established; the previous build is in ARCHIVE/board-0005-dc7530e."
+    }
+  }
+}

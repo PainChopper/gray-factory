@@ -1,0 +1,10 @@
+{
+  "title": "Board: tasks in columns by number, larger ones on top",
+  "description": null,
+  "tickets": {
+    "T0151": {
+      "name": "lane-order-by-number",
+      "outcome": "Tasks in all board columns go by number, larger ones on top. The page was deployed to board-0004, boards 5180, 5182 and 5184 serve it. Commit e0e5736 is pushed. Tests and the appearance in a browser were not checked, by the owner's decision."
+    }
+  }
+}

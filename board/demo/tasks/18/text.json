@@ -1,0 +1,14 @@
+{
+  "title": "A tool for renaming a task",
+  "description": null,
+  "tickets": {
+    "T0146": {
+      "name": "rename-task-tool",
+      "outcome": "rename_task was added: it changes only the title of a task in any state, and rejects a taken or empty title. The Antigravity hook knows the new tool, the schema was not changed. Together with T0145 567/567 tests. Committed: ca42e33 (T0145), 99b1819."
+    },
+    "T0147": {
+      "name": "install-rename-and-fast-board",
+      "outcome": "Build 99b1819 is installed in server-0004, board-0004 and anti-gravity-hook, the previous ones are in ARCHIVE. 13 tools with rename_task, board 5180: median 26.9 → 9.8 ms, the response is the same. The Antigravity hook was checked with trial input, not with a live client."
+    }
+  }
+}

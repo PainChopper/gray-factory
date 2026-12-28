@@ -9,5 +9,6 @@ obj/
 # board page
 node_modules/
 dist/
+dist-demo/
 storybook-static/
 src/GrayFactory.Board/wwwroot/

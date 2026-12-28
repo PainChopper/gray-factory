@@ -1,0 +1,22 @@
+{
+  "title": "The board tree without a task node, with its information and actions moved to the header",
+  "description": null,
+  "tickets": {
+    "T0133": {
+      "name": "ticket-forest",
+      "outcome": "The task node was removed, the summary and actions were moved to the header, the roots were aligned. 39 tests, typecheck and the build passed."
+    },
+    "T0134": {
+      "name": "publish-forest",
+      "outcome": "Static files 4e0fa6f were published. JS and CSS are available on 5180 and 5182. The mistaken copy was deleted."
+    },
+    "T0137": {
+      "name": "task-header-compact",
+      "outcome": "The task header became one line shorter: the client trail is in the state line, the duplicate icon was removed. Board dates are in Montevideo time. The remains of the task node and the bogus memoization were removed. 42/42 tests, typecheck and the build passed. Not committed and not published, not checked by eye."
+    },
+    "T0138": {
+      "name": "publish-task-header",
+      "outcome": "The board page from T0137 was published: 5180 and 5182 serve the new files with HTTP 200, the processes were not stopped. The previous index.html was saved to ARCHIVE/board-index-before-T0138.html. The owner is reviewing the look."
+    }
+  }
+}

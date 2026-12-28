@@ -1,0 +1,87 @@
+{
+  "task": {
+    "id": 18,
+    "externalId": null,
+    "claimedInSessionId": "2aa4079b",
+    "state": "DONE",
+    "createdAt": "2026-12-16T22:16:18.6748951+00:00",
+    "updatedAt": "2026-12-16T22:29:39.0405318+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "2aa4079b",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "2aa4079b"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0146",
+      "taskId": 18,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0146_20261216-1918_CODER_rename-task-tool.md",
+      "createdAt": "2026-12-16T22:18:06.0927438+00:00",
+      "updatedAt": "2026-12-16T22:23:05.8616406+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0146_20261216-1918_CODER_rename-task-tool_report.md"
+    },
+    {
+      "ticketId": "T0147",
+      "taskId": 18,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0147_20261216-1923_CODER_install-rename-and-fast-board.md",
+      "createdAt": "2026-12-16T22:23:06.0377677+00:00",
+      "updatedAt": "2026-12-16T22:28:28.6328085+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0147_20261216-1923_CODER_install-rename-and-fast-board_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0145",
+      "to": "T0146",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Checks",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0147",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0144",
+      "to": "T0147",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

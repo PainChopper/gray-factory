@@ -1,0 +1,80 @@
+{
+  "task": {
+    "id": 46,
+    "externalId": null,
+    "claimedInSessionId": "1534d0c7",
+    "state": "DONE",
+    "createdAt": "2026-12-28T05:36:30.6542957+00:00",
+    "updatedAt": "2026-12-28T09:24:08.4247618+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "1534d0c7",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "23bd1b26"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0237",
+      "taskId": 46,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0237_20261228-0236_ANALYST_parallel-work-worktree.md",
+      "createdAt": "2026-12-28T05:36:39.2010937+00:00",
+      "updatedAt": "2026-12-28T05:56:26.6764505+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": true,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0237_20261228-0258_ANALYST_parallel-work-worktree_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0200",
+      "to": "T0237",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0232",
+      "to": "T0237",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0235",
+      "to": "T0237",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0236",
+      "to": "T0237",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps",
+        "Acceptance"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

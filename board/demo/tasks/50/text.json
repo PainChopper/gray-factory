@@ -1,0 +1,5 @@
+{
+  "title": "Board: narrow window — the header in two lines and the return form over the tree",
+  "description": "Why: in full screen with a window of about 1260 px the task header takes two lines, and the open return form cuts off the bottom of the tree. Noticed by tester T0214 (lines 58 and 61), WATCHDOG reminded on 28.12 (finding 3e). The owner confirmed on 28.12: write it down for later.\n\nDone when in a narrow window the header is in one line or takes up space without harm, and with the return form open the whole tree is visible.\n\nNot now: only on the owner's command.",
+  "tickets": {}
+}

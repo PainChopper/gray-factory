@@ -1,0 +1,106 @@
+{
+  "task": {
+    "id": 57,
+    "externalId": null,
+    "claimedInSessionId": "d7bfec28",
+    "state": "DONE",
+    "createdAt": "2026-12-28T11:26:55.5263325+00:00",
+    "updatedAt": "2026-12-28T12:19:42.5027685+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "d7bfec28",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "d7bfec28"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0260",
+      "taskId": 57,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0260_20261228-0840_CODER_scroll-up-to-top.md",
+      "createdAt": "2026-12-28T11:40:34.9013761+00:00",
+      "updatedAt": "2026-12-28T11:47:18.7696946+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "d7bfec28",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "d7bfec28",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0260_20261228-0846_CODER_scroll-up-to-top_report.md"
+    },
+    {
+      "ticketId": "T0262",
+      "taskId": 57,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0262_20261228-0919_CODER_board-release-scroll-up.md",
+      "createdAt": "2026-12-28T12:19:42.6609282+00:00",
+      "updatedAt": "2026-12-28T12:22:52.2514405+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "d7bfec28",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "d7bfec28",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0262_20261228-0923_CODER_board-release-scroll-up_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0240",
+      "to": "T0260",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0258",
+      "to": "T0260",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0240",
+      "to": "T0262",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0259",
+      "to": "T0262",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0260",
+      "to": "T0262",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

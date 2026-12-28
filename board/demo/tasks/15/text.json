@@ -1,0 +1,266 @@
+{
+  "title": "Tickets before the migration",
+  "description": null,
+  "tickets": {
+    "T0001": {
+      "name": "stack",
+      "outcome": "C# .NET 10, stdio and SQLite were proposed. Delivery still has to be checked."
+    },
+    "T0002": {
+      "name": "codex",
+      "outcome": "Binding the project and the chat to the lead was proposed. From LEAD — assignment when a task is taken, not when it is created."
+    },
+    "T0003": {
+      "name": "storage",
+      "outcome": "Atomic assignment and Markdown cross-checking were proposed. Recovery needs testing."
+    },
+    "T0004": {
+      "name": "solid",
+      "outcome": "The minimal P0 boundaries and the P1 atomic operation were defined."
+    },
+    "T0005": {
+      "name": "sdk",
+      "outcome": "The Core 2.4.1 API was checked against the sources. Desktop needs a run."
+    },
+    "T0006": {
+      "name": "probe",
+      "outcome": "A P0 plan was prepared with a control project and a restart check."
+    },
+    "T0007": {
+      "name": "probe",
+      "outcome": "The probe server on Core 2.4.1 and 16 tests are ready. The EXE is in BUILD/probe; the stdio check is up to TESTER."
+    },
+    "T0008": {
+      "name": "claude",
+      "outcome": "The Claude Code session ID is only in the env CLAUDE_CODE_SESSION_ID; it is not in _meta. The owner's decision on reading env is needed."
+    },
+    "T0009": {
+      "name": "probe",
+      "outcome": "APPROVED without required fixes; tests for swapped hashes and parallel calls were recommended."
+    },
+    "T0010": {
+      "name": "claude",
+      "outcome": "probe returns the hash of CLAUDE_CODE_SESSION_ID, the _meta keys, toolUseId, the client; 26 tests, the EXE was republished."
+    },
+    "T0011": {
+      "name": "stdio",
+      "outcome": "All stdio scenarios PASS on both revisions; the hypothesis about required was disproved: null hashes are allowed by the schema."
+    },
+    "T0012": {
+      "name": "nested",
+      "outcome": "The probe response has the nested form { status, sha256 }; 27 tests, the EXE was republished."
+    },
+    "T0013": {
+      "name": "nested",
+      "outcome": "26 stdio checks PASS on the nested form; the schema and responses agree, there are no discrepancies with T0011."
+    },
+    "T0014": {
+      "name": "sandbox",
+      "outcome": "sandbox/A with .mcp.json (probe, --lab A) and the control B are ready; launching by .mcp.json works."
+    },
+    "T0015": {
+      "name": "cli",
+      "outcome": "CLI 2.1.346: the hash tells sessions apart and is preserved after --resume <id>; --continue gave a different hash; a subagent shares the parent's process."
+    },
+    "T0016": {
+      "name": "continue",
+      "outcome": "--continue: the hash differs from the session 3 out of 3 times, a new one every time; an explicit --resume <id> restores the match."
+    },
+    "T0017": {
+      "name": "bind",
+      "outcome": "bind_lead and LeadBindings on Microsoft.Data.Sqlite 11.0.1, WAL; 42 tests, concurrent binding is in the tests."
+    },
+    "T0018": {
+      "name": "bind",
+      "outcome": "Stopped by the owner's decision (limit); partial results, if any, are in BUILD/tester and RUNLOGS/T0018_*."
+    },
+    "T0019": {
+      "name": "daemon",
+      "outcome": "The \"proxy + daemon\" pair can be built with what .NET 10 and SDK 2.4.1 already provide; it was not established whether the daemon survives the session (scenarios for TESTER). [Report](MAIL/ANALYST/OUT/T0019_20261213-1951_ANALYST_daemon_report.md)."
+    },
+    "T0020": {
+      "name": "skeleton",
+      "outcome": "The \"proxy + daemon\" skeleton is ready: 29 new tests on real processes, the build is clean, published to BUILD/daemon. The daemon inherits the proxy's stdout and stderr; waiting for an in-flight call on a version replacement is covered only by unit tests. [Report](MAIL/CODER/OUT/T0020_20261213-2010_CODER_skeleton_report.md)."
+    },
+    "T0021": {
+      "name": "hook",
+      "outcome": "The PreToolUse hook can change the arguments of an MCP tool call and gets agent_id and agent_type inside a subagent; the behavior in -p and visibility to the model were not established. [Report](MAIL/ANALYST/OUT/T0021_20261213-2022_ANALYST_hook_report.md)."
+    },
+    "T0022": {
+      "name": "hook",
+      "outcome": "A hook from the project settings fires in claude -p; the main session has no agent_id, a subagent has one (agent_type general-purpose); refusing only the subagent works. [Report](MAIL/TESTER/OUT/T0022_20261213-2026_TESTER_hook_report.md)."
+    },
+    "T0023": {
+      "name": "input",
+      "outcome": "The tool runs with the hook's arguments, not the model's; the model does not notice the substitution; a field outside the schema does not break the call. Checked on the built-in Read, not on MCP. [Report](MAIL/TESTER/OUT/T0023_20261213-2029_TESTER_input_report.md)."
+    },
+    "T0024": {
+      "name": "core",
+      "outcome": "The core is ready: three projects in the solution, 44 tests, transitions are checked by the core and by database triggers. The database is in WAL against the advice of T0003. For the owner to decide: lead = Caller, journal failure via the JournalFailure field, refusals without codes. No review was done. [Report](MAIL/CODER/OUT/T0024_20261213-2052_CODER_core_report.md)."
+    },
+    "T0025": {
+      "name": "skeleton",
+      "outcome": "One daemon for the sessions, it survives a normal exit and recovers after being killed and after idling. A daemon started by a session dies on taskkill /T of its tree and delays claude's exit by ~1.8 s. [Report](MAIL/TESTER/OUT/T0025_20261213-2055_TESTER_skeleton_report.md)."
+    },
+    "T0026": {
+      "name": "core",
+      "outcome": "Core review CHANGES_REQUIRED, checks of ITrackingStore refusals are needed."
+    },
+    "T0027": {
+      "name": "efcore",
+      "outcome": "The EF analysis was accepted. The owner chose Dapper, Microsoft.Data.Sqlite and DbUp."
+    },
+    "T0028": {
+      "name": "failure-tests",
+      "outcome": "Three refusal branches and 49 pairs were checked, 47/47."
+    },
+    "T0029": {
+      "name": "immutable-id",
+      "outcome": "Migration 0002 protects Id and rowid, update and reopening were checked, 51/51."
+    },
+    "T0030": {
+      "name": "rejection-codes",
+      "outcome": "Nine refusal codes with texts and a separate JournalFailure, 57/57."
+    },
+    "T0031": {
+      "name": "dapper",
+      "outcome": "Dapper 2.1.100 mapping, 11 SQL statements preserved, 59/59."
+    },
+    "T0032": {
+      "name": "tickets-by-task",
+      "outcome": "ListTicketsByTask and a test on a temporary SQLite, 60/60."
+    },
+    "T0033": {
+      "name": "tracking-review",
+      "outcome": "APPROVED T0028–T0032. The sorting check may fail to notice the removal of ORDER BY."
+    },
+    "T0034": {
+      "name": "mcp-context",
+      "outcome": "rg search and an MCP mockup were compared. Token savings are not proven, we keep files."
+    },
+    "T0035": {
+      "name": "fts5",
+      "outcome": "The owner gave up on FTS5. Search over Markdown stays file-based."
+    },
+    "T0036": {
+      "name": "undo-fts",
+      "outcome": "The T0035 changes were removed, 0001 and 0002 were kept, 60/60."
+    },
+    "T0037": {
+      "name": "ordering-test",
+      "outcome": "Without sorting the control copy returned [5,2], the test failed as expected. With the working SQL 60/60."
+    },
+    "T0038": {
+      "name": "detach",
+      "outcome": "The daemon is started through a copy of the proxy that exits immediately, stdio inheritance is removed (SetHandleInformation). The hypothesis about handles was confirmed, 31/31, republished to BUILD/daemon. Not checked in the CLI. [Report](MAIL/CODER/OUT/T0038_20261214-0007_CODER_detach_report.md)."
+    },
+    "T0039": {
+      "name": "detach-cli",
+      "outcome": "Both T0025 defects are fixed in the CLI: the daemon survived taskkill /F /T of the tree of the session that started it 3 out of 3 times (same pid and instanceId), claude's exit on a cold start is 765 ms against 732 ms without a server. The lifetime window of the --start-daemon copy, interactive mode and the app were not checked. [Report](MAIL/TESTER/OUT/T0039_20261214-0031_TESTER_detach-cli_report.md)."
+    },
+    "T0040": {
+      "name": "outbox",
+      "outcome": "A full Outbox was found excessive: without a delivery stage all the requirements of P2 and decisions 14–21 are met. Recommended: a journal table in the same database, removing JournalFailure and a separate call journal; there are no new dependencies. The owner accepted decisions 29–32. The report was sent back to fix a double recommendation. [Report](MAIL/ANALYST/OUT/T0040_20261214-0036_ANALYST_outbox_report.md)."
+    },
+    "T0041": {
+      "name": "transport",
+      "outcome": "CHANGES_REQUIRED, two small fixes: there is no test that the daemon waits for started calls before cutting connections; ConnectionAcceptor loses the exceptions of connection tasks. The architecture and launching through a proxy copy are fine, there are no races at startup. Confirmed from the code: the log of a daemon started by the proxy is lost entirely. [Report](MAIL/REVIEWER/OUT/T0041_20261214-0036_REVIEWER_transport_report.md)."
+    },
+    "T0042": {
+      "name": "review-fixes",
+      "outcome": "Both required review fixes were made: the test for waiting on started calls fails without the wait 5 out of 5 times; ServeAsync became the boundary of a connection. An IOException on accept no longer brings down the daemon (1 s pause), ShutdownTimeout of 30 s is set explicitly, the tests count only their own daemons, the README was fixed. 33/33, republished to BUILD/daemon. The IOException path is not covered by a test; after an accept failure the pipe name is free for up to 1 s, the risk of a second daemon was not checked. [Report](MAIL/CODER/OUT/T0042_20261214-0050_CODER_review-fixes_report.md)."
+    },
+    "T0043": {
+      "name": "core-journal",
+      "outcome": "The change and the row of the Journal table are written in one BEGIN IMMEDIATE transaction; writes go through ITrackingStore.Write with a unit of work; JournalFailure, ICommandJournal, JournalEntry were removed; the schema is one script 0001_CreateSchema.sql; 58/58. Rejected commands and reads leave no rows. Journal rows are protected from UPDATE and DELETE only by the code. No review was done. [Report](MAIL/CODER/OUT/T0043_20261214-0058_CODER_core-journal_report.md)."
+    },
+    "T0044": {
+      "name": "serilog-packages",
+      "outcome": "The minimal set: Serilog.Extensions.Hosting 10.0.0 and Serilog.Sinks.File 8.0.0 (Apache-2.0), compatible with Hosting 10.0.16; the 11.x line would require raising Hosting. The predicate for splitting the streams and the JSON formatter were not confirmed. Approval is postponed until the owner decides on the architecture. [Report](MAIL/ANALYST/OUT/T0044_20261214-0058_ANALYST_serilog-packages_report.md)."
+    },
+    "T0045": {
+      "name": "review-fixes",
+      "outcome": "CHANGES_REQUIRED, one new required fix: after an accept failure PipeListener releases the only pipe instance before creating a replacement, the pipe name is free for at least a second, and two daemons may end up on one pipe (not reproduced). Both T0041 notes are closed, the other T0042 fixes are fine. The fix is postponed until the owner decides on the architecture. [Report](MAIL/REVIEWER/OUT/T0045_20261214-0058_REVIEWER_review-fixes_report.md)."
+    },
+    "T0046": {
+      "name": "core-getorcreate",
+      "outcome": "The core follows decisions 14–43: GetOrCreateTask, GetOrCreateTicket and CommitTicket instead of CreateTask and CreateTicket; the command queue and QUEUE_STOPPING were removed, the entry point is a synchronous CommandRunner.Execute with a BEGIN IMMEDIATE transaction and a 30 s lock wait; the schema is deployed under a lock; a database newer than the build is not opened. 107/107, 19 mutations caught. The simultaneous deployment test does not catch the old code: the race was not reproduced. An empty ExternalId counts as set. No review was done. [Report](MAIL/CODER/OUT/T0046_20261214-0121_CODER_core-getorcreate_report.md)."
+    },
+    "T0047": {
+      "name": "core",
+      "outcome": "CHANGES_REQUIRED, two small fixes: an empty and untrimmed ExternalId takes up a unique slot and gives a false EXTERNAL_ID_MISMATCH; the lock wait test waits 5.5 s of real time and can pass falsely. Transactions, uniqueness by key, deployment and the match between the core and database rules were approved from the code; no races or duplicates were found, it was not run on several processes. [Report](MAIL/REVIEWER/OUT/T0047_20261214-0155_REVIEWER_core_report.md)."
+    },
+    "T0048": {
+      "name": "core-review-fixes",
+      "outcome": "Both required fixes of the T0047 review were made: an empty ExternalId means \"no number\" (decision 46), a set one is trimmed; the test with a real wait was removed. Added: tests of simultaneous GetOrCreate through two stores, a trigger for the immutability of a task's Title and ExternalId, an exception instead of the unreachable conflict branch. 115/115, the last log entry is a full green run. No repeat review was done, LEAD read the key places himself. [Report](MAIL/CODER/OUT/T0048_20261214-0206_CODER_core-review-fixes_report.md)."
+    },
+    "T0049": {
+      "name": "server-rename",
+      "outcome": "The server and tests were renamed to GrayFactory.Mcp.Server; --lab and eight fields of the probe response were removed, the response keeps processId, instanceId, claudeCodeSessionId, boundLead. Server tests 42 → 21 (only the tests of the removed behavior were deleted), core 115/115, build without warnings. ServerInfo still has the name gray-factory-probe; unknown launch arguments are still silently skipped. Not run with a real client. Not committed. [Report](MAIL/CODER/OUT/T0049_20261214-0216_CODER_server-rename_report.md)."
+    },
+    "T0050": {
+      "name": "server-core",
+      "outcome": "The core is connected to the server: 14 tools (probe, bind_lead, six reading ones, six for the lead), reads are split out into ITrackingReader, launch with --runtime-root and a default database state.db, a database newer than the server gives code 2. MetaField* were renamed to SessionHash*, the server name is gray-factory-mcp, the binding lock wait is 30 s. Server tests 21 → 40, core 115/115, build without warnings. list_task_tickets for a nonexistent task returns an empty list. The 30 s wait is not confirmed by a test. Not run with a real client, no review was done, not committed. [Report](MAIL/CODER/OUT/T0050_20261214-0250_CODER_server-core_report.md)."
+    },
+    "T0051": {
+      "name": "server-core",
+      "outcome": "CHANGES_REQUIRED, three required fixes to T0050: an empty, unpaired or =-written --db argument and unknown options silently give the default database; bind_lead and probe access the database without turning a failure into a clear call error; the two-server test does not prove simultaneity. Binding the caller, no leak of the session identifier, writes only through the core, two stores on one file and delivery of core refusals were approved from the code. The reviewer did not run the build or tests. [Report](MAIL/REVIEWER/OUT/T0051_20261214-0618_REVIEWER_server-core_report.md)."
+    },
+    "T0052": {
+      "name": "server-review-fixes",
+      "outcome": "The T0051 review fixes were made: a database failure in bind_lead, probe and at startup gives a clear error; list_task_tickets for a nonexistent task answers NOT_FOUND; null in an argument is INVALID_ARGUMENT; INVALID_TRANSITION names the allowed states; the two-server test is sequential; process tests have a wait limit; the descriptions and README name the refusal codes. Strict parsing of launch arguments was not done (decision 51). Tests: server 40 → 58, core 115 → 117, build without warnings. LEAD stopped the assignee on the owner's command after the report and the final run had already been written; the final message was not received, the report is complete. Not committed. [Report](MAIL/CODER/OUT/T0052_20261214-0628_CODER_server-review-fixes_report.md)."
+    },
+    "T0053": {
+      "name": "no-lead-names",
+      "outcome": "Lead names were removed (decision 52): a command, a task and a journal row store the session hash or nothing; bind_lead, the store and the bindings table, the boundLead field were removed; the catalog has 13 tools; the changing tools work without a binding and without a hash. The INVALID_TRANSITION refusal from CommitTicket names the allowed states. Tests: server 58 → 36 (the binding tests were removed), core 117 → 134; five mutations caught by the tests; build without warnings. Not run with a real client, no review was done. Committed and pushed as commit 43eac90 on the owner's command. [Report](MAIL/CODER/OUT/T0053_20261214-0639_CODER_no-lead-names_report.md)."
+    },
+    "T0054": {
+      "name": "excess",
+      "outcome": "A list of the product's capabilities at aced70d was compiled, mapped to ten requirements. Removable without loss: instanceId, the missing and invalid statuses of the session hash, TICKET_NUMBERS_EXHAUSTED, the CreatedInSessionId field and column. For the owner to choose: expectedVersion and VERSION_CONFLICT (the heaviest for the agent, the version condition in the database never fires), the role next to the ticket number, claim_task as separate, ExternalId with uniqueness, commit_ticket with a path and --runtime-root, five immutability triggers, a second copy of the transition rules in triggers, probe. Keep: the states PAUSED, BLOCKED, IN_REVIEW and DbUp. The hook and the call journal are needed under decision 53; the simplest is a single agentId field from the hook. Outside the task: there is no \"all active tickets\" call; the meaning of NEW in principles.md differs from the product. A real lead was not run against the server, the hook's behavior on an MCP tool was not checked. [Report](MAIL/ANALYST/OUT/T0054_20261214-0643_ANALYST_excess_report.md)."
+    },
+    "T0055": {
+      "name": "simplify",
+      "outcome": "The server was simplified under decisions 54–60: no expected version and version counters, no role next to the ticket number, no claim_task (the NEW → IN_PROGRESS transition takes the task and writes the session hash), no triggers in the database, ExternalId is a plain field, instanceId, the hash statuses, TICKET_NUMBERS_EXHAUSTED and CreatedInSessionId were removed; list_tickets without arguments returns unclosed tickets. The catalog has 12 tools. Tests: server 36 → 36, core 134 → 104 (the tests of triggers, versions and claiming are gone); four mutations caught; build without warnings. The ten-thousandth ticket gives a database error without a refusal code. Not run with a real client, no review was done. Committed and pushed as commit b2b3b2a on the owner's command. [Report](MAIL/CODER/OUT/T0055_20261214-0657_CODER_simplify_report.md)."
+    },
+    "T0056": {
+      "name": "simplified-core",
+      "outcome": "APPROVED, there are no required fixes. The \"two leads do not take one task\" protection is in place: a command reads and writes in one transaction with a write lock from the start. Every removed mechanism was matched to a replacement; without a replacement are only the losses the owner accepted. Commands write only their own fields. Recommendations: no test pins down the lock from the start of the transaction, and after the removal of versions it is the only protection; the refusal of a ticket's NEW → IN_PROGRESS does not name the allowed states; the foreign key from ticket to task has no test; the parameter name claudeCodeSessionId holds a hash. The reviewer did not run the build or tests; the exact behavior of the provider at the start of a transaction was taken from the documentation and a code comment. [Report](MAIL/REVIEWER/OUT/T0056_20261214-0719_REVIEWER_simplified-core_report.md)."
+    },
+    "T0057": {
+      "name": "lock-test",
+      "outcome": "A test was added that a write holds the database lock from the start of the transaction: a second connection inside the change gets a \"busy\" refusal; a mutation to a deferred transaction makes the test fail. The refusal of a ticket's NEW → IN_PROGRESS names the allowed states; a foreign key test was added; the ServerOptions.Create parameter was renamed to sessionHash. Tests: server 36, core 104 → 106; build without warnings. A deviation from the ticket: a zero wait is impossible with the provider, the test waits about a second inside the provider; the first version of the test hung and was fixed. Committed and pushed as commit 7e46279 on the owner's command. [Report](MAIL/CODER/OUT/T0057_20261214-0731_CODER_lock-test_report.md)."
+    },
+    "T0058": {
+      "name": "hook-agent-id",
+      "outcome": "CLI 2.1.346, haiku, 6 sessions. The PreToolUse hook appends agentId to a call of an MCP tool on .NET, and the server receives it: for the main chat it is main, the model's value is overwritten, a subagent has the same value in three calls, two subagents have different ones; without the hook the field does not arrive. A field outside the tool's schema also reaches the server, the call is not rejected. Only -p mode and a general-purpose subagent were checked, one run per scenario. A violation of the ticket's conditions: the scenarios were run by a Python script, not a .NET program; it does not affect the results. sandbox/I and BUILD/tester/T0058 remain on disk. [Report](MAIL/TESTER/OUT/T0058_20261214-0744_TESTER_hook-agent-id_report.md)."
+    },
+    "T0059": {
+      "name": "hook-roles-calls",
+      "outcome": "Step 3 of the P3 plan: the GrayFactory.Mcp.Hook project appends agentId (main for the main chat, agent_id for a subagent) and allows the call; the server reads the attribute from the raw arguments with a single filter at the entrance, refuses with the code LEAD_REQUIRED in the five changing tools to everyone except the main chat, and writes a line to the call journal calls/<time>_<process>.jsonl next to the database; probe shows the received agentId. Tests: hook 21, server 36 → 64, core 106; three mutations caught; build without warnings. Not run with a real client, no review was done; if the hook is not connected, the server trusts the agentId field as it arrives. Committed and pushed as commit 86525f8 on the owner's command. [Report](MAIL/CODER/OUT/T0059_20261214-0751_CODER_hook-roles-calls_report.md)."
+    },
+    "T0060": {
+      "name": "cli-run",
+      "outcome": "Step 4 of the P3 plan, the first run in a real client: CLI 2.1.346, haiku, 9 sessions. All five scenarios PASS: the lead went from a task to DONE without permission prompts; a subagent read a ticket and got LEAD_REQUIRED on changes; of two processes one took the task, the second got INVALID_TRANSITION; without the hook a change was refused with a hint; probe showed main and the subagent identifier, the session hash equals the SHA-256 of its identifier. The CLI output, the database and the call journal agree. Established: without the hook a model that passes agentId main itself gets the lead's rights, and the journal does not tell this apart. Two runs were repeated because of errors in the tester's prompts. Interactive mode, the app and other subagent types were not checked. The database and journals were left in sandbox/I/runtime. [Report](MAIL/TESTER/OUT/T0060_20261214-0804_TESTER_cli-run_report.md)."
+    },
+    "T0061": {
+      "name": "ticket-name",
+      "outcome": "A ticket has one name instead of a title and a file name tail: `get_or_create_ticket` with `name` answers with the full `ticketPath`, `commit_ticket` accepts only the number, a repeated name finds only an unclosed ticket; two tails were added. Tests: hook 21, server 70, core 105. Not committed."
+    },
+    "T0062": {
+      "name": "rules-server",
+      "outcome": "Review of the rule changes for the server (`9ae08f4`, `489167e`): `CHANGES_REQUIRED`, two minor findings in `rules/lead.md` — the key of an unclosed ticket is described without the task and role, `ROLE_MISMATCH` is not named; a refusal when taking a task is attributed to one cause, there is no rule about the task title. A recommendation about `NOT_FOUND` for a task. There are no leftovers of the old design, dangling links or discrepancies in tool names."
+    },
+    "T0063": {
+      "name": "task-title",
+      "outcome": "A closed task frees its title: `get_or_create_task` searches only among unclosed ones, a partial unique index `Tasks_OpenTitle` instead of `UNIQUE`. Tests: hook 21, server 71, core 114. Not committed."
+    },
+    "T0064": {
+      "name": "import-index",
+      "outcome": "A one-off server mode `--import-index` loads the old index into an empty database keeping the numbers; it accepts records without a task field and file names with a date without a time. The lab's index was loaded (64 tickets), a trial load of the cryptan-one index into a temporary database gave 526 tickets. Tests: hook 21, server 80, core 158. Not committed."
+    },
+    "T0135": {
+      "name": "ticket-forest-review",
+      "outcome": "Review of 4e0fa6f (T0133): CHANGES_REQUIRED, one required fix — client data in the task header is shown twice (TaskDetail.tsx:188-198). No breakage was found in the code, 9 recommendations. The code was not changed, nothing was checked in a browser."
+    }
+  }
+}

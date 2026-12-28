@@ -1,0 +1,62 @@
+{
+  "task": {
+    "id": 5,
+    "externalId": null,
+    "claimedInSessionId": "9bf3a160",
+    "state": "DONE",
+    "createdAt": "2026-12-15T05:56:29.5996167+00:00",
+    "updatedAt": "2026-12-15T06:25:58.3075226+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "9bf3a160",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "9bf3a160"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0092",
+      "taskId": 5,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0092_20261215-0256_CODER_import-tasks.md",
+      "createdAt": "2026-12-15T05:56:38.0349474+00:00",
+      "updatedAt": "2026-12-15T06:02:31.9828582+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "9bf3a160",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "9bf3a160",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0092_20261215-0256_CODER_import-tasks_report.md"
+    },
+    {
+      "ticketId": "T0095",
+      "taskId": 5,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0095_20261215-0316_ANALYST_loadgen-task-list.md",
+      "createdAt": "2026-12-15T06:16:15.8333764+00:00",
+      "updatedAt": "2026-12-15T06:23:34.3932707+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "9bf3a160",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "9bf3a160",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0095_20261215-0316_ANALYST_loadgen-task-list_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0092",
+      "to": "T0095",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

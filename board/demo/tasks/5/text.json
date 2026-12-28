@@ -1,0 +1,14 @@
+{
+  "title": "Import tasks from the old index",
+  "description": null,
+  "tickets": {
+    "T0092": {
+      "name": "import-tasks",
+      "outcome": "The --import-index import creates tasks from the Task field and attaches tickets to them; closed history arrives as DONE tasks. Build without warnings, tests Tracking 171/171 and Server 80/80; a trial import of LoadGen into a separate database: 826 tickets, 188 tasks."
+    },
+    "T0095": {
+      "name": "loadgen-task-list",
+      "outcome": "826 LoadGen tickets were grouped approximately by content into 68 tasks instead of 188; the tables were checked by LEAD (every ticket in exactly one task), the contents of 16 tasks were looked through selectively, a trial load of a copy of the index passed: 826 tickets, 68 tasks."
+    }
+  }
+}

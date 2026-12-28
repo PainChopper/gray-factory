@@ -1,0 +1,10 @@
+{
+  "title": "Board: the task header in full screen in one line",
+  "description": "The owner on 27.12.2026: \"Our full screen is kind of weird. Probably the panel on top should be removed. Or minimized.\" In the dialog he chose \"Squeeze into one line\".\nIn full screen the header is one line: state, number with title, ticket counters, Tree / Kanban, exit. The description, dates, client and task links are visible after leaving full screen. The acceptance buttons stay if the task awaits acceptance. The line legend moves to a corner of the canvas, to the zoom buttons.\nOutside full screen the header does not change. Order: after the fourth round of #40, as a separate commit, the owner agreed to that. Push and release — on a separate command.",
+  "tickets": {
+    "T0212": {
+      "name": "full-screen-header",
+      "outcome": "In full screen the header is one line: 53 px instead of 297–321, the acceptance buttons are in the same line from 1260 px, the legend is in the lower left corner of the canvas. Outside full screen the look is the same. Tests 107/107, the check in Edge without failures, acceptance and return with a file work. A separate commit."
+    }
+  }
+}

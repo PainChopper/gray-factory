@@ -1,0 +1,14 @@
+{
+  "title": "Storybook TypeScript 6",
+  "description": null,
+  "tickets": {
+    "T0079": {
+      "name": "ts6-typecheck",
+      "outcome": "The board/ code passes type checking on TypeScript 6.0.3 without errors, just as on 7.0.2; there are no tsconfig settings that exist only for TypeScript 7. The repository was not changed. Moving board/ to TypeScript 6 will not touch the code."
+    },
+    "T0080": {
+      "name": "ts6-downgrade",
+      "outcome": "board/ was moved to TypeScript ^6 (6.0.3), package-lock was updated; typecheck, build and build-storybook pass; Storybook on 6007 without the warning about TypeScript 7 and Controls. Only package.json and package-lock.json were changed, no commits."
+    }
+  }
+}

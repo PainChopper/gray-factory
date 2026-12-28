@@ -1,0 +1,5 @@
+{
+  "title": "Board: store arrows as points and split ticketLayout.ts",
+  "description": "Why: an arrow path is assembled into a string and then parsed back in five places; every new arrow change adds one more parse. This is the main architectural debt per the T0244 (recommendation 4) and T0245 reviews. There too: one layout function of 715 lines and the T0088 advice to split ticketLayout.ts into two files. Size 100–150 lines plus tests, together with allLinks.ts and openWay.ts. The owner confirmed on 28.12: write it down for later.\n\nDone when the path is stored as points, the string is assembled once at drawing, the look of the tree did not change.\n\nA question to the owner before starting: is the wrapping of a fan into three columns for five or more children (about 300 lines) needed at all; without it wide trees will look different.\n\nNot now: only on the owner's command.",
+  "tickets": {}
+}

@@ -1,0 +1,14 @@
+{
+  "title": "Board: remove the forward link labels and merge markers in the tree",
+  "description": "The owner on 27.12.2026 from a screenshot of the tree: \"Why is this link called forward, when the nodes are on the same level?\", then: \"This label on the chip has to be removed. Remove the caption on the arrow completely.\" and about the \"1 forward link\" button in the task header: \"so that forward is gone from this chip too. It presses there all by code, it does something.\" Screenshots: MAIL/LEAD/IN/task33_20261227_forward-label.png, task33_20261227_forward-chip.png, task33_20261227_forward-header.png.\nAbout the merge markers: \"What's the problem with two from above pointing to one chip?\"; in the dialog he chose \"Remove everything\": no \"N merges\" button, no \"⑂ 2\" chip, no orange dot and legend row, orange arrows become gray.\nDone when all that is left of a forward link in the tree is a dashed arrow, and several incoming arrows of a card look the same and are not marked in any way; everything is deleted together with the code.\nThe owner did not mention the Forward link row in the legend, the ticket window and the cycle markers: they stay as they are.\nCommit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0195": {
+      "name": "forward-link-labels-remove",
+      "outcome": "The chip, the caption at the arrow and the forward link button were deleted together with the code, the dashed arrow stayed. The cards are in place, 12 of 42 arrows moved closer. Tests 70/70, test instance 5188."
+    },
+    "T0197": {
+      "name": "merge-marks-remove",
+      "outcome": "The merge markers were deleted together with the code: button, chip, dot, orange dashes, legend row. Direct links are the same gray, cards and paths did not move (330 layouts). Tests 71/71, test instance 5188."
+    }
+  }
+}

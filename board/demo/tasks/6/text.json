@@ -1,0 +1,50 @@
+{
+  "title": "Ticket creator session tracking",
+  "description": null,
+  "tickets": {
+    "T0098": {
+      "name": "ticket-creator-session",
+      "outcome": "Researched client/session sources in Claude Code and Antigravity, designed DbUp 0002 migration and hook-based SHA-256 contract, and documented rollout risks and options in report."
+    },
+    "T0099": {
+      "name": "antigravity-hook-probe",
+      "outcome": "Verified Antigravity PreToolUse hook on call_mcp_tool: conversationId arrives (36-char string), SHA-256 is stable across calls in compacted main chat and distinct in second chat, topLevelKeys include rootConversationId, original hook restored byte-for-byte."
+    },
+    "T0100": {
+      "name": "claude-hook-probe",
+      "outcome": "Verified Claude Code 2.1.346 PreToolUse hook in isolated sandbox (haiku, stream-json): session_id SHA-256 stays identical after /compact and changes to a new hash after /clear, without touching user settings or recording raw IDs."
+    },
+    "T0101": {
+      "name": "ticket-creator-session",
+      "outcome": "Implemented DbUp 0002 migration for Tickets creator client/session, OpenExisting without migrations in GrayFactory.Board, RequestContext-based hook argument reading with paired env fallback and updated probe/TicketView/CallJournal, moved Anthropic hook to hooks/anthropic-hook and added C# hooks/anti-gravity-hook plus plugins/antigravity templates; 0 build warnings, 464/464 dotnet tests and 29/29 board tests pass."
+    },
+    "T0102": {
+      "name": "ticket-creator-session-review",
+      "outcome": "Reviewed full T0101 diff against task #6 requirements, hooks update, and review-csharp.md: verdict APPROVED, zero blocking defects, four non-blocking recommendations documented."
+    },
+    "T0103": {
+      "name": "creator-session-claude-live",
+      "outcome": "Checked uncommitted T0101 on database copies: migration 0002 keeps all old data, live Claude Code (new session, /clear, --resume, --continue, subagent) records the right client and session, board refuses foreign schemas. No defects in the new code. Old hook with the new server silently records a stale session after /clear, so the hook must be rolled out before the server."
+    },
+    "T0104": {
+      "name": "board-client-indicators",
+      "outcome": "Audited 0002 data coverage vs Tasks/Journal gaps, designed 4 Deep Sea client SVG icons (color and quiet monochrome) and 4 board layouts (A-D) recommending Variant D and Level 2 migration 0003 before rollout, and built standalone interactive mockup DOCS/board/client-badges/index.html."
+    },
+    "T0106": {
+      "name": "task-journal-client-0003",
+      "outcome": "Implemented DbUp migration 0003 (Tasks creator/claimer client and Journal.Client with covering index), propagated Client across all 5 commands via TrackingCommand, added single-query ReadLastActivities to ITrackingReader/BoardSnapshotReader, exposed client and last-moved fields in TaskView/BoardTask/BoardTicket; 0 build warnings, 505/505 dotnet tests and 29/29 board tests pass."
+    },
+    "T0107": {
+      "name": "board-client-badges-ui",
+      "outcome": "Implemented Owner Board client indicators UI (Variant D, quiet monochrome with hover color reveal, 4 SVG icons, portal tooltip with 8-char session prefixes, ClientTrail in TaskDetail/TicketDialog replacing raw session text, Storybook stories, and 9 node --test unit tests); 38/38 board tests, typecheck, vite build, build-storybook, and 505/505 dotnet tests pass."
+    },
+    "T0108": {
+      "name": "client-0003-ui-review",
+      "outcome": "Reviewed combined T0106 (migration 0003, TrackingCommand.Client, ReadLastActivities, OpenExisting, BoardSnapshot) and T0107 (Variant D quiet monochrome UI, portal tooltip, Storybook, 9 tests): verdict APPROVED with four non-blocking recommendations."
+    },
+    "T0109": {
+      "name": "backfill-lab-clients",
+      "outcome": "Backfilled client and session history in gray-factory-lab state.db from calls/*.jsonl and Journal after VACUUM INTO backup: updated 154 Journal rows, 7 Tasks, and 44 Tickets (T0065-T0108), left imported T0001-T0064 null, verified integrity_check=ok and HTTP 200 on 5180 /api/board."
+    }
+  }
+}

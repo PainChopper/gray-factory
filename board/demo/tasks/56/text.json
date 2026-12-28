@@ -1,0 +1,14 @@
+{
+  "title": "Board: remove the arrow types panel under the tree",
+  "description": "Why: on the tree canvas there is a panel \"Tree branch / Forward link / Cycle (mutual dependency)\". The owner on 28.12.2026, with a screenshot: \"Start the coders, by the way. Get rid of that damn panel. It's about nothing at all.\"\n\nDone when the panel is neither on the page nor in full screen, no empty space is left where it was, and the arrows themselves look and work as before.\n\nDo not touch: arrow types and colors, balloons, the Show all links checkbox, zoom buttons. Push and release to the live boards — on a separate command from the owner.",
+  "tickets": {
+    "T0258": {
+      "name": "tree-legend-remove",
+      "outcome": "The arrow types panel is neither on the page nor in full screen, the tree canvas became 45 px taller. The arrows and the age legend in the header did not change, 180 tests pass. Not committed."
+    },
+    "T0259": {
+      "name": "board-release-no-legend",
+      "outcome": "Three live boards are on build 1b5b70d, the panel is gone, the databases are in place; downtime 16.92 s, the first response 1.5/12.4/15.1 s; the previous build is in ARCHIVE/board-0005-8818105. LEAD cross-checked the build, the archive, the title and the databases himself."
+    }
+  }
+}

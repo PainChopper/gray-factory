@@ -1,0 +1,58 @@
+{
+  "title": "Folder cleanup, shared setup for all clients",
+  "description": null,
+  "tickets": {
+    "T0117": {
+      "name": "codex-lab-live",
+      "outcome": "The lab's .codex/config.toml setup works in Codex 0.178.0-alpha.5: the main chat main/codex issues tickets, a subagent gets LEAD_REQUIRED, and the same after the session is resumed. Without the hook confirmed, all changes are refused. In the README the matcher example with a hyphen is wrong for Codex."
+    },
+    "T0118": {
+      "name": "readme-codex-matcher",
+      "outcome": "Cancelled by the owner before the assignee was started."
+    },
+    "T0119": {
+      "name": "assemble-core",
+      "outcome": "gray-factory-core was assembled: clean clones of the rules and the program, the copies of server-0003, board, hook, anti-gravity-hook match gray-factory-2. The rules were cloned into gray-factory-lab."
+    },
+    "T0120": {
+      "name": "product-docs-core",
+      "outcome": "README: a shared hook per computer, a working example for Codex with an underscore, the verified behavior. AGENTS.md points to gray-factory-core. The build is clean. Not committed."
+    },
+    "T0121": {
+      "name": "shared-hooks-lab",
+      "outcome": "The Claude Code, Codex and Antigravity hooks are installed one each per computer and point to gray-factory-core. The lab is connected at the root of gray-factory-lab for the three clients, the Claude Code memory was copied. Not checked in the live Codex and Antigravity clients."
+    },
+    "T0122": {
+      "name": "switch-projects-boards",
+      "outcome": "cryptan-one and LoadGen: the server and the links to the rules point to gray-factory-core. Boards 5180 and 5182 were restarted from core, they answer 200. Backups in ARCHIVE/settings-20261216."
+    },
+    "T0123": {
+      "name": "codex-hook-trust",
+      "outcome": "The Gray Factory PreToolUse hook in Codex was confirmed through the Codex service interface: a new process shows trusted. The owner's SessionStart is the same as before. The config.toml file was not compared as a whole before and after, only hooks.state."
+    },
+    "T0124": {
+      "name": "hook-rename-claude-codex",
+      "outcome": "The Claude Code and Codex hook was renamed to GrayFactory.ClaudeCodexHook (hooks/claude-codex-hook), the tests too. 530/530, 0 warnings. Not committed, the publication in gray-factory-core stayed under the old name."
+    },
+    "T0125": {
+      "name": "claude-subagent-probe",
+      "outcome": "A Claude Code subagent from gray-factory-lab got its own agentId from probe (not main and not null), client = claude-code; reading tickets is available to it. Confirmed by the calls journal."
+    },
+    "T0126": {
+      "name": "old-folders-contents",
+      "outcome": "There are no unpushed commits, stashes or uncommitted changes in the old folders (6 repositories and worktrees). Article/ (15 files, 4.4 MiB) exists only there. The gray-factory-2 builds match gray-factory-core. A move would break three worktrees and the old folder's .mcp.json. Dangling objects were not checked."
+    },
+    "T0127": {
+      "name": "old-folders-references",
+      "outcome": "The active project files, hooks and autostart do not refer to the old folders. The board shortcut's icon will break; resuming 61 Claude sessions with the working folder D:/.DEV/gray-factory is in question (not checked). The folders are held by 4 Claude Code chats and 4 servers from gray-factory-2."
+    },
+    "T0129": {
+      "name": "archive-prepare",
+      "outcome": "The articles (15 files) were moved to D:/.DEV/LinkedIn/Article, SHA-256 and dates matched; in the LinkedIn repository they are untracked. The icon of the Gray Factory Board.lnk shortcut was switched to gray-factory-core, a copy of the previous shortcut is in ARCHIVE/settings-20261216/."
+    },
+    "T0132": {
+      "name": "archive-move-old-gf",
+      "outcome": "gray-factory-2 was moved to D:/.DEV/_ARCHIVE, the files and Git are intact, the boards and connections work. gray-factory was not moved: the Claude app holds its .git, the folder is intact in its old place."
+    }
+  }
+}

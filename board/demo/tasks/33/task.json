@@ -1,0 +1,107 @@
+{
+  "task": {
+    "id": 33,
+    "externalId": null,
+    "claimedInSessionId": "1534d0c7",
+    "state": "DONE",
+    "createdAt": "2026-12-27T06:58:16.0632554+00:00",
+    "updatedAt": "2026-12-27T07:16:38.6325368+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "1534d0c7",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "owner",
+    "lastMovedInSessionId": null
+  },
+  "tickets": [
+    {
+      "ticketId": "T0195",
+      "taskId": 33,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0195_20261227-0358_CODER_forward-link-labels-remove.md",
+      "createdAt": "2026-12-27T06:58:26.6256287+00:00",
+      "updatedAt": "2026-12-27T07:05:29.1621104+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0195_20261227-0403_CODER_forward-link-labels-remove_report.md"
+    },
+    {
+      "ticketId": "T0197",
+      "taskId": 33,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0197_20261227-0405_CODER_merge-marks-remove.md",
+      "createdAt": "2026-12-27T07:05:29.3671053+00:00",
+      "updatedAt": "2026-12-27T07:09:04.59175+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "1534d0c7",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "1534d0c7",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0197_20261227-0408_CODER_merge-marks-remove_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0186",
+      "to": "T0195",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0191",
+      "to": "T0195",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0161",
+      "to": "T0197",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0164",
+      "to": "T0197",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0195",
+      "to": "T0197",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs",
+        "Checks"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

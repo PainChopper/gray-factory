@@ -1,0 +1,46 @@
+{
+  "title": "Accepting tasks with a button on the board",
+  "description": "Why: to accept work right from the board, without the chat. An open task has \"Accept\" and \"Return with a note\" buttons: from IN_REVIEW the task goes to DONE or back to IN_PROGRESS, the note reaches the lead.\nThis wording was proposed by the lead, the owner picked it from a list of ideas; the requirements have not been refined with him yet.\nFor now it is done when: the owner sees pictures of the variants of the buttons and the note form, a short plan (the simplest working variant first) and a list of decisions that are up to him.\nDo not touch: no code yet. Implementation, commits, push, publication, migration of live databases and rule edits — each only on a separate command from the owner in the chat.",
+  "tickets": {
+    "T0166": {
+      "name": "board-acceptance-server",
+      "outcome": "The simplest variant is described, without a migration and without changes to the MCP server: writing through CommandRunner in the board host, the note in the task description, ready text of the lead.md edits. The return command and the page exist only as a design."
+    },
+    "T0167": {
+      "name": "board-acceptance-page",
+      "outcome": "Three variants of the buttons and the note form are drawn, all states are shown for the recommended A. The mockups are static, the behavior was not run."
+    },
+    "T0168": {
+      "name": "board-acceptance-attachments",
+      "outcome": "All states of the note form with attachments and the returned task are drawn, limits were proposed: 4 files of 5 MB each. The mockups are static, pasting from the clipboard was not run in a live browser."
+    },
+    "T0169": {
+      "name": "board-acceptance-host",
+      "outcome": "The core command ReturnTask and the route POST /api/tasks/{taskId}/review with attachments and a host name restriction. Build without warnings, 698 tests passed. Not checked with the real page."
+    },
+    "T0170": {
+      "name": "board-acceptance-form",
+      "outcome": "The acceptance row, the note form and attachments are made by variant A. 61 tests, builds and checks in Edge with a stub host passed. The real host and Ctrl+V from the Windows clipboard were not checked."
+    },
+    "T0171": {
+      "name": "board-acceptance-review",
+      "outcome": "The core and host are approved. The page has three defects, one blocks the commit: Esc does not close the form after a return. Checked from the code, without runs."
+    },
+    "T0172": {
+      "name": "board-acceptance-stand",
+      "outcome": "A test instance at http://127.0.0.1:5188/ with nine trial tasks. Accepting, returning with pictures and refusal were checked in Edge with the real host. Ctrl+V from the Windows clipboard was not checked."
+    },
+    "T0173": {
+      "name": "board-acceptance-review-fixes",
+      "outcome": "The three defects from the review were reproduced and fixed, two host tests were added, the test instance serves the new page. A real connection drop and Ctrl+V from the Windows clipboard were not checked."
+    },
+    "T0174": {
+      "name": "board-scroll-to-task",
+      "outcome": "After a click on a card the board scrolls to the task header, the acceptance buttons are visible right away. The test instance serves the new page. Full screen was not checked separately after the change."
+    },
+    "T0175": {
+      "name": "board-acceptance-release",
+      "outcome": "Build c248790 runs on three boards: 5186, 5182, 5180. Downtime twice about 5 s. The folder could not be renamed, the files were replaced inside it, the previous build is in ARCHIVE. BOARD_URL was added to three AGENTS.md files. The buttons on live boards were not checked on screen: there were no tasks in IN_REVIEW."
+    }
+  }
+}

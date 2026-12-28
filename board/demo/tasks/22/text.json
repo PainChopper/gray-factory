@@ -1,0 +1,30 @@
+{
+  "title": "Board: report icons, forward links and appearance fixes",
+  "description": null,
+  "tickets": {
+    "T0152": {
+      "name": "board-report-badges-and-fixes",
+      "outcome": "Items 1–4 and 6–8 are done: BLOCKED icons (45 tickets) and OUT_OF_SCOPE icons (125), calm forward links (28), 0 mutual dependencies, labels at the lines, the card title, kanban, dark scrolling. .NET and page tests passed. Not committed and not published. Item 5 was not done. The red link is checked only by tests."
+    },
+    "T0153": {
+      "name": "badge-and-state-color-variants",
+      "outcome": "A page and two pictures are ready: icons A1–A5 and coloring of mini cards B1–B5 next to the current look. The analyst recommends A4 and B5. The number without \"T0\" is readable at Fit of task #13, the full one from 15%. Readability on the owner's monitor was not checked."
+    },
+    "T0154": {
+      "name": "storybook-variant-catalog",
+      "outcome": "Cancelled by the owner on 22.12 during the work. Storybook was stopped, the catalog folder was deleted, there is no report."
+    },
+    "T0155": {
+      "name": "badge-a4-and-mini-cards-b5",
+      "outcome": "Icon A4, the gray color of icons in closed tasks, the number of tickets with BLOCKED on an open task's card and B5 mini cards with a short number at zoom below 65% were carried over to the board. Page tests 46/46. The page is on test instances 5186 and 5190. Not committed and not published. The counter cannot be seen on live data: there are no tickets with BLOCKED in open tasks."
+    },
+    "T0156": {
+      "name": "publish-board-badges",
+      "outcome": "Build eb39d2e is installed in gray-factory-core/board-0004, the board on 5180 was restarted hidden (PID 26756) with the cryptan-one database. The previous build is in ARCHIVE/board-0004-e0e5736. Test instances 5186 and 5190 were stopped."
+    },
+    "T0157": {
+      "name": "legend-tree-line-color",
+      "outcome": "The \"Tree branch\" line in the legend takes its color from --edge-tree and matches the tree line, rgb(75, 97, 105). One line in TicketTreeView.tsx, tests 46/46. Not committed and not published."
+    }
+  }
+}

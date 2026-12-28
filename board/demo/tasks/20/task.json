@@ -1,0 +1,46 @@
+{
+  "task": {
+    "id": 20,
+    "externalId": null,
+    "claimedInSessionId": "984f18cd",
+    "state": "DONE",
+    "createdAt": "2026-12-16T22:48:29.6736727+00:00",
+    "updatedAt": "2026-12-16T22:52:02.3164413+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "984f18cd",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "984f18cd"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0150",
+      "taskId": 20,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0150_20261216-1948_CODER_cryptan-board.md",
+      "createdAt": "2026-12-16T22:48:32.9589628+00:00",
+      "updatedAt": "2026-12-16T22:50:45.0235416+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "984f18cd",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "984f18cd",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0150_20261216-1948_CODER_cryptan-board_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0149",
+      "to": "T0150",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

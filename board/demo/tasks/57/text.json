@@ -1,0 +1,14 @@
+{
+  "title": "Board: the \"up\" button does not scroll to the top of the page",
+  "description": "Why: the owner on 28.12.2026 about the button with arrows at the top edge: \"This button sometimes scrolls the page not to the top, but like halfway.\" \"It's if you play with the page scrollbar that it starts glitching. Scroll down with the button, then the up button, and there's the bug.\"\n\nCause (from the code, ScrollButtons.tsx): the \"down\" button remembers the place it was pressed from, and \"up\" returns to that place, not to the start of the page. If before pressing \"down\" the page was already scrolled to the middle with the scrollbar, \"up\" leads to the middle. A click on a task card remembers the same place. That is how it was designed on 23.12 (requirements.md, item 12: \"the page returns to where it was before the click on the card\").\n\nDone when the \"up\" button after any scrolling leads where the owner decides (LEAD's advice: always to the very top of the page).\n\nDo not touch: when the buttons appear and go out, their look, the \"down\" button, the scroll to the task after a click on a card. Commit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0260": {
+      "name": "scroll-up-to-top",
+      "outcome": "The \"up\" button always leads to scrollY 0; the error was reproduced before the fix (389 and 150), after it — 0 in all cases. scrollBeforePick was removed. The diff was looked through by LEAD, nothing extra. Not committed; the real scrollbar was not dragged with the mouse."
+    },
+    "T0262": {
+      "name": "board-release-scroll-up",
+      "outcome": "Three live boards are on build f85627c, \"up\" gives scrollY 0 on each; downtime 4.27 s, the first response 1.5–2.2 s; the previous build is in ARCHIVE/board-0005-1b5b70d. LEAD cross-checked the build, the archive, the databases and the title himself."
+    }
+  }
+}

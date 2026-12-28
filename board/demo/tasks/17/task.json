@@ -1,0 +1,134 @@
+{
+  "task": {
+    "id": 17,
+    "externalId": null,
+    "claimedInSessionId": "2aa4079b",
+    "state": "DONE",
+    "createdAt": "2026-12-16T21:55:30.7149164+00:00",
+    "updatedAt": "2026-12-16T22:29:38.8819538+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "2aa4079b",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "2aa4079b"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0143",
+      "taskId": 17,
+      "role": "ANALYST",
+      "state": "DONE",
+      "ticketPath": "MAIL/ANALYST/IN/T0143_20261216-1855_ANALYST_board-poll-cost.md",
+      "createdAt": "2026-12-16T21:55:42.4324465+00:00",
+      "updatedAt": "2026-12-16T22:11:12.0348225+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/ANALYST/OUT/T0143_20261216-1855_ANALYST_board-poll-cost_report.md"
+    },
+    {
+      "ticketId": "T0145",
+      "taskId": 17,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0145_20261216-1913_CODER_board-db-reads.md",
+      "createdAt": "2026-12-16T22:13:28.7137781+00:00",
+      "updatedAt": "2026-12-16T22:20:04.7578527+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0145_20261216-1913_CODER_board-db-reads_report.md"
+    },
+    {
+      "ticketId": "T0148",
+      "taskId": 17,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0148_20261216-1923_CODER_loadgen-upgrade-0004.md",
+      "createdAt": "2026-12-16T22:23:06.1868791+00:00",
+      "updatedAt": "2026-12-16T22:28:28.8094145+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0148_20261216-1923_CODER_loadgen-upgrade-0004_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0081",
+      "to": "T0143",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0082",
+      "to": "T0143",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0084",
+      "to": "T0143",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0143",
+      "to": "T0145",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "ReadAllowlist",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0141",
+      "to": "T0148",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "_TITLE_",
+        "RequiredReads",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0147",
+      "to": "T0148",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

@@ -1,0 +1,46 @@
+{
+  "task": {
+    "id": 19,
+    "externalId": null,
+    "claimedInSessionId": "984f18cd",
+    "state": "DONE",
+    "createdAt": "2026-12-16T22:43:09.0014294+00:00",
+    "updatedAt": "2026-12-16T22:48:02.2501988+00:00",
+    "createdByClient": "claude-code",
+    "createdInSessionId": "984f18cd",
+    "claimedByClient": "claude-code",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "984f18cd"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0149",
+      "taskId": 19,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0149_20261216-1943_CODER_cryptan-upgrade-0004.md",
+      "createdAt": "2026-12-16T22:43:13.7529187+00:00",
+      "updatedAt": "2026-12-16T22:47:04.3644867+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "984f18cd",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "984f18cd",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0149_20261216-1943_CODER_cryptan-upgrade-0004_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0148",
+      "to": "T0149",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

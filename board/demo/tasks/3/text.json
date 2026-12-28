@@ -1,0 +1,14 @@
+{
+  "title": "Owner board ticket viewer",
+  "description": null,
+  "tickets": {
+    "T0076": {
+      "name": "board-ticket-viewer",
+      "outcome": "Viewing a ticket and a report: a popup window over the board that expands to full screen, Ticket and Report tabs, Markdown through react-markdown 10.1.0 and remark-gfm 4.0.1; a read-only route GET /api/tickets/{id}/documents, only inside MAIL/; a --port host argument. Build without warnings, tests 21+80+158+34 pass, npm build, typecheck and build-storybook without errors. No commits, not published."
+    },
+    "T0077": {
+      "name": "table-render-sample",
+      "outcome": "A sample with three tables to check the viewer; the assignee was not started. Cancelled when the owner accepted task 3."
+    }
+  }
+}

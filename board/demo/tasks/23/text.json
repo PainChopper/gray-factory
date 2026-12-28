@@ -1,0 +1,38 @@
+{
+  "title": "Task descriptions and links between tasks",
+  "description": null,
+  "tickets": {
+    "T0158": {
+      "name": "task-description-links-server",
+      "outcome": "Recommended: a Tasks.Description column and a TaskLinks table, three new tools and a BLOCKED_BY_TASK refusal on NEW → IN_PROGRESS. Migration 0005, the behavior of old builds and the rollback were checked on temporary databases. Five decisions were left to the owner. The code, live databases and installed builds were not changed."
+    },
+    "T0159": {
+      "name": "task-description-links-board",
+      "outcome": "Recommended: a block in the header of the open task: links, then the description in 3 lines. Three variants are drawn in DOCS/task-content/board-variants. The text of three items for lead.md is ready, with placeholders for tool names. Six decisions were left to the owner. The code and rules were not changed."
+    },
+    "T0160": {
+      "name": "task-content-server",
+      "outcome": "The server stores the task description and the BLOCKS and RELATED links: migration 0005, the tools set_task_description, link_tasks and unlink_tasks, the BLOCKED_BY_TASK refusal, the names in the Antigravity hook. Build without warnings, .NET tests 661/661, the trial of the built server was repeated by LEAD. Not committed and not installed."
+    },
+    "T0161": {
+      "name": "task-content-page",
+      "outcome": "The page shows the links and the description in the header of the open task, a red lock with a number on the card of a waiting task, a link opens that task, there is a way back. Tests 53/53, the behavior was checked in a browser on injected data. Not yet checked with a real host, not committed."
+    },
+    "T0162": {
+      "name": "task-content-server-review",
+      "outcome": "The T0160 changes are approved: there are no defects that block a commit or moving the databases. Four recommendations: an inaccurate comment about a loop through a closed task, two gaps in the tests, a hint in the link_tasks text. The conclusions were made from the code, the reviewer ran no trials."
+    },
+    "T0163": {
+      "name": "task-content-board-host",
+      "outcome": "/api/board returns task descriptions and the links between tasks, a test instance with 13 examples runs on 5188 (the ticket had port 5186, it is taken by the lab board). According to the report 662/662 .NET tests; the link types, locks, jump and return were checked by LEAD in a browser. Not committed."
+    },
+    "T0164": {
+      "name": "task-content-review-fixes",
+      "outcome": "Four review notes are closed: the comment about the loop is correct, link_tasks has a hint about BLOCKED_BY, both named breakages are caught by tests. The server behavior is the same. According to the report 664/664 .NET tests, not committed."
+    },
+    "T0165": {
+      "name": "upgrade-projects-0005",
+      "outcome": "The lab, LoadGen and cryptan-one were moved to schema 0005, the previous data matched the backups. Boards 5186, 5182, 5180 run from board-0005, the project settings point to server-0005. The Antigravity hook was replaced but not checked in operation."
+    }
+  }
+}

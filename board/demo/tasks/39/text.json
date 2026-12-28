@@ -1,0 +1,14 @@
+{
+  "title": "Board: remove the Transitive links checkbox in the tree",
+  "description": "The owner on 27.12.2026 (side chat): \"And the checkbox, delete it too.\" He allowed the work to start in the LEAD chat: \"Yes, remove it\".\nDone when the tree header has no Transitive links toggle, and the code that showed these lines is deleted, not hidden.\nFiltering out redundant links stays: without it these arrows would always appear in the tree. The tree looks the same as before with the checkbox off.\nStart after T0203 (#38): the change is in the same files.\nCommit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0204": {
+      "name": "transitive-toggle-remove",
+      "outcome": "The Transitive links checkbox and the code showing such lines were deleted, filtering of redundant links works. 165 layouts matched the previous ones with the checkbox off, tests 80/80, the diff was cross-checked by LEAD. No commit, test instance 5188 PID 1784."
+    },
+    "T0205": {
+      "name": "tree-links-release",
+      "outcome": "Build 5b38f81 is on three live boards (5186, 5182, 5180): external link chips with a \"⋯\" button and removal of the Transitive links checkbox. Downtime 3.6 s, no rollback was needed, the previous build is in ARCHIVE/board-0005-0759cc3. The files and board responses were cross-checked by LEAD."
+    }
+  }
+}

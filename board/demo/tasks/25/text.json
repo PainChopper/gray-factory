@@ -1,0 +1,18 @@
+{
+  "title": "Pictures from a return are visible on the board",
+  "description": "Why: the screenshots the owner attached to a task return should be visible on the board, not just as a file path.\nThe owner's choice on 23.12 from the pictures: \"Link\" (passed on by the chat that held this conversation) — the path to a picture in the description of a returned task becomes a link and opens the picture. We do not make thumbnails.\nDone: checked by the owner on the test instance (\"Played around with it, seems everything works\"), released to three boards on his command \"Yes, release it\", commit dc7530e.\nNot included, waits for a separate word from the owner: a phrase in the lead rules — to insert his pictures into the fix ticket so they are visible right on the board.",
+  "tickets": {
+    "T0176": {
+      "name": "return-pictures-mockup",
+      "outcome": "The task description (link or thumbnails) and a ticket with a picture are drawn, the page DOCS/return-pictures. In a ticket the picture is already visible on the current board, only a phrase in the rules is needed. The description variants are mockups, the code was not changed."
+    },
+    "T0177": {
+      "name": "description-image-links",
+      "outcome": "The picture path in the task description became a link that opens the picture in a new tab; LEAD checked it with a click on test instance 5188. No commit. Tab to a link below the fold was not checked."
+    },
+    "T0178": {
+      "name": "image-links-release",
+      "outcome": "Build dc7530e is on boards 5186, 5182, 5180, downtime 5.28 s, the data did not change; LEAD checked the page and the databases. The link was not checked on live data: there are no descriptions with a picture yet."
+    }
+  }
+}

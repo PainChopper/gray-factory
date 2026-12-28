@@ -1,0 +1,5 @@
+{
+  "title": "Board: a test that cross-checks the server response against the page's expectations",
+  "description": "Why: the C# server returns /api/board, the TypeScript page expects certain fields. If one is changed without the other, the build will not notice. Proposed in T0237 (OUT_OF_SCOPE), WATCHDOG reminded on 28.12 (finding 3c). The owner confirmed on 28.12: write it down for later.\n\nDone when there is a test that fails on a discrepancy between the /api/board response and the page types.\n\nNot now: only on the owner's command.",
+  "tickets": {}
+}

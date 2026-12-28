@@ -1,0 +1,10 @@
+{
+  "title": "Board: a straight arrow between neighboring cards of the same level",
+  "description": "The owner on 27.12.2026 about the dashed arrow between neighboring cards of the same level (task 23, T0163 → T0162): \"I don't like that it goes around the card. Let it fly by the shortest path, and the chips move apart so the arrow can be seen.\"\nDone when between neighboring cards of the same level the arrow goes directly, edge to edge, and the gap between them is enough for it to be seen.\nStart after T0198 (#34): the change is in the same files. On the screenshots of three boards there are 6 such pairs, four have a gap of only 24 px.\nCommit, push and release — on a separate command from the owner.",
+  "tickets": {
+    "T0200": {
+      "name": "direct-neighbour-arrow",
+      "outcome": "The forward arrow between neighboring cards of the same level goes directly, the pairs move apart to 72 px together with the row lines; all six known pairs are connected. Trees without pairs did not change (322 layouts out of 330), on the screenshots there are no new lines under cards. Tests 80/80. After LEAD's note a card running into a gray line was fixed. No commit."
+    }
+  }
+}

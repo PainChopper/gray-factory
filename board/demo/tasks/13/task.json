@@ -1,0 +1,130 @@
+{
+  "task": {
+    "id": 13,
+    "externalId": null,
+    "claimedInSessionId": "5274bade",
+    "state": "DONE",
+    "createdAt": "2026-12-16T21:00:49.6795224+00:00",
+    "updatedAt": "2026-12-16T21:30:01.1006889+00:00",
+    "createdByClient": "codex",
+    "createdInSessionId": "5274bade",
+    "claimedByClient": "codex",
+    "lastMovedByClient": "claude-code",
+    "lastMovedInSessionId": "2aa4079b"
+  },
+  "tickets": [
+    {
+      "ticketId": "T0133",
+      "taskId": 13,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0133_20261216-1800_CODER_ticket-forest.md",
+      "createdAt": "2026-12-16T21:00:50.4808664+00:00",
+      "updatedAt": "2026-12-16T21:08:44.9447624+00:00",
+      "createdByClient": "codex",
+      "createdInSessionId": "5274bade",
+      "lastMovedByClient": "codex",
+      "lastMovedInSessionId": "5274bade",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0133_20261216-1800_CODER_ticket-forest_report.md"
+    },
+    {
+      "ticketId": "T0134",
+      "taskId": 13,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0134_20261216-1809_CODER_publish-forest.md",
+      "createdAt": "2026-12-16T21:09:02.2520251+00:00",
+      "updatedAt": "2026-12-16T21:11:38.3380648+00:00",
+      "createdByClient": "codex",
+      "createdInSessionId": "5274bade",
+      "lastMovedByClient": "codex",
+      "lastMovedInSessionId": "5274bade",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0134_20261216-1809_CODER_publish-forest_report.md"
+    },
+    {
+      "ticketId": "T0137",
+      "taskId": 13,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0137_20261216-1825_CODER_task-header-compact.md",
+      "createdAt": "2026-12-16T21:25:02.2304958+00:00",
+      "updatedAt": "2026-12-16T21:28:06.0295638+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": true,
+      "reportPath": "MAIL/CODER/OUT/T0137_20261216-1825_CODER_task-header-compact_report.md"
+    },
+    {
+      "ticketId": "T0138",
+      "taskId": 13,
+      "role": "CODER",
+      "state": "DONE",
+      "ticketPath": "MAIL/CODER/IN/T0138_20261216-1828_CODER_publish-task-header.md",
+      "createdAt": "2026-12-16T21:28:36.7561774+00:00",
+      "updatedAt": "2026-12-16T21:29:52.9218219+00:00",
+      "createdByClient": "claude-code",
+      "createdInSessionId": "2aa4079b",
+      "lastMovedByClient": "claude-code",
+      "lastMovedInSessionId": "2aa4079b",
+      "hasBlocked": false,
+      "hasOutOfScope": false,
+      "reportPath": "MAIL/CODER/OUT/T0138_20261216-1828_CODER_publish-task-header_report.md"
+    }
+  ],
+  "links": [
+    {
+      "from": "T0133",
+      "to": "T0134",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "ReadAllowlist",
+        "Checks"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0135",
+      "to": "T0137",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "RequiredReads",
+        "Inputs",
+        "Steps"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0136",
+      "to": "T0137",
+      "strength": "weak",
+      "direction": "back",
+      "sections": [
+        "Acceptance"
+      ],
+      "mutual": false
+    },
+    {
+      "from": "T0137",
+      "to": "T0138",
+      "strength": "strong",
+      "direction": "back",
+      "sections": [
+        "Summary",
+        "Scope",
+        "ReadAllowlist",
+        "Inputs"
+      ],
+      "mutual": false
+    }
+  ],
+  "taskLinks": []
+}

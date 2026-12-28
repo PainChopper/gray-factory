@@ -1,0 +1,15 @@
+{
+  "tasks": [
+    { "task": 7, "state": "PAUSED", "age": "34d" },
+    { "task": 6, "state": "IN_REVIEW", "age": "18d" },
+    { "task": 53, "state": "NEW", "age": "16d" },
+    { "task": 52, "state": "BLOCKED", "age": "9d" },
+    { "task": 51, "state": "NEW", "age": "5d" },
+    { "task": 40, "state": "IN_PROGRESS", "age": "2d", "openTickets": ["T0250", "T0253"] },
+    { "task": 50, "state": "NEW", "age": "2d" },
+    { "task": 48, "state": "IN_PROGRESS", "age": "5h", "openTickets": ["T0255"] },
+    { "task": 57, "state": "IN_REVIEW", "age": "3h" },
+    { "task": 49, "state": "NEW", "age": "1h" },
+    { "task": 55, "state": "NEW", "age": "1h" }
+  ]
+}

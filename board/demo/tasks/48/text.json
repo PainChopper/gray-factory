@@ -1,0 +1,30 @@
+{
+  "title": "Board: review of the code for 24–28 December",
+  "description": "Why: over the last days a lot of code was added to the board, the reviewer has not looked at it for a long time. The owner's words on 28.12: \"Let him go through all the code, whatever you and I have cobbled together over the last days. Well, yes, on the dashboard. Let him check whether there's any crap there, whether it isn't SOLID, whether there's dirty architecture and all that.\"\n\nDone when the reviewer has gone through all the board code, the owner has seen the findings and decided what we fix.\n\nDo not touch: for now only a check, do not change code based on it. Fixes from the findings — by the owner's decision, as separate tickets.",
+  "tickets": {
+    "T0244": {
+      "name": "board-code-review",
+      "outcome": "The board code can be kept, it does not need to be rewritten. One required fix: the board counts cards it pushed aside itself as moved by the owner (regrow.ts:74). Five pieces of advice in order; what to fix, the owner decides."
+    },
+    "T0245": {
+      "name": "all-links-review",
+      "outcome": "The checkbox code can be kept, but a fix is required before the release: when the entry points of a card are blocked, the bypass search walks the whole grid, the page may freeze (allLinks.ts:100). One more minor fix of 2–3 lines."
+    },
+    "T0249": {
+      "name": "board-six-places-review",
+      "outcome": "There are no required fixes in the six places. Own cards shift on a poll because the tree is laid out again and moves only as a whole: the code cannot fulfill the plan's promise, it is proposed to change the promise or to attach new tickets to the old picture. Unnecessary moves of foreign tasks were found in stepAside."
+    },
+    "T0251": {
+      "name": "board-review-fixes",
+      "outcome": "A card pushed aside by the board no longer counts as moved by the owner, the balloon shows an appended report, unused code was removed. 176 tests pass, the look of canvases without moves is the same. Commits b72d0ce, 53d2e38, caed7f0, local."
+    },
+    "T0254": {
+      "name": "tree-view-split",
+      "outcome": "The highlighting and the ticket card were moved out of the tree file, it is 182 lines shorter. Cards no longer redraw when the canvas moves. The look and behavior of the board did not change, 180 tests pass. Committed locally."
+    },
+    "T0255": {
+      "name": "board-release-1228",
+      "outcome": "Three live boards run on build 8818105: folders, walk, balloons, Show all links and SVG protection. Downtime 16 s, no rollback was needed, tasks and tickets are in place. The previous build is in ARCHIVE/board-0005-5b38f81."
+    }
+  }
+}
