@@ -363,10 +363,10 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .node-card.in-branch.warn-cycle::after{inset:-10px}
 .node-mini.in-branch::after{inset:-30px;border-width:12px;border-radius:44px}
 
-/* the folder of another task: the outline is one drawn path, dashed; an open task gives it the colour of its age */
+/* the folder of another task: the outline is one drawn path, dashed and grey, as the edge of a ticket of another task */
 .node-folder{cursor:grab;color:#a3aeb1}
 .node-folder.dimmed{opacity:.22}
-.folder-shape{position:absolute;inset:0;overflow:visible;fill:var(--bg);stroke:var(--ag,var(--foreign));stroke-width:2;stroke-dasharray:7 5}
+.folder-shape{position:absolute;inset:0;overflow:visible;fill:var(--bg);stroke:var(--foreign);stroke-width:2;stroke-dasharray:7 5}
 .folder-close{position:absolute;top:17px;right:7px;width:22px;height:22px;padding:0;font:700 17px/1 var(--font);color:#a3aeb1;background:none;border:1px solid transparent;border-radius:6px;cursor:pointer}
 .folder-close:hover{color:#fff;background:#ffffff1c;border-color:#8b979a}
 .folder-close:focus-visible{outline:2px solid var(--accent);outline-offset:1px}

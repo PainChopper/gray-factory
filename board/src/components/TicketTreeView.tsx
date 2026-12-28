@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { ageStep } from '../age';
 import { drawAllLinks, type AddedLinks } from '../layout/allLinks';
 import { NO_DRAGS, type Drags } from '../layout/regrow';
 import { nearestEdge, pathPoints } from '../layout/edgeHit';
@@ -551,7 +550,6 @@ export function TicketTreeView({
                 <div
                   key={node.id}
                   className={folderClasses.join(' ')}
-                  data-age={ageStep(folderTask.state, folderTask.updatedAt, now)}
                   title={`#${folderTask.id} ${folderTask.title}`}
                   style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
                   onMouseEnter={() => enterCard(node.id)}

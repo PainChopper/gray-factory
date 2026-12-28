@@ -96,8 +96,8 @@ const externalTickets: BoardTicket[] = [
   ticket({ ticketId: 'T0078', taskId: 3, role: 'REVIEWER', name: 'viewer-review', state: 'IN_PROGRESS', updatedAt: ago(3 * HOUR), outcome: null }),
 ];
 
-/** An open task, two weeks old: the folder of its ticket has the colour of that age. */
-const externalTask = task({ id: 3, externalId: null, title: 'Ticket and report viewer', state: 'IN_PROGRESS', updatedAt: ago(15 * DAY) });
+/** An open task: the folder of its ticket is outlined in grey all the same. */
+const externalTask = task({ id: 3, externalId: null, title: 'Ticket and report viewer', state: 'IN_PROGRESS' });
 const tasksById = new Map([[externalTask.id, externalTask]]);
 
 const treeLinks = [
