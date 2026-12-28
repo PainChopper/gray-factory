@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { nearestEdge, pathPoints } from '../layout/edgeHit';
-import { applyCardOffsets, branchIds, dragCards, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
+import { applyCardOffsets, branchIds, dragCards, hiddenLinks, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import {
   addWalk,
   closeTask,
@@ -166,6 +166,7 @@ export function TicketTreeView({
   );
   // The lines of a folder stand for no link in a text.
   const linkLines = useMemo(() => layout.edges.filter((edge) => edge.kind !== 'folder'), [layout]);
+  const hiddenByLine = useMemo(() => hiddenLinks(layout, links), [layout, links]);
   const balloon = useBalloon();
   /** The line the balloon tells about. */
   const [toldLine, setToldLine] = useState<string | null>(null);
@@ -389,7 +390,7 @@ export function TicketTreeView({
     const rested = restedLineRef.current;
     if (rested && !(rested.kind === 'link' && rested.from === line?.from && rested.to === line.to)) leaveLine();
     if (!line) return;
-    const subject: BalloonSubject = { kind: 'link', from: line.from, to: line.to };
+    const subject: BalloonSubject = { kind: 'link', from: line.from, to: line.to, hidden: hiddenByLine.get(line.id) };
     restedLineRef.current = subject;
     // The balloon keeps off what the field shows of the line.
     const [left, top] = [rect.left + vp.clientLeft, rect.top + vp.clientTop];

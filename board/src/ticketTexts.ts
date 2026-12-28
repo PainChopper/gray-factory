@@ -83,12 +83,17 @@ function trimQuote(text: string, ticketId: string): string {
   return `${from > 0 ? '\u2026 ' : ''}${words.slice(from, to)}${to < words.length ? ' \u2026' : ''}`;
 }
 
-/** Finds the places where the text of a ticket explains why it names `ticketId`. */
-export function findMention(text: string, ticketId: string): LinkMention {
+/** A line of a ticket outside of code, with the fragments already given of each of its sentences. */
+interface TextLine {
+  section: string | null;
+  sentences: string[];
+  given: string[][];
+}
+
+/** The lines that name any of the tickets. */
+function linesNaming(text: string, ticketIds: readonly string[]): TextLine[] {
   const inFence = fenceReader();
-  const sections: (string | null)[] = [];
-  const parts: { section: string | null; texts: string[] }[] = [];
-  const quoted = new Set<string>();
+  const lines: TextLine[] = [];
   let section: string | null = null;
   for (const line of text.split(/\r?\n/)) {
     if (inFence(line)) continue;
@@ -97,22 +102,42 @@ export function findMention(text: string, ticketId: string): LinkMention {
       section = heading[1];
       continue;
     }
-    if (!line.includes(ticketId)) continue;
+    if (!ticketIds.some((ticketId) => line.includes(ticketId))) continue;
     const sentences = splitSentences(plainLine(line));
-    /** The first sentence of the line that no fragment has taken yet. */
-    let free = 0;
+    lines.push({ section, sentences, given: sentences.map(() => []) });
+  }
+  return lines;
+}
+
+/**
+ * Finds the places where the text of a ticket explains why it names `ticketIds`, for one after another. What a fragment
+ * for an earlier ticket has said is not repeated: a ticket that is named in those and nowhere else explained is left out.
+ */
+export function findMentions(text: string, ticketIds: readonly string[]): { ticketId: string; mention: LinkMention }[] {
+  const lines = linesNaming(text, ticketIds);
+  const quoted = new Set<string>();
+  return ticketIds.flatMap((ticketId) => {
+    const mention = findMention(lines, ticketId, quoted);
+    return mention.kind !== 'quote' && [...quoted].some((fragment) => fragment.includes(ticketId)) ? [] : [{ ticketId, mention }];
+  });
+}
+
+function findMention(lines: readonly TextLine[], ticketId: string, quoted: Set<string>): LinkMention {
+  const sections: (string | null)[] = [];
+  const parts: { section: string | null; texts: string[] }[] = [];
+  for (const { section, sentences, given } of lines) {
     for (const [i, sentence] of sentences.entries()) {
       const mention = [...sentence.matchAll(TICKET_ID)].find((m) => m[0] === ticketId);
       if (!mention) continue;
       if (!sections.includes(section)) sections.push(section);
       const name = section ?? '';
-      if (i < free || ACCESS.test(name) || ACCESS_LINE.test(sentence)) continue;
+      if (given[i].some((fragment) => fragment.includes(ticketId)) || ACCESS.test(name) || ACCESS_LINE.test(sentence)) continue;
       const isReading = READING.test(name) || READING.test(sentence.slice(0, 24));
       const words = isReading ? countItemWords(sentence, mention.index) : countWords(sentence);
       if (words < (isReading ? MIN_LISTED_WORDS : MIN_WORDS)) continue;
-      const [first, last] = isReading ? [i, i] : joinNeighbours(sentences, i, free);
-      free = last + 1;
+      const [first, last] = isReading ? [i, i] : joinNeighbours(sentences, i, (at) => given[at].length > 0);
       const fragment = trimQuote(sentences.slice(first, last + 1).join(' '), ticketId);
+      for (let at = first; at <= last; at++) given[at].push(fragment);
       if (quoted.has(fragment)) continue;
       quoted.add(fragment);
       const part = parts.find((p) => p.section === section);
@@ -124,13 +149,13 @@ export function findMention(text: string, ticketId: string): LinkMention {
   return sections.length > 0 ? { kind: 'bare', sections } : { kind: 'none' };
 }
 
-/** The first and the last of the sentences around one while they are short enough: alone it often lacks its subject. */
-function joinNeighbours(sentences: readonly string[], index: number, from: number): [number, number] {
+/** The first and the last of the sentences around one while they are free and short enough: alone it often lacks its subject. */
+function joinNeighbours(sentences: readonly string[], index: number, isTaken: (at: number) => boolean): [number, number] {
   let [first, last, length] = [index, index, sentences[index].length];
-  const fits = (sentence: string | undefined) => sentence !== undefined && !ACCESS_LINE.test(sentence) && length + sentence.length < JOINED_LENGTH;
+  const fits = (at: number) => at >= 0 && at < sentences.length && !isTaken(at) && !ACCESS_LINE.test(sentences[at]) && length + sentences[at].length < JOINED_LENGTH;
   for (;;) {
-    if (first > from && fits(sentences[first - 1])) length += sentences[--first].length + 1;
-    else if (fits(sentences[last + 1])) length += sentences[++last].length + 1;
+    if (fits(first - 1)) length += sentences[--first].length + 1;
+    else if (fits(last + 1)) length += sentences[++last].length + 1;
     else return [first, last];
   }
 }

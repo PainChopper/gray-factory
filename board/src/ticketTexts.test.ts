@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDocumentMemory, findMention, reportSection } from './ticketTexts.ts';
+import { createDocumentMemory, findMentions, reportSection, type LinkMention } from './ticketTexts.ts';
 
-const quoteOf = (text: string, id = 'T0061') => {
-  const found = findMention(text, id);
-  return found.kind === 'quote' ? found.parts.map((part) => `${part.section}: ${part.texts.join(' | ')}`).join('; ') : `${found.kind}: ${found.kind === 'bare' ? found.sections.join() : ''}`;
-};
+const wordsOf = (found: LinkMention) =>
+  found.kind === 'quote' ? found.parts.map((part) => `${part.section}: ${part.texts.join(' | ')}`).join('; ') : `${found.kind}: ${found.kind === 'bare' ? found.sections.join() : ''}`;
+const quoteOf = (text: string, id = 'T0061') => wordsOf(findMentions(text, [id])[0].mention);
 
 test('every section that explains the number is quoted, in the order of the text; lists and access lists are not', () => {
   const text = [
@@ -59,7 +58,7 @@ test('a short sentence brings its neighbours, a long one is cut around the numbe
     'Inputs: Сборка чистая. Остальное уже проверено в T0061. Ничего не повторять.',
   );
   const words = 'слово '.repeat(120);
-  const long = findMention(`## Inputs\n${words}по отчёту T0061 ${words}`, 'T0061');
+  const [{ mention: long }] = findMentions(`## Inputs\n${words}по отчёту T0061 ${words}`, ['T0061']);
   assert.ok(long.kind === 'quote');
   const [cut] = long.parts[0].texts;
   assert.ok(cut.length <= 304 && cut.startsWith('\u2026 ') && cut.endsWith(' \u2026'));
@@ -69,6 +68,28 @@ test('a short sentence brings its neighbours, a long one is cut around the numbe
 test('Markdown marks are left out of a quote, a row of a table becomes a line', () => {
   assert.equal(quoteOf('## Inputs\n1. **Важно:** порядок запуска взят из [отчёта](x.md) `T0061`'), 'Inputs: Важно: порядок запуска взят из отчёта T0061');
   assert.equal(quoteOf('## Inputs\n| T0061 | CODER | Страница и сборка проходят |'), 'Inputs: T0061 \u00b7 CODER \u00b7 Страница и сборка проходят');
+});
+
+test('the words about several tickets go in the order of the tickets, a phrase about more than one of them is given once', () => {
+  const of = (ids: string[], ...lines: string[]) => findMentions(['## Inputs', ...lines].join('\n'), ids).map(({ ticketId, mention }) => `${ticketId} ${wordsOf(mention)}`);
+  assert.deepStrictEqual(of(['T0061', 'T0050'], '- Порядок запуска взят из T0050.', '- Замер скорости повторить как в T0061.'), [
+    'T0061 Inputs: Замер скорости повторить как в T0061.',
+    'T0050 Inputs: Порядок запуска взят из T0050.',
+  ]);
+  const shared = '- Сборка из T0050 чистая. Проверки из T0061 повторять незачем.';
+  assert.deepStrictEqual(of(['T0061', 'T0050'], shared), ['T0061 Inputs: Сборка из T0050 чистая. Проверки из T0061 повторять незачем.']);
+  assert.deepStrictEqual(of(['T0061', 'T0050'], shared, '- Порядок запуска взят из T0050.')[1], 'T0050 Inputs: Порядок запуска взят из T0050.');
+  // The sentence before is given with the first number: the second one does not bring it again.
+  const [before, first, second] = ['Старая сборка', 'Сборка из T0061', 'Замер из T0050'].map((start) => `${start} проверена ${'ещё '.repeat(18)}раз.`);
+  assert.deepStrictEqual(of(['T0061', 'T0050'], `${before} ${first} ${second}`), [`T0061 Inputs: ${before} ${first}`, `T0050 Inputs: ${second}`]);
+  // The number in a list, but in a phrase that is given anyway.
+  assert.deepStrictEqual(of(['T0061', 'T0050', 'T0040'], shared, '- T0050, T0040'), ['T0061 Inputs: Сборка из T0050 чистая. Проверки из T0061 повторять незачем.', 'T0040 bare: Inputs']);
+});
+
+test('a phrase cut so that the second number is out of it is given for that number too', () => {
+  const words = 'слово '.repeat(120);
+  const found = findMentions(`## Inputs\nПо отчёту T0050 ${words}и по отчёту T0061`, ['T0061', 'T0050']);
+  assert.deepStrictEqual(found.map(({ ticketId, mention }) => mention.kind === 'quote' && mention.parts[0].texts[0].includes(ticketId)), [true, true]);
 });
 
 test('a section of a report goes up to the next heading of its level, a heading in a code block is text', () => {

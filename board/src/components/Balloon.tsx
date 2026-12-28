@@ -14,7 +14,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
-import { createDocumentMemory, findMention, reportSection, type DocumentMemory } from '../ticketTexts';
+import { createDocumentMemory, findMentions, reportSection, type DocumentMemory } from '../ticketTexts';
 import { placeBalloon, type BalloonMark, type BalloonPlace } from './balloonPlace';
 import { Markdown, type DocumentTab } from './Markdown';
 import { RolePlate } from './RolePlate';
@@ -30,8 +30,11 @@ const GRACE = 300;
 const POINTER_ROOM = 8;
 
 export type BalloonSubject =
-  /** The ticket `to` names the ticket `from`. With `about` only that one of the two is described: the other is the card itself. */
-  | { kind: 'link'; from: string; to: string; about?: string }
+  /**
+   * The ticket `to` names the ticket `from`. With `about` only that one of the two is described: the other is the card
+   * itself. `hidden` are the tickets that `to` names too, with no arrow of their own.
+   */
+  | { kind: 'link'; from: string; to: string; about?: string; hidden?: readonly string[] }
   | { kind: 'section'; ticketId: string; section: 'OUT_OF_SCOPE' | 'BLOCKED' };
 
 /** An element, or a place of the pointer on a line with the points of that line in sight. */
@@ -75,7 +78,7 @@ export function useBalloon(): BalloonApi {
 }
 
 const keyOf = (subject: BalloonSubject) =>
-  subject.kind === 'link' ? `${subject.from}>${subject.to} ${subject.about ?? ''}` : `${subject.ticketId} ${subject.section}`;
+  subject.kind === 'link' ? `${subject.from}>${subject.to} ${subject.about ?? ''} ${subject.hidden?.join() ?? ''}` : `${subject.ticketId} ${subject.section}`;
 
 function markOf(target: BalloonTarget): BalloonMark {
   if (target instanceof Element) return target.getBoundingClientRect();
@@ -376,58 +379,75 @@ function TicketLines({ ticketId, ticketsByNumber }: { ticketId: string } & Pick<
 }
 
 /** A chip tells which ticket it leads to; a line joins two cards that are in sight, so it gives the words alone. */
-function LinkBalloon({ from, to, about, onRead, ...sources }: { from: string; to: string; about?: string; onRead: () => void } & Sources) {
+function LinkBalloon({ from, to, about, hidden, onRead, ...sources }: { from: string; to: string; about?: string; hidden?: readonly string[]; onRead: () => void } & Sources) {
+  const named = useMemo(() => [from, ...(hidden ?? [])], [from, hidden]);
   const isMutual = sources.links.some((link) => link.mutual && ((link.from === from && link.to === to) || (link.from === to && link.to === from)));
   return (
     <>
       {about && <TicketLines ticketId={about} ticketsByNumber={sources.ticketsByNumber} />}
-      <Mention ticketId={from} by={to} onRead={onRead} {...sources} />
-      {isMutual && <Mention ticketId={to} by={from} onRead={onRead} {...sources} />}
+      <Mentions ticketIds={named} by={to} onRead={onRead} {...sources}>
+        {isMutual && <Mentions ticketIds={[to]} by={from} onRead={onRead} {...sources} />}
+      </Mentions>
     </>
   );
 }
 
 const sectionName = (section: string | null) => section ?? 'heading';
 
-/** The words of the ticket `by` about the ticket `ticketId`. */
-function Mention({ ticketId, by, onRead, ...sources }: { ticketId: string; by: string; onRead: () => void } & Sources) {
+/** The words of the ticket `by` about the first of `ticketIds`, then `children`, then its words about the rest. */
+function Mentions({ ticketIds, by, onRead, children, ...sources }: { ticketIds: readonly string[]; by: string; onRead: () => void; children?: ReactNode } & Sources) {
   const { documents, error } = useTexts(by, sources);
   const reading = !documents && error === undefined;
   useLayoutEffect(() => {
     if (!reading) onRead();
   }, [reading]);
   const text = documents?.ticketText;
-  const mention = useMemo(() => (text ? findMention(text, ticketId) : null), [text, ticketId]);
-  let note: string | undefined;
-  if (error !== undefined) note = `Cannot read the text: ${error}`;
-  else if (!documents) note = 'Reading the text\u2026';
-  else if (!mention) note = 'The ticket file was not found.';
-  else if (mention.kind === 'bare') note = `Only names ${ticketId} in a list, without an explanation: ${mention.sections.map(sectionName).join(', ')}.`;
-  else if (mention.kind === 'none') note = `The text does not name ${ticketId} any more.`;
-  const marked = (text: string) => text.split(ticketId).flatMap((part, i) => (i === 0 ? [part] : [<mark key={i}>{ticketId}</mark>, part]));
-  return (
-    <div className="bl-quote" data-reading={reading || undefined}>
-      {mention?.kind === 'quote' && note === undefined ? (
-        mention.parts.map(({ section, texts }) => (
-          <Fragment key={section}>
-            <div className="bl-src">
-              {by} &middot; {sectionName(section)}
-            </div>
-            {texts.map((quote) => (
-              <div key={quote} className="bl-text">
-                {marked(quote)}
-              </div>
-            ))}
-          </Fragment>
-        ))
-      ) : (
-        <>
-          <div className="bl-src">{by}</div>
-          <div className="bl-text bl-note">{note}</div>
-        </>
-      )}
-    </div>
+  const mentions = useMemo(() => (text ? findMentions(text, ticketIds) : []), [text, ticketIds]);
+  const note = (words: string) => (
+    <>
+      <div className="bl-src">{by}</div>
+      <div className="bl-text bl-note">{words}</div>
+    </>
   );
+  if (error !== undefined || !text) {
+    const words = error !== undefined ? `Cannot read the text: ${error}` : documents ? 'The ticket file was not found.' : 'Reading the text\u2026';
+    return (
+      <>
+        <div className="bl-quote" data-reading={reading || undefined}>
+          {note(words)}
+        </div>
+        {children}
+      </>
+    );
+  }
+  const numbers = new RegExp(`(${ticketIds.join('|')})`);
+  // The numbers are the odd parts.
+  const marked = (quote: string) => quote.split(numbers).map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part));
+  return mentions.map(({ ticketId, mention }, i) => (
+    <Fragment key={ticketId}>
+      <div className="bl-quote">
+        {mention.kind === 'quote'
+          ? mention.parts.map(({ section, texts }) => (
+              <Fragment key={section}>
+                <div className="bl-src">
+                  {by} &middot; {sectionName(section)}
+                </div>
+                {texts.map((quote) => (
+                  <div key={quote} className="bl-text">
+                    {marked(quote)}
+                  </div>
+                ))}
+              </Fragment>
+            ))
+          : note(
+              mention.kind === 'bare'
+                ? `Only names ${ticketId} in a list, without an explanation: ${mention.sections.map(sectionName).join(', ')}.`
+                : `The text does not name ${ticketId} any more.`,
+            )}
+      </div>
+      {i === 0 && children}
+    </Fragment>
+  ));
 }
 
 function SectionBalloon({

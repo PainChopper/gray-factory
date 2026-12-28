@@ -6,6 +6,7 @@ import {
   branchIds,
   computeLayoutStructuralKey,
   dragCards,
+  hiddenLinks,
   layoutTicketGraph,
   type CardOffsets,
   type LayoutPositionedNode,
@@ -514,4 +515,26 @@ test('the canvas takes in the loop of a link to a card dragged above its parent'
   const low = 0.729 * y1 + 0.243 * c1 + 0.027 * c2 + 0.001 * y2;
   assert.ok(low > Math.max(...moved.nodes.map((n) => n.y + n.height)));
   assert.ok(moved.top + moved.height > low);
+});
+
+test('an arrow tells also about the links into its card that are not drawn because their path comes in by it', () => {
+  const cases: { name: string; pairs: [string, string][]; expected: Record<string, string[]> }[] = [
+    { name: 'a chain', pairs: [['T0141', 'T0144'], ['T0144', 'T0147'], ['T0141', 'T0147']], expected: { 'T0144->T0147:tree': ['T0141'] } },
+    {
+      name: 'two hidden ancestors, by number',
+      pairs: [['T0003', 'T0004'], ['T0002', 'T0004'], ['T0001', 'T0004'], ['T0001', 'T0002'], ['T0002', 'T0003']],
+      expected: { 'T0003->T0004:tree': ['T0001', 'T0002'] },
+    },
+    {
+      name: 'a path by each of two last arrows, and one that comes by one of them alone',
+      pairs: [['T0001', 'T0003'], ['T0001', 'T0004'], ['T0002', 'T0004'], ['T0003', 'T0005'], ['T0004', 'T0005'], ['T0001', 'T0005'], ['T0002', 'T0005']],
+      expected: { 'T0003->T0005:tree': ['T0001'], 'T0004->T0005:tree': ['T0001', 'T0002'] },
+    },
+    { name: 'nothing hidden', pairs: [['T0001', 'T0002'], ['T0001', 'T0003']], expected: {} },
+  ];
+  for (const { name, pairs, expected } of cases) {
+    const links = pairs.map(([from, to]) => edge(from, to));
+    const ids = [...new Set(pairs.flat())].sort();
+    assert.deepStrictEqual(Object.fromEntries(hiddenLinks(layoutTicketGraph(ids.map(node), links), links)), expected, name);
+  }
 });

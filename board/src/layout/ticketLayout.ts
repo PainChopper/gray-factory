@@ -374,29 +374,50 @@ export function splitLinks(ids: ReadonlySet<string>, links: readonly LayoutTicke
   return { back, arcs };
 }
 
-/** Tells whether a `back` link only repeats a path through other tickets: such a link is not drawn. */
-export function pathRepeatTest(back: readonly CanvasLink[]): (link: CanvasLink) => boolean {
+/** The ways along `back` links: the tickets right after one, and whether one of `starts` is `end` or leads to it. */
+function waysAlong(back: readonly CanvasLink[]) {
   const targets = new Map<string, string[]>();
   for (const e of back) {
     const list = targets.get(e.from);
     if (list) list.push(e.to);
     else targets.set(e.from, [e.to]);
   }
-  return ({ from, to }) => {
-    const stack = (targets.get(from) ?? []).filter((next) => next !== to);
-    const visited = new Set(stack);
-    while (stack.length > 0) {
-      const cur = stack.pop()!;
-      if (cur === to) return true;
-      for (const next of targets.get(cur) ?? []) {
-        if (!visited.has(next)) {
-          visited.add(next);
-          stack.push(next);
-        }
-      }
+  const after = (id: string) => targets.get(id) ?? [];
+  const leads = (starts: readonly string[], end: string) => {
+    const visited = new Set(starts);
+    // A set visits also what is added on the way.
+    for (const cur of visited) {
+      if (cur === end) return true;
+      for (const next of after(cur)) visited.add(next);
     }
     return false;
   };
+  return { after, leads };
+}
+
+/** Tells whether a `back` link only repeats a path through other tickets: such a link is not drawn. */
+export function pathRepeatTest(back: readonly CanvasLink[]): (link: CanvasLink) => boolean {
+  const { after, leads } = waysAlong(back);
+  return ({ from, to }) => leads(after(from).filter((next) => next !== to), to);
+}
+
+/**
+ * The links without an arrow of their own, by the arrows that tell about them: for the id of an arrow `X -> Y` every
+ * ticket Z, by number, whose link `Z -> Y` is not drawn while a path from Z comes into Y through X. What is drawn is
+ * read from the picture, not decided anew.
+ */
+export function hiddenLinks({ nodes, edges }: TicketLayoutResult, links: readonly LayoutTicketEdgeInput[]): ReadonlyMap<string, string[]> {
+  const { back } = splitLinks(new Set(nodes.map((n) => n.id)), links);
+  const { leads } = waysAlong(back);
+  const arrows = edges.filter((edge) => edge.kind === 'tree');
+  const drawn = new Set(arrows.map(({ from, to }) => `${from}->${to}`));
+  const hidden = back.filter(({ from, to }) => !drawn.has(`${from}->${to}`)).sort((a, b) => ticketNumber(a.from) - ticketNumber(b.from));
+  const byArrow = new Map<string, string[]>();
+  for (const { id, from, to } of arrows) {
+    const tickets = hidden.filter((link) => link.to === to && leads([link.from], from)).map((link) => link.from);
+    if (tickets.length > 0) byArrow.set(id, tickets);
+  }
+  return byArrow;
 }
 
 /**

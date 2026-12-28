@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
 import { pathPoints } from './edgeHit.ts';
-import { applyCardOffsets, branchIds, dragCards, layoutTicketGraph, moveLayout, type CardOffsets, type LayoutPositionedNode } from './ticketLayout.ts';
+import { applyCardOffsets, branchIds, dragCards, hiddenLinks, layoutTicketGraph, moveLayout, type CardOffsets, type LayoutPositionedNode } from './ticketLayout.ts';
 import { regrowTree } from './regrow.ts';
 import {
   addWalk,
@@ -453,4 +453,20 @@ test('a lit chip on a card of the tree takes the named ticket off with all that 
 
 test('a chip that leads to a ticket of the tree takes its own card off, with what only that card tied to the tree', () => {
   assert.deepStrictEqual(press(chain(link('T0060', 'T0104')), 'T0060', 'T0104'), [['T0050'], [7]]);
+});
+
+test('the arrows tell the hidden links of the tree and of the called tickets alike, and never one that is drawn', () => {
+  const base = [link('T0102', 'T0120'), link('T0090', 'T0120')];
+  const ids = [...OWN, 'T0120'];
+  const links = [...OWN_LINKS, ...base, link('T0102', 'T0110'), link('T0110', 'T0120'), link('T0090', 'T0110')];
+  const tree = layoutTicketGraph(ids.map((id) => ({ id })), links);
+  const walk = callTicket(NO_WALK, { own: tree, links }, { id: 'T0110', taskId: 7, callerId: 'T0102' });
+  const picture = addWalk(tree, walk, walkLinks(ids, walk.tickets, links));
+  // T0102 -> T0120 is an arrow of the tree, though a path now leads through the called T0110 as well.
+  assert.ok(picture.edges.some((e) => e.id === 'T0102->T0120:tree'));
+  assert.deepStrictEqual(Object.fromEntries(hiddenLinks(picture, links)), {
+    'T0102->T0120:tree': ['T0090'],
+    'T0102->T0110:tree': ['T0090'],
+    'T0110->T0120:tree': ['T0090'],
+  });
 });
