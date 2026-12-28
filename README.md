@@ -3,6 +3,8 @@
 A role-based workflow for AI agents on a software project: the rules they follow, an MCP server that records their
 work, and a local web board that shows it to the developer.
 
+A [live demo](https://painchopper.github.io/gray-factory/) taken from real work: Gray Factory building Gray Factory.
+
 [What it does](#what-it-does) · [Quick start](#quick-start) · [Connect a project](#connect-a-project) · [Documentation](#documentation)
 
 ![The board with the ticket tree of one task: analyst, coder and reviewer tickets joined by arrows, tickets of other tasks in dashed folders, and a balloon quoting the line behind one link](docs/board.png)

@@ -29,3 +29,8 @@ port), so a page on a foreign name that resolves to this machine can neither rea
   `INVALID_ARGUMENT` (400), `NOT_FOUND` (404) or `INVALID_TRANSITION` (409). A body that is not JSON gets 415, one
   above the request limit of Kestrel (30,000,000 bytes) 413; these may have no `code`.
 - The journal records the change with the client `owner` and no session hash.
+
+## Public demo
+
+`npm --prefix board run build:demo` builds the page with the tasks of `board/demo/tasks/` into `board/dist-demo/`.
+`.github/workflows/deploy-demo.yml` publishes it to GitHub Pages on a push to `main`.
