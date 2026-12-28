@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import { ageStep, formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
 import { nearestEdge, pathPoints } from '../layout/edgeHit';
-import { applyCardOffsets, branchIds, dragCards, hiddenLinks, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
+import { applyCardOffsets, branchIds, dragCards, hiddenLinks, straightTips, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import {
   addWalk,
   closeTask,
@@ -153,7 +153,13 @@ export function TicketTreeView({
 
   const ownLayout = useMemo(() => applyCardOffsets(autoLayout, cardOffsets), [autoLayout, cardOffsets]);
   const calledLinks = useMemo(() => walkLinks([...ownIds], walk.tickets, links), [ownIds, walk.tickets, links]);
-  const layout = useMemo(() => addWalk(ownLayout, walk, calledLinks), [ownLayout, walk, calledLinks]);
+  // The picture only: the search of a place reads the lines as they are routed.
+  const layout = useMemo(() => {
+    const shown = addWalk(ownLayout, walk, calledLinks);
+    // The lines the layout has routed stay as they are; a dragged one and one to a called card come straight into theirs.
+    const routed = new Set(ownLayout.edges);
+    return straightTips(shown, new Set(shown.edges.filter((edge) => edge.kind !== 'folder' && (edge.bent || !routed.has(edge)))));
+  }, [ownLayout, walk, calledLinks]);
   // How many tickets each task has on the whole board, for the folders.
   const ticketCounts = useMemo(() => {
     const counts = new Map<number, number>();
@@ -446,7 +452,7 @@ export function TicketTreeView({
 
   const highlight = useMemo(() => {
     if (branch) return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
-    // A folder dims nothing, and no path goes through it: its lines fade with the rest of the tree.
+    // A folder under the pointer dims nothing, and no path goes through it.
     if (focusId && ticketById.has(focusId)) {
       const nodes = new Set<string>([focusId]);
       const edges = new Set<string>();
@@ -492,6 +498,12 @@ export function TicketTreeView({
     }
     return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
   }, [branch, focusId, signalFilter, layout, ticketById]);
+
+  // A folder is lit with any of its cards.
+  const litFolders = useMemo(
+    () => new Set(walk.tickets.filter((called) => highlight.nodes.has(called.id)).map((called) => folderIdOf(called.taskId))),
+    [walk.tickets, highlight],
+  );
 
   // In full screen the legend lies over the field; in the page it takes a bar above it.
   const legend = (
@@ -561,7 +573,8 @@ export function TicketTreeView({
             {layout.edges.map((edge) => {
               const isTold = edge.id === toldLine;
               const isHi = isTold || (highlight.active && highlight.edges.has(edge.id));
-              const isDim = highlight.active && !isHi;
+              // The line of a folder stands for no link: it keeps its look to a lit card and fades to any other.
+              const isDim = highlight.active && !isHi && !(edge.kind === 'folder' && highlight.nodes.has(edge.to));
               const inBranch = branch?.edges.has(edge.id) ?? false;
               const marker = edge.kind === 'folder'
                 ? undefined
@@ -614,6 +627,7 @@ export function TicketTreeView({
               if (mini) folderClasses.push('mini');
               if (branch?.nodes.has(node.id)) folderClasses.push('in-branch');
               if (node.id === draggedCard?.id) folderClasses.push('dragged');
+              if (highlight.active && !litFolders.has(node.id)) folderClasses.push('dimmed');
               return (
                 <div
                   key={node.id}

@@ -1,4 +1,5 @@
 import type { LinkDirection, LinkStrength, TicketLink } from '../model';
+import { pathPoints } from './edgeHit.ts';
 
 export interface LayoutTicketNodeInput {
   id: string;
@@ -47,6 +48,8 @@ export interface LayoutRoutedEdge {
   labelPos?: { x: number; y: number };
   /** The x of the vertical run of an arc, right of both of its cards. */
   laneX?: number;
+  /** A drag has turned the route of the layout into a plain curve. */
+  bent?: boolean;
 }
 
 export interface TicketLayoutStats {
@@ -1211,7 +1214,7 @@ export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffset
     }
     const path = linkCurve(byId.get(edge.from)!, byId.get(edge.to)!);
     heights.push(...curveHeights(path));
-    return { ...edge, path };
+    return { ...edge, path, bent: true };
   });
 
   const left = Math.min(...nodes.map((n) => n.x)) - PAD_X;
@@ -1235,6 +1238,82 @@ export function linkCurve(u: LayoutPositionedNode, v: LayoutPositionedNode): str
   const y2 = v.y;
   const bend = Math.max(40, Math.abs(y2 - y1) * 0.52);
   return `M ${x1} ${y1} C ${x1} ${y1 + bend}, ${x2} ${y2 - bend}, ${x2} ${y2}`;
+}
+
+/** The straight piece a line needs before its tip: a little more than the widest arrow is long. */
+const TIP = 15;
+/** A line that keeps this near to the direction of its tip, as far back as the tip reaches, comes straight into it. */
+const TIP_STRAY = 1;
+/** How high a line may rise to come down into its card, and what share of the way across it takes for that. */
+const LOOP = 110;
+const LOOP_SHARE = 0.25;
+
+const PAIR = String.raw`(-?[\d.e+-]+) (-?[\d.e+-]+)`;
+/** A path that ends with a curve, and one that ends with a rounded corner and a straight piece. */
+const LAST_CURVE = new RegExp(`^(.*) C ${PAIR}, ${PAIR}, ${PAIR}$`);
+const LAST_CORNER = new RegExp(`^M ${PAIR} L ${PAIR} Q ${PAIR}, ${PAIR} L ${PAIR}$`);
+
+/**
+ * The same way with a straight piece before the tip, in the direction the tip points. A curve that leans at the tip ends
+ * sooner and, on its way down or up into a card, may take a wider loop, up to `loop`, the farther aside it comes from.
+ * A corner too near to the end is rounded less.
+ */
+function straightTip(path: string, loop: number): string {
+  const corner = path.match(LAST_CORNER);
+  if (corner) {
+    const [ax, ay, nx, ny, bx, by, cx, cy, x, y] = corner.slice(1).map(Number);
+    const tail = Math.hypot(x - cx, y - cy);
+    const r = Math.hypot(x - bx, y - by) - TIP;
+    if (tail >= TIP - 3 || r <= 0) return path;
+    const at = (px: number, py: number) => {
+      const k = r / Math.hypot(px - bx, py - by);
+      return `${bx + (px - bx) * k} ${by + (py - by) * k}`;
+    };
+    return `M ${ax} ${ay} L ${at(nx, ny)} Q ${bx} ${by}, ${at(cx, cy)} L ${x} ${y}`;
+  }
+  const curve = path.match(LAST_CURVE);
+  if (!curve) return path;
+  const prefix = curve[1];
+  const [c1x, c1y, c2x, c2y, x, y] = curve.slice(2).map(Number);
+  const [x0, y0] = prefix.match(/-?[\d.]+(?:e[+-]?\d+)?/g)!.slice(-2).map(Number);
+  const handle = Math.hypot(x - c2x, y - c2y);
+  const [dx, dy] = [(x - c2x) / handle, (y - c2y) / handle];
+  // How far the curve is from the line of its tip where the tip ends.
+  let stray = Infinity;
+  for (let i = 99; i >= 0; i--) {
+    const t = i / 100;
+    const s = 1 - t;
+    const [a, b, c, e] = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t];
+    const px = a * x0 + b * c1x + c * c2x + e * x - x;
+    const py = a * y0 + b * c1y + c * c2y + e * y - y;
+    if (-(px * dx + py * dy) < TIP) continue;
+    stray = Math.abs(px * dy - py * dx);
+    break;
+  }
+  if (stray <= TIP_STRAY) return path;
+  const upright = Math.abs(dy) > Math.abs(dx);
+  const reach = upright ? Math.max(handle, Math.min(loop, Math.abs(x - x0) * LOOP_SHARE)) : Math.max(handle - TIP, TIP);
+  const [fx, fy] = [x - dx * TIP, y - dy * TIP];
+  return `${prefix} C ${c1x} ${c1y}, ${fx - dx * reach} ${fy - dy * reach}, ${fx} ${fy} L ${x} ${y}`;
+}
+
+/**
+ * The layout with the tips of the lines `plain` set straight; the layout itself when all of them are so already. Only a
+ * dragged line takes a wider loop: a routed one was led past the cards, and the loop would take it under them.
+ */
+export function straightTips(layout: TicketLayoutResult, plain: ReadonlySet<LayoutRoutedEdge>): TicketLayoutResult {
+  let top = layout.top;
+  let changed = false;
+  const edges = layout.edges.map((edge) => {
+    if (!plain.has(edge)) return edge;
+    const path = straightTip(edge.path, edge.bent ? LOOP : 0);
+    if (path === edge.path) return edge;
+    changed = true;
+    // A wider loop may rise over the top of the canvas.
+    top = Math.min(top, ...pathPoints(path).filter((_, i) => i % 2 === 1).map((y) => y - PAD_Y));
+    return { ...edge, path };
+  });
+  return changed ? { ...layout, edges, top, height: layout.height + layout.top - top } : layout;
 }
 
 /** Heights along a curve of `linkCurve`: one that leads to a card above first dips below its start. */

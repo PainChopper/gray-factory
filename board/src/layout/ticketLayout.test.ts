@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
+import { pathPoints } from './edgeHit.ts';
 import {
   applyCardOffsets,
+  CARD_H,
   branchIds,
   computeLayoutStructuralKey,
   dragCards,
   hiddenLinks,
   layoutTicketGraph,
+  straightTips,
   type CardOffsets,
   type LayoutPositionedNode,
   type LayoutTicketEdgeInput,
@@ -504,6 +507,56 @@ test('a spread row takes the lines passing through it along, so no card slides o
       assert.strictEqual(hit, undefined, `${line.from}->${line.to} goes through ${hit?.id}`);
     }
   }
+});
+
+/** The points of the last piece of a path that are no farther than the tip from its end, against the straight line through it. */
+function strayAtTip(path: string): number {
+  const points = pathPoints(path);
+  const [x, y] = points.slice(-2);
+  let stray = 0;
+  for (let i = points.length - 4; i >= 0 && Math.hypot(points[i] - x, points[i + 1] - y) <= 15; i -= 2) stray = Math.max(stray, Math.abs(points[i] - x));
+  return stray;
+}
+
+// The card stands about as high as the source of its arrow and far to a side; `dy` is from the top of one to the top of the other.
+// `loop` is how far above the straight piece the curve aims from, where the loop is wider than the plain curve.
+for (const [name, dy, loop] of [['a little below', CARD_H + 20, 110], ['above', -150, undefined]] as const) {
+  test(`the arrow into a card dragged far aside and ${name} its source ends with a straight piece down`, () => {
+    const layout = dragSample();
+    const map = byIdMap(layout.nodes);
+    const [u, v] = [map.get('T0001')!, map.get('T0002')!];
+    const moved = applyCardOffsets(layout, new Map([['T0002', { dx: u.x - 500 - v.x, dy: u.y + dy - v.y }]]));
+    const drawn = straightTips(moved, new Set(moved.edges.filter((e) => e.bent)));
+    const card = byIdMap(drawn.nodes).get('T0002')!;
+    const path = drawn.edges.find((e) => e.id === 'T0001->T0002:tree')!.path;
+    assert.match(path, new RegExp(`, ${centerX(card)} ${card.y - 15} L ${centerX(card)} ${card.y}$`));
+    assert.ok(strayAtTip(path) < 0.01);
+    if (loop) assert.match(path, new RegExp(`, ${centerX(card)} ${card.y - 15 - loop}, ${centerX(card)} ${card.y - 15} L`));
+    // It comes to the straight piece from above, and the canvas holds all of it.
+    const points = pathPoints(path);
+    assert.ok(points.every((value, i) => i % 2 === 0 || value >= drawn.top));
+    assert.deepStrictEqual(pathEnds(path), pathEnds(moved.edges.find((e) => e.id === 'T0001->T0002:tree')!.path));
+  });
+}
+
+test('a routed line gets its straight piece without a wider loop, which would take it past its way', () => {
+  const layout = dragSample();
+  const routed = { ...layout.edges[0], path: 'M 0 0 C 0 40, -500 92, -500 132' };
+  const [drawn] = straightTips({ ...layout, edges: [routed] }, new Set([routed])).edges;
+  assert.equal(drawn.path, 'M 0 0 C 0 40, -500 77, -500 117 L -500 132');
+});
+
+test('a line that already comes straight into its card is not changed', () => {
+  const layout = dragSample();
+  const moved = applyCardOffsets(layout, new Map([['T0002', { dx: 20, dy: 300 }]]));
+  assert.equal(straightTips(moved, new Set(moved.edges.filter((e) => e.bent))), moved);
+});
+
+test('an arrow that turns once into the side of a card keeps a straight piece before its tip', () => {
+  const layout = dragSample();
+  const turned = { ...layout.edges[0], path: 'M 0 0 L 0 74 Q 0 100, 26 100 L 26 100' };
+  const [drawn] = straightTips({ ...layout, edges: [turned] }, new Set([turned])).edges;
+  assert.equal(drawn.path, 'M 0 0 L 0 89 Q 0 100, 11 100 L 26 100');
 });
 
 test('the canvas takes in the loop of a link to a card dragged above its parent', () => {
