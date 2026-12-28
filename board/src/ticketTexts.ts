@@ -173,26 +173,34 @@ export function reportSection(text: string, name: string): string | null {
   return lines.join('\n').trim() || null;
 }
 
-/** Keeps the texts of tickets while the page is open. A ticket is read again once its `version` is another one, or when the last reading failed. */
+/**
+ * Keeps the texts of tickets while the page is open. Every `read` asks for them again, since a report grows without a
+ * change of its `version`, the state of the ticket on the board; only a reading under way is not asked for twice.
+ */
 export interface DocumentMemory<T> {
   read(ticketId: string, version: string): Promise<T>;
-  /** The texts already read. */
+  /** The texts already read; the same object for as long as they stay the same. */
   known(ticketId: string, version: string): T | undefined;
 }
 
 export function createDocumentMemory<T>(load: (ticketId: string) => Promise<T>): DocumentMemory<T> {
-  const entries = new Map<string, { version: string; promise: Promise<T>; value?: T }>();
+  const entries = new Map<string, { version: string; reading?: Promise<T>; value?: T }>();
   return {
     read(ticketId, version) {
       const standing = entries.get(ticketId);
-      if (standing?.version === version) return standing.promise;
-      const entry: { version: string; promise: Promise<T>; value?: T } = { version, promise: load(ticketId) };
+      const entry: { version: string; reading?: Promise<T>; value?: T } = standing?.version === version ? standing : { version };
       entries.set(ticketId, entry);
-      entry.promise.then(
-        (value) => (entry.value = value),
-        () => entries.get(ticketId) === entry && entries.delete(ticketId),
-      );
-      return entry.promise;
+      return (entry.reading ??= load(ticketId).then(
+        (value) => {
+          entry.reading = undefined;
+          if (JSON.stringify(value) !== JSON.stringify(entry.value)) entry.value = value;
+          return entry.value!;
+        },
+        (failure: unknown) => {
+          entry.reading = undefined;
+          throw failure;
+        },
+      ));
     },
     known(ticketId, version) {
       const entry = entries.get(ticketId);

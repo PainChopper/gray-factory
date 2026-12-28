@@ -99,7 +99,7 @@ test('a section of a report goes up to the next heading of its level, a heading 
   assert.equal(reportSection('## BLOCKED\n\n## FACTS\n', 'BLOCKED'), null);
 });
 
-test('the texts of a ticket are read once, again after a change of the ticket or a failure', async () => {
+test('the texts of a ticket are asked for once at a time and read again each time, the known ones are there at once', async () => {
   const asked: string[] = [];
   let fails = false;
   const memory = createDocumentMemory(async (id) => {
@@ -111,10 +111,21 @@ test('the texts of a ticket are read once, again after a change of the ticket or
   assert.equal(first, second);
   assert.equal(memory.known('T0061', 'a'), first);
   assert.equal(memory.known('T0061', 'b'), undefined);
+  // The report has grown, and nothing else of the ticket has changed.
+  const again = memory.read('T0061', 'a');
+  assert.equal(memory.known('T0061', 'a'), first);
+  assert.equal((await again).ticketText, 'text 2');
+  assert.equal(memory.known('T0061', 'a'), await again);
   await memory.read('T0061', 'b');
-  assert.equal(asked.length, 2);
+  assert.equal(asked.length, 3);
   fails = true;
   assert.equal(await memory.read('T0062', 'a').catch((failure: Error) => failure.message), 'no answer');
   fails = false;
-  assert.deepStrictEqual(await memory.read('T0062', 'a'), { ticketText: 'text 4' });
+  assert.deepStrictEqual(await memory.read('T0062', 'a'), { ticketText: 'text 5' });
+});
+
+test('the same texts read again are the same object, so a balloon is not drawn anew', async () => {
+  const memory = createDocumentMemory(async () => ({ ticketText: 'text' }));
+  const first = await memory.read('T0061', 'a');
+  assert.equal(await memory.read('T0061', 'a'), first);
 });

@@ -329,7 +329,7 @@ interface Sources {
   memory: DocumentMemory<TicketDocuments>;
 }
 
-/** The texts of a ticket: read when they are first asked for, and again after the board shows a change of the ticket. */
+/** The texts of a ticket: the known ones at once, and read again each time, also when the board shows no change of the ticket. */
 function useTexts(ticketId: string, { ticketsByNumber, links, memory }: Sources): { documents?: TicketDocuments; error?: string } {
   const ticket = ticketsByNumber.get(ticketId);
   const version = useMemo(
@@ -347,8 +347,9 @@ function useTexts(ticketId: string, { ticketsByNumber, links, memory }: Sources)
   useEffect(() => {
     let current = true;
     memory.read(ticketId, version).then(
-      (documents) => current && setState({ documents }),
-      (failure: unknown) => current && setState({ error: failure instanceof Error ? failure.message : String(failure) }),
+      // The same texts leave the balloon as it is; a failed reading leaves the known ones.
+      (documents) => current && setState((prev) => (prev.documents === documents ? prev : { documents })),
+      (failure: unknown) => current && setState((prev) => (prev.documents ? prev : { error: failure instanceof Error ? failure.message : String(failure) })),
     );
     return () => {
       current = false;
