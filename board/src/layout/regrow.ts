@@ -1,4 +1,4 @@
-import { findPlace, GAP_Y, NEAREST, overlap, type Place } from './freePlace.ts';
+import { findPlace, GAP_Y, overlap, type Place } from './freePlace.ts';
 import { applyCardOffsets, isShifted, moveLayout, type CardOffset, type CardOffsets, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './ticketLayout.ts';
 
 /** A card in sight outweighs any number of those out of it. */
@@ -69,7 +69,7 @@ function keepPlaces(
     if (inTheWay.some((o) => overlap(o, wanted))) {
       const parents = edges.filter((edge) => edge.kind === 'tree' && edge.to === n.id).map((edge) => moved(byId.get(edge.from)!));
       const y = Math.max(wanted.y, ...parents.map((p) => p.y + p.height + GAP_Y));
-      place = findPlace({ x: wanted.x, y }, n.width, n.height, all, { ...NEAREST, down: true });
+      place = findPlace({ x: wanted.x, y }, n.width, n.height, all, { down: true });
     }
     if (place.x !== n.x || place.y !== n.y) kept.set(n.id, { dx: place.x - n.x, dy: place.y - n.y });
   }

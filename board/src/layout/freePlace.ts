@@ -15,9 +15,6 @@ export interface Search {
   down?: boolean;
 }
 
-/** On any side of the wanted place. */
-export const NEAREST: Search = {};
-
 /** How far aside a ticket may go to have its arrows in sight: so many pixels for a unit of harm. */
 const HARM_COST = 1600;
 /** The room beside a card in that search: lines that go round a card pass 22 px from it, and the place keeps clear of them. */
@@ -69,7 +66,7 @@ function columnsFor(ideal: Place, width: number, taken: readonly LayoutPositione
 }
 
 /** The free place for a block of the given size nearest to `ideal`. */
-export function findPlace(ideal: Place, width: number, height: number, taken: readonly LayoutPositionedNode[], { down: onlyDown }: Search): Place {
+export function findPlace(ideal: Place, width: number, height: number, taken: readonly LayoutPositionedNode[], { down: onlyDown }: Search = {}): Place {
   let best = ideal;
   let bestCost = Infinity;
   for (const x of columnsFor(ideal, width, taken)) {

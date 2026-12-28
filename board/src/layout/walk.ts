@@ -18,7 +18,7 @@ import {
   type LayoutTicketEdgeInput,
   type TicketLayoutResult,
 } from './ticketLayout.ts';
-import { findOpenPlace, findPlace, GAP_X, GAP_Y, NEAREST, overlap, type Place } from './freePlace.ts';
+import { findOpenPlace, findPlace, GAP_X, GAP_Y, overlap, type Place } from './freePlace.ts';
 import { stayShift } from './regrow.ts';
 import { pathPoints } from './edgeHit.ts';
 import { ARC_PORT, CARD_HARM, comesNear, CROSS_HARM, crosses, drawnLine, openWay, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
@@ -240,7 +240,7 @@ export function hasShift(walk: Walk): boolean {
 /** Moves the folder alone to the nearest free place. */
 function moveFolder(walk: Walk, own: readonly LayoutPositionedNode[], taskId: number): Walk {
   const node = taskNodes(walk, taskId)[0];
-  const place = findPlace(node, node.width, node.height, [...own, ...shownNodes(walk).filter((n) => n.id !== node.id)], NEAREST);
+  const place = findPlace(node, node.width, node.height, [...own, ...shownNodes(walk).filter((n) => n.id !== node.id)]);
   return { ...walk, folders: new Map(walk.folders).set(taskId, place) };
 }
 
@@ -450,7 +450,7 @@ export function enterTask(
     const others = [...folders.keys()].flatMap((id) => taskNodes(walk, id));
     const nearest = former.reduce((a, b) => (away(b) < away(a) ? b : a));
     const above = { x: nearest.x, y: nearest.y - FOLDER_GAP - FOLDER_H };
-    folders.set(formerId, findPlace(above, CARD_W, FOLDER_H, [...former, ...others, ...cards], NEAREST));
+    folders.set(formerId, findPlace(above, CARD_W, FOLDER_H, [...former, ...others, ...cards]));
   }
 
   // The calls now start from the new tree, so that `Reset Layout` can lay them out from there.
