@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { beside, findOpenPlace } from './freePlace.ts';
-import { CARD_HARM, drawnLine, openWay, runsUnder, TREE_PORT } from './openWay.ts';
+import { findOpenPlace } from './freePlace.ts';
+import { CARD_HARM, crosses, drawnLine, openWay, runsUnder, TREE_PORT } from './openWay.ts';
 import type { LayoutPositionedNode } from './ticketLayout.ts';
 
 const card = (id: string, x: number, y: number): LayoutPositionedNode => ({ id, x, y, width: 220, height: 132, rank: 0, primaryParentId: null, hasCycle: false });
@@ -27,10 +27,23 @@ test('an arrow along the very edge of a card does as much harm as one under it',
   }
 });
 
+test('two lines cross only where one goes through the other', () => {
+  const line = drawnLine('T0001', 'T0002', 'M 0 0 L 100 100');
+  const cases: [string, boolean][] = [
+    ['M 0 100 L 100 0', true],
+    ['M 0 100 L 40 60', false],
+    ['M 20 0 L 120 100', false],
+    ['M 0 0 L 100 0', false],
+    ['M 300 0 L 300 100', false],
+  ];
+  for (const [path, crossing] of cases) assert.equal(crosses(line, drawnLine('T0003', 'T0004', path)), crossing, path);
+});
+
 test('the nearest place beside a card is clear of a line that goes round the card', () => {
   const line = drawnLine('T0003', 'T0004', `M 0 -400 L ${u.width + 22} -400 L ${u.width + 22} 600 L 0 600`);
   const harmAt = (place: { x: number; y: number }) => (runsUnder(line.points, card('T0005', place.x, place.y)) ? CARD_HARM : 0);
-  const place = findOpenPlace({ x: 200, y: 0 }, u.width, u.height, [u], beside('right'), harmAt);
+  const costOf = ({ x, y }: { x: number; y: number }) => Math.hypot(x - 200, y);
+  const place = findOpenPlace(u.width, u.height, [u], { columns: [200], y: 0, costOf, harmAt });
   assert.equal(harmAt(place), 0);
   assert.ok(place.x > u.width && place.y === 0, JSON.stringify(place));
 });

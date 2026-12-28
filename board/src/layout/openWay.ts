@@ -22,6 +22,8 @@ const MERGE_SLOPE = 0.1;
 /** The harm to a line: a card over it is worst, then a wrong side of a card, a line it merges with counts for one. */
 export const CARD_HARM = 3;
 const WRONG_SIDE_HARM = 2;
+/** In the search of a place a line that crosses another one counts too, but less. */
+export const CROSS_HARM = 0.25;
 
 /** The line goes under the card or along its very edge. */
 export function runsUnder(line: readonly number[], n: LayoutPositionedNode): boolean {
@@ -100,6 +102,8 @@ export interface DrawnLine {
   from: string;
   to: string;
   points: readonly number[];
+  /** The least and the greatest x and y. */
+  box: readonly [number, number, number, number];
   runs: readonly Run[];
 }
 
@@ -117,7 +121,8 @@ export function drawnLine(from: string, to: string, path: string): DrawnLine {
     if (last && last.upright === upright && Math.abs(last.at - at) < MERGE_GAP / 2) [last.start, last.end] = [Math.min(last.start, start), Math.max(last.end, end)];
     else runs.push({ upright, at, start, end });
   }
-  return { from, to, points, runs };
+  const [xs, ys] = [0, 1].map((odd) => points.filter((_, i) => i % 2 === odd));
+  return { from, to, points, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], runs };
 }
 
 /** The two lines merge for a while, though they neither begin nor end at the same card. */
@@ -140,4 +145,25 @@ export function openWay(u: LayoutPositionedNode, v: LayoutPositionedNode, port: 
     if (harm === 0) break;
   }
   return best;
+}
+
+/** The line comes near the card: only then it may run under it. */
+export function comesNear({ box: [left, top, right, bottom] }: DrawnLine, n: LayoutPositionedNode): boolean {
+  return left < n.x + n.width + CLEARANCE && right > n.x - CLEARANCE && top < n.y + n.height + CLEARANCE && bottom > n.y - CLEARANCE;
+}
+
+/** The two lines cross on their way. */
+export function crosses(a: DrawnLine, b: DrawnLine): boolean {
+  if (a.box[0] > b.box[2] || b.box[0] > a.box[2] || a.box[1] > b.box[3] || b.box[1] > a.box[3]) return false;
+  const [p, q] = [a.points, b.points];
+  const side = (ax: number, ay: number, bx: number, by: number, x: number, y: number) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+  for (let i = 2; i < p.length; i += 2) {
+    const [ax, ay, bx, by] = [p[i - 2], p[i - 1], p[i], p[i + 1]];
+    for (let j = 2; j < q.length; j += 2) {
+      const [cx, cy, dx, dy] = [q[j - 2], q[j - 1], q[j], q[j + 1]];
+      if (Math.max(ax, bx) < Math.min(cx, dx) || Math.max(cx, dx) < Math.min(ax, bx) || Math.max(ay, by) < Math.min(cy, dy) || Math.max(cy, dy) < Math.min(ay, by)) continue;
+      if (side(ax, ay, bx, by, cx, cy) * side(ax, ay, bx, by, dx, dy) < 0 && side(cx, cy, dx, dy, ax, ay) * side(cx, cy, dx, dy, bx, by) < 0) return true;
+    }
+  }
+  return false;
 }

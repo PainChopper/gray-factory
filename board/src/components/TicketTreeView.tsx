@@ -426,8 +426,7 @@ export function TicketTreeView({
 
   const pressRef = (ref: ExternalRef, cardId: string) => {
     if (!ref.target) return;
-    const side = ref.direction === 'in' ? 'left' : 'right';
-    onWalkChange(pressChip(walk, { own: ownLayout, links }, { id: ref.ticketId, taskId: ref.target.taskId, callerId: cardId, side }));
+    onWalkChange(pressChip(walk, { own: ownLayout, links }, { id: ref.ticketId, taskId: ref.target.taskId, callerId: cardId }));
   };
 
   // Compute highlighted path (ancestors + descendants on hover, or signal filter).

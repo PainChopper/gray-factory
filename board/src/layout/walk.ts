@@ -18,20 +18,16 @@ import {
   type LayoutTicketEdgeInput,
   type TicketLayoutResult,
 } from './ticketLayout.ts';
-import { beside, findOpenPlace, findPlace, GAP_X, GAP_Y, joining, NEAREST, overlap, type Place } from './freePlace.ts';
+import { findOpenPlace, findPlace, GAP_X, GAP_Y, NEAREST, overlap, type Place } from './freePlace.ts';
 import { stayShift } from './regrow.ts';
 import { pathPoints } from './edgeHit.ts';
-import { ARC_PORT, CARD_HARM, drawnLine, openWay, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
-
-/** Where a called card stands: left of its caller when the caller relies on it, right when it relies on the caller. */
-export type Side = 'left' | 'right';
+import { ARC_PORT, CARD_HARM, comesNear, CROSS_HARM, crosses, drawnLine, openWay, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
 
 /** A ticket of another task that a chip has called onto the canvas, at the place the board chose for it. */
 export interface CalledTicket extends Place {
   id: string;
   taskId: number;
   callerId: string;
-  side: Side;
 }
 
 /** The walk through the tickets of other tasks: what stands on the canvas next to the tree of the selected task. */
@@ -39,7 +35,7 @@ export interface Walk {
   /** In the order of the calls. */
   tickets: readonly CalledTicket[];
   /** The folder of every task with a called ticket. */
-  folders: ReadonlyMap<number, Place & { side: Side }>;
+  folders: ReadonlyMap<number, Place>;
   /** The drags of these cards and folders; the drags of the task's own cards are kept apart. */
   offsets: CardOffsets;
 }
@@ -74,17 +70,17 @@ export function shownNodes(walk: Walk): LayoutPositionedNode[] {
   return [...walk.folders.keys()].flatMap((taskId) => taskNodes(walk, taskId));
 }
 
-/** The wanted x of a folder with its first ticket at the height of the caller: beside it, or past the edge of the caller's tree when a card of that tree is in the way. */
-function besideCaller(caller: LayoutPositionedNode, side: Side, top: number, tree: readonly LayoutPositionedNode[]): number {
-  const near = side === 'left' ? caller.x - DIRECT_GAP - CARD_W : caller.x + caller.width + DIRECT_GAP;
-  const row = tree.filter((n) => n.y < caller.y + caller.height + GAP_Y && n.y + n.height + GAP_Y > top);
-  if (!row.some((n) => n.id !== caller.id && n.x < near + CARD_W + GAP_X && n.x + n.width + GAP_X > near)) return near;
-  return side === 'left'
-    ? Math.min(...row.map((n) => n.x)) - DIRECT_GAP - CARD_W
-    : Math.max(...row.map((n) => n.x + n.width)) + DIRECT_GAP;
+/** The field is about twice as wide as it is high: a canvas that grows in height is made smaller sooner. */
+const TALL_COST = 2;
+/** Nearer than this under something of another task a ticket is taken for one of that task. */
+const STRAY_GAP = 200;
+
+/** How far apart two cards stand, sideways and up and down together. */
+function wayBetween(a: LayoutPositionedNode, b: LayoutPositionedNode): number {
+  return Math.max(a.x - b.x - b.width, b.x - a.x - a.width, 0) + Math.max(a.y - b.y - b.height, b.y - a.y - a.height, 0);
 }
 
-type Call = Pick<CalledTicket, 'id' | 'taskId' | 'callerId' | 'side'>;
+type Call = Pick<CalledTicket, 'id' | 'taskId' | 'callerId'>;
 
 /** The tree of the selected task as it is shown, and the links between all tickets. */
 export interface Ground {
@@ -93,8 +89,9 @@ export interface Ground {
 }
 
 /**
- * Puts a ticket of another task on the canvas, under the folder of its task; the first one brings the folder with it.
- * Nothing already standing moves. `fallback` is the wanted place when the caller is not on the canvas.
+ * Puts a ticket of another task on the canvas, on any side of what stands there. The first one brings the folder of its
+ * task with it, right above; the next ones join that folder. Nothing already standing moves. `fallback` stands for the
+ * place of the caller when it is not on the canvas.
  */
 export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Place = { x: 0, y: 0 }): Walk {
   const { own, links } = ground;
@@ -106,18 +103,26 @@ export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Pla
   const byId = new Map(taken.map((n) => [n.id, n]));
   const lines = shown.edges.map((edge) => drawnLine(edge.from, edge.to, edge.path));
   /** What the ticket does to the arrows when it stands at `card`: to its own ones, and to the others under `block`. */
-  const harmWith = (card: LayoutPositionedNode, block: readonly LayoutPositionedNode[], fromFolder: readonly DrawnLine[]) => {
+  const harmWith = (card: LayoutPositionedNode, block: readonly LayoutPositionedNode[], fromFolder: readonly DrawnLine[], limit: number) => {
     const nodes = [...taken, ...block];
     const drawn = [...lines, ...fromFolder];
     let sum = 0;
+    for (const line of lines) for (const n of block) if (comesNear(line, n) && runsUnder(line.points, n)) sum += CARD_HARM;
     for (const { from, to, kind } of ends) {
+      if (sum >= limit) return sum;
       const [u, v] = [from === card.id ? card : byId.get(from)!, to === card.id ? card : byId.get(to)!];
       const { line, harm } = openWay(u, v, kind === 'tree' ? TREE_PORT : ARC_PORT, nodes, drawn);
+      sum += harm + CROSS_HARM * drawn.filter((other) => crosses(line, other)).length;
       drawn.push(line);
-      sum += harm;
     }
-    for (const line of lines) for (const n of block) if (runsUnder(line.points, n)) sum += CARD_HARM;
     return sum;
+  };
+  /** The ways of the arrows of the ticket at `card`, and what the canvas grows by with `block`. */
+  const costWith = (card: LayoutPositionedNode, block: readonly LayoutPositionedNode[]) => {
+    const ways = ends.reduce((sum, { from, to }) => sum + wayBetween(card, byId.get(from === card.id ? to : from)!), 0);
+    const width = Math.max(shown.left + shown.width, ...block.map((n) => n.x + n.width + PAD_X)) - Math.min(shown.left, ...block.map((n) => n.x - PAD_X));
+    const height = Math.max(shown.top + shown.height, ...block.map((n) => n.y + n.height + PAD_Y)) - Math.min(shown.top, ...block.map((n) => n.y - PAD_Y));
+    return ways + width - shown.width + TALL_COST * (height - shown.height);
   };
 
   const standing = walk.folders.get(call.taskId);
@@ -129,30 +134,38 @@ export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Pla
     const tied = !added.parents.has(call.id);
     // Right under a folder or a ticket of another task it would be taken for one of that task.
     const others = shownNodes(walk).filter((n) => !same.has(n.id));
-    const strays = ({ x, y }: Place) => others.some((n) => n.x < x + CARD_W && n.x + n.width > x && n.y < y && y - n.y - n.height < FOLDER_GAP + GAP_Y);
-    const harmAt = (place: Place) => {
+    const strays = ({ x, y }: Place) => others.some((n) => n.x < x + CARD_W && n.x + n.width > x && n.y < y && y - n.y - n.height < STRAY_GAP);
+    const harmAt = (place: Place, limit: number) => {
       const card = nodeAt(call.id, place, CARD_H, NO_OFFSETS);
       const tie = tied ? openWay(folder, card, TREE_PORT, foreign, lines) : null;
-      return harmWith(card, [card], tie ? [tie.line] : []) + (tie?.harm ?? 0) + (strays(place) ? CARD_HARM : 0);
+      return harmWith(card, [card], tie ? [tie.line] : [], limit) + (tie?.harm ?? 0) + (strays(place) ? CARD_HARM : 0);
     };
-    const place = findOpenPlace({ x: folder.x, y: folder.y + FOLDER_H + FOLDER_GAP }, CARD_W, CARD_H, taken, joining(standing.side), harmAt);
+    const costOf = (place: Place) => {
+      const card = nodeAt(call.id, place, CARD_H, NO_OFFSETS);
+      // Rather a longer arrow than a ticket far from the folder of its task.
+      return costWith(card, [card]) + 2 * wayBetween(card, folder);
+    };
+    const place = findOpenPlace(CARD_W, CARD_H, taken, { columns: [folder.x], y: folder.y + FOLDER_H + FOLDER_GAP, down: true, costOf, harmAt });
     return { ...walk, tickets: [...walk.tickets, { ...call, ...place }] };
   }
   const above = FOLDER_H + FOLDER_GAP;
   const caller = byId.get(call.callerId);
-  const y = (caller ?? fallback).y - above;
-  const tree = ownIds.includes(call.callerId) ? own.nodes : [];
-  const x = caller ? besideCaller(caller, call.side, y, tree) : fallback.x;
-  const harmAt = (place: Place) => {
-    const card = nodeAt(call.id, { x: place.x, y: place.y + above }, CARD_H, NO_OFFSETS);
-    const folder = nodeAt(folderIdOf(call.taskId), place, FOLDER_H, NO_OFFSETS);
-    return harmWith(card, [folder, card], [drawnLine(folder.id, card.id, linkCurve(folder, card))]);
+  const near = caller ?? fallback;
+  const columns = [near.x, ...(caller ? [near.x - DIRECT_GAP - CARD_W, near.x + caller.width + DIRECT_GAP] : [])];
+  const blockAt = (place: Place) => [nodeAt(folderIdOf(call.taskId), place, FOLDER_H, NO_OFFSETS), nodeAt(call.id, { x: place.x, y: place.y + above }, CARD_H, NO_OFFSETS)];
+  const costOf = (place: Place) => {
+    const block = blockAt(place);
+    return costWith(block[1], block);
   };
-  const place = findOpenPlace({ x, y }, CARD_W, above + CARD_H, taken, beside(call.side), harmAt);
+  const harmAt = (place: Place, limit: number) => {
+    const [folder, card] = blockAt(place);
+    return harmWith(card, [folder, card], [drawnLine(folder.id, card.id, linkCurve(folder, card))], limit);
+  };
+  const place = findOpenPlace(CARD_W, above + CARD_H, taken, { columns, y: near.y - above, costOf, harmAt });
   return {
     ...walk,
     tickets: [...walk.tickets, { ...call, x: place.x, y: place.y + above }],
-    folders: new Map(walk.folders).set(call.taskId, { ...place, side: call.side }),
+    folders: new Map(walk.folders).set(call.taskId, place),
   };
 }
 
@@ -227,9 +240,8 @@ export function hasShift(walk: Walk): boolean {
 /** Moves the folder alone to the nearest free place. */
 function moveFolder(walk: Walk, own: readonly LayoutPositionedNode[], taskId: number): Walk {
   const node = taskNodes(walk, taskId)[0];
-  const folder = walk.folders.get(taskId)!;
-  const place = findPlace(node, node.width, node.height, [...own, ...shownNodes(walk).filter((n) => n.id !== node.id)], beside(folder.side));
-  return { ...walk, folders: new Map(walk.folders).set(taskId, { ...folder, ...place }) };
+  const place = findPlace(node, node.width, node.height, [...own, ...shownNodes(walk).filter((n) => n.id !== node.id)], NEAREST);
+  return { ...walk, folders: new Map(walk.folders).set(taskId, place) };
 }
 
 /** How many times a line of the picture runs under a card, where the line or the card belongs to the task with these cards. */
@@ -438,8 +450,7 @@ export function enterTask(
     const others = [...folders.keys()].flatMap((id) => taskNodes(walk, id));
     const nearest = former.reduce((a, b) => (away(b) < away(a) ? b : a));
     const above = { x: nearest.x, y: nearest.y - FOLDER_GAP - FOLDER_H };
-    const { x, y } = findPlace(above, CARD_W, FOLDER_H, [...former, ...others, ...cards], NEAREST);
-    folders.set(formerId, { x, y, side: x < centre.x ? 'left' : 'right' });
+    folders.set(formerId, findPlace(above, CARD_W, FOLDER_H, [...former, ...others, ...cards], NEAREST));
   }
 
   // The calls now start from the new tree, so that `Reset Layout` can lay them out from there.
@@ -452,8 +463,7 @@ export function enterTask(
       if (!ends.get(id)?.includes(cur) && taskOf(id) !== taskOf(cur)) continue;
       left.delete(id);
       front.push(id);
-      const side: Side = links.some((link) => link.from === id && link.to === cur) ? 'left' : 'right';
-      tickets.push({ id, taskId: taskOf(id)!, callerId: cur, side, ...places.get(id)! });
+      tickets.push({ id, taskId: taskOf(id)!, callerId: cur, ...places.get(id)! });
     }
   }
   // Drops what a poll has left without a link, an empty folder and the drags of what is no longer foreign.
