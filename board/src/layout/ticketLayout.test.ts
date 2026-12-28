@@ -87,7 +87,8 @@ test('WideFanWrapped aligns T0208 under T0206 and T0209 under T0207 with zero cr
   const result = layoutTicketGraph(nodes, edges);
   const map = byIdMap(result.nodes);
 
-  assert.strictEqual(result.stats.wrappedFanCount, 1);
+  const rows = new Set(nodes.slice(1, 8).map((n) => map.get(n.id)!.y));
+  assert.ok(rows.size > 1, 'the children of T0200 wrap');
   assertNoNodeOverlaps(result.nodes);
 
   const t0206 = map.get('T0206')!;
@@ -131,14 +132,12 @@ test('20-ticket linear chain assigns 20 strictly descending ranks and consistent
 
   assert.strictEqual(result.nodes.length, 20);
   assert.strictEqual(result.edges.length, 19);
-  assert.strictEqual(result.stats.directEdgeCount, 19);
   assert.strictEqual(result.stats.cycleEdgeCount, 0);
   assert.strictEqual(result.height, 20 * 132 + 19 * 54 + 24 * 2);
 
   const baseX = map.get('T0301')!.x;
   for (let i = 0; i < 20; i++) {
     const cur = map.get(`T${String(301 + i).padStart(4, '0')}`)!;
-    assert.strictEqual(cur.rank, i);
     assert.strictEqual(cur.x, baseX);
     if (i > 0) {
       const prev = map.get(`T${String(300 + i).padStart(4, '0')}`)!;
@@ -157,7 +156,6 @@ test('independent trees start at the same top row even when there are enough roo
   const rootY = positions.get(rootIds[0])!.y;
 
   assert.ok(rootIds.every((id) => positions.get(id)!.y === rootY));
-  assert.strictEqual(result.stats.wrappedFanCount, 0);
   assert.strictEqual(result.edges.length, edges.length);
   assertNoNodeOverlaps(result.nodes);
 });
@@ -179,7 +177,6 @@ test('transitive reduction does not draw a redundant shortcut', () => {
 
   const result = layoutTicketGraph(nodes, edges);
 
-  assert.strictEqual(result.stats.directEdgeCount, 2);
   assert.deepStrictEqual(
     result.edges.map((e) => `${e.from}->${e.to}`),
     ['T0001->T0002', 'T0002->T0003'],
@@ -200,8 +197,8 @@ test('a forward mention is a calm forward arc without breaking rank order', () =
   assert.strictEqual(result.stats.cycleEdgeCount, 0);
   assert.deepStrictEqual(result.stats.cycleNodeIds, []);
   assert.strictEqual(map.get('T0003')!.hasCycle, false);
-  assert.ok(map.get('T0001')!.rank < map.get('T0002')!.rank);
-  assert.ok(map.get('T0002')!.rank < map.get('T0003')!.rank);
+  assert.ok(map.get('T0001')!.y < map.get('T0002')!.y);
+  assert.ok(map.get('T0002')!.y < map.get('T0003')!.y);
 
   const arc = result.edges.find((e) => e.kind === 'forward');
   assert.ok(arc);
@@ -337,10 +334,8 @@ test('empty task returns empty layout with positive dimensions and zeroed stats'
   assert.ok(result.width > 0);
   assert.ok(result.height > 0);
   assert.deepStrictEqual(result.stats, {
-    directEdgeCount: 0,
     cycleEdgeCount: 0,
     cycleNodeIds: [],
-    wrappedFanCount: 0,
   });
 });
 

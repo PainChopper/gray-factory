@@ -4,7 +4,7 @@ import { findOpenPlace } from './freePlace.ts';
 import { CARD_HARM, crosses, drawnLine, openWay, runsUnder, TREE_PORT } from './openWay.ts';
 import type { LayoutPositionedNode } from './ticketLayout.ts';
 
-const card = (id: string, x: number, y: number): LayoutPositionedNode => ({ id, x, y, width: 220, height: 132, rank: 0, primaryParentId: null, hasCycle: false });
+const card = (id: string, x: number, y: number): LayoutPositionedNode => ({ id, x, y, width: 220, height: 132, primaryParentId: null, hasCycle: false });
 const [u, v] = [card('T0001', 0, 0), card('T0002', 800, 0)];
 const at = u.y + u.height * TREE_PORT;
 

@@ -54,7 +54,7 @@ export function folderIdOf(taskId: number): string {
 
 function nodeAt(id: string, { x, y }: Place, height: number, offsets: CardOffsets): LayoutPositionedNode {
   const offset = offsets.get(id);
-  return { id, x: x + (offset?.dx ?? 0), y: y + (offset?.dy ?? 0), width: CARD_W, height, rank: 0, primaryParentId: null, hasCycle: false };
+  return { id, x: x + (offset?.dx ?? 0), y: y + (offset?.dy ?? 0), width: CARD_W, height, primaryParentId: null, hasCycle: false };
 }
 
 /** The folder and the tickets of one task where they are shown. */
@@ -357,14 +357,14 @@ export function addWalk(own: TicketLayoutResult, walk: Walk, { links, parents }:
     if (!folder) continue;
     const { path } = openWay(folder, node, TREE_PORT, nodes.filter((n) => taskOf.get(n.id) !== folder.id), lines);
     lines.push(drawnLine(folder.id, node.id, path));
-    edges.push({ id: `${folder.id}->${node.id}`, from: folder.id, to: node.id, kind: 'folder', strength: 'strong', sections: [], path });
+    edges.push({ id: `${folder.id}->${node.id}`, from: folder.id, to: node.id, kind: 'folder', path });
   }
-  for (const { from, to, kind, strength, sections } of links) {
+  for (const { from, to, kind } of links) {
     const { path, line } = openWay(byId.get(from)!, byId.get(to)!, kind === 'tree' ? TREE_PORT : ARC_PORT, nodes, lines);
     lines.push(line);
     const middle = 2 * Math.floor(line.points.length / 4);
     const labelPos = kind === 'cycle' ? { x: line.points[middle] - 23, y: line.points[middle + 1] } : undefined;
-    edges.push({ id: `${from}->${to}:${kind}`, from, to, kind, strength, sections, path, labelPos });
+    edges.push({ id: `${from}->${to}:${kind}`, from, to, kind, path, labelPos });
   }
 
   const left = Math.min(own.left, ...called.map((n) => n.x - PAD_X));

@@ -14,13 +14,6 @@ export interface LayoutTicketEdgeInput {
   mutual: boolean;
 }
 
-export interface LayoutTicketGraphOptions {
-  gapX?: number;
-  rankGap?: number;
-  fanWrapThreshold?: number;
-  fanColumns?: number;
-}
-
 /** `folder` is the plain line from the folder of another task to its ticket. */
 export type LayoutEdgeKind = 'tree' | 'cycle' | 'forward' | 'folder';
 
@@ -30,7 +23,6 @@ export interface LayoutPositionedNode {
   y: number;
   width: number;
   height: number;
-  rank: number;
   primaryParentId: string | null;
   /** A real mutual dependency runs through this ticket. */
   hasCycle: boolean;
@@ -41,8 +33,6 @@ export interface LayoutRoutedEdge {
   from: string;
   to: string;
   kind: LayoutEdgeKind;
-  strength: LinkStrength;
-  sections: string[];
   path: string;
   /** Left edge and vertical middle of the label of a `cycle` arc; other edges have no label. */
   labelPos?: { x: number; y: number };
@@ -53,10 +43,8 @@ export interface LayoutRoutedEdge {
 }
 
 export interface TicketLayoutStats {
-  directEdgeCount: number;
   cycleEdgeCount: number;
   cycleNodeIds: string[];
-  wrappedFanCount: number;
 }
 
 export interface TicketLayoutResult {
@@ -162,7 +150,10 @@ function packOptimalX(blocks: readonly PackBlock[]): number[] {
 export const CARD_W = 220;
 export const CARD_H = 132;
 export const DEFAULT_GAP_X = 24;
-const DEFAULT_RANK_GAP = 54;
+const RANK_GAP = 54;
+/** More children than this wrap into a grid of so many columns. */
+const FAN_WRAP_THRESHOLD = 5;
+const FAN_COLUMNS = 3;
 const FAN_GAP_X = 20;
 const FAN_GAP_Y = 26;
 const FAN_GUTTER = 18;
@@ -207,7 +198,7 @@ export function computeLayoutStructuralKey(
 }
 
 type CardRect = Pick<LayoutPositionedNode, 'id' | 'x' | 'y' | 'width' | 'height'>;
-type SideLink = Pick<LayoutRoutedEdge, 'from' | 'to' | 'kind' | 'strength' | 'sections'>;
+type SideLink = Pick<LayoutRoutedEdge, 'from' | 'to' | 'kind'>;
 
 /**
  * The straight path from one card to another at about the same height with no card between them, or nothing. It keeps off
@@ -330,8 +321,6 @@ function routeSideArcs(links: readonly SideLink[], cards: readonly CardRect[]): 
       from: edge.from,
       to: edge.to,
       kind: edge.kind,
-      strength: edge.strength,
-      sections: edge.sections,
       path,
       labelPos: labelY === undefined ? undefined : { x: x + ARC_LABEL_DX, y: labelY },
       laneX: x,
@@ -341,8 +330,8 @@ function routeSideArcs(links: readonly SideLink[], cards: readonly CardRect[]): 
   const edges = links.map((edge, i): LayoutRoutedEdge => {
     const path = straight[i];
     if (path === undefined) return sideEdges[side++];
-    const { from, to, kind, strength, sections } = edge;
-    return { id: `${from}->${to}:${kind}`, from, to, kind, strength, sections, path };
+    const { from, to, kind } = edge;
+    return { id: `${from}->${to}:${kind}`, from, to, kind, path };
   });
   const right = Math.max(0, ...arcs.map((arc) => arc.x + (arc.labelY === undefined ? 0 : ARC_LABEL_DX + ARC_LABEL_W) + 8));
   return { edges, right };
@@ -428,20 +417,11 @@ export function hiddenLinks(layout: TicketLayoutResult, links: readonly LayoutTi
   return byArrow;
 }
 
-/**
- * Isolated layered layout engine for a task's ticket graph (zero external dependencies).
- * Replacing the internal implementation with `@dagrejs/dagre` requires edits only in this file.
- */
+/** Isolated layered layout engine for a task's ticket graph (zero external dependencies). */
 export function layoutTicketGraph(
   inputNodes: readonly LayoutTicketNodeInput[],
   inputEdges: readonly LayoutTicketEdgeInput[],
-  options: LayoutTicketGraphOptions = {},
 ): TicketLayoutResult {
-  const gapX = options.gapX ?? DEFAULT_GAP_X;
-  const rankGap = options.rankGap ?? DEFAULT_RANK_GAP;
-  const fanThreshold = options.fanWrapThreshold ?? 5;
-  const fanCols = options.fanColumns ?? 3;
-
   if (inputNodes.length === 0) {
     return {
       nodes: [],
@@ -451,10 +431,8 @@ export function layoutTicketGraph(
       width: CARD_W + PAD_X * 2,
       height: PAD_Y * 2,
       stats: {
-        directEdgeCount: 0,
         cycleEdgeCount: 0,
         cycleNodeIds: [],
-        wrappedFanCount: 0,
       },
     };
   }
@@ -695,10 +673,10 @@ export function layoutTicketGraph(
 
   // 6. Symmetric X assignment without rightward drift.
   for (const arr of layerItems) {
-    const totalW = arr.reduce((s, it, idx) => s + it.w + (idx > 0 ? (arr[idx - 1].isDummy || it.isDummy ? DUMMY_GAP : gapX) : 0), 0);
+    const totalW = arr.reduce((s, it, idx) => s + it.w + (idx > 0 ? (arr[idx - 1].isDummy || it.isDummy ? DUMMY_GAP : DEFAULT_GAP_X) : 0), 0);
     let curX = -totalW / 2;
     arr.forEach((it, idx) => {
-      if (idx > 0) curX += arr[idx - 1].isDummy || it.isDummy ? DUMMY_GAP : gapX;
+      if (idx > 0) curX += arr[idx - 1].isDummy || it.isDummy ? DUMMY_GAP : DEFAULT_GAP_X;
       it.x = curX;
       curX += it.w;
     });
@@ -708,15 +686,15 @@ export function layoutTicketGraph(
     if (arr.length <= 1) return;
     const mid = Math.floor(arr.length / 2);
     for (let i = mid; i < arr.length - 1; i++) {
-      const g = arr[i].isDummy || arr[i + 1].isDummy ? DUMMY_GAP : gapX;
+      const g = arr[i].isDummy || arr[i + 1].isDummy ? DUMMY_GAP : DEFAULT_GAP_X;
       if (arr[i + 1].x < arr[i].x + arr[i].w + g) arr[i + 1].x = arr[i].x + arr[i].w + g;
     }
     for (let i = mid; i > 0; i--) {
-      const g = arr[i - 1].isDummy || arr[i].isDummy ? DUMMY_GAP : gapX;
+      const g = arr[i - 1].isDummy || arr[i].isDummy ? DUMMY_GAP : DEFAULT_GAP_X;
       if (arr[i - 1].x + arr[i - 1].w + g > arr[i].x) arr[i - 1].x = arr[i].x - g - arr[i - 1].w;
     }
     for (let i = 0; i < arr.length - 1; i++) {
-      const g = arr[i].isDummy || arr[i + 1].isDummy ? DUMMY_GAP : gapX;
+      const g = arr[i].isDummy || arr[i + 1].isDummy ? DUMMY_GAP : DEFAULT_GAP_X;
       if (arr[i + 1].x < arr[i].x + arr[i].w + g) arr[i + 1].x = arr[i].x + arr[i].w + g;
     }
   };
@@ -742,10 +720,10 @@ export function layoutTicketGraph(
 
   const tryRegisterFan = (parentId: string, targetRank: number, candidates: InternalNode[]) => {
     const eligible = candidates.filter((c) => (outAdj.get(c.id)?.length ?? 0) <= 1);
-    if (eligible.length < fanThreshold) return;
+    if (eligible.length < FAN_WRAP_THRESHOLD) return;
     // Place leaves (0 outgoing) on upper rows and continuing nodes on the bottom row.
     eligible.sort((a, b) => (outAdj.get(a.id)?.length ?? 0) - (outAdj.get(b.id)?.length ?? 0) || a.num - b.num);
-    const cols = Math.min(fanCols, eligible.length);
+    const cols = Math.min(FAN_COLUMNS, eligible.length);
     const colCardW = Math.max(CARD_W, ...eligible.map((k) => k.w));
     // A column gap with a `forward` pair in any row is widened for all rows, to keep the columns straight.
     const colGaps = Array.from({ length: cols - 1 }, (_, col) =>
@@ -860,7 +838,7 @@ export function layoutTicketGraph(
         const packBlocks: PackBlock[] = arr.map((it, i) => ({
           desiredX: centerMap.get(it.id)! - it.w / 2,
           width: it.w,
-          gapAfter: i < arr.length - 1 ? (arr[i].isDummy || arr[i + 1].isDummy ? DUMMY_GAP : gapX) : 0,
+          gapAfter: i < arr.length - 1 ? (arr[i].isDummy || arr[i + 1].isDummy ? DUMMY_GAP : DEFAULT_GAP_X) : 0,
         }));
         const xs = packOptimalX(packBlocks);
         arr.forEach((it, i) => {
@@ -905,7 +883,7 @@ export function layoutTicketGraph(
       const packBlocks: PackBlock[] = blocks.map((b, i) => ({
         desiredX: b.desiredX,
         width: b.width,
-        gapAfter: i < blocks.length - 1 ? (blocks[i].isDummy || blocks[i + 1].isDummy ? DUMMY_GAP : gapX) : 0,
+        gapAfter: i < blocks.length - 1 ? (blocks[i].isDummy || blocks[i + 1].isDummy ? DUMMY_GAP : DEFAULT_GAP_X) : 0,
       }));
       const xs = packOptimalX(packBlocks);
 
@@ -989,7 +967,7 @@ export function layoutTicketGraph(
       if (fg.rank === r) maxH = Math.max(maxH, fg.totalHeight);
     }
     layerMaxH[r] = maxH;
-    layerY[r] = r === 0 ? PAD_Y : layerY[r - 1] + layerMaxH[r - 1] + rankGap;
+    layerY[r] = r === 0 ? PAD_Y : layerY[r - 1] + layerMaxH[r - 1] + RANK_GAP;
   }
 
   for (let r = 0; r <= maxRank; r++) {
@@ -1058,8 +1036,6 @@ export function layoutTicketGraph(
         from: e.from,
         to: e.to,
         kind: e.kind,
-        strength: e.strength,
-        sections: e.sections,
         path,
       });
       continue;
@@ -1067,7 +1043,6 @@ export function layoutTicketGraph(
 
     const pts = ch.items.map((it, idx) => {
       if (idx === 0) return { x: it.x + it.w / 2, y: it.y + it.h };
-      if (idx === ch.items.length - 1) return { x: it.x + it.w / 2, y: it.y };
       return { x: it.x + it.w / 2, y: it.y };
     });
     let d: string;
@@ -1091,8 +1066,6 @@ export function layoutTicketGraph(
       from: e.from,
       to: e.to,
       kind: e.kind,
-      strength: e.strength,
-      sections: e.sections,
       path: d,
     });
   }
@@ -1118,7 +1091,6 @@ export function layoutTicketGraph(
       y: n.y,
       width: n.w,
       height: n.h,
-      rank: rank.get(n.id)!,
       primaryParentId: primaryParent.get(n.id) ?? null,
       hasCycle: cycleNodeSet.has(n.id),
     };
@@ -1140,10 +1112,8 @@ export function layoutTicketGraph(
     width,
     height,
     stats: {
-      directEdgeCount: directBackEdges.length,
       cycleEdgeCount: arcEdges.filter((edge) => edge.mutual).length,
       cycleNodeIds: [...cycleNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
-      wrappedFanCount: fanGroups.length,
     },
   };
 }
@@ -1218,7 +1188,7 @@ export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffset
       return { ...edge, path: translatePath(edge.path, a) };
     }
     const path = linkCurve(byId.get(edge.from)!, byId.get(edge.to)!);
-    heights.push(...curveHeights(path));
+    heights.push(...pathPoints(path).filter((_, i) => i % 2 === 1));
     return { ...edge, path, bent: true };
   });
 
@@ -1319,16 +1289,6 @@ export function straightTips(layout: TicketLayoutResult): TicketLayoutResult {
     return { ...edge, path };
   });
   return changed ? { ...layout, edges, top, height: layout.height + layout.top - top } : layout;
-}
-
-/** Heights along a curve of `linkCurve`: one that leads to a card above first dips below its start. */
-function curveHeights(path: string): number[] {
-  const [, y1, , c1, , c2, , y2] = path.match(/-?[\d.e+-]+/g)!.map(Number);
-  return Array.from({ length: 21 }, (_, i) => {
-    const t = i / 20;
-    const u = 1 - t;
-    return u * u * u * y1 + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t * t * t * y2;
-  });
 }
 
 /** The card and every card under it by the primary parent: what a branch drag moves. */

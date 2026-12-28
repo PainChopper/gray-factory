@@ -298,7 +298,7 @@ export function drawAllLinks(layout: TicketLayoutResult, links: readonly LayoutT
       paths.set(id, path);
       lines.push(line);
     }
-    edges = added.map(({ id, from, to, kind, strength, sections }) => ({ id, from, to, kind, strength, sections, path: paths.get(id)! }));
+    edges = added.map(({ id, from, to, kind }) => ({ id, from, to, kind, path: paths.get(id)! }));
     memory.current = { key, nodes: byId, edges, kept: dragging };
   }
   const boxes = edges.map(({ from, to, path }) => drawnLine(from, to, path).box);
