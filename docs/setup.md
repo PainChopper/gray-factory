@@ -12,7 +12,7 @@ one of a plain Release build; a [published](#publish-framework-dependent) server
 
 ```json
 { "mcpServers": { "gray-factory": { "command": "dotnet", "args": [
-  "D:/path/to/gray-factory-mcp/src/GrayFactory.Mcp.Server/bin/Release/net10.0/GrayFactory.Mcp.Server.dll",
+  "D:/path/to/gray-factory/src/GrayFactory.Mcp.Server/bin/Release/net10.0/GrayFactory.Mcp.Server.dll",
   "--runtime-root", "D:/path/to/runtime" ] } } }
 ```
 
