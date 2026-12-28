@@ -46,6 +46,46 @@ The [principles](principles.md) explain how agents share responsibility and how 
   tree or a kanban. The tree links tickets whose files mention each other. The owner can open each ticket and its report.
   The owner can accept a task in review, or return it with a note and screenshots.
 
+## The board in motion
+
+The tasks of this project itself; texts are translated from Russian and shortened.
+
+### Several AI clients, one project
+
+Claude Code, Codex and Antigravity share one board, and each task tells who created it and who moved it last.
+
+![The pointer rests on the client marks of three done tasks: created by Antigravity; created by Codex and moved by Claude Code; created by Claude Code and moved by the owner](docs/clients.gif)
+
+### The ticket tree
+
+Cards can be dragged, and holding Shift takes a card together with its branch.
+
+![A click on a task opens its ticket tree; one card is dragged and its arrows follow, then a card is dragged with Shift and its whole highlighted branch moves](docs/ticket-tree.gif)
+
+### Why two tickets are linked
+
+Rest the pointer on an arrow or a chip to read the line that makes the link.
+
+![A balloon on an arrow quotes the line of one ticket that names the other; a balloon on a chip shows a ticket of another task and its quote](docs/why-linked.gif)
+
+### A walk through other tasks
+
+A chip brings in a ticket of another task, and a double click on its folder opens that task.
+
+![A chip puts a ticket and the folder of its task next to the tree; a double click on the folder opens that task, and the folder of the first task leads back](docs/other-tasks.gif)
+
+### Ticket and report
+
+Double-click a card to read its ticket and report, and follow the ticket numbers in the text.
+
+![A ticket window opens, switches to the report, and a click on a ticket number in the text opens that ticket](docs/ticket-report.gif)
+
+### The owner's review
+
+The owner returns a task with a note and a screenshot, or accepts it.
+
+![A task in review is returned with a note and an attached screenshot, later comes back to review, is accepted and turns DONE](docs/acceptance.gif)
+
 ## Quick start
 
 You need the .NET 10 SDK and Node.js 24. These commands build the project and open the board:
