@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
-import { ageStep, formatAge } from '../age';
-import { resolveTicketClientActivity } from '../clientActivity';
+import { ageStep } from '../age';
 import { drawAllLinks, type AddedLinks } from '../layout/allLinks';
 import { NO_DRAGS, type Drags } from '../layout/regrow';
 import { nearestEdge, pathPoints } from '../layout/edgeHit';
+import { branchOf, highlightOf, litFoldersOf } from '../layout/highlight';
 import { applyCardOffsets, branchIds, dragCards, hiddenLinks, straightTips, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import {
   addWalk,
@@ -16,15 +16,12 @@ import {
   walkLinks,
   type Walk,
 } from '../layout/walk';
-import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTask, type BoardTicket, type TaskState, type TicketLink } from '../model';
+import { type BoardTask, type BoardTicket, type TaskState, type TicketLink } from '../model';
 import { useBalloon, type BalloonSubject } from './Balloon';
 import { lineInSight } from './balloonPlace';
-import { ClientIndicator } from './ClientIndicator';
 import type { DocumentTab } from './Markdown';
-import { ReportBadges } from './ReportBadges';
-import { RolePlate } from './RolePlate';
-import { StateIcon } from './StateIcon';
 import { TaskFolder } from './TaskFolder';
+import { TreeTicketCard, type ExternalRef } from './TreeTicketCard';
 import {
   computeFitView,
   computeInitialView,
@@ -79,14 +76,8 @@ interface TicketTreeViewProps {
 
 export type IsSeen = (rect: { x: number; y: number; width: number; height: number }) => boolean;
 
-interface ExternalRef {
-  ticketId: string;
-  direction: 'in' | 'out';
-  target?: BoardTicket;
-}
-
-// How many cross-task chips a collapsed card shows before the button that shows the rest.
-const SHOWN_REFS = 4;
+/** One list for every card without chips: a new one at each render would redraw the card. */
+const NO_REFS: readonly ExternalRef[] = [];
 
 export function TicketTreeView({
   taskId,
@@ -111,12 +102,15 @@ export function TicketTreeView({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // Cards that show all their cross-task chips; kept while the page is open.
   const [expandedCards, setExpandedCards] = useState<ReadonlySet<string>>(new Set<string>());
-  const toggleExpanded = (cardId: string) =>
-    setExpandedCards((cur) => {
-      const next = new Set(cur);
-      if (!next.delete(cardId)) next.add(cardId);
-      return next;
-    });
+  const toggleExpanded = useCallback(
+    (cardId: string) =>
+      setExpandedCards((cur) => {
+        const next = new Set(cur);
+        if (!next.delete(cardId)) next.add(cardId);
+        return next;
+      }),
+    [],
+  );
   const ownIds = useMemo(() => new Set(tickets.map((t) => t.ticketId)), [tickets]);
   // Every ticket on the canvas: those of the task and those called from other tasks.
   const ticketById = useMemo(() => {
@@ -434,81 +428,33 @@ export function TicketTreeView({
   };
 
   /** The press belongs to a double click that began on something else. */
-  const isStrayPress = (event: ReactMouseEvent, button: Element | null) => event.detail > 1 && clicksRef.current.first !== button;
+  const isStrayPress = useCallback((event: ReactMouseEvent, button: Element | null) => event.detail > 1 && clicksRef.current.first !== button, []);
 
-  const pressRef = (ref: ExternalRef, cardId: string) => {
+  // The cards get the same functions at every render, so a move of the field draws none of them; what the functions
+  // read is taken from the last render.
+  const latestRef = useRef({ walk, ownLayout, links, onWalkChange, onOpenTicket, onCardPointerDown });
+  useLayoutEffect(() => {
+    latestRef.current = { walk, ownLayout, links, onWalkChange, onOpenTicket, onCardPointerDown };
+  });
+  const enterCard = useCallback((cardId: string) => setHoveredId(cardId), []);
+  const leaveCard = useCallback((cardId: string) => setHoveredId((cur) => (cur === cardId ? null : cur)), []);
+  const pressCard = useCallback((event: ReactPointerEvent<HTMLDivElement>, cardId: string) => latestRef.current.onCardPointerDown(event, cardId), []);
+  const openCard = useCallback((ticket: BoardTicket) => latestRef.current.onOpenTicket?.(ticket), []);
+  const pressRef = useCallback((ref: ExternalRef, cardId: string) => {
     if (!ref.target) return;
+    const { walk, ownLayout, links, onWalkChange } = latestRef.current;
     onWalkChange(pressChip(walk, { own: ownLayout, links }, { id: ref.ticketId, taskId: ref.target.taskId, callerId: cardId }));
-  };
+  }, []);
 
-  // Compute highlighted path (ancestors + descendants on hover, or signal filter).
   // While a card is dragged, the pointer is captured and the highlight stays on that card.
   const focusId = draggedCard?.id ?? hoveredId;
   const branchFocus = draggedCard?.withBranch ?? shiftHeld;
-  // What a branch drag takes: framed on its own, with nothing else dimmed.
-  const branch = useMemo(() => {
-    if (!branchFocus || !focusId || !layout.nodes.some((node) => node.id === focusId)) return null;
-    const nodes = branchIds(layout.nodes, focusId);
-    const edges = new Set(
-      layout.edges.filter((e) => nodes.has(e.from) && nodes.has(e.to)).map((e) => e.id),
-    );
-    return { nodes, edges };
-  }, [branchFocus, focusId, layout]);
-
-  const highlight = useMemo(() => {
-    if (branch) return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
-    // A folder under the pointer dims nothing, and no path goes through it.
-    if (focusId && ticketById.has(focusId)) {
-      const nodes = new Set<string>([focusId]);
-      const edges = new Set<string>();
-      const parents = new Map<string, Array<{ id: string; edgeId: string }>>();
-      const children = new Map<string, Array<{ id: string; edgeId: string }>>();
-      for (const e of layout.edges) {
-        if (e.kind === 'folder') continue;
-        const ps = parents.get(e.to) ?? [];
-        ps.push({ id: e.from, edgeId: e.id });
-        parents.set(e.to, ps);
-        const cs = children.get(e.from) ?? [];
-        cs.push({ id: e.to, edgeId: e.id });
-        children.set(e.from, cs);
-      }
-      const upQ = [focusId];
-      while (upQ.length > 0) {
-        const cur = upQ.pop()!;
-        for (const p of parents.get(cur) ?? []) {
-          edges.add(p.edgeId);
-          if (!nodes.has(p.id)) {
-            nodes.add(p.id);
-            upQ.push(p.id);
-          }
-        }
-      }
-      const downQ = [focusId];
-      while (downQ.length > 0) {
-        const cur = downQ.pop()!;
-        for (const c of children.get(cur) ?? []) {
-          edges.add(c.edgeId);
-          if (!nodes.has(c.id)) {
-            nodes.add(c.id);
-            downQ.push(c.id);
-          }
-        }
-      }
-      return { active: true, nodes, edges };
-    }
-    if (signalFilter === 'cycles') {
-      const nodes = new Set<string>(layout.stats.cycleNodeIds);
-      const edges = new Set<string>(layout.edges.filter((e) => e.kind === 'cycle' && nodes.has(e.from) && nodes.has(e.to)).map((e) => e.id));
-      return { active: nodes.size > 0, nodes, edges };
-    }
-    return { active: false, nodes: new Set<string>(), edges: new Set<string>() };
-  }, [branch, focusId, signalFilter, layout, ticketById]);
-
-  // A folder is lit with any of its cards.
-  const litFolders = useMemo(
-    () => new Set(walk.tickets.filter((called) => highlight.nodes.has(called.id)).map((called) => folderIdOf(called.taskId))),
-    [walk.tickets, highlight],
+  const branch = useMemo(() => (branchFocus ? branchOf(layout, focusId) : null), [branchFocus, focusId, layout]);
+  const highlight = useMemo(
+    () => highlightOf(layout, { branch, focusId, cyclesOnly: signalFilter === 'cycles', tickets: ticketById }),
+    [branch, focusId, signalFilter, layout, ticketById],
   );
+  const litFolders = useMemo(() => litFoldersOf(walk.tickets, highlight), [walk.tickets, highlight]);
 
   // In full screen the legend lies over the field; in the page it takes a bar above it.
   const legend = (
@@ -620,12 +566,6 @@ export function TicketTreeView({
           </svg>
 
           {layout.nodes.map((node) => {
-            // Shared by the cards and the folders, those of the task and the called ones.
-            const handlers = {
-              onMouseEnter: () => setHoveredId(node.id),
-              onMouseLeave: () => setHoveredId((cur) => (cur === node.id ? null : cur)),
-              onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => onCardPointerDown(event, node.id),
-            };
             const folderTask = folderTasks.get(node.id);
             if (folderTask) {
               const folderClasses = ['tree-node', 'node-folder'];
@@ -640,7 +580,9 @@ export function TicketTreeView({
                   data-age={ageStep(folderTask.state, folderTask.updatedAt, now)}
                   title={`#${folderTask.id} ${folderTask.title}`}
                   style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
-                  {...handlers}
+                  onMouseEnter={() => enterCard(node.id)}
+                  onMouseLeave={() => leaveCard(node.id)}
+                  onPointerDown={(event) => onCardPointerDown(event, node.id)}
                   onDoubleClick={(event) => {
                     if (event.shiftKey || clicksRef.current.onButton || !onEnterTask) return;
                     enteredRef.current = { top: viewportRef.current!.getBoundingClientRect().top, cardId: walk.tickets.find((ticket) => ticket.taskId === folderTask.id)!.id };
@@ -664,155 +606,31 @@ export function TicketTreeView({
             const ticket = ticketById.get(node.id);
             if (!ticket) return null;
             const foreign = !ownIds.has(node.id);
-            const cardTaskState = foreign ? (tasksById.get(ticket.taskId)?.state ?? 'IN_PROGRESS') : taskState;
-            const isDim = highlight.active && !highlight.nodes.has(node.id);
-            const extRefs = externalRefsByTicket.get(node.id) ?? [];
-            const ticketActivity = resolveTicketClientActivity(ticket);
-            const hasBadges = node.hasCycle || extRefs.length > 0;
-            const hasClient = ticketActivity.leadClient !== null;
-            const hiddenRefs = Math.max(0, extRefs.length - SHOWN_REFS);
-            const expanded = !mini && hiddenRefs > 0 && expandedCards.has(node.id);
-            const moreLabel = expanded ? `Hide ${hiddenRefs} more` : `Show ${hiddenRefs} more`;
-            const refChip = (ref: ExternalRef) => {
-              const targetTaskLabel = ref.target?.taskId !== null && ref.target?.taskId !== undefined ? `#${ref.target.taskId}: ` : '';
-              const arrow = ref.direction === 'out' ? '\u2197' : '\u2199';
-              const label = `${arrow} ${targetTaskLabel}${ref.ticketId}`;
-              return (
-                <button
-                  key={ref.ticketId}
-                  type="button"
-                  className="chip ext-link"
-                  disabled={!ref.target}
-                  aria-pressed={ticketById.has(ref.ticketId)}
-                  title={ref.target ? undefined : `External ticket ${ref.ticketId}`}
-                  aria-label={ref.target && `${label} \u00b7 ${ref.target.role} \u00b7 ${ref.target.name} (${ref.target.state})`}
-                  {...(ref.target &&
-                    balloon.mark({
-                      kind: 'link',
-                      from: ref.direction === 'in' ? ref.ticketId : node.id,
-                      to: ref.direction === 'in' ? node.id : ref.ticketId,
-                      about: ref.ticketId,
-                    }))}
-                  onClick={(event) => {
-                    if (!isStrayPress(event, event.currentTarget)) pressRef(ref, node.id);
-                  }}
-                >
-                  {label}
-                </button>
-              );
-            };
-            const classNames = ['tree-node', mini ? 'node-mini' : 'node-card'];
-            if (foreign) classNames.push('foreign');
-            if (node.hasCycle) classNames.push('warn-cycle');
-            if (isDim) classNames.push('dimmed');
-            if (branch?.nodes.has(node.id)) classNames.push('in-branch');
-            if (node.id === draggedCard?.id) classNames.push('dragged');
-            if (expanded) classNames.push('expanded');
-
             return (
-              <div
+              <TreeTicketCard
                 key={node.id}
-                className={classNames.join(' ')}
-                data-role={ticket.role}
-                data-st={ticket.state}
-                title={mini ? `${ticket.ticketId} \u00b7 ${ticket.state} \u00b7 ${ticket.role} \u00b7 ${ticket.name}` : undefined}
-                role={onOpenTicket ? 'button' : undefined}
-                tabIndex={onOpenTicket ? 0 : undefined}
-                style={{
-                  left: node.x,
-                  top: node.y,
-                  width: node.width,
-                  // An expanded card grows down over its neighbours, never below its own size.
-                  ...(expanded ? { minHeight: node.height } : { height: node.height }),
-                }}
-                {...handlers}
-                onDoubleClick={(event) => {
-                  if (!event.shiftKey && !clicksRef.current.onButton) onOpenTicket?.(ticket);
-                }}
-                onKeyDown={(event) => {
-                  if (event.target !== event.currentTarget) return;
-                  if (onOpenTicket && (event.key === 'Enter' || event.key === ' ')) {
-                    event.preventDefault();
-                    onOpenTicket(ticket);
-                  }
-                }}
-              >
-                {mini ? (
-                  <>
-                    <span className="mini-num">{shortTicketNumber(ticket.ticketId)}</span>
-                    {showsBlockedMark(cardTaskState, ticket) && (
-                      // The empty title keeps the tooltip of the card from coming up over the balloon.
-                      <span className="mini-blocked" title="" {...balloon.mark({ kind: 'section', ticketId: ticket.ticketId, section: 'BLOCKED' })}>
-                        <svg viewBox="0 0 60 60" aria-hidden="true">
-                          <path d="M0 0H41a19 19 0 0 1 19 19V60Z" />
-                        </svg>
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div className="n-top">
-                      <StateIcon state={ticket.state} size={15} title={ticket.state} />
-                      <span className="n-id">{ticket.ticketId}</span>
-                      <ReportBadges ticket={ticket} taskState={cardTaskState} />
-                      <span className="card-role">
-                        <RolePlate role={ticket.role} />
-                      </span>
-                    </div>
-                    <div className="n-title" title={ticket.name}>
-                      {ticket.name}
-                    </div>
-                    <div className="n-out-box">
-                      {ticket.outcome ? (
-                        <div className="n-out" title={ticket.outcome}>
-                          {ticket.outcome}
-                        </div>
-                      ) : (
-                        isOpenTicket(ticket) && (
-                          <div className="n-out">in state {formatAge(ticket.updatedAt, now)}</div>
-                        )
-                      )}
-                    </div>
-                    {(hasBadges || hasClient) && (
-                      <div className="n-foot">
-                        {hasBadges ? (
-                          <div className="n-badges">
-                            {node.hasCycle && (
-                              <span className="chip cyc" title="Mutual dependency: the tickets name each other in RequiredReads">
-                                &#x21BB; cycle
-                              </span>
-                            )}
-                            {(expanded ? extRefs : extRefs.slice(0, SHOWN_REFS)).map(refChip)}
-                            {hiddenRefs > 0 && (
-                              <button
-                                type="button"
-                                className="chip more"
-                                aria-expanded={expanded}
-                                aria-label={moreLabel}
-                                title={moreLabel}
-                                onClick={(event) => {
-                                  if (!isStrayPress(event, event.currentTarget)) toggleExpanded(node.id);
-                                }}
-                              >
-                                <span>{expanded ? '\u2212' : '+'}</span>
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <span />
-                        )}
-                        <ClientIndicator
-                          activity={ticketActivity}
-                          size={13}
-                          title={`Ticket ${ticket.ticketId}`}
-                          subtitle={ticket.role}
-                          className="n-cli"
-                        />
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
+                node={node}
+                ticket={ticket}
+                taskState={foreign ? (tasksById.get(ticket.taskId)?.state ?? 'IN_PROGRESS') : taskState}
+                now={now}
+                mini={mini}
+                foreign={foreign}
+                dimmed={highlight.active && !highlight.nodes.has(node.id)}
+                inBranch={branch?.nodes.has(node.id) ?? false}
+                dragged={node.id === draggedCard?.id}
+                expanded={expandedCards.has(node.id)}
+                refs={externalRefsByTicket.get(node.id) ?? NO_REFS}
+                canvasTickets={ticketById}
+                canOpen={onOpenTicket !== undefined}
+                clicksRef={clicksRef}
+                isStrayPress={isStrayPress}
+                onEnter={enterCard}
+                onLeave={leaveCard}
+                onPointerDown={pressCard}
+                onOpen={openCard}
+                onPressRef={pressRef}
+                onToggleExpanded={toggleExpanded}
+              />
             );
           })}
         </div>
