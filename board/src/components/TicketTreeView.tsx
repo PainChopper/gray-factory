@@ -388,7 +388,7 @@ export function TicketTreeView({
   /** Lines are thin and lie under the cards, so the nearest one is found by its place, not by an element under the pointer. */
   const restOnLine = (event: ReactPointerEvent<HTMLDivElement>) => {
     const vp = event.currentTarget;
-    const onField = event.buttons === 0 && !(event.target as HTMLElement).closest('.tree-node, .tree-zoom-bar, .tree-legend');
+    const onField = event.buttons === 0 && !(event.target as HTMLElement).closest('.tree-node, .tree-zoom-bar');
     const rect = vp.getBoundingClientRect();
     const point = { x: (event.clientX - rect.left - vp.clientLeft - view.x) / view.scale, y: (event.clientY - rect.top - vp.clientTop - view.y) / view.scale };
     const line = onField ? nearestEdge(linkLines, point, LINE_REACH / view.scale) : undefined;
@@ -456,34 +456,8 @@ export function TicketTreeView({
   );
   const litFolders = useMemo(() => litFoldersOf(walk.tickets, highlight), [walk.tickets, highlight]);
 
-  // In full screen the legend lies over the field; in the page it takes a bar above it.
-  const legend = (
-    <div className={fullScreen ? 'tree-legend corner' : 'tree-legend'}>
-      <span className="edge-leg">
-        <svg width="24" height="10" aria-hidden="true">
-          <line x1="1" y1="5" x2="23" y2="5" stroke="var(--edge-tree)" strokeWidth="2.2" />
-        </svg>
-        Tree branch
-      </span>
-      <span className="edge-leg">
-        <svg width="24" height="10" aria-hidden="true">
-          <line x1="1" y1="5" x2="23" y2="5" stroke="#8da2d6" strokeWidth="1.8" strokeDasharray="7 3" />
-        </svg>
-        Forward link
-      </span>
-      <span className="edge-leg">
-        <svg width="24" height="10" aria-hidden="true">
-          <line x1="1" y1="5" x2="23" y2="5" stroke="#fb7185" strokeWidth="2.2" strokeDasharray="3 2" />
-        </svg>
-        Cycle (mutual dependency)
-      </span>
-    </div>
-  );
-
   return (
     <div className="tree-shell">
-      {!fullScreen && <div className="tree-toolbar">{legend}</div>}
-
       <div
         ref={viewportRef}
         className={dragging || draggedCard !== null ? 'tree-viewport is-dragging' : 'tree-viewport'}
@@ -667,7 +641,6 @@ export function TicketTreeView({
             Reset Layout
           </button>
         </div>
-        {fullScreen && legend}
       </div>
     </div>
   );

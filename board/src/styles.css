@@ -285,17 +285,7 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .card[data-st="CANCELLED"].sel{opacity:.85}
 
 /* Task tree view (downward layered graph + pan/zoom) */
-.tree-shell{display:flex;flex-direction:column;gap:10px;min-width:0}
-.tree-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;font-size:.82em}
-.tree-legend{display:inline-flex;align-items:center;gap:14px;flex-wrap:wrap;color:var(--muted)}
-.edge-leg{display:inline-flex;align-items:center;gap:6px}
-.edge-leg svg{vertical-align:middle}
-/* full screen: in the bottom left corner, level with the zoom bar; clicks and drags go through it to the cards */
-.tree-legend.corner{
-  position:absolute;left:14px;bottom:14px;z-index:5;box-sizing:border-box;min-height:36px;max-width:calc(100% - 340px);
-  padding:4px 12px;font-size:.82em;row-gap:2px;pointer-events:none;
-  background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0008;
-}
+.tree-shell{display:flex;flex-direction:column;min-width:0}
 .tree-btn{padding:3px 9px;font-size:.88em;border-radius:8px}
 
 .tree-viewport{
