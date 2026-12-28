@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GrayFactory.Tracking\GrayFactory.Tracking.csproj" />
+    <ProjectReference Include="..\GrayFactory.Tracking.Sqlite\GrayFactory.Tracking.Sqlite.csproj" />
+  </ItemGroup>
+
+  <!-- The page built by `npm run build` in board/ is served from wwwroot next to the executable. -->
+  <ItemGroup>
+    <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

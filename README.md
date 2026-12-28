@@ -1,34 +1,75 @@
-# Gray Factory
+# Gray Factory: MCP server and board
 
-Gray Factory is a role-based workflow for AI-assisted project work. It keeps task coordination, implementation, testing, and review in separate roles and records each handoff in Markdown.
+An MCP server that records the work of AI agents on a software project, and a local web board that shows it to the
+developer.
 
-The [principles](principles.md) explain how agents share responsibility and how their work is accepted.
+[Gray Factory rules](https://github.com/PainChopper/gray-factory) · [What it does](#what-it-does) · [Quick start](#quick-start) · [Documentation](#documentation)
 
-| Role | Responsibility |
+![The board with the ticket tree of one task: analyst, coder and reviewer tickets joined by arrows, tickets of other tasks in dashed folders, and a balloon quoting the line behind one link](docs/board.png)
+
+*The tasks of this project itself. Texts are translated from Russian and shortened.*
+
+## Why Gray Factory?
+
+See which AI agent is working on what.
+See what is waiting for your decision.
+Open the ticket and the report behind a result.
+
+## The work it tracks
+
+The agents follow the rules of [Gray Factory](https://github.com/PainChopper/gray-factory). The words used below:
+
+- The **owner** is the developer who runs the project.
+- A **task** is a piece of work the owner wants done.
+- A **ticket** is one assignment within a task, given to one agent.
+- The **lead** is the agent that splits a task into tickets and accepts the results.
+
+The other agents are analysts, coders, testers and reviewers. Each one carries out its ticket and writes a report in
+Markdown.
+
+## What it does
+
+- **MCP server.** Agents record tasks and tickets through it, and move them between states. It rejects a move that the
+  state rules do not allow. A hook tells the server which agent is calling. Only the lead's main chat may change data.
+  Subagents can only read. Every tool call is written to a log file.
+- **Board.** It shows tasks in columns by state and open tickets by role. For a selected task it shows the tickets as a
+  tree or a kanban. The tree links tickets whose files mention each other. The owner can open each ticket and its report.
+  The owner can accept a task in review, or return it with a note and screenshots.
+
+## Repository layout
+
+| Path | Contents |
 | --- | --- |
-| [LEAD](rules/lead.md) | Define tasks, route work, and accept role reports. |
-| [ANALYST](rules/analyst.md) | Investigate unknowns and compare options. |
-| [CODER](rules/coder.md) | Implement an agreed change and run its checks. |
-| [TESTER](rules/tester.md) | Verify a specific behavior and report evidence. |
-| [REVIEWER](rules/reviewer.md) | Review changes independently. |
-| [WATCHDOG](rules/watchdog.md) | Audit the overall result and workflow for the owner. |
-| [TEACHER](rules/teacher.md) | Help the owner learn and work through the next step. |
+| `src/GrayFactory.Tracking`, `src/GrayFactory.Tracking.Sqlite` | Tasks, tickets and state rules; SQLite storage |
+| `src/GrayFactory.Mcp.Server` | MCP server over stdio |
+| `src/GrayFactory.Board`, `board/` | Web host of the board and its page |
+| `hooks/`, `plugins/` | Agent hooks for Claude Code, Codex and Antigravity; Antigravity plugin template |
+| `tests/` | .NET tests; the page tests are next to the code in `board/src` |
 
-## Connect a project
+Written in C# on .NET 10 (ASP.NET Core, Dapper, DbUp, xUnit) and TypeScript (React, Vite, Storybook).
 
-1. Clone Gray Factory with `git clone https://github.com/PainChopper/gray-factory.git`. You can use the same checkout for multiple projects.
-2. Copy [setup/AGENTS.md](setup/AGENTS.md) from that checkout to your project root as `AGENTS.md` and customize it for your project. To keep your settings local, add `/AGENTS.md` to your repository’s `.git/info/exclude`.
-3. In your copy, fill in the path to [router.md](router.md) in your Gray Factory checkout. Use an absolute path or a path relative to your project’s `AGENTS.md`.
-4. Set `RUNTIME_ROOT` to a directory outside the product checkout. Use an absolute path or a path relative to the directory containing the project’s `AGENTS.md`.
-5. Set `DOCUMENT_LANGUAGE` to the language agents should use for tickets, reports, plans, and notes. Optionally set `COMMIT_LANGUAGE` for commit summaries; English is used when it is not set.
-6. List each role’s profiles using paths relative to the directory containing `router.md`. For Go, CODER reads `rules/go-coding.md` for Go changes. REVIEWER and WATCHDOG read `rules/review-go.md` when reviewing Go code. For C#, CODER reads `rules/csharp-coding.md` for C# changes. REVIEWER and WATCHDOG read `rules/review-csharp.md` when reviewing C# code. The project owner may also add project-specific instructions to the local `AGENTS.md` below the line that tells agents to read `router.md`. Examples include test commands, cache locations, publication rules, and mentorship settings.
+## Quick start
 
-Invoke a role by adding its marker to a request, for example `@LEAD`. [Ticket inputs](templates/task.md) and reports live under `RUNTIME_ROOT`. The `gray-factory` MCP server keeps the ticket states in its database there.
+You need the .NET 10 SDK and Node.js 24. These commands build the project and open the board:
 
-### Rereading rules after context compaction
-
-In practice, agents sometimes forget their rules after context compaction and resume work without rereading them. A hook that runs immediately after compaction has been useful as a reminder.
-
-```sh
-echo Reread all your rule files using tools.
 ```
+git clone https://github.com/PainChopper/gray-factory-mcp.git
+cd gray-factory-mcp
+npm --prefix board ci
+npm --prefix board run build
+dotnet build GrayFactory.Mcp.slnx -c Release
+mkdir ../gray-factory-runtime
+echo "" | dotnet src/GrayFactory.Mcp.Server/bin/Release/net10.0/GrayFactory.Mcp.Server.dll --runtime-root ../gray-factory-runtime
+dotnet src/GrayFactory.Board/bin/Release/net10.0/GrayFactory.Board.dll --runtime-root ../gray-factory-runtime
+```
+
+The commands are for bash or PowerShell. The `echo` line only creates an empty database. Then open
+<http://127.0.0.1:5180>; `--port <number>` chooses another port. The board stays empty until an agent is connected: see
+[Setup](docs/setup.md).
+
+## Documentation
+
+- [Setup](docs/setup.md): connecting Claude Code, Codex and Antigravity, build, tests, publishing. For whoever installs it.
+- [MCP server](docs/mcp-server.md): the tools, their rules and rejection codes, the call journal. For whoever writes agent rules.
+- [Board](docs/board.md): what the board host accepts and how the owner's review is recorded. For whoever changes the board.
+- [Storage](docs/storage.md): the database, its migrations and the import of an old ticket index. For whoever keeps the data.

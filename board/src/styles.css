@@ -1,0 +1,687 @@
+/* The look of board-mockup-6 (Deep Sea): a dark slate board with one teal accent and canonical state colors. */
+*{box-sizing:border-box}
+html,body{margin:0}
+:root{
+  color-scheme:dark;scrollbar-color:#3d4a51 #171c20;
+  --bg:#161a1d;--panel:#1d2327;--panel2:#191f23;--card:#242b30;--ink:#e4e9e9;--muted:#8b979a;--line:#2e373c;--accent:#4fc9c0;--radius:12px;
+  --font:system-ui,"Segoe UI",sans-serif;--mono:Consolas,"Cascadia Mono",monospace;
+  /* Canonical colorful state tokens (approved 15.12) */
+  --s-new:#7dd3fc;--s-prog:#38bdf8;--s-rev:#e879f9;--s-paus:#c084fc;--s-blk:#fb7185;
+  --s-done:#2ee8a5;--s-done-gold:#ffd166;--s-rej:#f43f5e;--s-canc:#94a3b8;
+  /* Role plates Schema D (approved) */
+  --r-ANALYST:#e9d58a;--r-CODER:#b5d99c;--r-TESTER:#f0b48f;--r-REVIEWER:#e8a0c4;
+  /* Tree edge colors */
+  --edge-tree:#4b6169;--edge-tree-hi:#4fc9c0;--edge-cycle:#fb7185;--edge-forward:#8da2d6;--branch:#ffb454;--foreign:#6b7a80;
+  /* Client palette (Color Accent & Quiet Monochrome) */
+  --c-claude:#e68867;--c-claude-hi:#f8b89f;
+  --c-ag:#7aa8ff;--c-ag-hi:#bfd6ff;
+  --c-codex:#dce6f0;--c-codex-hi:#ffffff;
+  --c-owner:#4fc9c0;--c-owner-hi:#b5f0ea;
+  --c-unknown:#94a3b8;--c-unknown-hi:#cbd5e1;
+  --c-mono:#929ea3;--c-mono-hi:#cbd5db;
+}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 var(--font)}
+code{font-family:var(--mono);font-size:.92em}
+.muted{color:var(--muted)}
+.num{font-family:var(--mono);font-weight:600}
+.ext{font-family:var(--mono);font-size:.85em;color:var(--muted);border:1px solid var(--line);border-radius:var(--radius);padding:0 5px}
+.age,.empty,.role-count,.lane-count{color:var(--muted)}
+.empty{font-style:italic;padding:6px 2px;font-size:.92em}
+.error{background:color-mix(in srgb,var(--s-blk) 18%,transparent);border-left:4px solid var(--s-blk);padding:7px 10px;margin:0 0 16px}
+
+/* Canonical state icons & pills */
+.st-ico{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex:none}
+.pill{
+  display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:.74em;font-weight:700;
+  letter-spacing:.03em;padding:2px 8px 2px 6px;border-radius:999px;white-space:nowrap;
+  color:var(--pc);background:color-mix(in srgb,var(--pc) 15%,transparent);border:1px solid color-mix(in srgb,var(--pc) 42%,transparent);
+}
+.pill[data-s=NEW]{--pc:var(--s-new)}.pill[data-s=IN_PROGRESS]{--pc:var(--s-prog)}.pill[data-s=PAUSED]{--pc:var(--s-paus)}
+.pill[data-s=BLOCKED]{--pc:var(--s-blk)}.pill[data-s=IN_REVIEW]{--pc:var(--s-rev)}
+.pill[data-s=DONE]{--pc:var(--s-done);background:linear-gradient(135deg,#2ee8a528,#4fc9c01c);border-color:#2ee8a588;color:#66ffca}
+.pill[data-s=REJECTED]{--pc:var(--s-rej);background:#f43f5e24;border-color:#f43f5e66;color:#fda4af}
+.pill[data-s=CANCELLED]{--pc:var(--s-canc);background:#94a3b818;border-color:#94a3b844;color:#cbd5e1}
+
+.btn{font:inherit;cursor:pointer;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:6px 12px}
+.btn:hover:not(:disabled){border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent}
+
+/* page */
+header.top{background:#1a2024;border-bottom:1px solid var(--line);padding:18px 28px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+header.top h1{margin:0;font-size:1.35em;font-weight:500;letter-spacing:.02em;color:var(--accent)}
+header.top .source{flex:1;min-width:240px;color:var(--muted);font-size:.9em;overflow-wrap:anywhere}
+header.top .source b{color:var(--ink);font-weight:600}
+header.top .source .stale-mark{color:var(--s-blk);font-weight:600}
+main{padding:24px 28px;display:grid;grid-template-columns:minmax(0,1fr);gap:26px}
+main>*{min-width:0}
+h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
+#roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+/* the headers of all columns share one row, and the cards below begin at one height also when a narrow header wraps */
+#lanes{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));grid-template-rows:auto 1fr;gap:0 12px;overflow-x:auto;padding-bottom:6px}
+#lanes>.lane{grid-row:span 2}
+#lanes>.lane:not(.lane-compressed){display:grid;grid-template:subgrid/minmax(0,1fr)}
+#lanes>.lane:not(.lane-compressed)>.lane-head{align-content:start}
+.under{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;min-width:0}
+/* The page must be long enough to bring the header of a short task to the top of the window. */
+.under:not(.full):has(>.d-head){min-height:100vh}
+@media(max-width:1000px){#roles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#roles{grid-template-columns:minmax(0,1fr)}}
+
+/* task columns and cards */
+.lane{background:#1a2024;padding:12px 10px;min-height:150px;min-width:0;border:1px solid var(--line);border-radius:var(--radius)}
+.lane-head{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:12px;min-width:0}
+.lane-head .pill{padding:2px 6px 2px 5px;font-size:.71em;gap:4px}
+.lane-count{margin-left:auto;font-family:var(--mono);font-size:.88em}
+.lane-width-ctrl{display:inline-flex;align-items:center;gap:3px;flex:none}
+.lane-width-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:21px;height:18px;padding:0;border-radius:5px;cursor:pointer;
+  color:var(--muted);background:var(--panel2);border:1px solid var(--line);
+  transition:color .12s,background-color .12s,border-color .12s;
+}
+.lane-width-btn:hover{color:var(--ink);border-color:#44525a}
+.lane-width-btn.active{background:#1c514e;border-color:var(--accent);color:#4fc9c0}
+.lane-width-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+/* a grid keeps the margins of the cards apart: 8px from a card to the tab of the next one */
+.lane-body{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;max-height:420px;overflow-y:auto;padding-right:2px}
+.lane.lane-expanded{border-color:#4fc9c055}
+.lane.lane-expanded .lane-body{
+  grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;
+  max-height:480px;
+}
+.lane.lane-expanded-80 .lane-body{max-height:540px}
+.lane.lane-expanded .card{margin-bottom:0}
+.lane.lane-expanded .empty{grid-column:1 / -1}
+.lane.lane-compressed{
+  padding:12px 6px;display:flex;flex-direction:column;align-items:center;
+  cursor:pointer;transition:border-color .14s,background-color .14s;
+}
+.lane.lane-compressed:hover{border-color:#4fc9c066;background:#1e262b}
+.lane.lane-compressed:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.lane.lane-compressed .lane-head{flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;margin-bottom:0;width:100%}
+.lane.lane-compressed .lane-count{margin-left:0}
+.lane.lane-compressed .lane-body{display:none}
+.card{background:var(--card);border:1px solid transparent;border-radius:var(--radius);padding:9px 10px;margin-bottom:8px;cursor:pointer;box-shadow:0 1px 0 #00000040;transition:border-color .14s,box-shadow .14s,opacity .14s}
+.card-top{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;margin-bottom:3px}
+
+/* filled report sections: speech bubbles, OUT_OF_SCOPE pale. In a closed task OUT_OF_SCOPE is grey and BLOCKED is not shown */
+.rep-badges{display:inline-flex;gap:3px;flex:none}
+.rep-badge{display:inline-flex;color:#e9e16a;cursor:help}
+.rep-badge.pale{opacity:.65}
+.rep-badge.closed{color:#94a3b8}
+.task-blocked{display:inline-flex;align-items:center;gap:3px;color:#e9e16a;font-family:var(--mono);font-size:.9em;cursor:help}
+.card-right{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.card-right .card-cli-top{margin-left:0}
+.card-wait{display:inline-flex;align-items:center;gap:3px;font:700 .82em var(--mono);color:#fecdd3;background:#4c1220;border:1px solid var(--s-blk);border-radius:6px;padding:0 6px;cursor:help}
+.card-title{font-weight:600;margin-bottom:5px;overflow-wrap:anywhere}
+.card-meta{display:flex;justify-content:space-between;gap:8px;font-size:.84em;color:var(--muted);flex-wrap:wrap}
+.card-meta b{color:var(--ink)}
+
+/* ticket kanban of the selected task */
+.kanban{display:grid;grid-template-columns:repeat(5,minmax(160px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
+.kcol{min-height:0}
+.kcol-body{max-height:420px;overflow-y:auto;padding-right:2px}
+.card-role{margin-left:auto}
+
+/* open tickets by role */
+.role-box{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);padding:8px 10px;min-width:0}
+.role-head{display:flex;justify-content:space-between;margin-bottom:4px}
+.role-name{font-family:var(--mono);font-weight:700}
+.role-item{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:3px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.role-item .age{font-size:.82em;margin-left:auto}
+
+/* selected task & mode switch */
+.d-head{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:8px 14px;flex-wrap:wrap;
+  margin-bottom:12px;padding:8px 12px;border-radius:var(--radius);background:var(--panel2);
+}
+.d-head:not([data-age="-1"]){border:2px solid var(--ag);padding:6px 10px}
+.d-info{flex:1 1 20rem;min-width:0}
+.d-title{font-size:1.2em;font-weight:700;min-width:0;overflow-wrap:anywhere}
+.d-sub{display:flex;gap:4px 10px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:.9em;overflow-wrap:anywhere}
+.d-sub .cli-trail{min-width:0}
+.d-sub .cli-sess-badge{flex-wrap:wrap;min-width:0}
+.d-stats{display:flex;flex:1 1 calc(100% - 170px);gap:6px;flex-wrap:wrap;min-width:0}
+/* in the line of the counters, under the view switch, and no higher than they are */
+.tree-toggle{display:inline-flex;align-items:center;gap:6px;height:20px;box-sizing:border-box;padding:0 9px;font-size:.82em;color:var(--muted);cursor:pointer;border:1px solid var(--line);border-radius:8px;background:var(--panel);user-select:none;white-space:nowrap}
+.tree-toggle:hover{color:var(--ink);border-color:#44525a}
+.tree-toggle input{accent-color:var(--accent);margin:0}
+
+/* task links and description at the bottom of the task header */
+.d-back{font:400 .66em/1.4 var(--font);vertical-align:middle;margin-right:8px;padding:1px 8px;color:var(--accent);background:none;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+.d-back:hover{border-color:var(--accent)}
+.d-task{flex-basis:100%;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:8px;min-width:0}
+.tl-box{display:flex;flex-direction:column;gap:5px}
+.tl-row{display:flex;gap:8px;align-items:flex-start}
+.tl-lbl{flex:none;width:68px;color:var(--muted);font-size:.8em;font-weight:600;padding-top:4px}
+.tl-chips{display:flex;flex:1;flex-wrap:wrap;gap:6px;min-width:0}
+.tl{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:.82em;padding:3px 9px;border-radius:7px;cursor:pointer;background:#161b1f;color:var(--ink);border:1px solid #6b7a80;max-width:min(420px,100%);min-width:0}
+.tl:hover{filter:brightness(1.2)}
+.tl:focus-visible,.d-back:focus-visible,.desc-more:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tl>svg{flex:none}
+.tl b{flex:none;font-family:var(--mono)}
+.tl-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tl-s{flex:none;font-family:var(--mono);font-size:.86em;color:var(--muted)}
+.tl-open{border:2px solid var(--s-blk);background:#fb718524;color:#fecdd3;padding:2px 8px}
+.tl-open .tl-s{color:#fda4af}
+.tl-done,.tl-moot{border-color:var(--line);color:var(--muted)}
+.tl-cancelled{border:1px dashed #7c8898;color:var(--muted)}
+.tl-cancelled.tl-struck b{text-decoration:line-through}
+.desc{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.desc-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9em;line-height:1.45;max-width:100ch;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.desc-text.open{display:block;max-height:17.4em;overflow-y:auto}
+.desc-text a{color:var(--accent)}
+.desc-more{font:inherit;font-size:.8em;color:var(--accent);background:none;border:0;padding:2px 0;cursor:pointer}
+.stat-pill{display:inline-flex;align-items:center;gap:4px;font-size:.75em;font-family:var(--mono);padding:2px 8px;border-radius:999px;background:#141a1e;border:1px solid var(--line);color:var(--ink)}
+.stat-pill.sig-cyc{border-color:#fb718588;color:#fda4af;background:#fb71851e;cursor:pointer}
+.stat-pill[aria-pressed="true"]{outline:2px solid #fff}
+.mode-switch{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.mode-btn{font:inherit;font-size:.86em;font-weight:600;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:7px;padding:5px 12px;cursor:pointer;transition:.12s}
+.mode-btn:hover{color:var(--ink)}
+.mode-btn.active{background:#1c514e;border-color:var(--accent);color:#eafffd}
+
+/* the tree and the kanban columns take the panel down to its bottom padding, in the page and in full screen */
+.under:has(>.d-head){display:flex;flex-direction:column}
+.under>*{flex:none}
+.under>.tree-shell,.under>.kanban{flex:1 0 auto}
+.under .tree-viewport{flex:1 1 0}
+.under .kanban{grid-template-rows:minmax(0,1fr)}
+.under .kcol{display:flex;flex-direction:column}
+.under .kcol-body{flex:1 1 0;min-height:420px;max-height:none}
+/* the gap above a sideways scrollbar goes into the panel padding */
+.under:not(.full)>.kanban{margin-bottom:-6px}
+
+/* task panel expanded to the whole browser window (below the ticket window, .backdrop z-index 10) */
+.d-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.under.full{position:fixed;inset:0;z-index:9;border:0;border-radius:0;padding:14px 20px;overflow:hidden}
+.under.full .d-head{margin-bottom:10px;max-height:50%;overflow-y:auto}
+/* full screen: the header is one line - title, counters, review buttons, then the view switch at the right edge */
+.under.full .d-head{
+  display:grid;grid-template-columns:minmax(0,max-content) max-content max-content 1fr max-content;
+  justify-content:stretch;align-items:start;column-gap:12px;row-gap:6px;container-type:inline-size;
+}
+.under.full .d-info{grid-area:1 / 1;display:flex;align-items:center;min-height:36px}
+.under.full .d-title{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.under.full .d-back{flex:none;margin-right:0}
+.under.full .d-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.under.full .d-stats{grid-area:1 / 2;flex-wrap:nowrap;align-items:center;min-height:36px}
+.under.full .tree-toggle{grid-area:1 / 4;justify-self:end;margin:8px 0}
+.under.full .d-tools{grid-area:1 / 5;flex-wrap:nowrap;min-height:36px}
+.under.full .tree-shell{flex:1 1 0;min-height:0}
+.under.full .tree-viewport{min-height:0}
+.under.full .kanban{flex:1 1 0;min-height:0;overflow-y:hidden}
+.under.full .kcol-body{min-height:0}
+
+/* role plates: the role name on a coloured plate, the same four colours everywhere */
+[data-role=ANALYST]{--rc:var(--r-ANALYST)}[data-role=CODER]{--rc:var(--r-CODER)}
+[data-role=TESTER]{--rc:var(--r-TESTER)}[data-role=REVIEWER]{--rc:var(--r-REVIEWER)}
+.role-name,.rolep{background:var(--rc);color:#14181a;font-weight:700;padding:1px 8px;border-radius:4px;display:inline-block;line-height:1.5;vertical-align:middle}
+.rolep{font-family:var(--mono);font-size:.85em}
+
+/* ONE solid 2px frame, for tasks only: open ones run lime (today) to red (a month or more); closed ones have no age frame */
+[data-age="0"]{--ag:#a3e635}[data-age="1"]{--ag:#5db83a}[data-age="2"]{--ag:#d8cc45}
+[data-age="3"]{--ag:#eba33a}[data-age="4"]{--ag:#f0693a}[data-age="5"]{--ag:#ff2b2b}
+.card[data-age]:not([data-age="-1"]){--bw:2px;border:var(--bw) solid var(--ag)}
+/* A task's card is a folder. The frame and the tab are drawn over the card's box, not as its border: the browser rounds
+   a border to whole screen pixels, so a tab placed by `--bw` misses it at most zooms. The tab covers the top line under
+   itself, so the outline is one line; `--tab` is the colour of the card where the tab meets it. The tab fills
+   the top margin. */
+.card[data-age]{position:relative;margin-top:9px;border-top-left-radius:0}
+.card[data-age="-1"]{--bw:1px}
+.card[data-age][data-st]{border-width:0;padding:calc(7px + var(--bw)) calc(10px + var(--bw)) calc(9px + var(--bw))}
+.card[data-age]::before,.card[data-age]::after{content:'';position:absolute;box-sizing:border-box;border:var(--bw) solid;border-color:inherit}
+.card[data-age]::after{inset:0;border-radius:inherit;pointer-events:none}
+.card[data-age]::before{
+  z-index:1;top:-9px;left:0;width:calc(42% - var(--bw));height:12px;
+  border-bottom:0;border-radius:8px 8px 0 0;background:var(--tab,var(--card));
+  /* The tab reaches past the card's top line, however the line is rounded; its right side stops one pixel below the
+     card's top, or it would stick out under the line. */
+  clip-path:polygon(0 0,100% 0,100% 10px,calc(100% - var(--bw)) 10px,calc(100% - var(--bw)) 100%,0 100%);
+}
+.card[data-st="DONE"]::before,.card[data-st="DONE"]::after{box-shadow:inset 3px 0 0 #2ee8a5}
+.card[data-st="DONE"]:hover::before,.card[data-st="DONE"]:hover::after{box-shadow:inset 3px 0 0 #66ffca}
+.card[data-st="REJECTED"]::before,.card[data-st="REJECTED"]::after{box-shadow:inset 3px 0 0 #f43f5e}
+.card[data-st="CANCELLED"]::before,.card[data-st="CANCELLED"]::after{box-shadow:inset 3px 0 0 #94a3b8}
+.card.sel::before,.card.sel::after{box-shadow:none}
+/* the accent of a closed task is on the frame, inside its line: the card keeps its drop shadow only */
+.card[data-age][data-st="DONE"]:not(.sel){box-shadow:0 3px 12px #00000044}
+.card[data-age][data-st="DONE"]:not(.sel):hover{box-shadow:0 6px 18px #0000005c}
+.card[data-age][data-st="REJECTED"]:not(.sel),.card[data-age][data-st="CANCELLED"]:not(.sel){box-shadow:none}
+/* the browser's focus ring lies under the drawn frame and tab: both take its colour */
+.card[data-age]:focus-visible::before,.card[data-age]:focus-visible::after{border-color:#101010}
+/* a ticket's card of the kanban has a role and no age: a thin edge, as in the tree */
+.card[data-role]{border-color:#313d44}
+.legend{display:inline-flex;gap:12px;align-items:center;color:var(--muted);font-size:.78em;white-space:nowrap;flex-wrap:wrap}
+.legend>b{font-weight:600}
+.legend i{display:inline-block;width:24px;height:13px;border-radius:3px;vertical-align:middle;margin-right:5px;border:2px solid var(--ag)}
+
+/* Closed card surfaces (NO 2px age frame): lively emerald DONE, pale struck REJECTED / CANCELLED. A gradient of a
+   card starts from the flat colour of its folder tab along the whole top edge, or a step shows under the tab. */
+.card[data-st="DONE"]{
+  --tab:#1b3532;
+  background:linear-gradient(var(--tab) 3px,transparent 32px),linear-gradient(150deg,#1b3532 0%,#1f2b30 68%,#212d33 100%);
+  border:1px solid #2ee8a552;
+  box-shadow:0 3px 12px #00000044,inset 3px 0 0 #2ee8a5;
+}
+.card[data-st="DONE"]:hover{border-color:#2ee8a5aa;box-shadow:0 6px 18px #0000005c,inset 3px 0 0 #66ffca}
+.card[data-st="REJECTED"]{
+  --tab:#2d1d24;
+  background:linear-gradient(var(--tab) 3px,transparent 32px),linear-gradient(150deg,#2d1d24 0%,#22262b 80%);
+  border:1px solid #f43f5e44;box-shadow:inset 3px 0 0 #f43f5e;opacity:.68;
+}
+.card[data-st="CANCELLED"]{
+  --tab:#1d2226;
+  background:#1d2226;border:1px solid #47556944;box-shadow:inset 3px 0 0 #94a3b8;opacity:.55;
+}
+.card[data-st="REJECTED"]:hover,.card[data-st="CANCELLED"]:hover{opacity:.92}
+.card[data-st="CANCELLED"] .card-title,.card[data-st="REJECTED"] .card-title{text-decoration:line-through}
+
+/* selected task card: a solid teal fill, bright text and a drop shadow; no ring, no second frame, the age frame is untouched */
+.card.sel{--tab:#1c6a66;background:linear-gradient(var(--tab) 3px,transparent 32px),linear-gradient(135deg,#1c6a66,#2b8f88);box-shadow:0 10px 22px #000b;opacity:1}
+.card.sel,.card.sel .card-title,.card.sel .card-meta b,.card.sel .num{color:#fff}
+.card.sel .card-meta,.card.sel .age,.card.sel .tcount{color:#d6efec}
+.card.sel .ext{color:#d6efec;border-color:#9fd6d0}
+.card[data-st="CANCELLED"].sel{opacity:.85}
+
+/* Task tree view (downward layered graph + pan/zoom) */
+.tree-shell{display:flex;flex-direction:column;min-width:0}
+.tree-btn{padding:3px 9px;font-size:.88em;border-radius:8px}
+
+.tree-viewport{
+  position:relative;height:560px;min-height:380px;min-width:0;max-width:100%;overflow:hidden;border:1px solid var(--line);border-radius:12px;
+  background:radial-gradient(circle at 50% 0%,#1d292d 0%,var(--bg) 60%);cursor:grab;user-select:none;
+}
+.tree-viewport.is-dragging,.tree-viewport.is-dragging .tree-node{cursor:grabbing}
+.tree-node.dragged{z-index:2}
+.tree-stage{position:relative;transform-origin:0 0}
+svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.edge-path{fill:none;transition:opacity .14s,stroke-width .14s}
+.edge-path.folder{stroke:#4b6169c0;stroke-width:1.1}
+.tree-stage.mini .edge-path.folder{stroke-width:2.2}
+.edge-path.tree{stroke:var(--edge-tree);stroke-width:2.2}
+.edge-path.tree.hi{stroke:var(--edge-tree-hi);stroke-width:3}
+.edge-path.cycle{stroke:var(--edge-cycle);stroke-width:2.4;stroke-dasharray:4 3}
+.edge-path.cycle.hi{stroke:#fda4af;stroke-width:3}
+.edge-path.forward{stroke:var(--edge-forward);stroke-width:1.7;stroke-dasharray:7 3}
+.edge-path.forward.hi{stroke:#c3d0f5;stroke-width:2.6}
+.edge-path.dimmed{opacity:.12}
+/* the links and cards of the branch a `Shift` drag takes */
+.edge-path.branch{stroke:var(--branch)}
+#gf-arr-branch path{fill:var(--branch)}
+.arc-label{font-family:var(--mono);font-size:11px;font-weight:700;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.arc-label.cycle{fill:#fda4af}
+.arc-label.dimmed{opacity:.2}
+
+.tree-zoom-bar{
+  position:absolute;right:14px;bottom:14px;display:flex;gap:5px;padding:4px 7px;
+  background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0008;z-index:5;
+}
+
+/* Ticket node cards inside tree */
+.tree-node{position:absolute;display:flex;flex-direction:column}
+.node-card{
+  background:var(--card);border:1px solid #313d44;border-radius:11px;padding:8px 10px;cursor:pointer;
+  box-shadow:0 3px 10px #00000044;transition:transform .14s,box-shadow .14s,opacity .15s,border-color .14s;
+}
+.node-card:hover{transform:translateY(-1px);box-shadow:0 8px 20px #00000066;border-color:#5a7079}
+.node-card[data-st="DONE"]{
+  background:linear-gradient(150deg,#1b3532 0%,#1f2b30 68%,#212d33 100%);
+  border:1px solid #2ee8a552;box-shadow:0 4px 14px #00000048,inset 3px 0 0 #2ee8a5;
+}
+.node-card[data-st="DONE"]:hover{border-color:#2ee8a5aa;box-shadow:0 8px 22px #00000066,inset 3px 0 0 #66ffca}
+.node-card[data-st="REJECTED"]{
+  background:linear-gradient(150deg,#2d1d24 0%,#22262b 80%);
+  border:1px solid #f43f5e44;box-shadow:inset 3px 0 0 #f43f5e;opacity:.68;
+}
+.node-card[data-st="REJECTED"] .n-title{text-decoration:line-through;color:#cbd5d6}
+.node-card[data-st="CANCELLED"]{
+  background:#1d2226;border:1px solid #47556944;box-shadow:inset 3px 0 0 #94a3b8;opacity:.55;
+}
+.node-card[data-st="CANCELLED"] .n-title{text-decoration:line-through;color:var(--muted)}
+.node-card[data-st="REJECTED"]:hover,.node-card[data-st="CANCELLED"]:hover{opacity:.95}
+.node-card.dimmed{opacity:.22 !important}
+.node-card.warn-cycle{box-shadow:0 0 0 2px #fb7185aa,0 6px 18px #fb718533}
+
+/* small tree card for a small zoom: the number and the state colour; open work and REJECTED stand out, DONE is muted */
+.node-mini{
+  align-items:center;justify-content:center;border-radius:18px;cursor:pointer;
+  font:800 90px/1 var(--mono);transition:opacity .15s,filter .14s;
+}
+.node-mini:hover{filter:brightness(1.12)}
+.node-mini[data-st="NEW"]{background:#e0f2fe;color:#10171a}
+.node-mini[data-st="IN_PROGRESS"]{background:var(--s-prog);color:#10171a}
+.node-mini[data-st="DONE"]{background:#213632;color:#9fd9c4}
+.node-mini[data-st="REJECTED"]{background:var(--s-rej);color:#10171a}
+.node-mini[data-st="CANCELLED"]{background:#191e21;color:#7c8898}
+.node-mini[data-st="CANCELLED"] .mini-num{text-decoration:line-through}
+.node-mini.dimmed{opacity:.22}
+.node-mini.warn-cycle{outline:10px solid #fb7185}
+/* The branch frame stands off the card, outside its cycle ring; a mini card's is as thick as its scale asks. */
+.tree-node.in-branch::after{content:'';position:absolute;pointer-events:none;border:solid var(--branch)}
+.node-card.in-branch::after{inset:-8px;border-width:3px;border-radius:16px}
+.node-card.in-branch.warn-cycle::after{inset:-10px}
+.node-mini.in-branch::after{inset:-30px;border-width:12px;border-radius:44px}
+
+/* the folder of another task: the outline is one drawn path, dashed; an open task gives it the colour of its age */
+.node-folder{cursor:grab;color:#a3aeb1}
+.node-folder.dimmed{opacity:.22}
+.folder-shape{position:absolute;inset:0;overflow:visible;fill:var(--bg);stroke:var(--ag,var(--foreign));stroke-width:2;stroke-dasharray:7 5}
+.folder-close{position:absolute;top:17px;right:7px;width:22px;height:22px;padding:0;font:700 17px/1 var(--font);color:#a3aeb1;background:none;border:1px solid transparent;border-radius:6px;cursor:pointer}
+.folder-close:hover{color:#fff;background:#ffffff1c;border-color:#8b979a}
+.folder-close:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.folder-body{position:absolute;inset:12px 0 0;display:flex;flex-direction:column;gap:4px;padding:8px 12px;overflow:hidden}
+.folder-top{padding-right:22px;display:flex;align-items:center;gap:6px;font:800 .9em var(--mono)}
+.folder-more{font:600 .92em var(--font);color:#8b979a;white-space:nowrap}
+.folder-title{font-weight:600;font-size:.86em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.node-folder.mini .folder-shape{stroke-width:9;stroke-dasharray:26 18}
+.node-folder.mini .folder-close{top:27px;right:6px;width:50px;height:54px;font-size:54px;border-radius:14px}
+.node-folder.mini .folder-body{flex-direction:row;padding:0 58px 0 10px;align-items:center;font:800 48px/1 var(--mono)}
+.node-folder.mini .folder-num{flex:1;text-align:center;letter-spacing:-.05em}
+.node-folder.mini .folder-num:has(> .folder-more){font-size:44px;line-height:.9}
+.node-folder.mini .folder-more{display:block;margin-top:3px;font-size:27px;line-height:1;letter-spacing:0}
+.node-folder.in-branch::after{inset:-8px;border-width:3px;border-radius:16px}
+.node-folder.mini.in-branch::after{inset:-30px;border-width:12px;border-radius:44px}
+/* a ticket of another task: the colour of the canvas inside, so no line shows through, a dashed edge and pale contents */
+.node-card.foreign[data-st]{background:var(--bg);border:2px dashed var(--foreign);padding:7px 9px;opacity:1}
+.node-card.foreign:not(.warn-cycle){box-shadow:none}
+.node-card.foreign[data-st]:hover{border-color:#a3aeb1}
+.node-card.foreign>*{opacity:.72}
+.node-card.foreign[data-st="CANCELLED"]{border-color:#475156}
+.node-card.foreign[data-st="CANCELLED"]>*{opacity:.45}
+.node-mini.foreign[data-st]{background:var(--bg);color:#8b979a;border:9px dashed var(--foreign)}
+.node-mini.foreign[data-st="CANCELLED"]{color:#59646a;border-color:#475156}
+.node-card.in-branch[data-st="REJECTED"],.node-card.in-branch[data-st="CANCELLED"]{opacity:.95}
+.mini-blocked{position:absolute;top:0;right:0;width:58px;height:58px;fill:#ffe14d;stroke:#14181a;stroke-width:5}
+.mini-blocked svg{display:block}
+
+.n-top{display:flex;flex:none;align-items:center;gap:6px;margin-bottom:4px}
+.n-id{font-family:var(--mono);font-weight:800;font-size:.9em;color:#f1f6f6}
+.n-title{font-weight:600;font-size:.86em;color:var(--ink);line-height:1.25;margin-bottom:3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;flex:none}
+.n-out-box{flex:1 1 0;min-height:0;overflow:hidden;container-type:size}
+/* a short card gives up outcome lines, whole ones, before anything else */
+@container (height < 27px){.n-out-box .n-out{-webkit-line-clamp:1}}
+@container (height < 13px){.n-out-box .n-out{display:none}}
+.n-out{font-size:.77em;color:#9eb0b5;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.node-card[data-st="DONE"] .n-out{color:#b6e6da}
+.node-card[data-st="REJECTED"] .n-out{color:#fda4af}
+.n-foot{flex:none;padding-top:4px;display:flex;align-items:flex-end;justify-content:space-between;gap:6px}
+.n-badges{display:flex;gap:4px;flex-wrap:wrap;min-width:0;flex:1}
+.n-cli{flex:none}
+.chip{display:inline-flex;align-items:center;gap:3px;font-family:var(--mono);font-size:.7em;padding:1px 6px;border-radius:5px;border:1px solid var(--line);background:#161b1f;color:var(--muted);line-height:1.4}
+.chip.cyc{color:#fda4af;border-color:#fb718588;background:#fb718522;font-weight:700}
+.chip.ext-link{color:#7ee8df;border-color:#4fc9c055;background:#4fc9c014;cursor:pointer}
+.chip.ext-link:hover:not(:disabled){background:#4fc9c02c;border-color:var(--accent);color:#fff}
+.chip.ext-link[aria-pressed=true]{background:#1c6a66;border-color:var(--accent);color:#eafffd}
+.chip.ext-link:disabled{cursor:default;opacity:.7}
+/* Four chips, `cycle` and the button take three rows: set closer, they fit a card with a two-line title. */
+.n-badges:has(> .more){row-gap:2px}
+.n-badges:has(> .more) .chip{line-height:1.15}
+/* the button that shows the rest of the chips: solid grey, neither the teal of the chips nor a colour of a role */
+.chip.more{justify-content:center;gap:0;min-width:24px;padding:1px 0;font-weight:800;color:#10171a;background:#b4bfc4;border-color:#b4bfc4;cursor:pointer}
+/* the sign is larger than the line: the height of the button is held by an empty one */
+.chip.more::before{content:'\200b'}
+.chip.more>span{font-size:1.7em;line-height:0}
+.chip.more:hover{background:#d3dbde;border-color:#d3dbde}
+/* An expanded card lies over its neighbours, so it stays opaque: dimming darkens it instead. */
+.node-card.expanded{z-index:1}
+.node-card.expanded[data-st]{opacity:1}
+.node-card.expanded.dimmed{opacity:1 !important;filter:brightness(.45)}
+/* Its height follows the content, so the outcome is no longer measured against the given height. */
+.node-card.expanded .n-out-box{flex:1 0 auto;container-type:normal}
+
+/* ticket dialog: a modal window over the dimmed board that can fill the screen */
+.row-click{cursor:pointer}
+.role-item.row-click:hover{background:#ffffff0d}
+.card.row-click:hover{background:#2c353b}
+.card[data-st="DONE"].row-click:hover{background:linear-gradient(150deg,#20403c 0%,#243238 68%,#26353c 100%)}
+.backdrop{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:28px;z-index:10}
+.dialog{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:var(--radius);box-shadow:0 24px 60px #000c;
+  width:min(940px,100%);height:min(800px,100%);display:flex;flex-direction:column;overflow:hidden}
+.dialog.full{width:100%;height:100%;border-radius:0}
+.backdrop:has(.dialog.full){padding:0}
+.dlg-nav{display:flex;align-items:center;gap:10px;padding:7px 16px;background:#171c20;border-bottom:1px solid var(--line);font-size:.84em;flex-wrap:wrap}
+.crumbs{display:flex;align-items:center;gap:4px;flex-wrap:wrap;color:var(--muted)}
+.crumb-item{display:inline-flex;align-items:center;gap:4px}
+.crumb-sep{color:var(--muted)}
+.crumb{font-family:var(--mono);font-size:.92em;padding:1px 7px;border-radius:5px;cursor:pointer;color:var(--accent);background:#4fc9c014;border:1px solid #4fc9c033}
+.crumb:hover{background:#4fc9c02b}
+.crumb.cur{color:var(--ink);background:transparent;border-color:var(--line);cursor:default}
+.dlg-head{display:flex;gap:10px;align-items:flex-start;padding:14px 18px 10px}
+.dlg-title{flex:1;font-size:1.15em;font-weight:700}
+.dlg-name{font-weight:600}
+.dlg-sub{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:5px;font-size:.78em;font-weight:400}
+.dlg-btn{padding:4px 10px}
+.rel-strip{display:flex;gap:14px;flex-wrap:wrap;align-items:center;padding:7px 18px;background:var(--panel2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:.82em}
+.rel-grp{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
+.rel-lbl{color:var(--muted);font-weight:600}
+.tabs{display:flex;gap:4px;padding:0 18px;border-bottom:1px solid var(--line)}
+.tab{font:inherit;cursor:pointer;color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px}
+.tab[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.dlg-body{flex:1;overflow:auto;padding:16px 22px}
+.doc-path{font-family:var(--mono);font-size:.8em;color:var(--muted);margin-bottom:12px}
+
+/* Clickable Txxxx link chip (in Markdown and relation strip) */
+.tlink,.md a.tlink{
+  display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:.9em;font-weight:700;
+  color:#5ce6dc;background:#4fc9c01c;border:1px solid #4fc9c055;border-radius:6px;
+  padding:0 6px;margin:0 1px;cursor:pointer;vertical-align:baseline;text-decoration:none;transition:.12s;line-height:1.45;
+}
+.tlink:hover:not(:disabled),.md a.tlink:hover{background:#4fc9c038;border-color:#5ce6dc;color:#fff;text-decoration:none}
+.tlink:disabled{cursor:default;opacity:.7}
+.tlink[data-st="DONE"],.md a.tlink[data-st="DONE"]{color:#66ffca;background:#2ee8a51a;border-color:#2ee8a555}
+.tlink[data-st="REJECTED"],.md a.tlink[data-st="REJECTED"]{color:#fda4af;background:#f43f5e1a;border-color:#f43f5e55}
+.tlink[data-st="CANCELLED"],.md a.tlink[data-st="CANCELLED"]{color:#cbd5e1;background:#94a3b81a;border-color:#94a3b844;text-decoration:line-through}
+.tlink.tlink-cycle{border-color:#fb718588;box-shadow:0 0 0 1px #fb718544}
+.tlink.tlink-forward{border-color:#8da2d688}
+.tlink-note{font-weight:400;font-size:.88em;color:#b4c2e8}
+
+/* rendered markdown, close to GitHub */
+.md{line-height:1.55;max-width:100%;overflow-wrap:anywhere}
+.md h1,.md h2{border-bottom:1px solid var(--line);padding-bottom:.3em}
+.md h1,.md h2,.md h3,.md h4{margin:1.3em 0 .6em;line-height:1.25}
+.md h1:first-child{margin-top:0}
+.md code{background:#ffffff14;padding:.15em .4em;border-radius:6px}
+.md pre{background:#12161a;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto}
+.md pre code{background:none;padding:0}
+.md table{border-collapse:collapse;display:block;overflow:auto;margin:.8em 0}
+.md th,.md td{border:1px solid var(--line);padding:6px 12px;text-align:left}
+.md tr:nth-child(2n) td{background:#ffffff08}
+.md th{font-weight:600;background:#ffffff0d}
+.md blockquote{margin:.8em 0;padding:0 1em;color:var(--muted);border-left:4px solid var(--line)}
+.md a{color:var(--accent)}
+.md img{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block;margin:.75em 0}
+.md a.md-img-link{display:block;width:fit-content;max-width:100%;margin:.75em 0;cursor:zoom-in}
+.md a.md-img-link img{margin:0;transition:border-color .14s}
+.md a.md-img-link:hover img{border-color:var(--accent)}
+.md hr{border:0;border-top:1px solid var(--line)}
+.md li+li{margin-top:.2em}
+
+/* Client icon system (Variant D + Quiet Monochrome) */
+.cli-svg{display:block;flex:none}
+[data-c="claude-code"]{--cm:var(--c-claude);--ch:var(--c-claude-hi)}
+[data-c="antigravity"]{--cm:var(--c-ag);--ch:var(--c-ag-hi)}
+[data-c="codex"]{--cm:var(--c-codex);--ch:var(--c-codex-hi)}
+[data-c="owner"]{--cm:var(--c-owner);--ch:var(--c-owner-hi)}
+[data-c="unknown"]{--cm:var(--c-unknown);--ch:var(--c-unknown-hi)}
+.cli-svg-mono{--cm:var(--c-mono);--ch:var(--c-mono-hi);opacity:.86}
+
+.cli-slot{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;position:relative;cursor:help;flex:none}
+.card-cli-top,.card-cli-meta{margin-left:auto}
+.card-meta-compact{margin-top:2px}
+.cli-hit{display:inline-flex;align-items:center;justify-content:center;border-radius:6px;padding:2px;transition:background-color .14s;outline:none}
+.cli-hit .cli-svg{transition:opacity .14s,transform .14s}
+.cli-d-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center}
+.cli-monochrome .cli-svg{--cm:var(--c-mono);--ch:var(--c-mono-hi);opacity:.86}
+.cli-hit:hover,.cli-hit:focus-visible{background:#ffffff12}
+.cli-hit:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.cli-monochrome:hover .cli-svg,.cli-monochrome:focus-visible .cli-svg{opacity:1}
+.cli-monochrome:hover [data-c="claude-code"].cli-svg,.cli-monochrome:focus-visible [data-c="claude-code"].cli-svg{--cm:var(--c-claude);--ch:var(--c-claude-hi)}
+.cli-monochrome:hover [data-c="antigravity"].cli-svg,.cli-monochrome:focus-visible [data-c="antigravity"].cli-svg{--cm:var(--c-ag);--ch:var(--c-ag-hi)}
+.cli-monochrome:hover [data-c="codex"].cli-svg,.cli-monochrome:focus-visible [data-c="codex"].cli-svg{--cm:var(--c-codex);--ch:var(--c-codex-hi)}
+.cli-monochrome:hover [data-c="owner"].cli-svg,.cli-monochrome:focus-visible [data-c="owner"].cli-svg{--cm:var(--c-owner);--ch:var(--c-owner-hi)}
+.cli-monochrome:hover [data-c="unknown"].cli-svg,.cli-monochrome:focus-visible [data-c="unknown"].cli-svg{--cm:var(--c-unknown);--ch:var(--c-unknown-hi)}
+
+/* Keep crisp contrast on bright teal selected card */
+.card.sel .cli-monochrome{background:transparent}
+.card.sel .cli-monochrome .cli-svg{--cm:#d6efec;--ch:#ffffff;opacity:.92}
+.card.sel .cli-monochrome:hover,.card.sel .cli-monochrome:focus-visible{background:rgba(12,18,21,.56)}
+.card.sel .cli-monochrome:hover [data-c="claude-code"].cli-svg,.card.sel .cli-monochrome:focus-visible [data-c="claude-code"].cli-svg{--cm:var(--c-claude);--ch:var(--c-claude-hi);opacity:1}
+.card.sel .cli-monochrome:hover [data-c="antigravity"].cli-svg,.card.sel .cli-monochrome:focus-visible [data-c="antigravity"].cli-svg{--cm:var(--c-ag);--ch:var(--c-ag-hi);opacity:1}
+.card.sel .cli-monochrome:hover [data-c="codex"].cli-svg,.card.sel .cli-monochrome:focus-visible [data-c="codex"].cli-svg{--cm:var(--c-codex);--ch:var(--c-codex-hi);opacity:1}
+.card.sel .cli-monochrome:hover [data-c="owner"].cli-svg,.card.sel .cli-monochrome:focus-visible [data-c="owner"].cli-svg{--cm:var(--c-owner);--ch:var(--c-owner-hi);opacity:1}
+.card.sel .cli-monochrome:hover [data-c="unknown"].cli-svg,.card.sel .cli-monochrome:focus-visible [data-c="unknown"].cli-svg{--cm:var(--c-unknown);--ch:var(--c-unknown-hi);opacity:1}
+.card.sel .cli-hit:not(.cli-monochrome){background:rgba(12,18,21,.46)}
+
+/* Handoff and session-switch pips */
+.cli-pip{
+  position:absolute;right:-4px;bottom:-3px;width:8px;height:8px;border-radius:50%;
+  border:1.5px solid var(--card);background:var(--cm);box-shadow:0 0 0 1px #0006;transition:background-color .14s,border-color .14s;
+}
+.cli-pip.is-sess{background:var(--ink);width:7px;height:7px}
+.cli-monochrome .cli-pip{background:var(--c-mono-hi)}
+.cli-monochrome .cli-pip.is-sess{background:var(--ink)}
+.cli-monochrome:hover .cli-pip:not(.is-sess),.cli-monochrome:focus-visible .cli-pip:not(.is-sess){background:var(--cm)}
+.card[data-st="DONE"] .cli-pip,.node-card[data-st="DONE"] .cli-pip{border-color:#1f2b30}
+.role-item .cli-pip{border-color:var(--panel)}
+.card.sel .cli-pip{border-color:#1c6a66}
+.card.sel .cli-monochrome .cli-pip{background:#ffffff}
+.card.sel .cli-monochrome:hover .cli-pip,.card.sel .cli-monochrome:focus-visible .cli-pip{border-color:#10171a}
+.card.sel .cli-monochrome:hover .cli-pip:not(.is-sess),.card.sel .cli-monochrome:focus-visible .cli-pip:not(.is-sess){background:var(--cm)}
+
+/* TaskDetail & TicketDialog client trail */
+.cli-trail{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.cli-trail-arrow{color:var(--muted);font-family:var(--mono);font-size:.88em}
+.cli-sess-badge{
+  display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:7px;
+  background:#161b1f;border:1px solid var(--line);font-size:.84em;color:var(--ink);line-height:1.35;
+}
+.cli-act-lbl{color:var(--muted);font-size:.9em}
+.cli-sess-name{font-weight:600}
+.cli-sess-hash{font-family:var(--mono);font-size:.92em;color:var(--muted)}
+.dlg-cli-strip{
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 18px;
+  background:var(--panel2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:.82em;
+}
+.dlg-cli-strip + .rel-strip{border-top:0}
+
+/* The balloon of a line, a chip or a mark: one on the page, over everything, its text can be selected and scrolled */
+.balloon{
+  position:fixed;z-index:200;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;user-select:text;cursor:auto;
+  background:#14191c;border:1px solid #3c4a52;border-radius:10px;padding:10px 13px;
+  box-shadow:0 14px 36px #000c;font-size:.88em;line-height:1.4;color:var(--ink);
+}
+.bl-top{display:flex;align-items:center;gap:8px}
+.bl-name{font-weight:600;margin-top:2px;overflow-wrap:anywhere}
+.bl-out{color:#9eb0b5;font-size:.94em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bl-quote{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
+.bl-quote:first-child{margin-top:0;padding-top:0;border-top:0}
+.bl-src{font-family:var(--mono);font-size:.86em;color:var(--muted)}
+.bl-text{margin-top:3px;overflow-wrap:anywhere}
+.bl-text+.bl-text{margin-top:6px}
+.bl-text+.bl-src{margin-top:9px}
+.bl-text mark{background:#4fc9c02c;color:#7ee8df;font:700 .95em var(--mono);border-radius:4px;padding:0 3px}
+.bl-note{color:var(--muted)}
+.bl-sticky{position:sticky;top:-10px;margin:-10px -13px 8px;padding:9px 13px 7px;background:#14191c;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:8px}
+.balloon .md>:first-child{margin-top:0}
+.balloon .md>:last-child{margin-bottom:0}
+.balloon .md ul,.balloon .md ol{padding-left:20px}
+
+/* Fixed portal tooltip for client activity */
+.cli-tooltip{
+  position:fixed;z-index:200;pointer-events:none;
+  background:#14191cf8;border:1px solid #3c4a52;border-radius:10px;padding:9px 11px;min-width:230px;max-width:340px;
+  box-shadow:0 14px 36px #000c;font-size:.82em;line-height:1.4;color:var(--ink);
+}
+.cli-tt-hdr{font-weight:700;color:#fff;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px}
+.cli-tt-sub{color:var(--muted);font-family:var(--mono);font-weight:400}
+.cli-tt-row{display:flex;align-items:center;gap:7px;margin-top:4px}
+.cli-tt-act{color:var(--muted);min-width:58px;font-size:.92em}
+.cli-tt-cli{font-weight:600;color:var(--ink)}
+.cli-tt-hash{margin-left:auto;font-family:var(--mono);font-size:.88em;color:var(--accent);background:#4fc9c014;border:1px solid #4fc9c033;border-radius:4px;padding:0 5px}
+.cli-tt-note{margin-top:6px;padding-top:5px;border-top:1px dashed var(--line);font-size:.86em;color:var(--muted)}
+
+/* the owner's review row in the header of a task in IN_REVIEW, its note form and attachments */
+.rev{flex-basis:100%;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:8px;min-width:0}
+.rev-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:34px}
+.rev-lbl{font-size:.86em;font-weight:700;margin-right:4px}
+.rbtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;font:600 .9em var(--font);padding:6px 14px;border-radius:9px;cursor:pointer;border:1px solid #6b7a80;background:transparent;color:var(--ink);min-height:32px}
+.rbtn svg{flex:none}
+.rbtn.primary{background:#1c514e;border:2px solid var(--accent);color:#eafffd;padding:5px 13px}
+.rbtn.solid{background:var(--accent);border:2px solid var(--accent);color:#0c1516;font-weight:700;padding:5px 13px}
+.rbtn.quiet{border-color:#56666d;color:#c3cdcf}
+.rbtn:hover:not(:disabled){filter:brightness(1.18)}
+.rbtn:disabled{opacity:.42;cursor:not-allowed}
+.rbtn:focus-visible,.tx:focus-visible{outline:2px solid #fff;outline-offset:1px}
+/* "Cancel" takes the place of "Accept": the second click of a double click lands on it */
+.rbtn.slot{min-width:118px}
+.rev-hint{font-size:.82em;color:var(--muted)}
+.rev-done{display:flex;align-items:center;gap:9px}
+.note-in{font:inherit;font-size:.9em;line-height:1.45;width:100%;max-width:100ch;min-height:76px;resize:vertical;background:#12171a;color:var(--ink);border:1px solid #6b7a80;border-radius:9px;padding:8px 10px}
+.note-in::placeholder{color:#7c8a8e}
+.note-in:disabled{opacity:.6}
+.msg{display:flex;gap:9px;align-items:flex-start;border:1px solid #9fb0b6;border-left-width:5px;background:#2b3439;border-radius:9px;padding:8px 12px;font-size:.9em;max-width:100ch;overflow-wrap:anywhere}
+.msg svg{flex:none;margin-top:2px}
+.att{display:flex;flex-direction:column;gap:8px;max-width:100ch;position:relative;min-width:0}
+.att-strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px dashed #6b7a80;border-radius:9px;padding:6px 10px;font-size:.86em;color:#c3cdcf}
+kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;border-radius:5px;padding:0 6px;background:var(--card);color:var(--ink)}
+.tiles{display:flex;gap:10px;flex-wrap:wrap;padding-top:8px}
+.tile{position:relative;width:150px;border:1px solid #56666d;border-radius:9px;background:#161b1f;padding:5px;font-size:.78em}
+.tile.fresh{border:2px solid var(--accent);padding:4px}
+.thumb{height:84px;border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#0f1316;color:#9fb0b6}
+.thumb img{width:100%;height:100%;object-fit:contain}
+.tname{margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono)}
+.tsize{color:var(--muted)}
+.tx{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;border:1px solid #8b979a;background:var(--card);color:var(--ink);font:700 13px/1 var(--font);cursor:pointer;padding:0}
+.tx:disabled{opacity:.35;cursor:not-allowed}
+/* the "Pasted" mark goes out by itself */
+.badge{position:absolute;left:8px;top:8px;background:var(--accent);color:#0c1516;font-weight:700;border-radius:5px;padding:0 6px;font-size:.92em;animation:badge-out .6s ease 3s forwards}
+@keyframes badge-out{to{opacity:0}}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.drop-over{position:absolute;inset:0;border:3px dashed var(--accent);border-radius:12px;background:#10171ae8;display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;font-size:1.05em;color:#eafffd;pointer-events:none}
+/* full screen: while the form is there the header may take the whole height, and the send button stays in sight in a low window */
+.under.full .d-head:has(.att){max-height:100%;flex:0 1 auto;min-height:0}
+.under.full .att .rev-row:last-child{position:sticky;bottom:-6px;background:var(--panel2);padding:4px 0;z-index:1}
+
+/* full screen: buttons alone stand in the header line; a note form or a message opens under it */
+.under.full .rev{grid-area:1 / 3;border-top:0;padding-top:0;justify-content:center;min-height:36px}
+.under.full .rev:has(>.att,>.msg){grid-area:3 / 1 / auto / -1;border-top:1px solid var(--line);padding-top:8px}
+/* "Cancel" keeps the place of "Accept" in the line: both rows are of one width, and a hint adds nothing to it */
+.under.full .rev .rbtn.slot+.rbtn{min-width:12em}
+.under.full .rev:not(:has(>.att,>.msg)) .rev-hint{contain:inline-size;flex-basis:100%}
+.under.full .rev:not(:has(>.att,>.msg)) .rev-row>.rev-hint{position:relative;left:10px;margin-left:-10px}
+@container (min-width:1200px){
+  /* the state icon already says that the task waits for the owner */
+  .under.full .rev:not(:has(>.att,>.msg)) .rev-lbl{display:none}
+}
+@container (max-width:1199px){
+  .under.full .rev{grid-area:3 / 1 / auto / -1;border-top:1px solid var(--line);padding-top:8px}
+}
+@container (max-width:1499px){
+  .under.full .stat-name{display:none}
+}
+/* a narrow window, under 1000px: the counters take a line of their own */
+@container (max-width:899px){
+  .under.full .d-stats{grid-area:2 / 1 / auto / -1;flex-wrap:wrap;min-height:0}
+}
+
+/* the buttons that scroll back to the task cards and down to the selected task: below the task panel in full screen (9) and the ticket window (10) */
+.scroll-button{position:fixed;z-index:8;width:120px;height:86px;padding:0;display:grid;place-items:center;cursor:pointer;user-select:none;
+  background:#10201fd1;border:3px solid #4fc9c0;border-radius:24px;color:#4fc9c0;box-shadow:0 6px 18px #0009;
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility .4s,background-color .12s,border-color .12s,color .12s}
+.scroll-button.up{top:10px}
+.scroll-button.down{bottom:10px}
+.scroll-button.on{opacity:1;visibility:visible}
+.scroll-button.ready{pointer-events:auto}
+.scroll-button svg{display:block;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;transition:transform .12s;pointer-events:none}
+.scroll-button svg :nth-child(2){opacity:.8}
+.scroll-button svg :nth-child(3){opacity:.65}
+.scroll-button.down svg{transform:rotate(180deg)}
+.scroll-button.up:hover svg{transform:translateY(-3px)}
+.scroll-button.down:hover svg{transform:rotate(180deg) translateY(-3px)}
+.scroll-button:hover{background:#173f3c;color:#8ff0e8;border-color:#8ff0e8}
+.scroll-button:hover svg *{opacity:1}
+.scroll-button.ready:active{background:#4fc9c0;color:#0d1b1a;border-color:#c9fbf6}
+.scroll-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.scroll-button,.scroll-button svg{transition:none}}

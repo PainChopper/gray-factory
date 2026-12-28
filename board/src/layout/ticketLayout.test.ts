@@ -1,0 +1,589 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { TicketLink } from '../model';
+import { pathPoints } from './edgeHit.ts';
+import {
+  applyCardOffsets,
+  CARD_H,
+  branchIds,
+  computeLayoutStructuralKey,
+  dragCards,
+  hiddenLinks,
+  layoutTicketGraph,
+  straightTips,
+  type CardOffsets,
+  type LayoutPositionedNode,
+  type LayoutTicketEdgeInput,
+  type LayoutTicketNodeInput,
+} from './ticketLayout.ts';
+
+function node(id: string): LayoutTicketNodeInput {
+  return { id };
+}
+
+function edge(
+  from: string,
+  to: string,
+  strength: LayoutTicketEdgeInput['strength'] = 'strong',
+  direction: LayoutTicketEdgeInput['direction'] = 'back',
+  sections: string[] = ['RequiredReads'],
+): TicketLink {
+  return { from, to, strength, direction, sections, mutual: false };
+}
+
+/** A link of a mutual dependency that points forward: the only arc with a label. */
+function mutualArc(from: string, to: string): TicketLink {
+  return { ...edge(from, to, 'weak', 'forward'), mutual: true };
+}
+
+function centerX(n: LayoutPositionedNode): number {
+  return n.x + n.width / 2;
+}
+
+function byIdMap(nodes: readonly LayoutPositionedNode[]): Map<string, LayoutPositionedNode> {
+  return new Map(nodes.map((n) => [n.id, n]));
+}
+
+function assertNoNodeOverlaps(nodes: readonly LayoutPositionedNode[]): void {
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i];
+      const b = nodes[j];
+      const separated =
+        a.x + a.width <= b.x + 1e-6 ||
+        b.x + b.width <= a.x + 1e-6 ||
+        a.y + a.height <= b.y + 1e-6 ||
+        b.y + b.height <= a.y + 1e-6;
+      assert.ok(separated, `Nodes ${a.id} and ${b.id} overlap`);
+    }
+  }
+}
+
+test('WideFanWrapped aligns T0208 under T0206 and T0209 under T0207 with zero crossings or overlaps', () => {
+  const nodes: LayoutTicketNodeInput[] = [
+    node('T0200'),
+    node('T0201'),
+    node('T0202'),
+    node('T0203'),
+    node('T0204'),
+    node('T0205'),
+    node('T0206'),
+    node('T0207'),
+    node('T0208'),
+    node('T0209'),
+  ];
+  const edges: LayoutTicketEdgeInput[] = [
+    edge('T0200', 'T0201'),
+    edge('T0200', 'T0202'),
+    edge('T0200', 'T0203'),
+    edge('T0200', 'T0204'),
+    edge('T0200', 'T0205'),
+    edge('T0200', 'T0206'),
+    edge('T0200', 'T0207'),
+    edge('T0206', 'T0208'),
+    edge('T0207', 'T0209'),
+  ];
+
+  const result = layoutTicketGraph(nodes, edges);
+  const map = byIdMap(result.nodes);
+
+  const rows = new Set(nodes.slice(1, 8).map((n) => map.get(n.id)!.y));
+  assert.ok(rows.size > 1, 'the children of T0200 wrap');
+  assertNoNodeOverlaps(result.nodes);
+
+  const t0206 = map.get('T0206')!;
+  const t0207 = map.get('T0207')!;
+  const t0208 = map.get('T0208')!;
+  const t0209 = map.get('T0209')!;
+
+  assert.ok(t0207.x < t0206.x, `Expected T0207.x (${t0207.x}) < T0206.x (${t0206.x})`);
+  assert.ok(Math.abs(centerX(t0209) - centerX(t0207)) < 1e-6, 'T0209 center must align with T0207 center');
+  assert.ok(Math.abs(centerX(t0208) - centerX(t0206)) < 1e-6, 'T0208 center must align with T0206 center');
+  assert.ok(t0209.x + t0209.width < t0208.x, 'Downward child edges T0207->T0209 and T0206->T0208 must not cross');
+
+  // Verify no crossings among rank-2 outgoing edges from layer 1 to layer 2.
+  const childEdges = result.edges.filter((e) => e.to === 'T0208' || e.to === 'T0209');
+  assert.strictEqual(childEdges.length, 2);
+  let crossings = 0;
+  for (let i = 0; i < childEdges.length; i++) {
+    for (let j = i + 1; j < childEdges.length; j++) {
+      const e1 = childEdges[i];
+      const e2 = childEdges[j];
+      const u1 = centerX(map.get(e1.from)!);
+      const v1 = centerX(map.get(e1.to)!);
+      const u2 = centerX(map.get(e2.from)!);
+      const v2 = centerX(map.get(e2.to)!);
+      if ((u1 < u2 && v1 > v2) || (u1 > u2 && v1 < v2)) crossings++;
+    }
+  }
+  assert.strictEqual(crossings, 0);
+});
+
+test('20-ticket linear chain assigns 20 strictly descending ranks and consistent vertical geometry', () => {
+  const nodes: LayoutTicketNodeInput[] = Array.from({ length: 20 }, (_, i) =>
+    node(`T${String(301 + i).padStart(4, '0')}`),
+  );
+  const edges: LayoutTicketEdgeInput[] = Array.from({ length: 19 }, (_, i) =>
+    edge(`T${String(301 + i).padStart(4, '0')}`, `T${String(302 + i).padStart(4, '0')}`),
+  );
+
+  const result = layoutTicketGraph(nodes, edges);
+  const map = byIdMap(result.nodes);
+
+  assert.strictEqual(result.nodes.length, 20);
+  assert.strictEqual(result.edges.length, 19);
+  assert.strictEqual(result.stats.cycleEdgeCount, 0);
+  assert.strictEqual(result.height, 20 * 132 + 19 * 54 + 24 * 2);
+
+  const baseX = map.get('T0301')!.x;
+  for (let i = 0; i < 20; i++) {
+    const cur = map.get(`T${String(301 + i).padStart(4, '0')}`)!;
+    assert.strictEqual(cur.x, baseX);
+    if (i > 0) {
+      const prev = map.get(`T${String(300 + i).padStart(4, '0')}`)!;
+      assert.ok(cur.y > prev.y);
+    }
+  }
+});
+
+test('independent trees start at the same top row even when there are enough roots to wrap a fan', () => {
+  const rootIds = ['T0001', 'T0002', 'T0003', 'T0004', 'T0005', 'T0006'];
+  const nodes = [...rootIds, 'T0007', 'T0008'].map((id) => node(id));
+  const edges = [edge('T0001', 'T0007'), edge('T0006', 'T0008')];
+
+  const result = layoutTicketGraph(nodes, edges);
+  const positions = byIdMap(result.nodes);
+  const rootY = positions.get(rootIds[0])!.y;
+
+  assert.ok(rootIds.every((id) => positions.get(id)!.y === rootY));
+  assert.strictEqual(result.edges.length, edges.length);
+  assertNoNodeOverlaps(result.nodes);
+});
+
+test('both links into a ticket with two parents are of one kind', () => {
+  const nodes = [node('T0001'), node('T0002'), node('T0003')];
+
+  const result = layoutTicketGraph(nodes, [edge('T0001', 'T0003'), edge('T0002', 'T0003', 'weak')]);
+
+  assert.deepStrictEqual(
+    result.edges.map((e) => `${e.from}->${e.to} ${e.kind}`),
+    ['T0001->T0003 tree', 'T0002->T0003 tree'],
+  );
+});
+
+test('transitive reduction does not draw a redundant shortcut', () => {
+  const nodes = [node('T0001'), node('T0002'), node('T0003')];
+  const edges = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0001', 'T0003', 'weak')];
+
+  const result = layoutTicketGraph(nodes, edges);
+
+  assert.deepStrictEqual(
+    result.edges.map((e) => `${e.from}->${e.to}`),
+    ['T0001->T0002', 'T0002->T0003'],
+  );
+});
+
+test('a forward mention is a calm forward arc without breaking rank order', () => {
+  const nodes = [node('T0001'), node('T0002'), node('T0003')];
+  const edges = [
+    edge('T0001', 'T0002'),
+    edge('T0002', 'T0003'),
+    edge('T0003', 'T0002', 'weak', 'forward', ['Inputs']),
+  ];
+
+  const result = layoutTicketGraph(nodes, edges);
+  const map = byIdMap(result.nodes);
+
+  assert.strictEqual(result.stats.cycleEdgeCount, 0);
+  assert.deepStrictEqual(result.stats.cycleNodeIds, []);
+  assert.strictEqual(map.get('T0003')!.hasCycle, false);
+  assert.ok(map.get('T0001')!.y < map.get('T0002')!.y);
+  assert.ok(map.get('T0002')!.y < map.get('T0003')!.y);
+
+  const arc = result.edges.find((e) => e.kind === 'forward');
+  assert.ok(arc);
+  assert.strictEqual(arc.from, 'T0003');
+  assert.strictEqual(arc.to, 'T0002');
+});
+
+test('a mutual dependency stays a cycle', () => {
+  const nodes = [node('T0001'), node('T0002')];
+  const edges = [
+    { ...edge('T0001', 'T0002'), mutual: true },
+    { ...edge('T0002', 'T0001', 'strong', 'forward'), mutual: true },
+  ];
+
+  const result = layoutTicketGraph(nodes, edges);
+
+  assert.strictEqual(result.stats.cycleEdgeCount, 1);
+  assert.deepStrictEqual(result.stats.cycleNodeIds, ['T0001', 'T0002']);
+  assert.ok(result.nodes.every((n) => n.hasCycle));
+  assert.strictEqual(result.edges.filter((e) => e.kind === 'cycle').length, 1);
+});
+
+test('a forward arc has no label and keeps no room for one', () => {
+  const nodes = ['T0001', 'T0002', 'T0003', 'T0004'].map((id) => node(id));
+  const chain = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0003', 'T0004')];
+  const arcs = [edge('T0003', 'T0001', 'weak', 'forward'), edge('T0004', 'T0002', 'weak', 'forward')];
+
+  const result = layoutTicketGraph(nodes, [...chain, ...arcs]);
+  const [inner, outer] = result.edges.filter((e) => e.kind === 'forward').map((e) => e.laneX!).sort((a, b) => a - b);
+
+  assert.ok(result.edges.every((e) => e.labelPos === undefined));
+  // The arcs share a height, so the second one stands a line gap away, and the canvas ends right after it.
+  assert.strictEqual(outer - inner, 12);
+  assert.strictEqual(result.width, outer + 8);
+});
+
+test('every arc label sits against the vertical run of its own arc, clear of cards and of other labels', () => {
+  const nodes = ['T0001', 'T0002', 'T0003', 'T0004', 'T0005'].map((id) => node(id));
+  const chain = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0003', 'T0004'), edge('T0004', 'T0005')];
+  const arcs = [
+    mutualArc('T0003', 'T0001'),
+    mutualArc('T0004', 'T0002'),
+    mutualArc('T0005', 'T0003'),
+    mutualArc('T0002', 'T0001'),
+  ];
+
+  const result = layoutTicketGraph(nodes, [...chain, ...arcs]);
+  const labels = result.edges.filter((e) => e.kind === 'cycle').map((e) => ({ laneX: e.laneX!, ...e.labelPos! }));
+  const cardsRight = Math.max(...result.nodes.map((n) => n.x + n.width));
+
+  assert.strictEqual(labels.length, arcs.length);
+  for (const label of labels) {
+    assert.strictEqual(label.x, label.laneX + 5);
+    assert.ok(label.laneX > cardsRight);
+    assert.ok(label.x + 80 < result.width);
+  }
+  for (const a of labels) {
+    for (const b of labels) {
+      if (a !== b) assert.ok(Math.abs(a.x - b.x) >= 85 || Math.abs(a.y - b.y) >= 14, `labels collide at ${a.x},${a.y}`);
+    }
+  }
+});
+
+/** The vertical run of every arc, and the label if it has one, stay off the cards; the label box is the one the layout reserves. */
+function assertArcsClearOfCards(result: ReturnType<typeof layoutTicketGraph>): void {
+  const map = byIdMap(result.nodes);
+  for (const arc of result.edges.filter((e) => e.laneX !== undefined)) {
+    const u = map.get(arc.from)!;
+    const v = map.get(arc.to)!;
+    const top = Math.min(u.y, v.y) + u.height * 0.35;
+    const bottom = Math.max(u.y, v.y) + u.height * 0.45;
+    const label = arc.labelPos;
+    for (const c of result.nodes) {
+      const lineHits = c.x <= arc.laneX! && arc.laneX! <= c.x + c.width && c.y < bottom && c.y + c.height > top;
+      const labelHits =
+        label !== undefined && c.x < label.x + 84 && c.x + c.width > label.x && c.y < label.y + 7 && c.y + c.height > label.y - 7;
+      assert.ok(!lineHits && !labelHits, `arc ${arc.from}->${arc.to} runs over ${c.id}`);
+    }
+  }
+}
+
+const trunk = [edge('T0001', 'T0002'), edge('T0002', 'T0003')];
+
+/** An arc goes right after `besideId`, although other cards reach further right at other heights. */
+const nearArcCases = [
+  {
+    name: 'separate trees outside the height of an arc do not push it away',
+    ids: ['T0001', 'T0002', 'T0003', 'T0007', 'T0008', 'T0009'],
+    edges: [...trunk, edge('T0003', 'T0002', 'weak', 'forward')],
+    besideId: 'T0002',
+  },
+  {
+    name: 'a far branch of the same tree outside the height of an arc does not push it away',
+    ids: ['T0001', 'T0002', 'T0003', 'T0004', 'T0005', 'T0006'],
+    edges: [
+      ...trunk,
+      edge('T0003', 'T0004'),
+      edge('T0003', 'T0005'),
+      edge('T0003', 'T0006'),
+      edge('T0002', 'T0001', 'weak', 'forward'),
+    ],
+    besideId: 'T0001',
+  },
+  {
+    name: 'an arc steps over a card standing close to the right at its height, line and label',
+    ids: ['T0001', 'T0002', 'T0003', 'T0004', 'T0007', 'T0008', 'T0009'],
+    edges: [...trunk, edge('T0001', 'T0004'), mutualArc('T0003', 'T0002')],
+    besideId: 'T0004',
+  },
+];
+
+for (const { name, ids, edges, besideId } of nearArcCases) {
+  test(name, () => {
+    const result = layoutTicketGraph(
+      ids.map((id) => node(id)),
+      edges,
+    );
+    const beside = byIdMap(result.nodes).get(besideId)!;
+    const arc = result.edges.find((e) => e.laneX !== undefined)!;
+
+    // The two cards of an arc may differ by a fraction of a pixel after relaxation.
+    assert.ok(Math.abs(arc.laneX! - (beside.x + beside.width + 22)) < 1, `lane at ${arc.laneX}, card ends at ${beside.x + beside.width}`);
+    assert.ok(result.nodes.some((n) => n.x > arc.laneX!), 'the scenario needs a card further right');
+    assertArcsClearOfCards(result);
+  });
+}
+
+test('empty task returns empty layout with positive dimensions and zeroed stats', () => {
+  const result = layoutTicketGraph([], []);
+
+  assert.deepStrictEqual(result.nodes, []);
+  assert.deepStrictEqual(result.edges, []);
+  assert.ok(result.width > 0);
+  assert.ok(result.height > 0);
+  assert.deepStrictEqual(result.stats, {
+    cycleEdgeCount: 0,
+    cycleNodeIds: [],
+  });
+});
+
+test('computeLayoutStructuralKey ignores the order of tickets and changes with the links', () => {
+  const nodes = [node('T0001'), node('T0002')];
+  const edges = [edge('T0001', 'T0002')];
+
+  const key = computeLayoutStructuralKey(nodes, edges);
+
+  assert.strictEqual(computeLayoutStructuralKey([...nodes].reverse(), edges), key);
+  assert.notStrictEqual(computeLayoutStructuralKey(nodes, []), key);
+});
+
+/** A tree of three, a second branch and a forward arc from T0002 to T0004. */
+function dragSample() {
+  return layoutTicketGraph(
+    ['T0001', 'T0002', 'T0003', 'T0004'].map((id) => node(id)),
+    [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0001', 'T0004'), edge('T0002', 'T0004', 'weak', 'forward')],
+  );
+}
+
+/** The first and the last point of a path. */
+function pathEnds(path: string): number[] {
+  const numbers = path.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  return [...numbers.slice(0, 2), ...numbers.slice(-2)];
+}
+
+test('without a moved card the layout is returned as it is', () => {
+  const layout = dragSample();
+  assert.equal(applyCardOffsets(layout, new Map()), layout);
+  assert.equal(applyCardOffsets(layout, new Map([['T0003', { dx: 0, dy: 0 }], ['T0999', { dx: 5, dy: 5 }]])), layout);
+});
+
+test('links of a dragged card start and end on its new edges and the other tree links stay', () => {
+  const layout = dragSample();
+  const moved = applyCardOffsets(layout, new Map([['T0002', { dx: 400, dy: 300 }]]));
+  const card = byIdMap(moved.nodes).get('T0002')!;
+  const path = (id: string) => moved.edges.find((e) => e.id === id)!.path;
+  assert.deepStrictEqual(pathEnds(path('T0001->T0002:tree')).slice(2), [centerX(card), card.y]);
+  assert.deepStrictEqual(pathEnds(path('T0002->T0003:tree')).slice(0, 2), [centerX(card), card.y + card.height]);
+  assert.equal(path('T0001->T0004:tree'), layout.edges.find((e) => e.id === 'T0001->T0004:tree')!.path);
+  const arc = moved.edges.find((e) => e.kind === 'forward')!;
+  const other = byIdMap(moved.nodes).get('T0004')!;
+  assert.ok(arc.laneX! > card.x + card.width && arc.laneX! > other.x + other.width);
+  assert.ok(moved.left + moved.width > card.x + card.width && moved.top + moved.height > card.y + card.height);
+});
+
+test('a branch drag keeps the places of the branch relative to each other, and the canvas grows left and up with it', () => {
+  const layout = dragSample();
+  const { x, y } = byIdMap(layout.nodes).get('T0002')!;
+  const offsets: CardOffsets = dragCards(layout.nodes, new Map(), branchIds(layout.nodes, 'T0002'), 'T0002', { x: x - 10_000, y: y - 10_000 });
+  assert.deepStrictEqual([...offsets.keys()].sort(), ['T0002', 'T0003']);
+  const before = byIdMap(layout.nodes);
+  const moved = applyCardOffsets(layout, offsets);
+  const after = byIdMap(moved.nodes);
+  for (const axis of ['x', 'y'] as const) {
+    for (const id of ['T0002', 'T0003']) assert.ok(Math.abs(after.get(id)![axis] - before.get(id)![axis] + 10_000) < 1e-6);
+  }
+  assert.deepStrictEqual([layout.left, layout.top], [0, 0]);
+  assert.ok(moved.left < -9_000 && moved.top < -9_000);
+  for (const n of moved.nodes) assert.ok(n.x + n.width < moved.left + moved.width && n.y + n.height < moved.top + moved.height);
+  const link = (l: typeof layout) => l.edges.find((e) => e.id === 'T0002->T0003:tree')!.path;
+  assert.equal(pathEnds(link(moved))[0], pathEnds(link(layout))[0] + offsets.get('T0002')!.dx);
+});
+
+/** T0001 with the children `ids`, and a forward mention between two of them. */
+function row(ids: string[], from: string, to: string) {
+  return layoutTicketGraph(
+    ['T0001', ...ids].map((id) => node(id)),
+    [...ids.map((id) => edge('T0001', id)), edge(from, to, 'weak', 'forward')],
+  );
+}
+
+/** The free room between two cards of one row. */
+function gapBetween(result: ReturnType<typeof layoutTicketGraph>, a: string, b: string): number {
+  const [left, right] = [a, b].map((id) => byIdMap(result.nodes).get(id)!).sort((u, v) => u.x - v.x);
+  return right.x - left.x - left.width;
+}
+
+function forwardArc(result: ReturnType<typeof layoutTicketGraph>) {
+  return result.edges.find((e) => e.kind === 'forward')!;
+}
+
+for (const [way, from, to] of [['left', 'T0003', 'T0002'], ['right', 'T0002', 'T0003']]) {
+  test(`neighbours in a row move apart for a straight arrow that points ${way}`, () => {
+    const result = row(['T0002', 'T0003'], from, to);
+    const map = byIdMap(result.nodes);
+    const [u, v] = [map.get(from)!, map.get(to)!];
+    const [x1, y1, x2, y2] = pathEnds(forwardArc(result).path);
+
+    assert.strictEqual(gapBetween(result, from, to), 72);
+    assert.strictEqual(forwardArc(result).laneX, undefined);
+    assert.strictEqual(y1, y2);
+    assert.deepStrictEqual([x1, x2], u.x > v.x ? [u.x, v.x + v.width] : [u.x + u.width, v.x]);
+  });
+}
+
+test('with a card between its ends a forward arc goes round, and the row keeps its gaps', () => {
+  const result = row(['T0002', 'T0003', 'T0004'], 'T0004', 'T0002');
+
+  assert.ok(forwardArc(result).laneX !== undefined);
+  assert.deepStrictEqual([gapBetween(result, 'T0002', 'T0003'), gapBetween(result, 'T0003', 'T0004')], [24, 24]);
+});
+
+test('neighbours in a wrapped fan move apart too', () => {
+  const ids = ['T0002', 'T0003', 'T0004', 'T0005', 'T0006'];
+  const result = row(ids, 'T0003', 'T0002');
+
+  assert.strictEqual(gapBetween(result, 'T0002', 'T0003'), 72);
+  assert.strictEqual(gapBetween(result, 'T0003', 'T0004'), 20);
+  assert.strictEqual(forwardArc(result).laneX, undefined);
+});
+
+test('a straight arrow keeps off the heights at which side arcs use the same card edge', () => {
+  const nodes = ['T0001', 'T0002', 'T0003', 'T0004'].map((id) => node(id));
+  const result = layoutTicketGraph(nodes, [
+    edge('T0001', 'T0002'),
+    edge('T0001', 'T0003'),
+    edge('T0003', 'T0004'),
+    edge('T0003', 'T0002', 'weak', 'forward'),
+    edge('T0004', 'T0002', 'weak', 'forward'),
+  ]);
+  const card = byIdMap(result.nodes).get('T0002')!;
+  const arrow = result.edges.find((e) => e.from === 'T0003' && e.kind === 'forward')!;
+  const height = pathEnds(arrow.path)[1];
+
+  assert.strictEqual(arrow.laneX, undefined);
+  for (const used of [0.35, 0.45]) assert.ok(Math.abs(height - (card.y + card.height * used)) >= 20);
+});
+
+test('a drag into a row and out of it switches between the straight arrow and the side arc', () => {
+  const layout = row(['T0002', 'T0003', 'T0004'], 'T0004', 'T0002');
+  const map = byIdMap(layout.nodes);
+  const beside = map.get('T0002')!.x + 220 + 40 - map.get('T0004')!.x;
+  const lane = (dx: number, dy: number) =>
+    forwardArc(applyCardOffsets(layout, new Map([['T0004', { dx, dy }], ['T0003', { dx: 900, dy: 0 }]]))).laneX;
+
+  assert.strictEqual(lane(beside, 0), undefined);
+  assert.strictEqual(lane(beside, 40), undefined);
+  assert.ok(lane(beside, 100) !== undefined, 'apart in height');
+  assert.ok(lane(beside - 30, 0) !== undefined, 'no room for an arrow');
+  assert.ok(forwardArc(applyCardOffsets(layout, new Map([['T0004', { dx: 500, dy: 0 }], ['T0003', { dx: 0, dy: 1 }]]))).laneX !== undefined, 'a card between');
+});
+
+test('a spread row takes the lines passing through it along, so no card slides onto one', () => {
+  // The long line T0003 -> T0006 passes the row of T0004 and T0005.
+  const result = layoutTicketGraph(
+    ['T0001', 'T0002', 'T0003', 'T0004', 'T0005', 'T0006'].map((id) => node(id)),
+    [
+      edge('T0001', 'T0002'),
+      edge('T0001', 'T0003'),
+      edge('T0003', 'T0004'),
+      edge('T0002', 'T0005'),
+      edge('T0005', 'T0006'),
+      edge('T0003', 'T0006'),
+      edge('T0005', 'T0004', 'weak', 'forward'),
+    ],
+  );
+  assert.strictEqual(forwardArc(result).laneX, undefined);
+  // The point of a long line in a row is where one curve of its path ends and the next one begins.
+  for (const line of result.edges.filter((e) => e.laneX === undefined && e.kind !== 'forward')) {
+    for (const [, x, y] of line.path.matchAll(/, (-?[\d.]+) (-?[\d.]+) C/g)) {
+      const hit = result.nodes.find((n) => +x > n.x && +x < n.x + n.width && +y >= n.y && +y <= n.y + n.height);
+      assert.strictEqual(hit, undefined, `${line.from}->${line.to} goes through ${hit?.id}`);
+    }
+  }
+});
+
+/** The points of the last piece of a path that are no farther than the tip from its end, against the straight line through it. */
+function strayAtTip(path: string): number {
+  const points = pathPoints(path);
+  const [x, y] = points.slice(-2);
+  let stray = 0;
+  for (let i = points.length - 4; i >= 0 && Math.hypot(points[i] - x, points[i + 1] - y) <= 15; i -= 2) stray = Math.max(stray, Math.abs(points[i] - x));
+  return stray;
+}
+
+// The card stands about as high as the source of its arrow and far to a side; `dy` is from the top of one to the top of the other.
+// `loop` is how far above the straight piece the curve aims from, where the loop is wider than the plain curve.
+for (const [name, dy, loop] of [['a little below', CARD_H + 20, 110], ['above', -150, undefined]] as const) {
+  test(`the arrow into a card dragged far aside and ${name} its source ends with a straight piece down`, () => {
+    const layout = dragSample();
+    const map = byIdMap(layout.nodes);
+    const [u, v] = [map.get('T0001')!, map.get('T0002')!];
+    const moved = applyCardOffsets(layout, new Map([['T0002', { dx: u.x - 500 - v.x, dy: u.y + dy - v.y }]]));
+    const drawn = straightTips(moved);
+    const card = byIdMap(drawn.nodes).get('T0002')!;
+    const path = drawn.edges.find((e) => e.id === 'T0001->T0002:tree')!.path;
+    assert.match(path, new RegExp(`, ${centerX(card)} ${card.y - 15} L ${centerX(card)} ${card.y}$`));
+    assert.ok(strayAtTip(path) < 0.01);
+    if (loop) assert.match(path, new RegExp(`, ${centerX(card)} ${card.y - 15 - loop}, ${centerX(card)} ${card.y - 15} L`));
+    // It comes to the straight piece from above, and the canvas holds all of it.
+    const points = pathPoints(path);
+    assert.ok(points.every((value, i) => i % 2 === 0 || value >= drawn.top));
+    assert.deepStrictEqual(pathEnds(path), pathEnds(moved.edges.find((e) => e.id === 'T0001->T0002:tree')!.path));
+  });
+}
+
+test('a routed line gets its straight piece without a wider loop, which would take it past its way', () => {
+  const layout = dragSample();
+  const routed = { ...layout.edges[0], path: 'M 0 0 C 0 40, -500 92, -500 132' };
+  const [drawn] = straightTips({ ...layout, edges: [routed] }).edges;
+  assert.equal(drawn.path, 'M 0 0 C 0 40, -500 77, -500 117 L -500 132');
+});
+
+test('a line that already comes straight into its card is not changed', () => {
+  const layout = dragSample();
+  const moved = applyCardOffsets(layout, new Map([['T0002', { dx: 20, dy: 300 }]]));
+  const alone = { ...moved, edges: moved.edges.filter((e) => e.id === 'T0001->T0002:tree') };
+  assert.equal(straightTips(alone), alone);
+});
+
+test('an arrow that turns once into the side of a card keeps a straight piece before its tip', () => {
+  const layout = dragSample();
+  const turned = { ...layout.edges[0], path: 'M 0 0 L 0 74 Q 0 100, 26 100 L 26 100' };
+  const [drawn] = straightTips({ ...layout, edges: [turned] }).edges;
+  assert.equal(drawn.path, 'M 0 0 L 0 89 Q 0 100, 11 100 L 26 100');
+});
+
+test('the canvas takes in the loop of a link to a card dragged above its parent', () => {
+  const layout = row(['T0002', 'T0003'], 'T0003', 'T0002');
+  const moved = applyCardOffsets(layout, new Map([['T0002', { dx: 0, dy: -3000 }]]));
+  const link = moved.edges.find((e) => e.id === 'T0001->T0002:tree')!;
+  const [, y1, , c1, , c2, , y2] = link.path.match(/-?[\d.]+/g)!.map(Number);
+  // A tenth of the way along, the curve is below every card.
+  const low = 0.729 * y1 + 0.243 * c1 + 0.027 * c2 + 0.001 * y2;
+  assert.ok(low > Math.max(...moved.nodes.map((n) => n.y + n.height)));
+  assert.ok(moved.top + moved.height > low);
+});
+
+test('an arrow tells also about the links into its card that are not drawn because their path comes in by it', () => {
+  const cases: { name: string; pairs: [string, string][]; expected: Record<string, string[]> }[] = [
+    { name: 'a chain', pairs: [['T0141', 'T0144'], ['T0144', 'T0147'], ['T0141', 'T0147']], expected: { 'T0144->T0147:tree': ['T0141'] } },
+    {
+      name: 'two hidden ancestors, by number',
+      pairs: [['T0003', 'T0004'], ['T0002', 'T0004'], ['T0001', 'T0004'], ['T0001', 'T0002'], ['T0002', 'T0003']],
+      expected: { 'T0003->T0004:tree': ['T0001', 'T0002'] },
+    },
+    {
+      name: 'a path by each of two last arrows, and one that comes by one of them alone',
+      pairs: [['T0001', 'T0003'], ['T0001', 'T0004'], ['T0002', 'T0004'], ['T0003', 'T0005'], ['T0004', 'T0005'], ['T0001', 'T0005'], ['T0002', 'T0005']],
+      expected: { 'T0003->T0005:tree': ['T0001'], 'T0004->T0005:tree': ['T0001', 'T0002'] },
+    },
+    { name: 'nothing hidden', pairs: [['T0001', 'T0002'], ['T0001', 'T0003']], expected: {} },
+  ];
+  for (const { name, pairs, expected } of cases) {
+    const links = pairs.map(([from, to]) => edge(from, to));
+    const ids = [...new Set(pairs.flat())].sort();
+    assert.deepStrictEqual(Object.fromEntries(hiddenLinks(layoutTicketGraph(ids.map(node), links), links)), expected, name);
+  }
+});

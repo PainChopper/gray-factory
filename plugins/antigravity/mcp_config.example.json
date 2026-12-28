@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "gray-factory": {
+      "command": "D:/path/to/server/GrayFactory.Mcp.Server.exe",
+      "args": [
+        "--runtime-root",
+        "D:/path/to/runtime"
+      ]
+    }
+  }
+}
