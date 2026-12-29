@@ -127,6 +127,7 @@ stays empty until an agent is connected.
 | `src/GrayFactory.Mcp.Server` | MCP server over stdio |
 | `src/GrayFactory.Board`, `board/` | Web host of the board and its page |
 | `hooks/`, `plugins/` | Agent hooks for Claude Code, Codex and Antigravity; Antigravity plugin template |
+| `scripts/` | Command that waits for the owner's decision on the board |
 | `tests/` | .NET tests; the page tests are next to the code in `board/src` |
 
 Written in C# on .NET 10 (ASP.NET Core, Dapper, DbUp, xUnit) and TypeScript (React, Vite, Storybook).

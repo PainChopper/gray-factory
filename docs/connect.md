@@ -10,7 +10,26 @@ How to give a project the rules of Gray Factory. The MCP server and its hook are
 3. For Claude Code, check that it will read `AGENTS.md`. It [reads the file by itself](https://code.claude.com/docs/en/memory#agents-md) only in version 2.1.277 or later, and only if there is no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in the working directory or above it. Otherwise add the line `@AGENTS.md` to the `CLAUDE.md` in your project root, and create that file if there is none. Without the line the agent does not get your rules: `@LEAD` does nothing, and no error is shown.
 4. In your copy, fill in the path to [router.md](../router.md) in your Gray Factory checkout. Use an absolute path or a path relative to your project’s `AGENTS.md`.
 5. Set `RUNTIME_ROOT` to a directory outside the product checkout and create that directory. Each project has its own runtime directory: `RUNTIME_ROOT` and the `--runtime-root` of both the [MCP server](setup.md) and the board must point to it. Give all three the same absolute path: a relative `RUNTIME_ROOT` is resolved from the directory of the project’s `AGENTS.md`, a relative `--runtime-root` of the board from the directory you start it in. For your first project you can use `gray-factory-runtime`, which [Quick start](../README.md#quick-start) creates next to the clone. For another project, run the last two commands of Quick start again from the clone root, with its directory in `--runtime-root` and another `--port` for the board. The first of the two creates the database; without it the board does not start.
-6. Optionally set `BOARD_URL` to the address of this project’s board, for example `http://127.0.0.1:5180`. With it, after moving a task to review the lead starts a background command that reads the board and wakes the chat when you accept or return the task. Claude Code may ask you to allow this command. Without `BOARD_URL`, or if the command does not run, the lead learns of your decision only with your next message: write anything in the chat after you press the button.
+6. Optionally set `BOARD_URL` to the address of this project’s board, for example `http://127.0.0.1:5180`. With it, after moving a task to review the lead runs this command in the background, and its end wakes the chat when you accept or return the task:
+
+   ```
+   node C:/path/to/gray-factory/scripts/wait-for-review.mjs <BOARD_URL> <task number>
+   ```
+
+   For Claude Code, allow it in the project settings, `.claude/settings.json`. Replace `C:/path/to/gray-factory` with the absolute path of your checkout, with forward slashes and without spaces. Keep both rules: on Windows Claude Code may run the command with either tool. If the file already has `permissions.allow`, add the two entries to it.
+
+   ```json
+   {
+     "permissions": {
+       "allow": [
+         "Bash(node C:/path/to/gray-factory/scripts/wait-for-review.mjs *)",
+         "PowerShell(node C:/path/to/gray-factory/scripts/wait-for-review.mjs *)"
+       ]
+     }
+   }
+   ```
+
+   Without these rules Claude Code asks you for permission or refuses the command. Without `BOARD_URL`, or if the command does not run, the lead learns of your decision only with your next message: write anything in the chat after you press the button.
 7. Set `DOCUMENT_LANGUAGE` to the language agents should use for tickets, reports, plans, and notes. Optionally set `COMMIT_LANGUAGE` for commit summaries; English is used when it is not set.
 8. List each role’s profiles using paths relative to the directory containing `router.md`. For Go, CODER reads `rules/go-coding.md` for Go changes. REVIEWER and WATCHDOG read `rules/review-go.md` when reviewing Go code. For C#, CODER reads `rules/csharp-coding.md` for C# changes. REVIEWER and WATCHDOG read `rules/review-csharp.md` when reviewing C# code. The project owner may also add project-specific instructions to the local `AGENTS.md` below the line that tells agents to read `router.md`. Examples include test commands, cache locations, publication rules, and mentorship settings.
 
