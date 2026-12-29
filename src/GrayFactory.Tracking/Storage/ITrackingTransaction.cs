@@ -45,8 +45,10 @@ public interface ITrackingTransaction
     /// <summary>Stores a new ticket and returns it with the number the store issued; <see cref="TicketRecord.Number"/> of the argument is ignored.</summary>
     TicketRecord InsertTicket(TicketRecord ticket);
 
-    /// <summary>Writes the claiming session, claiming client, state and update time of <paramref name="task"/>.</summary>
-    void UpdateTask(TaskRecord task);
+    /// <summary>
+    /// Writes only the state, claiming session, claiming client and update time of the task <paramref name="id"/>.
+    /// </summary>
+    void UpdateTaskState(int id, TaskState state, string? claimedInSessionId, string? claimedByClient, DateTimeOffset updatedAt);
 
     /// <summary>Writes only the title of the task <paramref name="id"/>; its update time is left as it is.</summary>
     void UpdateTaskTitle(int id, string title);
@@ -58,8 +60,8 @@ public interface ITrackingTransaction
 
     void DeleteTaskLink(TaskLink link);
 
-    /// <summary>Writes the state, outcome, path and update time of <paramref name="ticket"/>.</summary>
-    void UpdateTicket(TicketRecord ticket);
+    /// <summary>Writes only the state, outcome, path and update time of the ticket <paramref name="number"/>.</summary>
+    void UpdateTicketState(int number, TicketState state, string? outcome, string? ticketPath, DateTimeOffset updatedAt);
 
     /// <summary>
     /// Appends the journal line of a change to a task. The line is timed by <see cref="TaskRecord.UpdatedAt"/>

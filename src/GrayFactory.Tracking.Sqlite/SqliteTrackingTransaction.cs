@@ -131,7 +131,7 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
         return ticket with { Number = checked((int)number) };
     }
 
-    public void UpdateTask(TaskRecord task)
+    public void UpdateTaskState(int id, TaskState state, string? claimedInSessionId, string? claimedByClient, DateTimeOffset updatedAt)
     {
         const string sql = """
             UPDATE Tasks SET ClaimedInSessionId = $claimedInSessionId, ClaimedByClient = $claimedByClient, State = $state, UpdatedAt = $updatedAt
@@ -139,11 +139,11 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             """;
         connection.Execute(sql, new
         {
-            claimedInSessionId = task.ClaimedInSessionId,
-            claimedByClient = task.ClaimedByClient,
-            state = ModelNames.ToText(task.State),
-            updatedAt = StoredTime.Format(task.UpdatedAt),
-            id = task.Id,
+            claimedInSessionId,
+            claimedByClient,
+            state = ModelNames.ToText(state),
+            updatedAt = StoredTime.Format(updatedAt),
+            id,
         }, transaction);
     }
 
@@ -165,7 +165,7 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             new { from = link.FromTaskId, to = link.ToTaskId },
             transaction);
 
-    public void UpdateTicket(TicketRecord ticket)
+    public void UpdateTicketState(int number, TicketState state, string? outcome, string? ticketPath, DateTimeOffset updatedAt)
     {
         const string sql = """
             UPDATE Tickets SET State = $state, Outcome = $outcome, TicketPath = $ticketPath, UpdatedAt = $updatedAt
@@ -173,11 +173,11 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             """;
         connection.Execute(sql, new
         {
-            state = ModelNames.ToText(ticket.State),
-            outcome = ticket.Outcome,
-            ticketPath = ticket.TicketPath,
-            updatedAt = StoredTime.Format(ticket.UpdatedAt),
-            number = ticket.Number,
+            state = ModelNames.ToText(state),
+            outcome,
+            ticketPath,
+            updatedAt = StoredTime.Format(updatedAt),
+            number,
         }, transaction);
     }
 
