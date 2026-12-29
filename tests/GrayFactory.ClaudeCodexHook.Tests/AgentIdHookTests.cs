@@ -31,10 +31,10 @@ public sealed class AgentIdHookTests
     }
 
     [Theory]
-    [InlineData("""{"hook_event_name":"PreToolUse","agent_id":"a5efec01921e00626","agent_type":"general-purpose","tool_input":{"text":"x"}}""", "a5efec01921e00626")]
-    [InlineData("""{"hook_event_name":"PreToolUse","agent_id":"","tool_input":{"text":"x"}}""", "main")]
-    [InlineData("""{"hook_event_name":"PreToolUse","agent_id":null,"tool_input":{"text":"x"}}""", "main")]
-    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{"text":"x"}}""", "main")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","agent_id":"a5efec01921e00626","agent_type":"general-purpose","tool_input":{"text":"x"}}""", "a5efec01921e00626")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","agent_id":"","tool_input":{"text":"x"}}""", "main")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","agent_id":null,"tool_input":{"text":"x"}}""", "main")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{"text":"x"}}""", "main")]
     public void BuildReply_AgentIdOfTheInput_BecomesTheValueOrMain(string input, string expected)
     {
         Assert.True(AgentIdHook.TryBuildReply(input, AgentIdHook.Client, out string? reply, out _));
@@ -45,9 +45,9 @@ public sealed class AgentIdHookTests
     }
 
     [Theory]
-    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{"text":"x"}}""")]
-    [InlineData("""{"hook_event_name":"PreToolUse","session_id":null,"tool_input":{"text":"x"}}""")]
-    [InlineData("""{"hook_event_name":"PreToolUse","session_id":"","tool_input":{"text":"x"}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{"text":"x"}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","session_id":null,"tool_input":{"text":"x"}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","session_id":"","tool_input":{"text":"x"}}""")]
     public void BuildReply_MissingNullOrEmptySessionId_SetsSessionHashToNull(string input)
     {
         Assert.True(AgentIdHook.TryBuildReply(input, AgentIdHook.Client, out string? reply, out _));
@@ -62,7 +62,7 @@ public sealed class AgentIdHookTests
     public void BuildReply_ModelPassedSpoofedHiddenFields_AllThreeAreOverwritten()
     {
         const string input = """
-            {"hook_event_name":"PreToolUse","session_id":"gray-factory-session-тест-é-01","tool_input":{"text":"x","agentId":"model-claims-this","client":"antigravity","sessionHash":"0000000000000000000000000000000000000000000000000000000000000000"}}
+            {"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","session_id":"gray-factory-session-тест-é-01","tool_input":{"text":"x","agentId":"model-claims-this","client":"antigravity","sessionHash":"0000000000000000000000000000000000000000000000000000000000000000"}}
             """;
 
         Assert.True(AgentIdHook.TryBuildReply(input, AgentIdHook.Client, out string? reply, out _));
@@ -72,6 +72,31 @@ public sealed class AgentIdHookTests
         Assert.Equal("claude-code", updated.GetProperty("client").GetString());
         Assert.Equal(SharedVectorSha256, updated.GetProperty("sessionHash").GetString());
         Assert.Equal(["text", "agentId", "client", "sessionHash"], updated.EnumerateObject().Select(property => property.Name));
+    }
+
+    [Theory]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"x"}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__other__show_task","tool_input":{}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory-other__show_task","tool_input":{}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":null,"tool_input":{}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":42,"tool_input":{}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{},"agent_id":42}""")]
+    public void BuildReply_CallOfAnotherTool_SaysNothing(string input)
+    {
+        Assert.True(AgentIdHook.TryBuildReply(input, AgentIdHook.Client, out string? reply, out string? error));
+
+        Assert.Equal(string.Empty, reply);
+        Assert.Null(error);
+    }
+
+    [Fact]
+    public void BuildReply_ToolNameWithUnderscore_AsCodexSpellsIt_Allows()
+    {
+        Assert.True(AgentIdHook.TryBuildReply(
+            """{"hook_event_name":"PreToolUse","tool_name":"mcp__gray_factory__probe","tool_input":{}}""", "codex", out string? reply, out _));
+
+        Assert.Equal("codex", UpdatedInput(reply).GetProperty("client").GetString());
     }
 
     [Fact]
@@ -90,7 +115,7 @@ public sealed class AgentIdHookTests
     [Fact]
     public void BuildReply_NoArguments_ReturnsOnlyHiddenHookFields()
     {
-        Assert.True(AgentIdHook.TryBuildReply("""{"hook_event_name":"PreToolUse","tool_input":{}}""", AgentIdHook.Client, out string? reply, out _));
+        Assert.True(AgentIdHook.TryBuildReply("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{}}""", AgentIdHook.Client, out string? reply, out _));
 
         Assert.Equal("""{"agentId":"main","client":"claude-code","sessionHash":null}""", UpdatedInput(reply).GetRawText());
     }
@@ -102,13 +127,13 @@ public sealed class AgentIdHookTests
     [InlineData("null")]
     [InlineData("""{"hook_event_name":"PostToolUse","tool_input":{}}""")]
     [InlineData("""{"tool_input":{}}""")]
-    [InlineData("""{"hook_event_name":"PreToolUse"}""")]
-    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":"text"}""")]
-    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"agent_id":42}""")]
-    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"session_id":42}""")]
-    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"session_id":true}""")]
-    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"session_id":{}}""")]
-    [InlineData("""{"hook_event_name":"PreToolUse","tool_input":{},"session_id":[]}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe"}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":"text"}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{},"agent_id":42}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{},"session_id":42}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{},"session_id":true}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{},"session_id":{}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{},"session_id":[]}""")]
     public void BuildReply_InputIsNotValidPreToolUseEventWithStrings_IsRefused(string input)
     {
         Assert.False(AgentIdHook.TryBuildReply(input, AgentIdHook.Client, out string? reply, out string? error));

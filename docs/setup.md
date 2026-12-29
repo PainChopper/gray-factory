@@ -36,7 +36,12 @@ task or ticket.
 ### Claude Code and Codex (`hooks/claude-codex-hook`)
 
 `GrayFactory.ClaudeCodexHook` (`hooks/claude-codex-hook/`) is a `PreToolUse` command hook of Claude Code; the same file also
-works in Codex. It reads the hook input from standard input and writes the reply to standard output:
+works in Codex. It answers only for the tools of Gray Factory, those whose `tool_name` starts with `mcp__gray-factory__`
+or `mcp__gray_factory__`; for any other tool, or without a `tool_name`, it exits with code 0 and writes nothing, so it
+neither allows, denies nor changes that call. Keep the server name `gray-factory`: under another name the hook says
+nothing and every changing call gets `LEAD_REQUIRED`.
+
+The hook reads its input from standard input. For a Gray Factory call the reply on standard output has
 `permissionDecision` `allow` and `updatedInput`, the arguments of the call as the model sent them plus three fields
 (forcefully overwritten whatever the model sent):
 
@@ -44,8 +49,12 @@ works in Codex. It reads the hook input from standard input and writes the reply
 - `client` — `"claude-code"` by default, or the name given by the launch parameter `--client <name>`.
 - `sessionHash` — lowercase hex SHA-256 of UTF-8 `session_id`, or `null` if `session_id` is absent or empty.
 
-An input that is not a `PreToolUse` event with `tool_input`, or has a non-string `agent_id` or `session_id`, writes an
-error to standard error, exits with code 1 and writes nothing to standard output. The hook writes no files, reads no
+In Claude Code `allow` means that you are not asked about these calls. Your `deny` and `ask` rules still apply, and in
+plan mode Claude Code asks about the changing tools as it would without the hook. Codex decides on its own, see
+[Codex](#codex).
+
+An input that is not a `PreToolUse` event, or a Gray Factory call without `tool_input` or with a non-string `agent_id`
+or `session_id`, writes an error to standard error, exits with code 1 and writes nothing to standard output. The hook writes no files, reads no
 environment and has no NuGet dependencies.
 
 Launch parameters: none (client `claude-code`) or exactly `--client <non-empty name>`. Any other arguments write a usage

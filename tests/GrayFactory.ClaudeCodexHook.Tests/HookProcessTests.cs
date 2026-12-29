@@ -13,7 +13,7 @@ public sealed class HookProcessTests
     [Fact]
     public async Task Run_SubagentInputWithSharedVectorSession_WritesReplyAndExitsWithCode0()
     {
-        string input = $$$"""{"hook_event_name":"PreToolUse","agent_id":"a5efec01921e00626","session_id":"{{{AgentIdHookTests.SharedVectorInput}}}","tool_input":{"text":"é"}}""";
+        string input = $$$"""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","agent_id":"a5efec01921e00626","session_id":"{{{AgentIdHookTests.SharedVectorInput}}}","tool_input":{"text":"é"}}""";
         HookRun run = await RunAsync(input);
 
         Assert.Equal(0, run.ExitCode);
@@ -28,8 +28,8 @@ public sealed class HookProcessTests
     }
 
     [Theory]
-    [InlineData("""{"hook_event_name":"PreToolUse","session_id":"gray-factory-session-тест-é-01","tool_input":{"a":1}}""", "main")]
-    [InlineData("""{"hook_event_name":"PreToolUse","agent_id":"sub1","session_id":"gray-factory-session-тест-é-01","tool_input":{"a":1}}""", "sub1")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","session_id":"gray-factory-session-тест-é-01","tool_input":{"a":1}}""", "main")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","agent_id":"sub1","session_id":"gray-factory-session-тест-é-01","tool_input":{"a":1}}""", "sub1")]
     public async Task Run_ClientArgument_SetsThatClientAndKeepsAgentIdAndSessionHash(string input, string expectedAgentId)
     {
         HookRun run = await RunAsync(input, "--client", "codex");
@@ -46,11 +46,23 @@ public sealed class HookProcessTests
     [Fact]
     public async Task Run_NoArguments_SetsClaudeCodeClient()
     {
-        HookRun run = await RunAsync("""{"hook_event_name":"PreToolUse","tool_input":{}}""");
+        HookRun run = await RunAsync("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{}}""");
 
         Assert.Equal(0, run.ExitCode);
         JsonElement updated = JsonDocument.Parse(run.Output).RootElement.GetProperty("hookSpecificOutput").GetProperty("updatedInput");
         Assert.Equal("claude-code", updated.GetProperty("client").GetString());
+    }
+
+    [Theory]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"x"}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__other__show_task","tool_input":{}}""")]
+    public async Task Run_CallOfAnotherTool_WritesNothingAndExitsWithCode0(string input)
+    {
+        HookRun run = await RunAsync(input);
+
+        Assert.Equal(0, run.ExitCode);
+        Assert.Equal(string.Empty, run.Output);
+        Assert.Equal(string.Empty, run.Error);
     }
 
     [Theory]
@@ -61,7 +73,7 @@ public sealed class HookProcessTests
     [InlineData("codex")]
     public async Task Run_InvalidArguments_WritesAMessageToStderrAndNothingToStdoutAndExitsWithCode1(params string[] arguments)
     {
-        HookRun run = await RunAsync("""{"hook_event_name":"PreToolUse","tool_input":{}}""", arguments);
+        HookRun run = await RunAsync("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{}}""", arguments);
 
         Assert.Equal(1, run.ExitCode);
         Assert.Equal(string.Empty, run.Output);
@@ -72,7 +84,7 @@ public sealed class HookProcessTests
     [InlineData("")]
     [InlineData("not json")]
     [InlineData("""{"hook_event_name":"PostToolUse","tool_input":{}}""")]
-    [InlineData("""{"hook_event_name":"PreToolUse","session_id":42,"tool_input":{}}""")]
+    [InlineData("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","session_id":42,"tool_input":{}}""")]
     public async Task Run_UnusableInput_WritesAMessageToStderrAndNothingToStdoutAndExitsWithCode1(string input)
     {
         HookRun run = await RunAsync(input);
