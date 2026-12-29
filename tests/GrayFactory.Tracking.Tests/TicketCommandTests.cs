@@ -126,6 +126,14 @@ public sealed class TicketCommandTests : IDisposable
     [InlineData("sub/name", "The ticket name 'sub/name' is not allowed")]
     [InlineData("sub\\name", "The ticket name 'sub\\name' is not allowed")]
     [InlineData("a*b", "The ticket name 'a*b' is not allowed")]
+    [InlineData("a?b", "The ticket name 'a?b' is not allowed")]
+    [InlineData("a\"b", "is not allowed")]
+    [InlineData("a<b", "The ticket name 'a<b' is not allowed")]
+    [InlineData("a>b", "The ticket name 'a>b' is not allowed")]
+    [InlineData("a|b", "The ticket name 'a|b' is not allowed")]
+    [InlineData("a:b", "The ticket name 'a:b' is not allowed")]
+    [InlineData("a\0b", "is not allowed")]
+    [InlineData("a\u001fb", "is not allowed")]
     public void GetOrCreateTicket_NameEmptyOrNotAllowedInFileName_RejectedAndNothingStored(string name, string reasonPart)
     {
         CommandResult<IssuedTicket> result = _harness.Runner.Execute(new GetOrCreateTicket(SessionA, TicketRole.Coder, name, _harness.DefaultTaskId));

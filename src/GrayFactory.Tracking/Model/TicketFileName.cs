@@ -10,7 +10,9 @@ internal static class TicketFileName
 {
     private const string Extension = ".md";
 
-    private static readonly char[] InvalidNameChars = [.. Path.GetInvalidFileNameChars(), '/', '\\'];
+    // The set Windows forbids in file names, spelled out so that every system rejects the same names.
+    private static readonly char[] InvalidNameChars =
+        ['"', '<', '>', '|', ':', '*', '?', '/', '\\', .. Enumerable.Range(0, 32).Select(code => (char)code)];
 
     /// <summary>The path of the file of <paramref name="ticket"/>, for example <c>MAIL/CODER/IN/T0046_20261214-0121_CODER_server-rename.md</c>.</summary>
     public static string PathOf(TicketRecord ticket, TimeZoneInfo localTimeZone)
