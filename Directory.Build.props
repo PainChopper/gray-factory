@@ -1,0 +1,13 @@
+<Project>
+  <!-- Shared settings for all .NET projects in this repository. A project or folder with its own Directory.Build.props does not pick up this file unless it imports it. -->
+  <PropertyGroup>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- All nullable warnings are errors. -->
+    <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Without these, IDE0130 (namespace matches folder) stays silent in command line builds. -->
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleProperty Include="ProjectDir" />
+  </ItemGroup>
+</Project>

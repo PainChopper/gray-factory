@@ -1,0 +1,63 @@
+root = true
+
+[*.cs]
+# Namespace
+dotnet_style_namespace_match_folder = true:error
+csharp_style_namespace_declarations = file_scoped:error
+dotnet_diagnostic.IDE0130.severity = error
+dotnet_diagnostic.IDE0161.severity = error
+dotnet_diagnostic.CA1050.severity = error
+
+# Unused code
+dotnet_diagnostic.CS0168.severity = error
+dotnet_diagnostic.CS0219.severity = error
+dotnet_diagnostic.IDE0059.severity = error
+dotnet_code_quality_unused_parameters = non_public
+dotnet_diagnostic.IDE0060.severity = error
+dotnet_diagnostic.IDE0051.severity = error
+dotnet_diagnostic.IDE0052.severity = error
+
+# Correctness
+dotnet_diagnostic.CA2016.severity = error
+dotnet_diagnostic.CS0618.severity = error
+dotnet_diagnostic.CS0108.severity = error
+dotnet_diagnostic.CS0114.severity = error
+dotnet_diagnostic.CA2254.severity = error
+dotnet_diagnostic.CA1851.severity = error
+dotnet_diagnostic.CA2214.severity = error
+dotnet_diagnostic.CA1305.severity = error
+
+# Async and exceptions
+dotnet_diagnostic.CS4014.severity = error
+dotnet_diagnostic.CA2200.severity = error
+dotnet_diagnostic.CA1849.severity = error
+dotnet_diagnostic.CA2000.severity = error
+dotnet_code_quality.CA2000.dispose_analysis_kind = NonExceptionPathsOnlyNotDisposed
+dotnet_code_quality.CA2000.dispose_ownership_transfer_at_constructor = true
+dotnet_code_quality.CA2000.dispose_ownership_transfer_at_method_call = true
+dotnet_diagnostic.CA2208.severity = error
+
+# Misc
+dotnet_diagnostic.CA1507.severity = error
+dotnet_diagnostic.IDE0280.severity = error
+dotnet_diagnostic.IDE0044.severity = error
+dotnet_diagnostic.CA1724.severity = error
+dotnet_diagnostic.CA1852.severity = error
+dotnet_diagnostic.IDE0055.severity = error
+
+# Injection
+dotnet_diagnostic.CA2100.severity = error
+dotnet_diagnostic.CA3001.severity = error
+dotnet_diagnostic.CA3003.severity = error
+dotnet_diagnostic.CA3006.severity = error
+
+# xUnit analyzers (apply once a project references xunit)
+dotnet_diagnostic.xUnit1025.severity = error
+dotnet_diagnostic.xUnit1026.severity = error
+dotnet_diagnostic.xUnit1031.severity = error
+dotnet_diagnostic.xUnit1048.severity = error
+dotnet_diagnostic.xUnit1049.severity = error
+dotnet_diagnostic.xUnit2004.severity = error
+dotnet_diagnostic.xUnit2013.severity = error
+dotnet_diagnostic.xUnit2014.severity = error
+dotnet_diagnostic.xUnit2021.severity = error
