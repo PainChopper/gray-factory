@@ -110,7 +110,7 @@ public sealed class TicketIndexImporter
             .ThenBy(group => group.Min(record => record.Ticket.Number));
         foreach (IGrouping<string, (IndexEntry Entry, TicketRecord Ticket)> group in groups)
         {
-            TaskState state = group.Any(record => record.Ticket.State is TicketState.New or TicketState.InProgress) ? TaskState.InProgress : TaskState.Done;
+            TaskState state = group.Any(record => !record.Ticket.State.IsClosed()) ? TaskState.InProgress : TaskState.Done;
             string title = group.Key.Length == 0 ? MigrationTitle(records) : group.Key;
             TaskRecord task = transaction.InsertTask(
                 new TaskRecord(0, null, title, null, state, group.Min(record => record.Ticket.CreatedAt), now, null, null, null));
@@ -223,7 +223,7 @@ public sealed class TicketIndexImporter
         }
 
         Dictionary<(string Task, string Name), TicketRecord> openByName = [];
-        foreach ((IndexEntry entry, TicketRecord ticket) in records.Where(record => record.Ticket.State is TicketState.New or TicketState.InProgress))
+        foreach ((IndexEntry entry, TicketRecord ticket) in records.Where(record => !record.Ticket.State.IsClosed()))
         {
             string task = TaskKey(entry);
             if (!openByName.TryAdd((task, ticket.Name), ticket))

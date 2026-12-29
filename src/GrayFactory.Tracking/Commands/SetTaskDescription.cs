@@ -26,7 +26,7 @@ public sealed record SetTaskDescription(string? SessionId, int TaskId, string De
             return TaskChange.Missing(TaskId);
         }
 
-        if (task.State is TaskState.Done or TaskState.Cancelled)
+        if (task.State.IsClosed())
         {
             return CommandResult<TaskRecord>.Rejected(
                 RejectionCodes.InvalidArgument,

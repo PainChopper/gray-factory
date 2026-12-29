@@ -36,7 +36,7 @@ public sealed record RenameTask(string? SessionId, int TaskId, string Title, str
             return CommandResult<TaskRecord>.Executed(task);
         }
 
-        if (task.State is not (TaskState.Done or TaskState.Cancelled))
+        if (!task.State.IsClosed())
         {
             TaskRecord? holder = transaction.FindOpenTaskByTitle(title);
             if (holder is not null)

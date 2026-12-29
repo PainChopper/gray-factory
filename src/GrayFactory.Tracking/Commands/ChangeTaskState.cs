@@ -60,7 +60,7 @@ public sealed record ChangeTaskState(string? SessionId, int TaskId, TaskState Ta
         blocked.Links
             .Where(linked => linked.Link.Kind == TaskLinkKind.Blocks && linked.Link.ToTaskId == blocked.Task.Id)
             .Select(linked => linked.Task)
-            .Where(blocker => blocker.State is not (TaskState.Done or TaskState.Cancelled));
+            .Where(blocker => !blocker.State.IsClosed());
 
     /// <summary>The states a task can move to from <paramref name="from"/>, taken from the transition rules.</summary>
     private static string AllowedMoves(TaskState from)
