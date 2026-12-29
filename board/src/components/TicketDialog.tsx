@@ -2,16 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasClientActivity, resolveTicketClientActivity } from '../clientActivity';
 import { ticketNumber } from '../layout/ticketLayout';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
+import type { TicketHistoryEntry } from '../ticketNav';
 import { ClientTrail } from './ClientTrail';
 import { Markdown, type DocumentTab } from './Markdown';
 import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
-
-export interface TicketHistoryEntry {
-  ticketId: string;
-  tab: DocumentTab;
-}
 
 interface TicketDialogProps {
   ticket: BoardTicket;

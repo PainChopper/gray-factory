@@ -2,8 +2,8 @@ import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
 import { ticket } from '../sample';
-import type { DocumentTab } from './Markdown';
-import { TicketDialog, type TicketHistoryEntry } from './TicketDialog';
+import { followTicket, jumpBack, openAt, shownEntry, stepBack, switchTab, trailOf } from '../ticketNav';
+import { TicketDialog } from './TicketDialog';
 
 const TICKET_TEXT = `# \`T0060\` — Board skeleton
 
@@ -191,11 +191,9 @@ const LINKED_EDGES: TicketLink[] = [
 export const InteractiveLinksAndHistory: Story = {
   render: () => {
     const ticketsMap = new Map<string, BoardTicket>(LINKED_TICKETS.map((t) => [t.ticketId, t]));
-    const [nav, setNav] = useState<{ stack: TicketHistoryEntry[]; index: number }>({
-      stack: [{ ticketId: 'T0085', tab: 'ticket' }],
-      index: 0,
-    });
-    const current = nav.stack[nav.index];
+    const [nav, setNav] = useState(openAt('T0085', 'ticket'));
+    // Nothing here closes the window, so it always shows a ticket.
+    const current = shownEntry(nav)!;
     const currentTicket = ticketsMap.get(current.ticketId)!;
 
     return (
@@ -204,22 +202,12 @@ export const InteractiveLinksAndHistory: Story = {
         documents={LINKED_DOCS[current.ticketId]}
         error={undefined}
         tab={current.tab}
-        onTabChange={(nextTab: DocumentTab) =>
-          setNav((prev) => ({
-            ...prev,
-            stack: prev.stack.map((e, i) => (i === prev.index ? { ...e, tab: nextTab } : e)),
-          }))
-        }
-        history={nav.stack.slice(0, nav.index + 1)}
+        onTabChange={(tab) => setNav((prev) => switchTab(prev, tab))}
+        history={trailOf(nav)}
         canGoBack={nav.index > 0}
-        onGoBack={() => setNav((prev) => (prev.index > 0 ? { ...prev, index: prev.index - 1 } : prev))}
-        onSelectHistory={(idx) => setNav((prev) => ({ ...prev, index: idx }))}
-        onNavigateTicket={(ticketId, tab) =>
-          setNav((prev) => {
-            const base = prev.stack.slice(0, prev.index + 1);
-            return { stack: [...base, { ticketId, tab }], index: base.length };
-          })
-        }
+        onGoBack={() => setNav(stepBack)}
+        onSelectHistory={(index) => setNav((prev) => jumpBack(prev, index))}
+        onNavigateTicket={(ticketId, tab) => setNav((prev) => followTicket(prev, ticketId, tab))}
         ticketsByNumber={ticketsMap}
         links={LINKED_EDGES}
         onClose={() => undefined}

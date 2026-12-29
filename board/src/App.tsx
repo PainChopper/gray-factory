@@ -1,71 +1,37 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { keepUnchanged } from './answers';
-import { fetchBoard, fetchDocuments, postReview } from './api';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { fetchDocuments, postReview } from './api';
 import { addressOf, findOnBoard } from './boardAddress';
 import { AddressMiss } from './components/AddressMiss';
 import { AgeLegend } from './components/AgeLegend';
 import { BalloonProvider } from './components/Balloon';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { computeLaneGridTemplate, toggleLaneExpand, type ExpandedLane, type LaneExpandMode } from './components/laneWidth';
-import { revealSelectedCard } from './components/revealCard';
 import { RoleBox } from './components/RoleBox';
 import { ScrollButtons } from './components/ScrollButtons';
 import { TaskDetail } from './components/TaskDetail';
 import type { DocumentTab } from './components/Markdown';
-import type { TicketHistoryEntry } from './components/TicketDialog';
 import { TicketWindow } from './components/TicketWindow';
-import { TaskLane } from './components/TaskLane';
+import { TaskLanes } from './components/TaskLanes';
 import { formatMoment } from './age';
-import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskState } from './model';
+import { isOpenTicket, ROLES, type BoardSnapshot, type BoardTicket } from './model';
 import { NO_SELECTION, dropPointed, enterFolder, followLink, goBack, markCentred, openBlockers, openLink, pickTask, type TaskSelection } from './taskLinks';
+import { followTicket, jumpBack, NO_TICKET, openAt, shownEntry, stepBack, switchTab, trailOf } from './ticketNav';
 import { createDocumentMemory } from './ticketTexts';
 import { useBoardAddress } from './useBoardAddress';
+import { useBoardPolling } from './useBoardPolling';
 import { useReviews } from './useReviews';
 
 /** What the board holds before the first answer. */
 const NOTHING: Pick<BoardSnapshot, 'tasks' | 'tickets' | 'ticketsByTask' | 'links' | 'taskLinks'> = { tasks: [], tickets: [], ticketsByTask: {}, links: [], taskLinks: [] };
 
 export function App() {
-  const [snapshot, setSnapshot] = useState<BoardSnapshot | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { snapshot, error, loading, refresh } = useBoardPolling();
   const [selection, setSelection] = useState<TaskSelection>(NO_SELECTION);
   // Counts the moves made by links and by the back button: after each one the selected card is scrolled into its lane's view.
   const [moves, setMoves] = useState(0);
   // Counts the clicks on task cards, a repeated one too: after each one the page is scrolled to the header of the selected task.
   const [picks, setPicks] = useState(0);
-  const lanesRef = useRef<HTMLDivElement>(null);
-  const [expandedLane, setExpandedLane] = useState<ExpandedLane>(null);
-  const [nav, setNav] = useState<{ stack: TicketHistoryEntry[]; index: number }>({ stack: [], index: -1 });
+  const [nav, setNav] = useState(NO_TICKET);
   const [texts] = useState(() => createDocumentMemory(fetchDocuments));
-
-  const requestsInFlight = useRef(0);
-  const lastRequest = useRef(0);
-
-  // Reads the board; a new request is not started while another is still running, unless `atOnce` is set.
-  // Only the answer to the latest request is shown: an older one may hold the board as it was before a write.
-  const refresh = useCallback(async (atOnce = false) => {
-    if (requestsInFlight.current > 0 && !atOnce) {
-      return;
-    }
-    const request = ++lastRequest.current;
-    requestsInFlight.current++;
-    setLoading(true);
-    try {
-      const board = await fetchBoard();
-      if (request === lastRequest.current) {
-        setSnapshot((before) => keepUnchanged(before, board));
-        setError(null);
-      }
-    } catch (failure) {
-      if (request === lastRequest.current) {
-        setError(failure instanceof Error ? failure.message : String(failure));
-      }
-    } finally {
-      requestsInFlight.current--;
-      setLoading(requestsInFlight.current > 0);
-    }
-  }, []);
 
   const reviews = useReviews(postReview, () => void refresh(true));
   const { leave } = reviews;
@@ -85,22 +51,6 @@ export function App() {
       window.removeEventListener('drop', refuse);
     };
   }, []);
-
-  // Polls the board every 5 s while the tab is visible, and reads it at once when the tab becomes visible again.
-  useEffect(() => {
-    const poll = () => {
-      if (document.visibilityState === 'visible') {
-        void refresh();
-      }
-    };
-    poll();
-    const timer = window.setInterval(poll, 5000);
-    document.addEventListener('visibilitychange', poll);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', poll);
-    };
-  }, [refresh]);
 
   // Each of them stays the same object until a poll brings a change: the tree is computed from them.
   const { tasks, tickets, ticketsByTask, links, taskLinks } = snapshot ?? NOTHING;
@@ -139,49 +89,23 @@ export function App() {
   const dropTicket = useCallback(() => setSelection(dropPointed), []);
 
   useLayoutEffect(() => {
-    if (moves > 0 && lanesRef.current) revealSelectedCard(lanesRef.current);
-  }, [moves]);
-
-  useLayoutEffect(() => {
     if (picks > 0) document.querySelector('.d-head')?.scrollIntoView();
   }, [picks]);
 
-  const currentNav = nav.index >= 0 && nav.index < nav.stack.length ? nav.stack[nav.index] : null;
+  const currentNav = shownEntry(nav);
 
-  const openTicket = (ticket: BoardTicket, initialTab: DocumentTab = 'ticket') => {
-    setNav({ stack: [{ ticketId: ticket.ticketId, tab: initialTab }], index: 0 });
-  };
+  const openTicket = (ticket: BoardTicket, initialTab: DocumentTab = 'ticket') => setNav(openAt(ticket.ticketId, initialTab));
 
   const navigateToTicket = useCallback(
     (ticketId: string, tab: DocumentTab = 'ticket') => {
-      if (!ticketsByNumber.has(ticketId)) return;
-      setNav((prev) => {
-        const base = prev.index >= 0 ? prev.stack.slice(0, prev.index + 1) : [];
-        return { stack: [...base, { ticketId, tab }], index: base.length };
-      });
+      if (ticketsByNumber.has(ticketId)) setNav((prev) => followTicket(prev, ticketId, tab));
     },
     [ticketsByNumber],
   );
 
-  const goBackInDialog = useCallback(() => {
-    setNav((prev) => (prev.index > 0 ? { ...prev, index: prev.index - 1 } : prev));
-  }, []);
+  const goBackInDialog = useCallback(() => setNav(stepBack), []);
 
-  const selectHistoryIndex = (index: number) => {
-    setNav((prev) => (index >= 0 && index <= prev.index ? { ...prev, index } : prev));
-  };
-
-  const changeDialogTab = (tab: DocumentTab) => {
-    setNav((prev) =>
-      prev.index >= 0 && prev.index < prev.stack.length
-        ? { ...prev, stack: prev.stack.map((entry, idx) => (idx === prev.index ? { ...entry, tab } : entry)) }
-        : prev,
-    );
-  };
-
-  const closeTicket = useCallback(() => {
-    setNav({ stack: [], index: -1 });
-  }, []);
+  const closeTicket = useCallback(() => setNav(NO_TICKET), []);
 
   const openedTicket = currentNav && (ticketsByNumber.get(currentNav.ticketId) ?? null);
   const { waiting, settle } = useBoardAddress(addressOf(selection.taskId, selection.pointed?.ticketId ?? null, openedTicket && currentNav), dropTicket);
@@ -190,42 +114,13 @@ export function App() {
   if (found) {
     const { taskId, ticket } = found;
     settle();
-    setNav(ticket?.tab ? { stack: [{ ticketId: ticket.ticketId, tab: ticket.tab }], index: 0 } : { stack: [], index: -1 });
+    setNav(ticket?.tab ? openAt(ticket.ticketId, ticket.tab) : NO_TICKET);
     if (taskId !== null) {
       setSelection((prev) => openLink(prev, taskId, ticket?.ticketId ?? null));
       setPicks((count) => count + 1);
       setMoves((count) => count + 1);
     }
   }
-  const dialogHistory = nav.index >= 0 ? nav.stack.slice(0, nav.index + 1) : [];
-
-  const toggleExpandLane = (state: TaskState, mode: LaneExpandMode) => setExpandedLane((prev) => toggleLaneExpand(prev, state, mode));
-  const restoreLaneWidth = () => setExpandedLane(null);
-
-  const tasksByState = useMemo(() => {
-    const grouped: Record<TaskState, BoardTask[]> = {
-      NEW: [],
-      IN_PROGRESS: [],
-      PAUSED: [],
-      BLOCKED: [],
-      IN_REVIEW: [],
-      DONE: [],
-      CANCELLED: [],
-    };
-    for (const task of tasks) {
-      grouped[task.state].push(task);
-    }
-    return grouped;
-  }, [tasks]);
-
-  const laneLayout = useMemo(
-    () =>
-      computeLaneGridTemplate(
-        TASK_STATES.map((state) => ({ state, count: tasksByState[state].length })),
-        expandedLane,
-      ),
-    [tasksByState, expandedLane],
-  );
 
   const now = snapshot?.generatedAt ?? new Date().toISOString();
   const selectedTask = selection.taskId === null ? null : (tasksById.get(selection.taskId) ?? null);
@@ -263,28 +158,7 @@ export function App() {
             </div>
             <div>
               <h2 className="h">Tasks by state</h2>
-              <div id="lanes" ref={lanesRef} style={{ gridTemplateColumns: laneLayout.gridTemplateColumns }}>
-                {TASK_STATES.map((state) => {
-                  const layout = laneLayout.byState[state];
-                  return (
-                    <ErrorBoundary key={state} part={`the column ${state}`} resetKeys={[snapshot]}>
-                      <TaskLane
-                        state={state}
-                        tasks={tasksByState[state]}
-                        ticketsOf={ticketsOf}
-                        blockersOf={blockersOf}
-                        now={now}
-                        selectedTaskId={selection.taskId}
-                        onSelect={selectTask}
-                        expandMode={layout?.isExpanded ? expandedLane?.mode ?? null : null}
-                        compressed={layout?.compressed ?? false}
-                        onToggleExpand={toggleExpandLane}
-                        onRestoreWidth={restoreLaneWidth}
-                      />
-                    </ErrorBoundary>
-                  );
-                })}
-              </div>
+              <TaskLanes snapshot={snapshot} ticketsOf={ticketsOf} blockersOf={blockersOf} selectedTaskId={selection.taskId} onSelect={selectTask} moves={moves} />
             </div>
             <ErrorBoundary part="the task" resetKeys={[snapshot, selection.taskId]}>
               <TaskDetail
@@ -318,11 +192,11 @@ export function App() {
             ticket={openedTicket}
             texts={texts}
             tab={currentNav.tab}
-            onTabChange={changeDialogTab}
-            history={dialogHistory}
+            onTabChange={(tab) => setNav((prev) => switchTab(prev, tab))}
+            history={trailOf(nav)}
             canGoBack={nav.index > 0}
             onGoBack={goBackInDialog}
-            onSelectHistory={selectHistoryIndex}
+            onSelectHistory={(index) => setNav((prev) => jumpBack(prev, index))}
             onNavigateTicket={navigateToTicket}
             ticketsByNumber={ticketsByNumber}
             links={links}

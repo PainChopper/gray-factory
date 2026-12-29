@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { TASK_STATES, type BoardTask, type BoardTicket, type TaskState } from '../model';
+import type { BoardSnapshot, BoardTask, BoardTicket } from '../model';
 import { DAY, HOUR, NOW, ago, task, ticket } from '../sample';
-import { computeLaneGridTemplate, toggleLaneExpand, type ExpandedLane, type LaneExpandMode } from './laneWidth';
-import { TaskLane } from './TaskLane';
+import { TaskLanes } from './TaskLanes';
 
 interface LanesExpandStoryProps {
   tasks: BoardTask[];
-  initialExpanded?: ExpandedLane;
 }
 
 const SAMPLE_TICKETS_BY_TASK: Record<number, BoardTicket[]> = {
@@ -26,59 +24,20 @@ function ticketsForTask(taskId: number): BoardTicket[] {
   return SAMPLE_TICKETS_BY_TASK[taskId] ?? [ticket({ ticketId: `T${String(900 + taskId).padStart(4, '0')}`, taskId, state: 'DONE' })];
 }
 
-function LanesExpandBoard({ tasks, initialExpanded = null }: LanesExpandStoryProps) {
-  const [expandedLane, setExpandedLane] = useState<ExpandedLane>(initialExpanded);
+function LanesExpandBoard({ tasks }: LanesExpandStoryProps) {
   const [selectedTaskId, setSelectedTaskId] = useState<number | null>(null);
-
-  const tasksByState: Record<TaskState, BoardTask[]> = {
-    NEW: [],
-    IN_PROGRESS: [],
-    PAUSED: [],
-    BLOCKED: [],
-    IN_REVIEW: [],
-    DONE: [],
-    CANCELLED: [],
-  };
-  for (const item of tasks) {
-    tasksByState[item.state].push(item);
-  }
-
-  const laneLayout = computeLaneGridTemplate(
-    TASK_STATES.map((state) => ({ state, count: tasksByState[state].length })),
-    expandedLane,
-  );
-
-  const handleToggleExpand = (state: TaskState, mode: LaneExpandMode) => {
-    setExpandedLane((prev) => toggleLaneExpand(prev, state, mode));
-  };
+  const snapshot: BoardSnapshot = { databasePath: '', generatedAt: NOW, tasks, tickets: [], ticketsByTask: {}, links: [], taskLinks: [] };
 
   return (
     <div style={{ padding: '24px 28px' }}>
       <h2 className="h">Tasks by state</h2>
-      <div id="lanes" style={{ gridTemplateColumns: laneLayout.gridTemplateColumns }}>
-        {TASK_STATES.map((state) => {
-          const layout = laneLayout.byState[state];
-          return (
-            <TaskLane
-              key={state}
-              state={state}
-              tasks={tasksByState[state]}
-              ticketsOf={ticketsForTask}
-              blockersOf={() => []}
-              now={NOW}
-              selectedTaskId={selectedTaskId}
-              onSelect={setSelectedTaskId}
-              expandMode={layout?.isExpanded ? expandedLane?.mode ?? null : null}
-              compressed={layout?.compressed ?? false}
-              onToggleExpand={handleToggleExpand}
-              onRestoreWidth={() => setExpandedLane(null)}
-            />
-          );
-        })}
-      </div>
+      <TaskLanes snapshot={snapshot} ticketsOf={ticketsForTask} blockersOf={() => []} selectedTaskId={selectedTaskId} onSelect={setSelectedTaskId} moves={0} />
     </div>
   );
 }
+
+const widenDone = (canvas: HTMLElement, share: '50%' | '80%') =>
+  canvas.querySelector<HTMLButtonElement>(`button[aria-label="Expand column to ${share} width (DONE)"]`)!.click();
 
 const LOADGEN_TASKS: BoardTask[] = [
   task({ id: 1, externalId: 'GF-41', title: 'Live telemetry ingestion pipeline', state: 'IN_PROGRESS', updatedAt: ago(2 * HOUR) }),
@@ -116,7 +75,7 @@ const meta = {
   title: 'Board/TaskLanesExpand',
   component: LanesExpandBoard,
   parameters: { layout: 'fullscreen' },
-  args: { tasks: LOADGEN_TASKS, initialExpanded: null },
+  args: { tasks: LOADGEN_TASKS },
 } satisfies Meta<typeof LanesExpandBoard>;
 
 export default meta;
@@ -127,15 +86,16 @@ export const LoadgenInteractive: Story = {};
 
 /** DONE expanded to 50%: empty lanes collapse, IN_PROGRESS stays wide and readable, DONE uses multi-column grid. */
 export const DoneExpanded50: Story = {
-  args: { initialExpanded: { state: 'DONE', mode: '50' } },
+  play: ({ canvasElement }) => widenDone(canvasElement, '50%'),
 };
 
 /** DONE expanded to 80%: empty lanes compress to ~48px strips with icon and 0, DONE spreads across the row. */
 export const DoneExpanded80: Story = {
-  args: { initialExpanded: { state: 'DONE', mode: '80' } },
+  play: ({ canvasElement }) => widenDone(canvasElement, '80%'),
 };
 
 /** Multiple non-empty lanes with DONE at 80%: occupied columns remain readable while empty ones compress. */
 export const MultipleActiveColumns: Story = {
-  args: { tasks: MULTI_LANE_TASKS, initialExpanded: { state: 'DONE', mode: '80' } },
+  args: { tasks: MULTI_LANE_TASKS },
+  play: ({ canvasElement }) => widenDone(canvasElement, '80%'),
 };

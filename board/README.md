@@ -12,8 +12,9 @@ App
 ├─ header                      database path, time of the reading, Refresh, AgeLegend
 ├─ Open tickets by role        RoleBox for each role
 │  └─ TicketCard
-├─ Tasks by state              TaskLane for each of the seven task states
-│  └─ TaskCard
+├─ Tasks by state              TaskLanes
+│  └─ TaskLane                 for each of the seven task states
+│     └─ TaskCard
 ├─ TaskDetail                  the selected task
 │  ├─ header, ReviewBar        ReviewBar: the owner accepts or returns the task
 │  ├─ TaskContent              description and task links
@@ -55,9 +56,10 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 
 | State | Where it lives |
 | --- | --- |
-| The board, the last reading error | `App` |
+| The board, the last reading error | `useBoardPolling`, called by `App` |
 | Selected task, the way back, the pointed ticket | `App`; the transitions are in `src/taskLinks.ts` |
-| History of the ticket window, the widened task column | `App` |
+| History of the ticket window | `App`; the transitions are in `src/ticketNav.ts` |
+| The widened task column | `TaskLanes` |
 | Ticket texts already read | A memory made by `createDocumentMemory` (`src/ticketTexts.ts`), held by `App` |
 | Review drafts of all tasks | `useReviews`, called by `App` |
 | Tree or kanban, full screen, card drags, `Show all links` | `TaskDetail`; `Show all links` is kept in `localStorage` |
@@ -67,8 +69,9 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 
 ## Main paths
 
-- **Polling.** While the tab is visible, `App` reads the board every 5 seconds: `fetchBoard`, the check of the answer,
-  `keepUnchanged`, new state. Only the answer to the latest request is shown.
+- **Polling.** While the tab is visible, `useBoardPolling` reads the board every 5 seconds: `fetchBoard`, the check of the
+  answer, `keepUnchanged`, new state. `createBoardReader` (`src/boardReader.ts`) keeps the order: only the answer to the
+  latest request is shown.
 - **Opening a task.** A click on a `TaskCard` changes the selection; `TaskDetail` lays the tickets out with
   `layoutTicketGraph`; `TicketTreeView` adds the dragged offsets and the called tickets and draws cards and SVG arrows.
 - **Changes on the canvas.** A drag with the mouse or a pen moves cards with `dragCards`. When a reading changes which
