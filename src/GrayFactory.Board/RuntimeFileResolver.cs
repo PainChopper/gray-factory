@@ -1,8 +1,8 @@
 namespace GrayFactory.Board;
 
 /// <summary>
-/// Resolves read-only image files strictly inside a runtime root, rejecting directory traversal,
-/// database artifacts, and any non-image extensions.
+/// Resolves read-only image files strictly inside a runtime root, rejecting directory traversal
+/// and any non-image extensions, the files of the database among them.
 /// </summary>
 internal sealed class RuntimeFileResolver
 {
@@ -15,8 +15,6 @@ internal sealed class RuntimeFileResolver
         [".webp"] = "image/webp",
         [".svg"] = "image/svg+xml",
     };
-
-    private static readonly string[] DatabaseSuffixes = [".db", ".db-wal", ".db-shm"];
 
     private readonly string _runtimeRoot;
     private readonly string _rootPrefix;
@@ -56,7 +54,7 @@ internal sealed class RuntimeFileResolver
         }
 
         string full = Path.GetFullPath(Path.Combine(_runtimeRoot, normalizedRelative));
-        if (!full.StartsWith(_rootPrefix, _comparison) || IsDatabasePath(full))
+        if (!full.StartsWith(_rootPrefix, _comparison))
         {
             return RuntimeFileResult.InvalidPath;
         }
@@ -70,18 +68,5 @@ internal sealed class RuntimeFileResolver
         return File.Exists(full)
             ? RuntimeFileResult.Found(full, contentType)
             : RuntimeFileResult.NotFound;
-    }
-
-    private static bool IsDatabasePath(string fullPath)
-    {
-        foreach (string suffix in DatabaseSuffixes)
-        {
-            if (fullPath.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

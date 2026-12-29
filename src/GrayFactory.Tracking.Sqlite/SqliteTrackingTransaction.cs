@@ -59,9 +59,9 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             },
             transaction)?.ToRecord();
 
+    // Every ticket belongs to a task, so a store without tasks has no tickets either.
     public bool IsEmpty() =>
-        connection.ExecuteScalar<long>(
-            "SELECT NOT EXISTS (SELECT 1 FROM Tasks) AND NOT EXISTS (SELECT 1 FROM Tickets)", transaction: transaction) == 1;
+        connection.ExecuteScalar<long>("SELECT NOT EXISTS (SELECT 1 FROM Tasks)", transaction: transaction) == 1;
 
     public void InsertNumberedTicket(TicketRecord ticket)
     {
