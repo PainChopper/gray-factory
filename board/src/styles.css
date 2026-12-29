@@ -595,6 +595,9 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .balloon .md>:last-child{margin-bottom:0}
 .balloon .md ul,.balloon .md ol{padding-left:20px}
 
+/* The hint of a double click, see components/doubleClickHint.ts */
+.dbl-hint{position:fixed;z-index:200;pointer-events:none;white-space:nowrap;left:0;top:0;background:#14191c;border:1px solid #3c4a52;border-radius:10px;padding:4px 10px;box-shadow:0 14px 36px #000c;font-size:.82em;color:var(--ink)}
+
 /* Fixed portal tooltip for client activity */
 .cli-tooltip{
   position:fixed;z-index:200;pointer-events:none;

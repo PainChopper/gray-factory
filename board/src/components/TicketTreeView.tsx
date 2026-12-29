@@ -19,6 +19,7 @@ import { type BoardTask, type BoardTicket, type TaskState, type TicketLink } fro
 import type { Pointed } from '../taskLinks';
 import { useBalloon, type BalloonSubject } from './Balloon';
 import { lineInSight } from './balloonPlace';
+import { watchDoubleClickHint } from './doubleClickHint';
 import type { DocumentTab } from './Markdown';
 import { TaskFolder } from './TaskFolder';
 import { TreeTicketCard, type ExternalRef } from './TreeTicketCard';
@@ -212,6 +213,8 @@ export function TicketTreeView({
    */
   const clicksRef = useRef<{ first: Element | null; onButton: boolean }>({ first: null, onButton: false });
   const fittedFullScreenRef = useRef<boolean | null>(null);
+  // The viewport is there from the first effect to the last.
+  useEffect(() => watchDoubleClickHint(viewportRef.current!), []);
   const mini = isMiniScale(view.scale);
 
   const applyViewportFit = useCallback(
