@@ -1,5 +1,7 @@
 # Gray Factory
 
+[![Build and test .NET](https://github.com/PainChopper/gray-factory/actions/workflows/dotnet.yml/badge.svg?branch=main)](https://github.com/PainChopper/gray-factory/actions/workflows/dotnet.yml)
+
 A role-based workflow for AI agents on a software project: the rules they follow, an MCP server that records their
 work, and a local web board that shows it to the developer.
 
