@@ -6,15 +6,16 @@ import type { ReviewFailure, ReviewRequest } from './review';
 const READ_LIMIT_S = 20;
 
 async function read(address: string, options?: RequestInit): Promise<unknown> {
+  const signal = AbortSignal.timeout(READ_LIMIT_S * 1000);
   try {
-    const response = await fetch(address, { ...options, signal: AbortSignal.timeout(READ_LIMIT_S * 1000) });
+    const response = await fetch(address, { ...options, signal });
     if (!response.ok) {
       throw new Error(`The host answered ${response.status} ${response.statusText}`.trim());
     }
     return await response.json();
   } catch (failure) {
-    const isLate = failure instanceof DOMException && failure.name === 'TimeoutError';
-    throw isLate ? new Error(`The host has not answered in ${READ_LIMIT_S} s`) : failure;
+    // Asked of the signal: a limit that ends the reading of the body is reported with another name than one that ends `fetch`.
+    throw signal.aborted ? new Error(`The host has not answered in ${READ_LIMIT_S} s`) : failure;
   }
 }
 
