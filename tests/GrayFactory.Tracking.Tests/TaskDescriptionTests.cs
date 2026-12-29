@@ -102,6 +102,19 @@ public sealed class TaskDescriptionTests : IDisposable
         Assert.Equal([task], _harness.Store.ListOpenTasks());
     }
 
+    /// <summary>The text is checked only when a task is created: an existing one is returned whatever the call carries.</summary>
+    [Theory]
+    [MemberData(nameof(RefusedTexts))]
+    public void GetOrCreateTask_ExistingTask_IsReturnedAlsoWithATextThatCouldNotBeStored(string text, string reason)
+    {
+        TaskRecord task = _harness.Execute(new GetOrCreateTask(SessionA, "Task", Description: "Stored"));
+
+        CommandResult<TaskRecord> repeated = _harness.Runner.Execute(new GetOrCreateTask(SessionA, "Task", Description: text));
+
+        Assert.True(repeated.IsExecuted, $"{reason} {repeated.Rejection}");
+        Assert.Equal(task, repeated.Record);
+    }
+
     [Fact]
     public void SetTaskDescription_NoSuchTask_NotFoundNamingTheNumber()
     {

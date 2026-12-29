@@ -96,7 +96,7 @@ tools like the other changing tools, but a client may ask before a destructive o
   arguments first and use an open task that already covers the work instead of creating a new one. Only tasks that are not closed (any state except `DONE` and
   `CANCELLED`) are looked at: the same title returns the task as it is, whatever `externalId` and `description` the call carries; a closed
   task with that title does not count, and a new task with a new number is created. The external number is stored only
-  when the task is created and is not unique. The description too is stored only when the task is created, under the rules of
+  when the task is created and is not unique. The description too is checked and stored only when the task is created, under the rules of
   `set_task_description`; if the task already exists with another description or none, `notice` says that the text was not
   stored. When a new task is created, `createdByClient` and `createdInSessionId` on
   `TaskDetailView` (and `Tasks.CreatedByClient` / `Tasks.CreatedInSessionId` in SQLite) record the effective client and

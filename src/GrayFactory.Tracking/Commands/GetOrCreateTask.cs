@@ -15,7 +15,7 @@ namespace GrayFactory.Tracking;
 /// </param>
 /// <param name="Client">Client slug of the session the command comes from; stored when a new task is created and in the journal.</param>
 /// <param name="Description">
-/// Description of the task; <c>null</c> if there is none. It is trimmed and stored only when the task is created;
+/// Description of the task; <c>null</c> if there is none. It is trimmed, checked and stored only when the task is created;
 /// <see cref="SetTaskDescription"/> changes it afterwards.
 /// </param>
 public sealed record GetOrCreateTask(
@@ -29,17 +29,17 @@ public sealed record GetOrCreateTask(
             return CommandResult<TaskRecord>.Rejected(RejectionCodes.InvalidArgument, "The task title is required.");
         }
 
-        string? description = Description?.Trim();
-        if (description is not null && TaskDescription.Validate(description) is string problem)
-        {
-            return CommandResult<TaskRecord>.Rejected(RejectionCodes.InvalidArgument, problem);
-        }
-
         string title = Title.Trim();
         TaskRecord? existing = transaction.FindOpenTaskByTitle(title);
         if (existing is not null)
         {
             return CommandResult<TaskRecord>.Executed(existing);
+        }
+
+        string? description = Description?.Trim();
+        if (description is not null && TaskDescription.Validate(description) is string problem)
+        {
+            return CommandResult<TaskRecord>.Rejected(RejectionCodes.InvalidArgument, problem);
         }
 
         string? externalId = string.IsNullOrWhiteSpace(ExternalId) ? null : ExternalId.Trim();
