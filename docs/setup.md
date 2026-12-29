@@ -2,13 +2,13 @@
 
 How to connect the agents to the server, and how to build, publish and run the parts. The server is connected in every
 project, because each project has its own database. A hook is connected once per computer. Without the hook the server
-rejects every change.
+rejects every change. Run the build, test and publish commands of this page from the root of the Gray Factory clone.
 
 ## Connect Claude Code
 
-Create a runtime directory outside your project: it holds the database, the tickets and the reports. Add this
-`.mcp.json` to the project, then connect the hook as described in [Agent hooks](#agent-hooks). The path below is the
-one of a plain Release build; a [published](#publish-framework-dependent) server works the same way.
+Create the [runtime directory of the project](connect.md#connect-a-project): it holds the database, the tickets and the
+reports. Add this `.mcp.json` to the project, then connect the hook as described in [Agent hooks](#agent-hooks). The
+path below is the one of a plain Release build; a [published](#publish-framework-dependent) server works the same way.
 
 ```json
 { "mcpServers": { "gray-factory": { "command": "dotnet", "args": [
@@ -53,7 +53,8 @@ message to standard error, exit with code 1 and write nothing to standard output
 server validates it (`1..64` characters from `[a-z0-9-]`).
 
 Publish the hook with `dotnet publish hooks/claude-codex-hook -c Release --self-contained false -o <output-dir>` and
-connect it in `.claude/settings.json`:
+connect it in `~/.claude/settings.json` (on Windows `%USERPROFILE%\.claude\settings.json`). If the file already exists,
+add the `hooks` entry to its content instead of replacing the file; if it already has `hooks`, add to them.
 
 ```json
 {
@@ -74,7 +75,7 @@ connect it in `.claude/settings.json`:
 
 Codex sends the same input (`session_id`, `tool_input` and, for subagents, `agent_id`) and accepts the same reply, so
 the same published hook runs with `--client codex`. Connect it once per computer in `~/.codex/hooks.json`, which has
-the format of `.claude/settings.json`:
+the same format as the Claude Code settings above:
 
 ```json
 {
@@ -137,6 +138,12 @@ to standard error while still returning `{"decision":"allow"}` with exit code 0.
 
 Without a connected hook, every changing call is refused with `LEAD_REQUIRED` and the explanation to check that the
 hook is connected.
+
+## Check the connection
+
+Restart the client in the project folder and allow the `gray-factory` server if the client asks. Then ask the agent to
+call [`probe`](mcp-server.md#probe). `agentId` must be `main`. `null` means the hook is not connected. If there is no
+`probe` tool, the server is not connected.
 
 ## Build and test
 

@@ -90,7 +90,8 @@ The owner returns a task with a note and a screenshot, or accepts it.
 
 ## Quick start
 
-You need the .NET 10 SDK and Node.js 24. These commands build the project and open the board:
+You need Git, the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [Node.js 24](https://nodejs.org/en/download);
+to connect a project, also Claude Code, Codex or Antigravity. These commands build the project and start the board:
 
 ```
 git clone https://github.com/PainChopper/gray-factory.git
@@ -103,15 +104,17 @@ echo "" | dotnet src/GrayFactory.Mcp.Server/bin/Release/net10.0/GrayFactory.Mcp.
 dotnet src/GrayFactory.Board/bin/Release/net10.0/GrayFactory.Board.dll --runtime-root ../gray-factory-runtime
 ```
 
-The commands are for bash or PowerShell. The `echo` line only creates an empty database. Then open
-<http://127.0.0.1:5180>; `--port <number>` chooses another port. The board stays empty until an agent is connected.
+The commands are for bash or PowerShell. The `echo` line only creates an empty database. The last command keeps running;
+`Ctrl+C` stops the board. While it runs, open <http://127.0.0.1:5180>; `--port <number>` chooses another port. The board
+stays empty until an agent is connected.
 
 ## Connect a project
 
-1. Give the project its rules: copy [setup/AGENTS.md](setup/AGENTS.md) to the project root and fill it in. See
-   [Project rules](docs/connect.md).
+1. Give the project its rules: copy [setup/AGENTS.md](setup/AGENTS.md) to the project root and fill it in. If the project
+   has a `CLAUDE.md`, Claude Code also needs the line `@AGENTS.md` in it. See [Project rules](docs/connect.md).
 2. Connect the MCP server and its hook. See [Setup](docs/setup.md).
-3. Call a role by adding its marker to a request, for example `@LEAD`.
+3. [Check the connection](docs/setup.md#check-the-connection): the `probe` tool must return `agentId` `main`.
+4. Call a role by adding its marker to a request, for example `@LEAD`.
 
 ## Repository layout
 
