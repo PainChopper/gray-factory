@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -86,6 +87,26 @@ public sealed class CallJournalTests : IDisposable
         string file = Assert.Single(Directory.GetFiles(harness.CallsDirectory));
         Assert.Equal($"20261214T075109Z_{Environment.ProcessId}.jsonl", Path.GetFileName(file));
         Assert.Equal(2, (await File.ReadAllLinesAsync(file)).Length);
+    }
+
+    /// <summary>The Thai calendar counts the years from another era than the one the name of the file promises.</summary>
+    [Fact]
+    public void Append_SystemCalendarIsNotGregorian_FileNameStillHasTheGregorianDate()
+    {
+        CultureInfo culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo("th-TH");
+        try
+        {
+            string directory = Path.Combine(_runtime.DirectoryPath, "calls");
+
+            new CallJournal(directory, _time, 42).Append(null, null, null, "probe", null, CallOutcome.Success);
+
+            Assert.Equal("20261214T075109Z_42.jsonl", Path.GetFileName(Assert.Single(Directory.GetFiles(directory))));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 
     [Fact]

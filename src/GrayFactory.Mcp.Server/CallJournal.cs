@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace GrayFactory.Mcp.Server;
@@ -21,7 +22,9 @@ public sealed class CallJournal
     {
         _directory = directory;
         _time = time;
-        _filePath = Path.Combine(directory, $"{time.GetUtcNow():yyyyMMdd'T'HHmmss'Z'}_{processId}.jsonl");
+        // The name promises a Gregorian date, whatever calendar the system uses.
+        _filePath = Path.Combine(
+            directory, string.Create(CultureInfo.InvariantCulture, $"{time.GetUtcNow():yyyyMMdd'T'HHmmss'Z'}_{processId}.jsonl"));
     }
 
     /// <summary>The directory <c>calls</c> next to the database file.</summary>
