@@ -16,17 +16,20 @@ import {
   type Walk,
 } from '../layout/walk';
 import { type BoardTask, type BoardTicket, type TaskState, type TicketLink } from '../model';
+import type { Pointed } from '../taskLinks';
 import { useBalloon, type BalloonSubject } from './Balloon';
 import { lineInSight } from './balloonPlace';
 import type { DocumentTab } from './Markdown';
 import { TaskFolder } from './TaskFolder';
 import { TreeTicketCard, type ExternalRef } from './TreeTicketCard';
 import {
+  computeCardView,
   computeFitView,
   computeInitialView,
   computeZoomScale,
   isMiniScale,
   revealRect,
+  scrollToCenter,
   type TreeViewMetrics,
   type ViewTransform,
 } from './treeViewportMath';
@@ -71,6 +74,9 @@ interface TicketTreeViewProps {
   signalFilter: SignalFilter;
   /** Tells whether a card is in the visible part of the canvas; `null` while the tree is not drawn. */
   isSeenRef: RefObject<IsSeen | null>;
+  /** The ticket the address of the page has pointed at. */
+  pointed?: Pointed;
+  onCentred: () => void;
 }
 
 export type IsSeen = (rect: { x: number; y: number; width: number; height: number }) => boolean;
@@ -97,6 +103,8 @@ export function TicketTreeView({
   showAllLinks,
   signalFilter,
   isSeenRef,
+  pointed,
+  onCentred,
 }: TicketTreeViewProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // Cards that show all their cross-task chips; kept while the page is open.
@@ -249,6 +257,26 @@ export function TicketTreeView({
     });
     return () => cancelAnimationFrame(frame);
   }, [taskId]);
+
+  const askedId = pointed?.centred === false ? pointed.ticketId : null;
+  // In the next frame, for the same reason as above.
+  useLayoutEffect(() => {
+    if (askedId === null) return;
+    const frame = requestAnimationFrame(() => {
+      const vp = viewportRef.current;
+      const card = layout.nodes.find((n) => n.id === askedId);
+      if (!vp || !card) return;
+      const { clientWidth: width, clientHeight: height } = document.documentElement;
+      if (!fullScreen) window.scrollBy(0, scrollToCenter(vp.getBoundingClientRect().top, height, card.height));
+      const rect = vp.getBoundingClientRect();
+      const inner = { left: rect.left + vp.clientLeft, top: rect.top + vp.clientTop, width: vp.clientWidth, height: vp.clientHeight - ZOOM_BAR_ROOM };
+      flushSync(() => {
+        setView(computeCardView(inner, { width, height }, card));
+        onCentred();
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [askedId, layout, fullScreen, onCentred]);
 
   useLayoutEffect(() => {
     isSeenRef.current = ({ x, y, width, height }) => {
@@ -590,6 +618,7 @@ export function TicketTreeView({
                 dimmed={highlight.active && !highlight.nodes.has(node.id)}
                 inBranch={branch?.nodes.has(node.id) ?? false}
                 dragged={node.id === draggedCard?.id}
+                pointed={pointed?.ticketId === node.id}
                 expanded={expandedCards.has(node.id)}
                 refs={externalRefsByTicket.get(node.id) ?? NO_REFS}
                 treeIds={ownIds}

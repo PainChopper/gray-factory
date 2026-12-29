@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BoardTask, TaskLink, TaskState } from './model.ts';
-import { NO_SELECTION, blockTone, enterFolder, followLink, goBack, openBlockers, pickTask, revealDelta, taskLinkGroups } from './taskLinks.ts';
+import { NO_SELECTION, blockTone, dropPointed, enterFolder, followLink, goBack, markCentred, openBlockers, openLink, pickTask, revealDelta, taskLinkGroups } from './taskLinks.ts';
 
 function linked(id: number, state: TaskState): BoardTask {
   return {
@@ -96,6 +96,27 @@ test('a folder keeps the canvas, and so does a click on the card of the selected
   const entered = enterFolder(followLink(pickTask(NO_SELECTION, 1), 2), 3);
   assert.deepStrictEqual(entered, { taskId: 3, back: [], canvas: 2 });
   assert.deepStrictEqual(pickTask(entered, 3), entered);
+});
+
+test('the ticket a link has pointed at is remembered until another task is selected', () => {
+  const pointed = openLink(followLink(pickTask(NO_SELECTION, 1), 2), 2, 'T0242');
+  assert.deepStrictEqual(pointed, { taskId: 2, back: [], canvas: 2, pointed: { ticketId: 'T0242', centred: false } });
+  const centred = markCentred(pointed);
+  assert.deepStrictEqual(centred.pointed, { ticketId: 'T0242', centred: true });
+  assert.strictEqual(markCentred(centred), centred);
+  assert.deepStrictEqual(pickTask(centred, 2), centred);
+  for (const left of [pickTask(centred, 3), followLink(centred, 3), enterFolder(centred, 3), openLink(centred, 2, null)]) {
+    assert.strictEqual(left.pointed, undefined);
+    assert.strictEqual(markCentred(left), left);
+  }
+  assert.strictEqual(goBack(followLink(centred, 3)).pointed, undefined);
+});
+
+test('dropping the pointed ticket keeps the task and the way to it', () => {
+  const pointed = openLink(followLink(pickTask(NO_SELECTION, 1), 2), 2, 'T0242');
+  const dropped = dropPointed(pointed);
+  assert.deepStrictEqual(dropped, { taskId: 2, back: [], canvas: 2 });
+  assert.strictEqual(dropPointed(dropped), dropped);
 });
 
 test('a lane scrolls just far enough to show the card', () => {

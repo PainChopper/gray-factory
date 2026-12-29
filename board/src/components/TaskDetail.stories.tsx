@@ -70,6 +70,7 @@ const meta = {
     links,
     now: NOW,
     onOpenTicket: () => undefined,
+    onCentred: () => undefined,
   },
   decorators: [
     (Story) => (

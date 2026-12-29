@@ -15,6 +15,7 @@ const meta = {
     links: [],
     now: NOW,
     onOpenTicket: () => undefined,
+    onCentred: () => undefined,
   },
   decorators: [
     // A pointer resting on a line, a chip or a mark brings the balloon.

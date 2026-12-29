@@ -391,6 +391,7 @@ export const TreeAndRoleAndKanban: Story = {
         links={TREE_LINKS}
         now={NOW}
         onOpenTicket={() => undefined}
+        onCentred={() => undefined}
       />
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 1fr) minmax(240px, 1fr)', gap: 16 }}>
         <RoleBox
@@ -435,8 +436,8 @@ export const TreeAndRoleAndKanban: Story = {
 export const TaskDetailChain: Story = {
   render: () => (
     <div style={{ padding: 24, display: 'grid', gap: 20 }}>
-      <TaskDetail task={SAMPLE_TASKS[4].item} tickets={TREE_TICKETS} links={TREE_LINKS} now={NOW} onOpenTicket={() => undefined} />
-      <TaskDetail task={SAMPLE_TASKS[6].item} tickets={[]} links={[]} now={NOW} onOpenTicket={() => undefined} />
+      <TaskDetail task={SAMPLE_TASKS[4].item} tickets={TREE_TICKETS} links={TREE_LINKS} now={NOW} onOpenTicket={() => undefined} onCentred={() => undefined} />
+      <TaskDetail task={SAMPLE_TASKS[6].item} tickets={[]} links={[]} now={NOW} onOpenTicket={() => undefined} onCentred={() => undefined} />
     </div>
   ),
 };

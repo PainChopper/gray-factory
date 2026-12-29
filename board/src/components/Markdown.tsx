@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ComponentPropsWithoutRef } fro
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import type { Element } from 'hast';
 import remarkGfm from 'remark-gfm';
+import { ticketAddress } from '../boardAddress';
 import { classifyLink, DRIVE_PATH_RE } from '../markdown/linkTarget';
 import type { BoardTicket } from '../model';
 import { remarkTicketLinks } from '../markdown/remarkTicketLinks';
@@ -48,7 +49,7 @@ function MarkdownAnchor({ href, children }: ComponentPropsWithoutRef<'a'>) {
     }
     return (
       <a
-        href={`#${ticketId}`}
+        href={ticketAddress(ticketId, tab)}
         className="tlink"
         data-st={target?.state}
         title={tipParts.join(' \u00b7 ')}

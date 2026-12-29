@@ -48,6 +48,37 @@ export function computeFitView(metrics: TreeViewMetrics): ViewTransform {
   return computeTreeViewTransform(metrics, 0, VIEW_PAD);
 }
 
+/** The place of the tree viewport in the window, in screen pixels. */
+interface WindowRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** How far down to scroll the page so that the viewport, whose top is at `viewportTop`, has room for a card in the middle of the window. */
+export function scrollToCenter(viewportTop: number, windowHeight: number, cardHeight: number): number {
+  return Math.max(0, viewportTop + VIEW_PAD - (windowHeight - cardHeight) / 2);
+}
+
+/** Shows a card at full size, whole and as near to the middle of the window as the viewport lets it. */
+export function computeCardView(
+  viewport: WindowRect,
+  windowSize: { width: number; height: number },
+  card: { x: number; y: number; width: number; height: number },
+): ViewTransform {
+  const place = (start: number, size: number, windowLength: number, cardLength: number) => {
+    const first = start + VIEW_PAD;
+    const last = start + size - VIEW_PAD - cardLength;
+    return Math.max(first, Math.min(last, (windowLength - cardLength) / 2)) - start;
+  };
+  return {
+    x: Math.round(place(viewport.left, viewport.width, windowSize.width, card.width) - card.x),
+    y: Math.round(place(viewport.top, viewport.height, windowSize.height, card.height) - card.y),
+    scale: 1,
+  };
+}
+
 /** Clamps a zoom step so zooming out from a deep Fit (< MIN_SCALE) stays at the current scale instead of jumping up. */
 export function computeZoomScale(prevScale: number, factor: number): number {
   const lowerBound = Math.min(MIN_SCALE, prevScale);

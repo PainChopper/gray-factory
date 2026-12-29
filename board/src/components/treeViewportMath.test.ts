@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { computeFitView, computeInitialView, computeZoomScale, isMiniScale, MIN_SCALE, MAX_SCALE, revealRect, VIEW_PAD } from './treeViewportMath.ts';
+import { computeCardView, computeFitView, computeInitialView, computeZoomScale, isMiniScale, MIN_SCALE, MAX_SCALE, revealRect, scrollToCenter, VIEW_PAD } from './treeViewportMath.ts';
 
 test('computeInitialView preserves minimum 0.7 scale on deep graphs', () => {
   const view = computeInitialView({
@@ -84,4 +84,25 @@ test('a card outside the view moves the view just enough to show it, a visible o
   assert.equal(revealRect(view, viewport, card), view);
   assert.deepStrictEqual(revealRect(view, viewport, { ...card, x: -400, y: 1200 }), { x: 200, y: 600 - 648, scale: 0.5 });
   assert.deepStrictEqual(revealRect(view, viewport, { ...card, x: 2000, y: -300 }), { x: 1000 - 1110, y: 150, scale: 0.5 });
+});
+
+test('the card of a link stands in the middle of the window at full size', () => {
+  const card = { x: -400, y: 1200, width: 220, height: 100 };
+  const seen = (viewport: { left: number; top: number; width: number; height: number }, windowSize: { width: number; height: number }) => {
+    const view = computeCardView(viewport, windowSize, card);
+    assert.strictEqual(view.scale, 1);
+    return { left: viewport.left + view.x + card.x, top: viewport.top + view.y + card.y };
+  };
+  const cases = [
+    { name: 'the middle of the window is inside the tree', viewport: { left: 50, top: 200, width: 1800, height: 800 }, window: { width: 1900, height: 1000 }, at: { left: 840, top: 450 } },
+    { name: 'the tree begins below the middle', viewport: { left: 50, top: 600, width: 1800, height: 800 }, window: { width: 1900, height: 1000 }, at: { left: 840, top: 600 + VIEW_PAD } },
+    { name: 'the tree ends above the middle', viewport: { left: 50, top: -100, width: 1800, height: 500 }, window: { width: 1900, height: 1000 }, at: { left: 840, top: 300 - VIEW_PAD } },
+    { name: 'the tree is too narrow for the margins', viewport: { left: 10, top: 0, width: 230, height: 800 }, window: { width: 250, height: 1000 }, at: { left: 10 + VIEW_PAD, top: 450 } },
+  ];
+  for (const { name, viewport, window, at } of cases) assert.deepStrictEqual(seen(viewport, window), at, name);
+});
+
+test('the page scrolls to a card only when a tall header keeps the tree out of the middle of the window', () => {
+  assert.strictEqual(scrollToCenter(200, 1000, 100), 0);
+  assert.strictEqual(scrollToCenter(700, 1000, 100), 700 + VIEW_PAD - 450);
 });

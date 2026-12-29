@@ -22,7 +22,7 @@ function ReviewStory({ task: shown, tickets, draft, answer = null }: ReviewStory
   );
   return (
     <div style={{ padding: 20 }}>
-      <TaskDetail task={shown} tickets={tickets} now={NOW} reviews={reviews} />
+      <TaskDetail task={shown} tickets={tickets} now={NOW} reviews={reviews} onCentred={() => undefined} />
     </div>
   );
 }

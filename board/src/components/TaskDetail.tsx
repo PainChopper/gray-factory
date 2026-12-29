@@ -5,7 +5,7 @@ import { applyCardOffsets, computeLayoutStructuralKey, isShifted, layoutTicketGr
 import { NO_DRAGS, regrowTree, type Drags } from '../layout/regrow';
 import { enterTask, NO_WALK, shownNodes, stepAside, withoutStrays, type Walk } from '../layout/walk';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
-import { taskLinkGroups } from '../taskLinks';
+import { taskLinkGroups, type Pointed } from '../taskLinks';
 import { readShowAllLinks, saveShowAllLinks } from '../showAllLinks';
 import type { Reviews } from '../useReviews';
 import { ClientTrail } from './ClientTrail';
@@ -48,6 +48,9 @@ interface TaskDetailProps {
   ticketDialogOpen?: boolean;
   /** The owner's review drafts and requests; without them the header has no review row. */
   reviews?: Reviews;
+  /** The ticket the address of the page has pointed at. */
+  pointed?: Pointed;
+  onCentred: () => void;
 }
 
 /** The selected task: its header with the owner's review row, Tree | Kanban switcher (Tree by default), and ticket view. */
@@ -69,8 +72,12 @@ export function TaskDetail({
   initialFullScreen = false,
   ticketDialogOpen = false,
   reviews,
+  pointed,
+  onCentred,
 }: TaskDetailProps) {
   const [mode, setMode] = useState<TaskViewMode>(initialMode);
+  // A ticket is pointed at in the tree.
+  if (pointed?.centred === false && mode !== 'tree') setMode('tree');
   const [showAllLinks, setShowAllLinks] = useState(readShowAllLinks);
   const [fullScreenRequested, setFullScreenRequested] = useState(initialFullScreen);
   // The drags of the cards by task: kept while the page is open, a reload starts over.
@@ -157,11 +164,13 @@ export function TaskDetail({
       savedDrags={savedDrags}
       reviews={reviews}
       ticketDialogOpen={ticketDialogOpen}
+      pointed={pointed}
+      onCentred={onCentred}
     />
   );
 }
 
-interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'allTicketsById' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onEnterTask' | 'onBack'> {
+interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'allTicketsById' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onEnterTask' | 'onBack' | 'pointed' | 'onCentred'> {
   taskLinks: readonly TaskLink[];
   tasksById: ReadonlyMap<number, BoardTask>;
   backTaskId: number | null;
@@ -200,6 +209,8 @@ function SelectedTaskDetail({
   savedDrags,
   reviews,
   ticketDialogOpen,
+  pointed,
+  onCentred,
 }: SelectedTaskDetailProps) {
   const [signalFilter, setSignalFilter] = useState<SignalFilter>(null);
   // Kept here: full screen does not draw the description, and an unfolded one has to come back unfolded.
@@ -402,6 +413,8 @@ function SelectedTaskDetail({
             showAllLinks={showAllLinks}
             signalFilter={signalFilter}
             isSeenRef={isSeenRef}
+            pointed={pointed}
+            onCentred={onCentred}
           />
         )
       ) : (

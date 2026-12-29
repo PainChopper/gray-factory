@@ -362,6 +362,14 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .node-card.in-branch::after{inset:-8px;border-width:3px;border-radius:16px}
 .node-card.in-branch.warn-cycle::after{inset:-10px}
 .node-mini.in-branch::after{inset:-30px;border-width:12px;border-radius:44px}
+/* The ticket the address names: a thin frame in the accent of the board with a glow round it, unlike the solid amber
+   frame of a `Shift` branch and outside it. No state, role or warning glows so. */
+.tree-node.pointed::before{content:'';position:absolute;pointer-events:none;border:solid var(--accent)}
+.node-card.pointed::before{inset:-7px;border-width:3px;border-radius:16px;box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 42%,transparent),0 0 36px 14px color-mix(in srgb,var(--accent) 70%,transparent)}
+.node-mini.pointed::before{inset:-28px;border-width:12px;border-radius:42px;box-shadow:0 0 0 22px color-mix(in srgb,var(--accent) 42%,transparent),0 0 90px 30px color-mix(in srgb,var(--accent) 70%,transparent)}
+.node-card.pointed.in-branch::before{inset:-15px;border-radius:23px}
+.node-mini.pointed.in-branch::before{inset:-56px;border-radius:70px}
+.node-card.pointed[data-st="REJECTED"],.node-card.pointed[data-st="CANCELLED"]{opacity:.95}
 
 /* the folder of another task: the outline is one drawn path, dashed and grey, as the edge of a ticket of another task */
 .node-folder{cursor:grab;color:#a3aeb1}
@@ -665,6 +673,9 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 @container (max-width:899px){
   .under.full .d-stats{grid-area:2 / 1 / auto / -1;flex-wrap:wrap;min-height:0}
 }
+
+/* the number in the address of the page is not on the board: over the ticket window (10) */
+.address-miss{position:fixed;z-index:11;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);align-items:center;box-shadow:0 8px 24px #000a}
 
 /* the buttons that scroll back to the task cards and down to the selected task: below the task panel in full screen (9) and the ticket window (10) */
 .scroll-button{position:fixed;z-index:8;width:120px;height:86px;padding:0;display:grid;place-items:center;cursor:pointer;user-select:none;

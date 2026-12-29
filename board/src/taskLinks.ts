@@ -96,18 +96,45 @@ export function openBlockers(taskId: number, links: readonly TaskLink[], tasksBy
     .sort((a, b) => a - b);
 }
 
+/** The ticket an address `#T0242` has pointed at. Its card is framed; `centred`: the tree has already brought it up. */
+export interface Pointed {
+  ticketId: string;
+  centred: boolean;
+}
+
 /** The selected task and the tasks passed on the way to it by links. */
 export interface TaskSelection {
   taskId: number | null;
   back: number[];
   /** Changes when the tree starts from a clean canvas; a double click on a folder keeps it. */
   canvas: number;
+  /** A ticket of the selected task; another task selected drops it. */
+  pointed?: Pointed;
 }
 
 export const NO_SELECTION: TaskSelection = { taskId: null, back: [], canvas: 0 };
 
 export function pickTask(selection: TaskSelection, taskId: number): TaskSelection {
-  return { taskId, back: [], canvas: selection.canvas + (selection.taskId === taskId ? 0 : 1) };
+  if (selection.taskId === taskId) return { ...selection, back: [] };
+  return { taskId, back: [], canvas: selection.canvas + 1 };
+}
+
+/** An address has been opened: its task is picked, and `pointedId` is the ticket it names. */
+export function openLink(selection: TaskSelection, taskId: number, pointedId: string | null): TaskSelection {
+  const { back, canvas } = pickTask(selection, taskId);
+  const picked = { taskId, back, canvas };
+  return pointedId === null ? picked : { ...picked, pointed: { ticketId: pointedId, centred: false } };
+}
+
+export function markCentred(selection: TaskSelection): TaskSelection {
+  if (!selection.pointed || selection.pointed.centred) return selection;
+  return { ...selection, pointed: { ...selection.pointed, centred: true } };
+}
+
+export function dropPointed(selection: TaskSelection): TaskSelection {
+  if (!selection.pointed) return selection;
+  const { taskId, back, canvas } = selection;
+  return { taskId, back, canvas };
 }
 
 /** The folder of a task on the canvas has been double-clicked: what stands there stays. */

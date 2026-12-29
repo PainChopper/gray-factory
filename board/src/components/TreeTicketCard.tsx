@@ -33,6 +33,8 @@ interface TreeTicketCardProps {
   dimmed: boolean;
   inBranch: boolean;
   dragged: boolean;
+  /** The address of the page has pointed at the ticket and still names it. */
+  pointed: boolean;
   /** The owner has asked for all the chips of the card. */
   expanded: boolean;
   refs: readonly ExternalRef[];
@@ -62,6 +64,7 @@ export const TreeTicketCard = memo(function TreeTicketCard({
   dimmed,
   inBranch,
   dragged,
+  pointed,
   expanded: asked,
   refs,
   treeIds,
@@ -119,6 +122,7 @@ export const TreeTicketCard = memo(function TreeTicketCard({
   if (inBranch) classNames.push('in-branch');
   if (dragged) classNames.push('dragged');
   if (expanded) classNames.push('expanded');
+  if (pointed) classNames.push('pointed');
 
   return (
     <div

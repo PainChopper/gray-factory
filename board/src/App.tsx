@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fetchBoard, fetchDocuments, postReview } from './api';
+import { addressOf, findPlace } from './boardAddress';
+import { AddressMiss } from './components/AddressMiss';
 import { AgeLegend } from './components/AgeLegend';
 import { BalloonProvider } from './components/Balloon';
 import { computeLaneGridTemplate, toggleLaneExpand, type ExpandedLane, type LaneExpandMode } from './components/laneWidth';
@@ -11,7 +13,8 @@ import { TicketDialog, type DialogTab, type TicketHistoryEntry } from './compone
 import { TaskLane } from './components/TaskLane';
 import { formatMoment } from './age';
 import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskState, type TicketDocuments } from './model';
-import { NO_SELECTION, enterFolder, followLink, goBack, openBlockers, pickTask, type TaskSelection } from './taskLinks';
+import { NO_SELECTION, dropPointed, enterFolder, followLink, goBack, markCentred, openBlockers, openLink, pickTask, type TaskSelection } from './taskLinks';
+import { useBoardAddress } from './useBoardAddress';
 import { useReviews } from './useReviews';
 
 export function App() {
@@ -136,6 +139,10 @@ export function App() {
     setMoves((count) => count + 1);
   }, []);
 
+  const onCentred = useCallback(() => setSelection(markCentred), []);
+
+  const dropTicket = useCallback(() => setSelection(dropPointed), []);
+
   useLayoutEffect(() => {
     if (moves > 0 && lanesRef.current) revealSelectedCard(lanesRef.current);
   }, [moves]);
@@ -201,6 +208,19 @@ export function App() {
   }, [openTicketId]);
 
   const openedTicket = openTicketId === null ? null : (ticketsByNumber.get(openTicketId) ?? null);
+  const { waiting, settle } = useBoardAddress(addressOf(selection.taskId, selection.pointed?.ticketId ?? null, openedTicket && currentNav), dropTicket);
+  const place = snapshot && waiting ? findPlace(waiting, tasksById, ticketsByNumber) : null;
+  // During the render, so that the board is not drawn without it first; `settle` makes the condition false.
+  if (place) {
+    const { taskId, ticket } = place;
+    settle();
+    setNav(ticket?.tab ? { stack: [{ ticketId: ticket.ticketId, tab: ticket.tab }], index: 0 } : { stack: [], index: -1 });
+    if (taskId !== null) {
+      setSelection((prev) => openLink(prev, taskId, ticket?.ticketId ?? null));
+      setPicks((count) => count + 1);
+      setMoves((count) => count + 1);
+    }
+  }
   const dialogHistory = nav.index >= 0 ? nav.stack.slice(0, nav.index + 1) : [];
 
   const toggleExpandLane = useCallback((state: TaskState, mode: LaneExpandMode) => {
@@ -310,11 +330,14 @@ export function App() {
               onOpenTicket={openTicket}
               ticketDialogOpen={openedTicket !== null}
               reviews={reviews}
+              pointed={selection.pointed}
+              onCentred={onCentred}
             />
           </>
         )}
       </main>
       <ScrollButtons />
+      {snapshot && waiting && !place && <AddressMiss address={waiting} onDismiss={settle} />}
       {openedTicket && currentNav && (
         <TicketDialog
           ticket={openedTicket}

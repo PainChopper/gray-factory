@@ -30,6 +30,22 @@ port), so a page on a foreign name that resolves to this machine can neither rea
   above the request limit of Kestrel (30,000,000 bytes) 413; these may have no `code`.
 - The journal records the change with the client `owner` and no session hash.
 
+## Links
+
+The part of the page address after `#` names what to open:
+
+- `#40` - the task;
+- `#T0242` - the ticket in the tree of its task: in the middle of the window, its card framed;
+- `#T0242/ticket` - the same, with the window of the ticket on top;
+- `#T0242/report` - the same, with the window at the report.
+
+The card a link has named stays framed until another task is selected; a link to the task
+itself or a bare `#` also drops the frame.
+The address follows what is open, so it can be copied from the address bar; it adds no entries to the browser history.
+A number the board does not have is reported, and opens by itself if it appears while nothing else has been opened.
+A link to a live board works only where that board opens: on the machine that runs it. A link to the public demo works
+for anyone.
+
 ## Public demo
 
 `npm --prefix board run build:demo` builds the page with the tasks of `board/demo/tasks/` into `board/dist-demo/`.
