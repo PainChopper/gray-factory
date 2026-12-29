@@ -204,7 +204,9 @@ stdout is reserved for the protocol. `--runtime-root` is required and must be an
 paths of published tickets against it. `--db` is optional and defaults to `<runtime-root>/state.db`; the server creates
 the file but never its directory. A missing or empty `--runtime-root`, a directory that does not exist, a database
 with a newer schema than the server, and a database file that cannot be opened (for example a file that is not a SQLite
-database), each print a message to stderr and exit with code 2 before the protocol starts.
+database), each print a message to stderr and exit with code 2 before the protocol starts. So does an unknown argument
+or a name without a value; the board treats its arguments, `--runtime-root` and `--port`, the same way. The board has no
+`--db`: it reads `<runtime-root>/state.db` and does not see a database that `--db` puts elsewhere.
 
 ```
 GrayFactory.Mcp.Server.exe --runtime-root D:/path/to/runtime [--db D:/path/to/state/A.db]

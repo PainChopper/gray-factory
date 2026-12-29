@@ -79,6 +79,22 @@ public sealed class ServerStartupTests : IDisposable
         Assert.Contains("--runtime-root", run.Error, StringComparison.Ordinal);
     }
 
+    /// <summary><c>ROOT</c> stands for the runtime directory of the test.</summary>
+    [Theory]
+    [InlineData("Missing value of --runtime-root", "--runtime-root", "--db", "other.db")]
+    [InlineData("Missing value of --db", "--runtime-root", "ROOT", "--db")]
+    [InlineData("Missing or empty --db", "--runtime-root", "ROOT", "--db", "")]
+    [InlineData("Unknown argument '--dbb'", "--runtime-root", "ROOT", "--dbb", "other.db")]
+    [InlineData("Unknown argument 'extra'", "--runtime-root", "ROOT", "extra")]
+    public async Task Start_MistakeInArguments_PrintsMessageAndExitsWithCode2(string message, params string[] arguments)
+    {
+        ServerRun run = await RunAsync([.. arguments.Select(argument => argument == "ROOT" ? _runtime.DirectoryPath : argument)]);
+
+        Assert.Equal(2, run.ExitCode);
+        Assert.Contains(message, run.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(_runtime.DefaultDatabasePath));
+    }
+
     [Fact]
     public async Task Start_DatabaseNewerThanServer_PrintsMessageAndExitsWithCode2()
     {

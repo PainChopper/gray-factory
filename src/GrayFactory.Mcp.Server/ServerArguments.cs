@@ -13,23 +13,29 @@ public sealed record ServerArguments(string RuntimeRoot, string DatabasePath, st
 {
     public const string Usage = "Usage: GrayFactory.Mcp.Server --runtime-root <path> [--db <path>] [--import-index <path>]";
 
+    private const string RuntimeRootName = "--runtime-root";
+    private const string DatabaseName = "--db";
     private const string DefaultDatabaseName = "state.db";
     private const string ImportIndexName = "--import-index";
 
     /// <summary>
     /// Reads <c>--runtime-root</c> (required, an existing directory) and <c>--db</c> (optional, the file
     /// <c>state.db</c> in the runtime root by default). The server creates the database file but never its directory.
-    /// <c>--import-index</c> (optional) names an existing file; if it is given, its value must not be empty.
+    /// <c>--import-index</c> (optional) names an existing file. Every argument is a name followed by its value, which
+    /// must not be empty; an unknown name and a name without a value are errors.
     /// </summary>
     public static bool TryParse(
         string[] args,
         [NotNullWhen(true)] out ServerArguments? arguments,
         [NotNullWhen(false)] out string? error)
     {
-        string? runtimeRoot = ValueOf(args, "--runtime-root");
-        string? databasePath = ValueOf(args, "--db");
         arguments = null;
+        if (!TryReadValues(args, out Dictionary<string, string>? values, out error))
+        {
+            return false;
+        }
 
+        string? runtimeRoot = values.GetValueOrDefault(RuntimeRootName);
         if (string.IsNullOrWhiteSpace(runtimeRoot))
         {
             error = $"Missing or empty --runtime-root <path>. {Usage}";
@@ -43,7 +49,14 @@ public sealed record ServerArguments(string RuntimeRoot, string DatabasePath, st
             return false;
         }
 
-        string fullDatabasePath = string.IsNullOrWhiteSpace(databasePath)
+        string? databasePath = values.GetValueOrDefault(DatabaseName);
+        if (databasePath is not null && string.IsNullOrWhiteSpace(databasePath))
+        {
+            error = $"Missing or empty {DatabaseName} <path>. {Usage}";
+            return false;
+        }
+
+        string fullDatabasePath = databasePath is null
             ? Path.Combine(fullRoot, DefaultDatabaseName)
             : Path.GetFullPath(databasePath);
         string? databaseDirectory = Path.GetDirectoryName(fullDatabasePath);
@@ -54,9 +67,8 @@ public sealed record ServerArguments(string RuntimeRoot, string DatabasePath, st
         }
 
         string? fullIndexPath = null;
-        if (args.Contains(ImportIndexName))
+        if (values.TryGetValue(ImportIndexName, out string? indexPath))
         {
-            string? indexPath = ValueOf(args, ImportIndexName);
             if (string.IsNullOrWhiteSpace(indexPath))
             {
                 error = $"Missing or empty {ImportIndexName} <path>. {Usage}";
@@ -76,17 +88,35 @@ public sealed record ServerArguments(string RuntimeRoot, string DatabasePath, st
         return true;
     }
 
-    private static string? ValueOf(string[] args, string name)
+    /// <summary>The value of every given argument by its name; the last one wins.</summary>
+    private static bool TryReadValues(
+        string[] args,
+        [NotNullWhen(true)] out Dictionary<string, string>? values,
+        [NotNullWhen(false)] out string? error)
     {
-        string? value = null;
-        for (int i = 0; i < args.Length - 1; i++)
+        values = null;
+        Dictionary<string, string> read = new(StringComparer.Ordinal);
+        for (int i = 0; i < args.Length; i += 2)
         {
-            if (args[i] == name)
+            string name = args[i];
+            if (name is not (RuntimeRootName or DatabaseName or ImportIndexName))
             {
-                value = args[i + 1];
+                error = $"Unknown argument '{name}'. {Usage}";
+                return false;
             }
+
+            // A path never starts with two hyphens: that is the next name, and this one has no value.
+            if (i + 1 == args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+            {
+                error = $"Missing value of {name}. {Usage}";
+                return false;
+            }
+
+            read[name] = args[i + 1];
         }
 
-        return value;
+        values = read;
+        error = null;
+        return true;
     }
 }

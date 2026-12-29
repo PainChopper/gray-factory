@@ -16,7 +16,11 @@ public sealed record BoardArguments(string RuntimeRoot, string DatabasePath, int
     private const string PortName = "--port";
     private const string DatabaseName = "state.db";
 
-    /// <summary>Reads <c>--runtime-root</c>, an existing directory (the database is <c>state.db</c> in it), and the optional <c>--port</c>.</summary>
+    /// <summary>
+    /// Reads <c>--runtime-root</c>, an existing directory (the database is <c>state.db</c> in it), and the optional
+    /// <c>--port</c>. Every argument is a name followed by its value; an unknown name and a name without a value are
+    /// errors.
+    /// </summary>
     public static bool TryParse(
         string[] args,
         [NotNullWhen(true)] out BoardArguments? arguments,
@@ -25,13 +29,27 @@ public sealed record BoardArguments(string RuntimeRoot, string DatabasePath, int
         arguments = null;
         string? runtimeRoot = null;
         string? portText = null;
-        for (int i = 0; i < args.Length - 1; i++)
+        for (int i = 0; i < args.Length; i += 2)
         {
-            if (args[i] == RuntimeRootName)
+            string name = args[i];
+            if (name is not (RuntimeRootName or PortName))
+            {
+                error = $"Unknown argument '{name}'. {Usage}";
+                return false;
+            }
+
+            // A path or a port never starts with two hyphens: that is the next name, and this one has no value.
+            if (i + 1 == args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+            {
+                error = $"Missing value of {name}. {Usage}";
+                return false;
+            }
+
+            if (name == RuntimeRootName)
             {
                 runtimeRoot = args[i + 1];
             }
-            else if (args[i] == PortName)
+            else
             {
                 portText = args[i + 1];
             }

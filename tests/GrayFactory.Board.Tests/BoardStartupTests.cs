@@ -136,6 +136,20 @@ public sealed class BoardStartupTests : IDisposable
         Assert.False(File.Exists(DatabasePath));
     }
 
+    /// <summary><c>ROOT</c> stands for the runtime directory of the test.</summary>
+    [Theory]
+    [InlineData("Missing value of --runtime-root", "--runtime-root", "--port", "5181")]
+    [InlineData("Missing value of --port", "--runtime-root", "ROOT", "--port")]
+    [InlineData("Unknown argument '--prot'", "--runtime-root", "ROOT", "--prot", "5181")]
+    [InlineData("Unknown argument '--db'", "--runtime-root", "ROOT", "--db", "other.db")]
+    public async Task Start_MistakeInArguments_PrintsMessageAndExitsWithCode2(string message, params string[] arguments)
+    {
+        BoardRun run = await RunAsync([.. arguments.Select(argument => argument == "ROOT" ? _directory : argument)]);
+
+        Assert.Equal(2, run.ExitCode);
+        Assert.Contains(message, run.Error, StringComparison.Ordinal);
+    }
+
     private void CreateDatabaseAt(params string[] scripts)
     {
         string connectionString = new SqliteConnectionStringBuilder
