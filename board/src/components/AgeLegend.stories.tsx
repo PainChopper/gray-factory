@@ -27,7 +27,11 @@ export const OnTaskCards: Story = {
             task={taskAged(closed ? 'DONE' : 'IN_PROGRESS', minutes)}
             ticketCount={2}
             openTicketCount={closed ? 0 : 1}
+            blockedCount={0}
+            blockers={[]}
             now={NOW}
+            selected={false}
+            onSelect={() => undefined}
           />
         );
       })}

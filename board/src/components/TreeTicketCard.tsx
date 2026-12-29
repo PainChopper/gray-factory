@@ -42,13 +42,12 @@ interface TreeTicketCardProps {
   treeIds: ReadonlySet<string>;
   called: Walk['tickets'];
   lit: Walk['lit'];
-  /** A double click and the keyboard open the ticket. */
-  canOpen: boolean;
   clicksRef: RefObject<{ onButton: boolean }>;
   isStrayPress: (event: ReactMouseEvent, button: Element | null) => boolean;
   onEnter: (cardId: string) => void;
   onLeave: (cardId: string) => void;
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>, cardId: string) => void;
+  /** A double click and the keyboard open the ticket. */
   onOpen: (ticket: BoardTicket) => void;
   onPressRef: (ref: ExternalRef, cardId: string) => void;
   onToggleExpanded: (cardId: string) => void;
@@ -70,7 +69,6 @@ export const TreeTicketCard = memo(function TreeTicketCard({
   treeIds,
   called,
   lit,
-  canOpen,
   clicksRef,
   isStrayPress,
   onEnter,
@@ -130,8 +128,8 @@ export const TreeTicketCard = memo(function TreeTicketCard({
       data-role={ticket.role}
       data-st={ticket.state}
       title={mini ? `${ticket.ticketId} \u00b7 ${ticket.state} \u00b7 ${ticket.role} \u00b7 ${ticket.name}` : undefined}
-      role={canOpen ? 'button' : undefined}
-      tabIndex={canOpen ? 0 : undefined}
+      role="button"
+      tabIndex={0}
       style={{
         left: node.x,
         top: node.y,
@@ -147,7 +145,7 @@ export const TreeTicketCard = memo(function TreeTicketCard({
       }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
-        if (canOpen && (event.key === 'Enter' || event.key === ' ')) {
+        if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           onOpen(ticket);
         }

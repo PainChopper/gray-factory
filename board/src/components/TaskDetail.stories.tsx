@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { TaskLink, TaskState, TicketLink } from '../model';
 import { HOUR, NOW, ago, task, ticket } from '../sample';
-import { TaskDetail } from './TaskDetail';
+import { StoryTaskDetail } from './StoryTaskDetail';
 
 const tickets = [
   ticket({ ticketId: 'T0101', taskId: 10, role: 'ANALYST', name: 'search-spec', state: 'DONE', outcome: 'Compared FTS5 tokenizers and ranking weights.' }),
@@ -62,15 +62,13 @@ const taskLinks: TaskLink[] = [
 
 const meta = {
   title: 'Board/TaskDetail',
-  component: TaskDetail,
+  component: StoryTaskDetail,
   parameters: { layout: 'fullscreen' },
   args: {
     task: task({ id: 10, externalId: 'GF-10', title: 'Full-text search index', state: 'IN_PROGRESS', updatedAt: ago(4 * HOUR) }),
     tickets,
     links,
     now: NOW,
-    onOpenTicket: () => undefined,
-    onCentred: () => undefined,
   },
   decorators: [
     (Story) => (
@@ -79,19 +77,27 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof TaskDetail>;
+} satisfies Meta<typeof StoryTaskDetail>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** Presses the button of the panel with this text, as the owner does. */
+const press = (canvas: HTMLElement, text: string) => [...canvas.querySelectorAll('button')].find((button) => button.textContent === text)!.click();
 
 /** The panel in the page, with the new Full screen button next to Tree | Kanban. */
 export const Normal: Story = {};
 
 /** The panel over the whole window with the tree fitted whole; Esc or the button returns it. */
-export const FullScreenTree: Story = { args: { initialFullScreen: true } };
+export const FullScreenTree: Story = { play: ({ canvasElement }) => press(canvasElement, 'Full screen') };
 
 /** The panel over the whole window with Kanban; the long DONE column scrolls inside itself. */
-export const FullScreenKanban: Story = { args: { initialFullScreen: true, initialMode: 'kanban' } };
+export const FullScreenKanban: Story = {
+  play: ({ canvasElement }) => {
+    press(canvasElement, 'Kanban');
+    press(canvasElement, 'Full screen');
+  },
+};
 
 /** A description longer than three lines and five links of every look. */
 export const DescriptionAndLinks: Story = { args: { task: described, taskLinks, tasksById, backTaskId: 17 } };
@@ -116,8 +122,8 @@ export const FullScreenLongHeader: Story = {
     taskLinks,
     tasksById,
     backTaskId: 17,
-    initialFullScreen: true,
   },
+  play: FullScreenTree.play,
 };
 
 /** A page taller than the window with the panel at its end: scroll down, expand and collapse; the page must come back to the same place. */

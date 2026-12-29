@@ -8,10 +8,10 @@ import { TicketKanban } from './TicketKanban';
 const meta = {
   title: 'Board/TicketKanban',
   component: TicketKanban,
-  args: { now: NOW, tickets: [] },
+  args: { now: NOW, tickets: [], taskState: 'IN_PROGRESS', onOpen: () => undefined },
   decorators: [
     (Story, { args }) => (
-      <BalloonProvider ticketsByNumber={new Map(args.tickets.map((t) => [t.ticketId, t]))} links={[]} texts={createDocumentMemory(sampleDocuments)}>
+      <BalloonProvider ticketsByNumber={new Map(args.tickets.map((t) => [t.ticketId, t]))} links={[]} texts={createDocumentMemory(sampleDocuments)} onNavigateTicket={() => undefined}>
         <div style={{ width: 1100 }}>
           <Story />
         </div>
@@ -58,7 +58,7 @@ export const ReportBadgesInClosedTask: Story = {
 export const ReviewerCardAt130: Story = {
   render: () => (
     <div style={{ width: 130 }}>
-      <KanbanCard ticket={ticket({ ticketId: 'T0068', role: 'REVIEWER', name: 'blocked-and-out-of-scope', hasBlocked: true, hasOutOfScope: true })} now={NOW} />
+      <KanbanCard ticket={ticket({ ticketId: 'T0068', role: 'REVIEWER', name: 'blocked-and-out-of-scope', hasBlocked: true, hasOutOfScope: true })} now={NOW} taskState="IN_PROGRESS" onOpen={() => undefined} />
     </div>
   ),
 };

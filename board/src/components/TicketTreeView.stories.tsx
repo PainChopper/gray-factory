@@ -4,19 +4,17 @@ import type { BoardTicket, TicketLink } from '../model';
 import { DAY, HOUR, NOW, ago, sampleDocuments, task, ticket } from '../sample';
 import { createDocumentMemory } from '../ticketTexts';
 import { BalloonProvider } from './Balloon';
-import { TaskDetail } from './TaskDetail';
+import { StoryTaskDetail } from './StoryTaskDetail';
 
 const meta = {
   title: 'Board/TicketTreeView',
-  component: TaskDetail,
+  component: StoryTaskDetail,
   parameters: { layout: 'fullscreen' },
   args: {
     task: task({ id: 4, externalId: 'GF-42', title: 'Task dependency tree & viewer links', state: 'IN_PROGRESS', updatedAt: ago(2 * HOUR) }),
     tickets: [],
     links: [],
     now: NOW,
-    onOpenTicket: () => undefined,
-    onCentred: () => undefined,
   },
   decorators: [
     // A pointer resting on a line, a chip or a mark brings the balloon.
@@ -25,6 +23,7 @@ const meta = {
         ticketsByNumber={new Map([...args.tickets.map((t) => [t.ticketId, t] as const), ...(args.ticketsByNumber ?? [])])}
         links={args.links ?? []}
         texts={createDocumentMemory((ticketId) => sampleDocuments(ticketId, args.links))}
+        onNavigateTicket={() => undefined}
       >
         <div style={{ padding: 20, maxWidth: 1260, margin: '0 auto' }}>
           <Story />
@@ -32,7 +31,7 @@ const meta = {
       </BalloonProvider>
     ),
   ],
-} satisfies Meta<typeof TaskDetail>;
+} satisfies Meta<typeof StoryTaskDetail>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -142,7 +141,7 @@ const singleTask = task({ id: 5, title: 'Independent follow-up' });
 const emptyTask = task({ id: 6, title: 'Fresh task without tickets', state: 'NEW' });
 const singleTicket = ticket({ ticketId: 'T0061', taskId: 5, name: 'follow-up' });
 
-function TaskSwitchingExample(args: ComponentProps<typeof TaskDetail>) {
+function TaskSwitchingExample(args: ComponentProps<typeof StoryTaskDetail>) {
   const [selection, setSelection] = useState<'forest' | 'single' | 'empty'>('forest');
   const selectedTask = selection === 'forest' ? args.task : selection === 'single' ? singleTask : emptyTask;
   const selectedTickets = selection === 'forest' ? args.tickets : selection === 'single' ? [singleTicket] : [];
@@ -153,7 +152,7 @@ function TaskSwitchingExample(args: ComponentProps<typeof TaskDetail>) {
         <button type="button" className="btn ghost" onClick={() => setSelection('single')}>Single-ticket task</button>
         <button type="button" className="btn ghost" onClick={() => setSelection('empty')}>Empty task</button>
       </div>
-      <TaskDetail {...args} task={selectedTask} tickets={selectedTickets} />
+      <StoryTaskDetail {...args} task={selectedTask} tickets={selectedTickets} />
     </>
   );
 }

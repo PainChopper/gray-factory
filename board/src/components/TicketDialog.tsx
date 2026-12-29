@@ -17,73 +17,59 @@ interface TicketDialogProps {
   ticket: BoardTicket;
   /** The files of the ticket; `null` until they are read. */
   documents: TicketDocuments | null;
-  loading?: boolean;
   /** Why the files could not be read; the ones read before stay under it. */
-  error?: string | null;
+  error: string | undefined;
   onClose: () => void;
-  initialTab?: DocumentTab;
-  initialFullScreen?: boolean;
-  /** Optional controlled active tab (used with navigation history). */
-  tab?: DocumentTab;
-  onTabChange?: (tab: DocumentTab) => void;
+  /** The tab of the current entry of the navigation history. */
+  tab: DocumentTab;
+  onTabChange: (tab: DocumentTab) => void;
   /** Navigation trail up to the current ticket (last element is current). */
-  history?: readonly TicketHistoryEntry[];
-  canGoBack?: boolean;
-  onGoBack?: () => void;
-  onSelectHistory?: (index: number) => void;
+  history: readonly TicketHistoryEntry[];
+  canGoBack: boolean;
+  onGoBack: () => void;
+  onSelectHistory: (index: number) => void;
   /** Called when a clickable `Txxxx` link inside Markdown or the relation strip is clicked. */
-  onNavigateTicket?: (ticketId: string, tab: DocumentTab) => void;
+  onNavigateTicket: (ticketId: string, tab: DocumentTab) => void;
   /** All known tickets on the board for validating and decorating `Txxxx` links. */
-  ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
+  ticketsByNumber: ReadonlyMap<string, BoardTicket>;
   /** All ticket links from the snapshot for the `Depends on / Referenced by` strip. */
-  links?: readonly TicketLink[];
+  links: readonly TicketLink[];
 }
 
 const MAX_VISIBLE_CRUMBS = 5;
-const NO_LINKS: readonly TicketLink[] = [];
 
 /** A modal window over the board with the ticket and its report, read only; supports clickable `Txxxx` links and Back history. */
 export function TicketDialog({
   ticket,
   documents,
-  loading = false,
-  error = null,
+  error,
   onClose,
-  initialTab = 'ticket',
-  initialFullScreen = false,
-  tab: controlledTab,
+  tab,
   onTabChange,
   history,
-  canGoBack = false,
+  canGoBack,
   onGoBack,
   onSelectHistory,
   onNavigateTicket,
   ticketsByNumber,
-  links = NO_LINKS,
+  links,
 }: TicketDialogProps) {
-  const [uncontrolledTab, setUncontrolledTab] = useState<DocumentTab>(initialTab);
-  const [fullScreen, setFullScreen] = useState(initialFullScreen);
+  const [fullScreen, setFullScreen] = useState(false);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   /** A press that starts a series of clicks has been made in this window. */
   const pressedHereRef = useRef(false);
-
-  const activeTab = controlledTab ?? uncontrolledTab;
-  const setTab = (next: DocumentTab) => {
-    if (onTabChange) onTabChange(next);
-    else setUncontrolledTab(next);
-  };
 
   useEffect(() => {
     if (bodyRef.current) {
       bodyRef.current.scrollTop = 0;
     }
-  }, [ticket.ticketId, activeTab]);
+  }, [ticket.ticketId, tab]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose();
-      } else if (event.altKey && event.key === 'ArrowLeft' && canGoBack && onGoBack) {
+      } else if (event.altKey && event.key === 'ArrowLeft' && canGoBack) {
         event.preventDefault();
         onGoBack();
       }
@@ -111,9 +97,9 @@ export function TicketDialog({
     };
   }, [links, ticket.ticketId]);
 
-  const showNav = Boolean((history && history.length > 0) || canGoBack);
-  const crumbOffset = history && history.length > MAX_VISIBLE_CRUMBS ? history.length - MAX_VISIBLE_CRUMBS : 0;
-  const visibleCrumbs = history ? history.slice(crumbOffset) : [];
+  const showNav = history.length > 0 || canGoBack;
+  const crumbOffset = Math.max(0, history.length - MAX_VISIBLE_CRUMBS);
+  const visibleCrumbs = history.slice(crumbOffset);
   const ticketActivity = resolveTicketClientActivity(ticket);
 
   return (
@@ -144,7 +130,7 @@ export function TicketDialog({
             <button
               type="button"
               className="btn ghost dlg-btn"
-              disabled={!canGoBack || !onGoBack}
+              disabled={!canGoBack}
               title={'Back (Alt+\u2190)'}
               onClick={onGoBack}
             >
@@ -165,7 +151,7 @@ export function TicketDialog({
                         <button
                           type="button"
                           className="crumb"
-                          onClick={() => onSelectHistory?.(realIndex)}
+                          onClick={() => onSelectHistory(realIndex)}
                           title={`Jump back to ${entry.ticketId}`}
                         >
                           {entry.ticketId}
@@ -219,7 +205,7 @@ export function TicketDialog({
                     key={`dep:${link.from}`}
                     ticketId={link.from}
                     link={link}
-                    target={ticketsByNumber?.get(link.from)}
+                    target={ticketsByNumber.get(link.from)}
                     onNavigate={onNavigateTicket}
                   />
                 ))}
@@ -233,7 +219,7 @@ export function TicketDialog({
                     key={`ref:${link.to}`}
                     ticketId={link.to}
                     link={link}
-                    target={ticketsByNumber?.get(link.to)}
+                    target={ticketsByNumber.get(link.to)}
                     onNavigate={onNavigateTicket}
                   />
                 ))}
@@ -243,23 +229,23 @@ export function TicketDialog({
         )}
 
         <div className="tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={activeTab === 'ticket'} className="tab" onClick={() => setTab('ticket')}>
+          <button type="button" role="tab" aria-selected={tab === 'ticket'} className="tab" onClick={() => onTabChange('ticket')}>
             Ticket
           </button>
-          <button type="button" role="tab" aria-selected={activeTab === 'report'} className="tab" onClick={() => setTab('report')}>
+          <button type="button" role="tab" aria-selected={tab === 'report'} className="tab" onClick={() => onTabChange('report')}>
             Report
           </button>
         </div>
 
         <div ref={bodyRef} className="dlg-body" role="tabpanel">
-          {error !== null && <div className="error">Cannot read the files: {error}</div>}
-          {error === null && (loading || documents === null) && <div className="empty">Loading&hellip;</div>}
-          {!loading && documents !== null && (
+          {error !== undefined && <div className="error">Cannot read the files: {error}</div>}
+          {error === undefined && documents === null && <div className="empty">Loading&hellip;</div>}
+          {documents !== null && (
             <DocumentView
-              present={activeTab === 'ticket' ? documents.hasTicket : documents.hasReport}
-              path={activeTab === 'ticket' ? documents.ticketPath : documents.reportPath}
-              text={activeTab === 'ticket' ? documents.ticketText : documents.reportText}
-              missing={activeTab === 'ticket' ? 'The ticket file was not found.' : 'No report yet.'}
+              present={tab === 'ticket' ? documents.hasTicket : documents.hasReport}
+              path={tab === 'ticket' ? documents.ticketPath : documents.reportPath}
+              text={tab === 'ticket' ? documents.ticketText : documents.reportText}
+              missing={tab === 'ticket' ? 'The ticket file was not found.' : 'No report yet.'}
               currentTicketId={ticket.ticketId}
               ticketsByNumber={ticketsByNumber}
               onNavigateTicket={onNavigateTicket}
@@ -279,8 +265,8 @@ function RelationChip({
 }: {
   ticketId: string;
   link: TicketLink;
-  target?: BoardTicket;
-  onNavigate?: (ticketId: string, tab: DocumentTab) => void;
+  target: BoardTicket | undefined;
+  onNavigate: (ticketId: string, tab: DocumentTab) => void;
 }) {
   const tipParts = [ticketId];
   if (target) tipParts.push(target.role, target.name, target.state);
@@ -295,9 +281,8 @@ function RelationChip({
       type="button"
       className={isCycle ? 'tlink tlink-cycle' : isForward ? 'tlink tlink-forward' : 'tlink'}
       data-st={target?.state}
-      disabled={!onNavigate}
       title={tipParts.join(' \u00b7 ')}
-      onClick={() => onNavigate?.(ticketId, 'ticket')}
+      onClick={() => onNavigate(ticketId, 'ticket')}
     >
       {target && <StateIcon state={target.state} size={12} />}
       <span>{ticketId}</span>
@@ -321,8 +306,8 @@ function DocumentView({
   text: string | null;
   missing: string;
   currentTicketId: string;
-  ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
-  onNavigateTicket?: (ticketId: string, tab: DocumentTab) => void;
+  ticketsByNumber: ReadonlyMap<string, BoardTicket>;
+  onNavigateTicket: (ticketId: string, tab: DocumentTab) => void;
 }) {
   if (!present || text === null) {
     return <div className="empty">{missing}</div>;

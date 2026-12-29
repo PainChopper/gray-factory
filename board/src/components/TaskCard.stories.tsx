@@ -6,7 +6,7 @@ import { TaskCard } from './TaskCard';
 const meta = {
   title: 'Board/TaskCard',
   component: TaskCard,
-  args: { task: task(), ticketCount: 3, openTicketCount: 2, now: NOW },
+  args: { task: task(), ticketCount: 3, openTicketCount: 2, blockedCount: 0, blockers: [], now: NOW, selected: false, onSelect: () => undefined },
   decorators: [
     (Story) => (
       <div style={{ width: 230 }}>

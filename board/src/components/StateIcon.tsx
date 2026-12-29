@@ -13,12 +13,12 @@ export const STATE_META: Record<ItemState, { title: string }> = {
 
 interface StateIconProps {
   state: ItemState;
-  size?: number;
+  size: number;
   title?: string;
 }
 
 /** A coloured SVG icon for each of the 8 task and ticket states. */
-export function StateIcon({ state, size = 16, title }: StateIconProps) {
+export function StateIcon({ state, size, title }: StateIconProps) {
   const iconTitle = title ?? STATE_META[state].title;
   const svgProps = {
     className: 'st-ico',

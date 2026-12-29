@@ -516,7 +516,6 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 [data-c="codex"]{--cm:var(--c-codex);--ch:var(--c-codex-hi)}
 [data-c="owner"]{--cm:var(--c-owner);--ch:var(--c-owner-hi)}
 [data-c="unknown"]{--cm:var(--c-unknown);--ch:var(--c-unknown-hi)}
-.cli-svg-mono{--cm:var(--c-mono);--ch:var(--c-mono-hi);opacity:.86}
 
 .cli-slot{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;position:relative;cursor:help;flex:none}
 .card-cli-top,.card-cli-meta{margin-left:auto}
@@ -543,7 +542,6 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .card.sel .cli-monochrome:hover [data-c="codex"].cli-svg,.card.sel .cli-monochrome:focus-visible [data-c="codex"].cli-svg{--cm:var(--c-codex);--ch:var(--c-codex-hi);opacity:1}
 .card.sel .cli-monochrome:hover [data-c="owner"].cli-svg,.card.sel .cli-monochrome:focus-visible [data-c="owner"].cli-svg{--cm:var(--c-owner);--ch:var(--c-owner-hi);opacity:1}
 .card.sel .cli-monochrome:hover [data-c="unknown"].cli-svg,.card.sel .cli-monochrome:focus-visible [data-c="unknown"].cli-svg{--cm:var(--c-unknown);--ch:var(--c-unknown-hi);opacity:1}
-.card.sel .cli-hit:not(.cli-monochrome){background:rgba(12,18,21,.46)}
 
 /* Handoff and session-switch pips */
 .cli-pip{

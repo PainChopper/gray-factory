@@ -6,8 +6,8 @@ interface TicketKanbanProps {
   tickets: BoardTicket[];
   now: string;
   /** The state of the task whose tickets these are. */
-  taskState?: TaskState;
-  onOpen?: (ticket: BoardTicket) => void;
+  taskState: TaskState;
+  onOpen: (ticket: BoardTicket) => void;
 }
 
 /** The tickets of a task in a column for each ticket state, newest first; a long column scrolls inside. */

@@ -6,18 +6,16 @@ import { ClientIcon } from './ClientIcon';
 export interface ClientIndicatorProps {
   activity: ClientActivity;
   /** Icon size in pixels (14 for task cards, 13 for tickets and role items). */
-  size?: number;
+  size: number;
   /** Header title shown in the hover/focus tooltip (e.g. 'Task #6' or 'Ticket T0104'). */
   title: string;
   /** Secondary header label in the tooltip (e.g. task state or ticket role). */
-  subtitle?: string;
-  /** Resting color mode ('mono' = quiet monochrome that reveals brand colors on hover/focus; 'color' = always colorful). */
-  mode?: 'mono' | 'color';
+  subtitle: string;
   className?: string;
 }
 
 /** Who has worked on an item: a quiet single icon (+ handoff or session-switch pip) with a tooltip in a portal. */
-export function ClientIndicator({ activity, size = 14, title, subtitle, mode = 'mono', className }: ClientIndicatorProps) {
+export function ClientIndicator({ activity, size, title, subtitle, className }: ClientIndicatorProps) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<{ x: number; y: number } | null>(null);
   const triggerRef = useRef<HTMLSpanElement | null>(null);
@@ -88,13 +86,12 @@ export function ClientIndicator({ activity, size = 14, title, subtitle, mode = '
 
   const ariaLabel = formatClientActivityAriaLabel(activity);
   const slotClass = className ? `cli-slot ${className}` : 'cli-slot';
-  const hitClass = mode === 'mono' ? 'cli-hit cli-monochrome' : 'cli-hit';
 
   return (
     <span className={slotClass}>
       <span
         ref={triggerRef}
-        className={hitClass}
+        className="cli-hit cli-monochrome"
         tabIndex={0}
         aria-label={ariaLabel}
         onMouseEnter={(event) => {
@@ -137,7 +134,7 @@ export function ClientIndicator({ activity, size = 14, title, subtitle, mode = '
           >
             <div className="cli-tt-hdr">
               <span>{title}</span>
-              {subtitle && <span className="cli-tt-sub">{subtitle}</span>}
+              <span className="cli-tt-sub">{subtitle}</span>
             </div>
             {activity.steps.map((step, index) => (
               <div key={`${step.kind}-${step.client}-${index}`} className="cli-tt-row">

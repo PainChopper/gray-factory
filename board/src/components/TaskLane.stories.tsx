@@ -5,7 +5,19 @@ import { TaskLane } from './TaskLane';
 const meta = {
   title: 'Board/TaskLane',
   component: TaskLane,
-  args: { state: 'DONE', tasks: [], ticketsOf: () => [], now: NOW, selectedTaskId: null, onSelect: () => {} },
+  args: {
+    state: 'DONE',
+    tasks: [],
+    ticketsOf: () => [],
+    blockersOf: () => [],
+    now: NOW,
+    selectedTaskId: null,
+    onSelect: () => {},
+    expandMode: null,
+    compressed: false,
+    onToggleExpand: () => {},
+    onRestoreWidth: () => {},
+  },
   decorators: [
     (Story) => (
       <div style={{ width: 230 }}>

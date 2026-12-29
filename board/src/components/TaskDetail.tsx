@@ -20,37 +20,31 @@ import { TicketTreeView, type IsSeen, type SignalFilter } from './TicketTreeView
 
 export type TaskViewMode = 'tree' | 'kanban';
 
-const NO_LINKS: readonly TicketLink[] = [];
-const NO_TASK_LINKS: readonly TaskLink[] = [];
-const NO_TASKS: ReadonlyMap<number, BoardTask> = new Map();
-
 interface TaskDetailProps {
   task: BoardTask | null;
   tickets: BoardTicket[];
-  links?: readonly TicketLink[];
-  taskLinks?: readonly TaskLink[];
+  links: readonly TicketLink[];
+  taskLinks: readonly TaskLink[];
   /** Every task of the board, for the other ends of the task links. */
-  tasksById?: ReadonlyMap<number, BoardTask>;
+  tasksById: ReadonlyMap<number, BoardTask>;
   /** A click on a task link. */
-  onOpenTask?: (taskId: number) => void;
+  onOpenTask: (taskId: number) => void;
   /** A double click on the folder of another task in the tree: its task is selected and the canvas stays. */
-  onEnterTask?: (taskId: number) => void;
-  /** Another number starts the tree from a clean canvas; without it every task has a canvas of its own. */
-  canvas?: number;
+  onEnterTask: (taskId: number) => void;
+  /** Another number starts the tree from a clean canvas. */
+  canvas: number;
   /** The task the back button returns to; null hides the button. */
-  backTaskId?: number | null;
-  onBack?: () => void;
-  ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
+  backTaskId: number | null;
+  onBack: () => void;
+  ticketsByNumber: ReadonlyMap<string, BoardTicket>;
   now: string;
-  onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
-  initialMode?: TaskViewMode;
-  initialFullScreen?: boolean;
+  onOpenTicket: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
   /** A ticket window is open over the panel: `Esc` then belongs to it and does not collapse the panel. */
-  ticketDialogOpen?: boolean;
-  /** The owner's review drafts and requests; without them the header has no review row. */
-  reviews?: Reviews;
-  /** The ticket the address of the page has pointed at. */
-  pointed?: Pointed;
+  ticketDialogOpen: boolean;
+  /** The owner's review drafts and requests. */
+  reviews: Reviews;
+  /** The ticket the address of the page has pointed at, if any. */
+  pointed: Pointed | undefined;
   onCentred: () => void;
 }
 
@@ -58,29 +52,27 @@ interface TaskDetailProps {
 export function TaskDetail({
   task,
   tickets,
-  links = NO_LINKS,
-  taskLinks = NO_TASK_LINKS,
-  tasksById = NO_TASKS,
+  links,
+  taskLinks,
+  tasksById,
   onOpenTask,
   onEnterTask,
   canvas,
-  backTaskId = null,
+  backTaskId,
   onBack,
   ticketsByNumber,
   now,
   onOpenTicket,
-  initialMode = 'tree',
-  initialFullScreen = false,
-  ticketDialogOpen = false,
+  ticketDialogOpen,
   reviews,
   pointed,
   onCentred,
 }: TaskDetailProps) {
-  const [mode, setMode] = useState<TaskViewMode>(initialMode);
+  const [mode, setMode] = useState<TaskViewMode>('tree');
   // A ticket is pointed at in the tree.
   if (pointed?.centred === false && mode !== 'tree') setMode('tree');
   const [showAllLinks, setShowAllLinks] = useState(readShowAllLinks);
-  const [fullScreenRequested, setFullScreenRequested] = useState(initialFullScreen);
+  const [fullScreenRequested, setFullScreenRequested] = useState(false);
   // The drags of the cards by task: kept while the page is open, a reload starts over.
   const [savedDrags] = useState(() => new Map<number, Drags>());
   const hasTask = task !== null;
@@ -91,16 +83,16 @@ export function TaskDetail({
     if (!hasTask) setFullScreenRequested(false);
   }, [hasTask]);
 
-  const draft = task === null ? undefined : reviews?.draftOf(task.id);
+  const draft = task === null ? undefined : reviews.draftOf(task.id);
   const reviewOpen = task?.state === 'IN_REVIEW' && draft !== undefined && draft.view !== 'idle' && draft.sending === null;
 
-  const updateDraft = reviews?.update;
+  const updateDraft = reviews.update;
   // `Esc` closes the confirmation or the note form, then collapses the panel; a ticket window open over it takes the key first.
   useEffect(() => {
     if ((!fullScreen && !reviewOpen) || ticketDialogOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
-      if (reviewOpen) updateDraft?.(task.id, () => ({ view: 'idle', failure: null, notice: null }));
+      if (reviewOpen) updateDraft(task.id, () => ({ view: 'idle', failure: null, notice: null }));
       else setFullScreenRequested(false);
     };
     window.addEventListener('keydown', onKey);
@@ -138,7 +130,7 @@ export function TaskDetail({
 
   return (
     <SelectedTaskDetail
-      key={canvas ?? task.id}
+      key={canvas}
       task={task}
       tickets={tickets}
       links={links}
@@ -185,7 +177,7 @@ interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'tic
   fullScreen: boolean;
   onToggleFullScreen: () => void;
   savedDrags: Map<number, Drags>;
-  reviews?: Reviews;
+  reviews: Reviews;
   ticketDialogOpen: boolean;
 }
 
@@ -243,7 +235,7 @@ function SelectedTaskDetail({
     // The folder of another task has been double-clicked.
     const saved = savedDrags.get(task.id) ?? NO_DRAGS;
     const former = { taskId: tree.taskId, own: applyCardOffsets(tree.layout, drags.offsets), walk };
-    const entered = enterTask(former, task.id, { layout, offsets: saved.offsets }, links, (id) => ticketsByNumber?.get(id)?.taskId, isSeenRef.current ?? undefined);
+    const entered = enterTask(former, task.id, { layout, offsets: saved.offsets }, links, (id) => ticketsByNumber.get(id)?.taskId, isSeenRef.current ?? undefined);
     setTree({ taskId: task.id, auto: layout, layout: entered.layout });
     setDrags(saved);
     setWalk(entered.walk);
@@ -377,9 +369,7 @@ function SelectedTaskDetail({
             Show all links
           </label>
         )}
-        {reviews && (
-          <ReviewBar key={`review-${task.id}`} task={task} openTickets={tickets.filter(isOpenTicket)} reviews={reviews} ticketDialogOpen={ticketDialogOpen} />
-        )}
+        <ReviewBar key={`review-${task.id}`} task={task} openTickets={tickets.filter(isOpenTicket)} reviews={reviews} ticketDialogOpen={ticketDialogOpen} />
         {!fullScreen && (
           <TaskContent
             key={`content-${task.id}`}

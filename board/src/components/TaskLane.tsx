@@ -16,18 +16,18 @@ interface TaskLaneProps {
   /** The tickets of every task, by task number. */
   ticketsOf: (taskId: number) => BoardTicket[];
   /** The open tasks each task waits for, by task number. */
-  blockersOf?: (taskId: number) => readonly number[];
+  blockersOf: (taskId: number) => readonly number[];
   now: string;
   selectedTaskId: number | null;
   onSelect: (taskId: number) => void;
   /** Active width mode for this lane, or null when unexpanded. */
-  expandMode?: LaneExpandMode | null;
+  expandMode: LaneExpandMode | null;
   /** True when another lane is expanded and this empty lane is narrowed to a compact strip. */
-  compressed?: boolean;
+  compressed: boolean;
   /** Toggles 50% / 80% expansion on this lane. */
-  onToggleExpand?: (state: TaskState, mode: LaneExpandMode) => void;
+  onToggleExpand: (state: TaskState, mode: LaneExpandMode) => void;
   /** Restores normal 7-column widths when clicking a compressed empty lane strip. */
-  onRestoreWidth?: () => void;
+  onRestoreWidth: () => void;
 }
 
 export function TaskLane({
@@ -38,8 +38,8 @@ export function TaskLane({
   now,
   selectedTaskId,
   onSelect,
-  expandMode = null,
-  compressed = false,
+  expandMode,
+  compressed,
   onToggleExpand,
   onRestoreWidth,
 }: TaskLaneProps) {
@@ -49,22 +49,21 @@ export function TaskLane({
     : isCompactEmpty
       ? 'lane lane-compressed'
       : 'lane';
-  const compactRestoreProps =
-    isCompactEmpty && onRestoreWidth
-      ? {
-          role: 'button' as const,
-          tabIndex: 0,
-          title: `${STATE_META[state].title} (0 tasks) — click to restore normal column widths`,
-          'aria-label': `${state} column, 0 tasks. Restore normal column widths`,
-          onClick: onRestoreWidth,
-          onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              onRestoreWidth();
-            }
-          },
-        }
-      : {};
+  const compactRestoreProps = isCompactEmpty
+    ? {
+        role: 'button' as const,
+        tabIndex: 0,
+        title: `${STATE_META[state].title} (0 tasks) — click to restore normal column widths`,
+        'aria-label': `${state} column, 0 tasks. Restore normal column widths`,
+        onClick: onRestoreWidth,
+        onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onRestoreWidth();
+          }
+        },
+      }
+    : {};
 
   return (
     <section
@@ -92,7 +91,7 @@ export function TaskLane({
                     aria-pressed={active}
                     aria-label={active ? `Restore normal width for ${state}` : `${option.title} (${state})`}
                     title={label}
-                    onClick={() => onToggleExpand?.(state, option.mode)}
+                    onClick={() => onToggleExpand(state, option.mode)}
                   >
                     <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true">
                       <rect x="0.75" y="0.75" width="14.5" height="10.5" rx="2" fill="none" stroke="currentColor" strokeWidth="1.2" />
@@ -119,7 +118,7 @@ export function TaskLane({
                 ticketCount={tickets.length}
                 openTicketCount={tickets.filter(isOpenTicket).length}
                 blockedCount={taskBlockedCount(task.state, tickets)}
-                blockers={blockersOf?.(task.id)}
+                blockers={blockersOf(task.id)}
                 now={now}
                 selected={task.id === selectedTaskId}
                 onSelect={onSelect}

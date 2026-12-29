@@ -51,7 +51,7 @@ export const AllEightStates: Story = {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <StateIcon state={state} size={22} />
-              <StatePill state={state} iconSize={13} />
+              <StatePill state={state} />
             </div>
             <div style={{ fontSize: '.85em', color: '#e4e9e9' }}>{info.description}</div>
             <div style={{ fontSize: '.75em', color: '#8b979a', fontFamily: 'var(--mono)' }}>{info.scope}</div>

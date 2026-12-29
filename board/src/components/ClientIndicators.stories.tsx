@@ -9,7 +9,7 @@ import { RoleBox } from './RoleBox';
 import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
 import { TaskCard } from './TaskCard';
-import { TaskDetail } from './TaskDetail';
+import { StoryTaskDetail } from './StoryTaskDetail';
 import { TicketDialog } from './TicketDialog';
 
 const GALLERY_ITEMS = [
@@ -68,17 +68,23 @@ export const IconGallery: Story = {
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <ClientIcon client={item.slug} size={13} mode="mono" />
-                    <ClientIcon client={item.slug} size={14} mode="mono" />
-                    <ClientIcon client={item.slug} size={16} mode="mono" />
+                    <span className="cli-hit cli-monochrome">
+                      <ClientIcon client={item.slug} size={13} />
+                    </span>
+                    <span className="cli-hit cli-monochrome">
+                      <ClientIcon client={item.slug} size={14} />
+                    </span>
+                    <span className="cli-hit cli-monochrome">
+                      <ClientIcon client={item.slug} size={16} />
+                    </span>
                     <span className="muted" style={{ fontSize: '.75em' }}>
                       mono
                     </span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <ClientIcon client={item.slug} size={13} mode="color" />
-                    <ClientIcon client={item.slug} size={14} mode="color" />
-                    <ClientIcon client={item.slug} size={22} mode="color" />
+                    <ClientIcon client={item.slug} size={13} />
+                    <ClientIcon client={item.slug} size={14} />
+                    <ClientIcon client={item.slug} size={22} />
                     <span className="muted" style={{ fontSize: '.75em' }}>
                       color
                     </span>
@@ -94,6 +100,7 @@ export const IconGallery: Story = {
                       )}
                       size={14}
                       title={item.label}
+                      subtitle={item.slug}
                     />
                   </div>
                   <div className="card" data-st="DONE" style={{ flex: 1, marginBottom: 0, padding: '6px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -104,6 +111,7 @@ export const IconGallery: Story = {
                       )}
                       size={14}
                       title={item.label}
+                      subtitle={item.slug}
                     />
                   </div>
                   <div className="card sel" style={{ flex: 1, marginBottom: 0, padding: '6px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -114,6 +122,7 @@ export const IconGallery: Story = {
                       )}
                       size={14}
                       title={item.label}
+                      subtitle={item.slug}
                     />
                   </div>
                 </div>
@@ -306,8 +315,11 @@ export const TaskCards: Story = {
             task={entry.item}
             ticketCount={entry.item.id === 2 ? 68 : 4}
             openTicketCount={entry.item.state === 'DONE' ? 0 : 2}
+            blockedCount={0}
+            blockers={[]}
             now={NOW}
-            selected={entry.selected}
+            selected={entry.selected === true}
+            onSelect={() => undefined}
           />
         </div>
       ))}
@@ -385,14 +397,7 @@ const TREE_LINKS: TicketLink[] = [
 export const TreeAndRoleAndKanban: Story = {
   render: () => (
     <div style={{ padding: 24, display: 'grid', gap: 24, maxWidth: 1200 }}>
-      <TaskDetail
-        task={SAMPLE_TASKS[1].item}
-        tickets={TREE_TICKETS}
-        links={TREE_LINKS}
-        now={NOW}
-        onOpenTicket={() => undefined}
-        onCentred={() => undefined}
-      />
+      <StoryTaskDetail task={SAMPLE_TASKS[1].item} tickets={TREE_TICKETS} links={TREE_LINKS} now={NOW} />
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 1fr) minmax(240px, 1fr)', gap: 16 }}>
         <RoleBox
           role="CODER"
@@ -420,12 +425,13 @@ export const TreeAndRoleAndKanban: Story = {
             }),
           ]}
           now={NOW}
+          taskStates={new Map()}
           onOpen={() => undefined}
         />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(160px, 1fr))', gap: 10 }}>
-          <KanbanCard ticket={TREE_TICKETS[2]} now={NOW} onOpen={() => undefined} />
-          <KanbanCard ticket={TREE_TICKETS[1]} now={NOW} onOpen={() => undefined} />
-          <KanbanCard ticket={TREE_TICKETS[4]} now={NOW} onOpen={() => undefined} />
+          <KanbanCard ticket={TREE_TICKETS[2]} now={NOW} taskState="IN_PROGRESS" onOpen={() => undefined} />
+          <KanbanCard ticket={TREE_TICKETS[1]} now={NOW} taskState="IN_PROGRESS" onOpen={() => undefined} />
+          <KanbanCard ticket={TREE_TICKETS[4]} now={NOW} taskState="IN_PROGRESS" onOpen={() => undefined} />
         </div>
       </div>
     </div>
@@ -436,8 +442,8 @@ export const TreeAndRoleAndKanban: Story = {
 export const TaskDetailChain: Story = {
   render: () => (
     <div style={{ padding: 24, display: 'grid', gap: 20 }}>
-      <TaskDetail task={SAMPLE_TASKS[4].item} tickets={TREE_TICKETS} links={TREE_LINKS} now={NOW} onOpenTicket={() => undefined} onCentred={() => undefined} />
-      <TaskDetail task={SAMPLE_TASKS[6].item} tickets={[]} links={[]} now={NOW} onOpenTicket={() => undefined} onCentred={() => undefined} />
+      <StoryTaskDetail task={SAMPLE_TASKS[4].item} tickets={TREE_TICKETS} links={TREE_LINKS} now={NOW} />
+      <StoryTaskDetail task={SAMPLE_TASKS[6].item} tickets={[]} now={NOW} />
     </div>
   ),
 };
@@ -462,6 +468,14 @@ export const TicketDialogHeader: Story = {
     <TicketDialog
       ticket={DIALOG_TICKET}
       documents={DIALOG_DOCS}
+      error={undefined}
+      tab="ticket"
+      onTabChange={() => undefined}
+      history={[]}
+      canGoBack={false}
+      onGoBack={() => undefined}
+      onSelectHistory={() => undefined}
+      onNavigateTicket={() => undefined}
       links={TREE_LINKS}
       ticketsByNumber={new Map(TREE_TICKETS.map((t) => [t.ticketId, t]))}
       onClose={() => undefined}

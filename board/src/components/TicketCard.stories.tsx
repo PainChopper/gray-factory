@@ -6,7 +6,7 @@ import { TicketCard } from './TicketCard';
 const meta = {
   title: 'Board/TicketCard',
   component: TicketCard,
-  args: { ticket: ticket(), now: NOW },
+  args: { ticket: ticket(), now: NOW, taskState: undefined, onOpen: () => undefined },
   decorators: [
     (Story) => (
       <div style={{ width: 340 }}>

@@ -64,11 +64,11 @@ interface TicketTreeViewProps {
   /** The tickets of other tasks called by the chips. */
   walk: Walk;
   onWalkChange: (walk: Walk) => void;
-  ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
+  ticketsByNumber: ReadonlyMap<string, BoardTicket>;
   now: string;
-  onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
+  onOpenTicket: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
   /** A double click on the folder of another task. */
-  onEnterTask?: (taskId: number) => void;
+  onEnterTask: (taskId: number) => void;
   fullScreen: boolean;
   /** Every link has an arrow of its own, also one that repeats a path. */
   showAllLinks: boolean;
@@ -76,7 +76,7 @@ interface TicketTreeViewProps {
   /** Tells whether a card is in the visible part of the canvas; `null` while the tree is not drawn. */
   isSeenRef: RefObject<IsSeen | null>;
   /** The ticket the address of the page has pointed at. */
-  pointed?: Pointed;
+  pointed: Pointed | undefined;
   onCentred: () => void;
 }
 
@@ -124,7 +124,7 @@ export function TicketTreeView({
   const canvasTickets = useMemo(() => {
     const map = new Map<string, BoardTicket>(tickets.map((t) => [t.ticketId, t]));
     for (const { id } of walk.tickets) {
-      const ticket = ticketsByNumber?.get(id);
+      const ticket = ticketsByNumber.get(id);
       if (ticket) map.set(id, ticket);
     }
     return map;
@@ -134,7 +134,7 @@ export function TicketTreeView({
   const externalRefsByTicket = useMemo(() => {
     const map = new Map<string, ExternalRef[]>();
     const seen = new Map<string, Set<string>>();
-    const taskOf = (id: string) => (canvasTickets.get(id) ?? ticketsByNumber?.get(id))?.taskId;
+    const taskOf = (id: string) => (canvasTickets.get(id) ?? ticketsByNumber.get(id))?.taskId;
     const addRef = (ownerId: string, otherId: string, direction: 'in' | 'out') => {
       let set = seen.get(ownerId);
       if (!set) {
@@ -144,7 +144,7 @@ export function TicketTreeView({
       if (set.has(otherId)) return;
       set.add(otherId);
       const list = map.get(ownerId) ?? [];
-      list.push({ ticketId: otherId, direction, target: ticketsByNumber?.get(otherId) });
+      list.push({ ticketId: otherId, direction, target: ticketsByNumber.get(otherId) });
       map.set(ownerId, list);
     };
     for (const link of links) {
@@ -171,7 +171,7 @@ export function TicketTreeView({
   // How many tickets each task has on the whole board, for the folders.
   const ticketCounts = useMemo(() => {
     const counts = new Map<number, number>();
-    for (const { taskId } of ticketsByNumber?.values() ?? []) counts.set(taskId, (counts.get(taskId) ?? 0) + 1);
+    for (const { taskId } of ticketsByNumber.values()) counts.set(taskId, (counts.get(taskId) ?? 0) + 1);
     return counts;
   }, [ticketsByNumber]);
   const folderTasks = useMemo(
@@ -469,7 +469,7 @@ export function TicketTreeView({
   const enterCard = useCallback((cardId: string) => setHoveredId(cardId), []);
   const leaveCard = useCallback((cardId: string) => setHoveredId((cur) => (cur === cardId ? null : cur)), []);
   const pressCard = useCallback((event: ReactPointerEvent<HTMLDivElement>, cardId: string) => latestRef.current.onCardPointerDown(event, cardId), []);
-  const openCard = useCallback((ticket: BoardTicket) => latestRef.current.onOpenTicket?.(ticket), []);
+  const openCard = useCallback((ticket: BoardTicket) => latestRef.current.onOpenTicket(ticket), []);
   const pressRef = useCallback((ref: ExternalRef, cardId: string) => {
     if (!ref.target) return;
     const { walk, ownLayout, links, onWalkChange } = latestRef.current;
@@ -587,7 +587,7 @@ export function TicketTreeView({
                   onMouseLeave={() => leaveCard(node.id)}
                   onPointerDown={(event) => onCardPointerDown(event, node.id)}
                   onDoubleClick={(event) => {
-                    if (event.shiftKey || clicksRef.current.onButton || !onEnterTask) return;
+                    if (event.shiftKey || clicksRef.current.onButton) return;
                     enteredRef.current = { top: viewportRef.current!.getBoundingClientRect().top, cardId: walk.tickets.find((ticket) => ticket.taskId === folderTask.id)!.id };
                     onEnterTask(folderTask.id);
                   }}
@@ -627,7 +627,6 @@ export function TicketTreeView({
                 treeIds={ownIds}
                 called={walk.tickets}
                 lit={walk.lit}
-                canOpen={onOpenTicket !== undefined}
                 clicksRef={clicksRef}
                 isStrayPress={isStrayPress}
                 onEnter={enterCard}

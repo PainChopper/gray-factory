@@ -10,28 +10,28 @@ interface KanbanCardProps {
   ticket: BoardTicket;
   now: string;
   /** The state of the ticket's task: in a closed one `OUT_OF_SCOPE` is grey and `BLOCKED` is not shown. */
-  taskState?: TaskState;
+  taskState: TaskState;
   /** Called when the card is clicked or opened from the keyboard. */
-  onOpen?: (ticket: BoardTicket) => void;
+  onOpen: (ticket: BoardTicket) => void;
 }
 
 /** A ticket as a card of the task's kanban: number, name, role plate and the time in state. */
 export function KanbanCard({ ticket, now, taskState, onOpen }: KanbanCardProps) {
-  const open = () => onOpen?.(ticket);
+  const open = () => onOpen(ticket);
   const clientActivity = resolveTicketClientActivity(ticket);
   const isOpen = isOpenTicket(ticket);
   const hasClient = clientActivity.leadClient !== null;
 
   return (
     <div
-      className={onOpen ? 'card row-click' : 'card'}
+      className="card row-click"
       data-role={ticket.role}
       data-st={ticket.state}
-      role={onOpen ? 'button' : undefined}
-      tabIndex={onOpen ? 0 : undefined}
+      role="button"
+      tabIndex={0}
       onClick={open}
       onKeyDown={(event) => {
-        if (onOpen && (event.key === 'Enter' || event.key === ' ')) {
+        if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           open();
         }

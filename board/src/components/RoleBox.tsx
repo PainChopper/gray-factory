@@ -7,8 +7,8 @@ interface RoleBoxProps {
   tickets: BoardTicket[];
   now: string;
   /** The state of a ticket's task, by task number. */
-  taskStates?: ReadonlyMap<number, TaskState>;
-  onOpen?: (ticket: BoardTicket) => void;
+  taskStates: ReadonlyMap<number, TaskState>;
+  onOpen: (ticket: BoardTicket) => void;
 }
 
 export function RoleBox({ role, tickets, now, taskStates, onOpen }: RoleBoxProps) {
@@ -23,7 +23,7 @@ export function RoleBox({ role, tickets, now, taskStates, onOpen }: RoleBoxProps
       {sorted.length === 0 ? (
         <div className="empty">No open tickets</div>
       ) : (
-        sorted.map((ticket) => <TicketCard key={ticket.ticketId} ticket={ticket} now={now} taskState={taskStates?.get(ticket.taskId)} onOpen={onOpen} />)
+        sorted.map((ticket) => <TicketCard key={ticket.ticketId} ticket={ticket} now={now} taskState={taskStates.get(ticket.taskId)} onOpen={onOpen} />)
       )}
     </div>
   );

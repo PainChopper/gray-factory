@@ -64,6 +64,7 @@ function LanesExpandBoard({ tasks, initialExpanded = null }: LanesExpandStoryPro
               state={state}
               tasks={tasksByState[state]}
               ticketsOf={ticketsForTask}
+              blockersOf={() => []}
               now={NOW}
               selectedTaskId={selectedTaskId}
               onSelect={setSelectedTaskId}

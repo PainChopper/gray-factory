@@ -23,7 +23,7 @@ export interface ReviewDraft {
   done: { decision: ReviewDecision; updatedAt: string } | null;
 }
 
-export const EMPTY_DRAFT: ReviewDraft = { view: 'idle', note: '', files: [], notice: null, failure: null, sending: null, done: null };
+const EMPTY_DRAFT: ReviewDraft = { view: 'idle', note: '', files: [], notice: null, failure: null, sending: null, done: null };
 
 /** Sends a decision to the host; null is success. */
 export type SendReview = (taskId: number, body: ReviewRequest) => Promise<ReviewFailure | null>;
@@ -31,8 +31,8 @@ export type SendReview = (taskId: number, body: ReviewRequest) => Promise<Review
 export type Reviews = ReturnType<typeof useReviews>;
 
 /** The drafts of all tasks by number; `onAnswered` runs after every answer of the host, a refusal too. */
-export function useReviews(send: SendReview, onAnswered: () => void, initial?: ReadonlyMap<number, ReviewDraft>) {
-  const [drafts, setDrafts] = useState<ReadonlyMap<number, ReviewDraft>>(() => initial ?? new Map());
+export function useReviews(send: SendReview, onAnswered: () => void) {
+  const [drafts, setDrafts] = useState<ReadonlyMap<number, ReviewDraft>>(() => new Map());
   const nextFileId = useRef(1_000);
   const busy = useRef(new Set<number>());
 

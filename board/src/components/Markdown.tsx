@@ -108,10 +108,11 @@ const MARKDOWN_COMPONENTS: Components = {
 
 interface MarkdownProps {
   text: string;
-  documentPath?: string | null;
-  currentTicketId?: string;
-  ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
-  onOpenTicket?: (ticketId: string, tab: DocumentTab) => void;
+  /** `null` or unknown: the text is not of a file, so relative paths are read from the runtime root. */
+  documentPath: string | null | undefined;
+  currentTicketId: string;
+  ticketsByNumber: ReadonlyMap<string, BoardTicket>;
+  onOpenTicket: (ticketId: string, tab: DocumentTab) => void;
 }
 
 /**
@@ -119,17 +120,14 @@ interface MarkdownProps {
  * Under `memo`: `ReactMarkdown` parses the whole text at every render.
  */
 export const Markdown = memo(function Markdown({ text, documentPath, currentTicketId, ticketsByNumber, onOpenTicket }: MarkdownProps) {
-  const knownTicketIds = useMemo<ReadonlySet<string>>(
-    () => (ticketsByNumber ? new Set(ticketsByNumber.keys()) : new Set<string>()),
-    [ticketsByNumber],
-  );
+  const knownTicketIds = useMemo<ReadonlySet<string>>(() => new Set(ticketsByNumber.keys()), [ticketsByNumber]);
 
   const plugins = useMemo(
     () =>
-      knownTicketIds.size > 0 && onOpenTicket
+      knownTicketIds.size > 0
         ? [remarkGfm, () => remarkTicketLinks({ currentTicketId, knownTicketIds })]
         : [remarkGfm],
-    [currentTicketId, knownTicketIds, onOpenTicket],
+    [currentTicketId, knownTicketIds],
   );
 
   const renderContextValue = useMemo<MarkdownRenderContextValue>(

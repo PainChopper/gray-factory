@@ -31,7 +31,7 @@ function OutOfScopeIcon() {
 }
 
 /** Marks of the filled report sections. In a closed task `OUT_OF_SCOPE` is grey and `BLOCKED` is not shown. A balloon tells what the section says. */
-export function ReportBadges({ ticket, taskState }: { ticket: BoardTicket; taskState?: TaskState }) {
+export function ReportBadges({ ticket, taskState }: { ticket: BoardTicket; taskState: TaskState | undefined }) {
   const balloon = useBalloon();
   // An unknown task state counts as open.
   const knownTaskState = taskState ?? 'IN_PROGRESS';

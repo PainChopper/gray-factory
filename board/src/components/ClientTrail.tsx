@@ -4,20 +4,17 @@ import { ClientIcon } from './ClientIcon';
 
 export interface ClientTrailProps {
   activity: ClientActivity;
-  className?: string;
 }
 
 /** Colorful client-and-session chain shown in TaskDetail and TicketDialog headers, or 8-char legacy session fallback. */
-export function ClientTrail({ activity, className }: ClientTrailProps) {
+export function ClientTrail({ activity }: ClientTrailProps) {
   if (!hasClientActivity(activity)) {
     return null;
   }
 
-  const trailClass = className ? `cli-trail ${className}` : 'cli-trail';
-
   if (activity.steps.length === 0 && activity.legacySession !== null) {
     return (
-      <span className={trailClass}>
+      <span className="cli-trail">
         <span className="cli-sess-badge">
           <span className="cli-act-lbl">Claimed</span>
           <span className="cli-sess-hash">session {activity.legacySession}</span>
@@ -27,7 +24,7 @@ export function ClientTrail({ activity, className }: ClientTrailProps) {
   }
 
   return (
-    <span className={trailClass}>
+    <span className="cli-trail">
       {activity.steps.map((step, index) => (
         <Fragment key={`${step.kind}-${step.client}-${index}`}>
           {index > 0 && (

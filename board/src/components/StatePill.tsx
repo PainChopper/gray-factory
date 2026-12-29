@@ -3,13 +3,12 @@ import { STATE_META, StateIcon } from './StateIcon';
 
 interface StatePillProps {
   state: ItemState;
-  iconSize?: number;
 }
 
-export function StatePill({ state, iconSize = 14 }: StatePillProps) {
+export function StatePill({ state }: StatePillProps) {
   return (
     <span className="pill" data-s={state} title={STATE_META[state].title}>
-      <StateIcon state={state} size={iconSize} />
+      <StateIcon state={state} size={14} />
       <span>{state}</span>
     </span>
   );

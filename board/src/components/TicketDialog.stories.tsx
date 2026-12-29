@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
 import { ticket } from '../sample';
@@ -57,11 +57,32 @@ const withReport: TicketDocuments = {
   reportText: REPORT_TEXT,
 };
 
+/** The window with the tab held as the page holds it; the story names the tab it opens at. */
+function TabbedDialog(props: ComponentProps<typeof TicketDialog>) {
+  const [tab, setTab] = useState(props.tab);
+  return <TicketDialog {...props} tab={tab} onTabChange={setTab} />;
+}
+
 const meta = {
   title: 'Board/TicketDialog',
   component: TicketDialog,
   parameters: { layout: 'fullscreen' },
-  args: { ticket: ticket({ state: 'DONE' }), documents: withReport, onClose: () => undefined },
+  args: {
+    ticket: ticket({ state: 'DONE' }),
+    documents: withReport,
+    error: undefined,
+    onClose: () => undefined,
+    tab: 'ticket',
+    onTabChange: () => undefined,
+    history: [],
+    canGoBack: false,
+    onGoBack: () => undefined,
+    onSelectHistory: () => undefined,
+    onNavigateTicket: () => undefined,
+    ticketsByNumber: new Map(),
+    links: [],
+  },
+  render: (args) => <TabbedDialog key={args.tab} {...args} />,
 } satisfies Meta<typeof TicketDialog>;
 
 export default meta;
@@ -71,17 +92,20 @@ type Story = StoryObj<typeof meta>;
 export const TicketTab: Story = {};
 
 /** The report tab with a table. */
-export const ReportTab: Story = { args: { initialTab: 'report' } };
+export const ReportTab: Story = { args: { tab: 'report' } };
 
 /** The same window filling the screen; the button in the header goes back. */
-export const FullScreen: Story = { args: { initialTab: 'report', initialFullScreen: true } };
+export const FullScreen: Story = {
+  args: { tab: 'report' },
+  play: ({ canvasElement }) => canvasElement.querySelector<HTMLButtonElement>('button[title="Full screen"]')!.click(),
+};
 
 /** A ticket in work has no report yet. */
 export const WithoutReport: Story = {
   args: {
     ticket: ticket({ state: 'IN_PROGRESS' }),
     documents: { ...withReport, state: 'IN_PROGRESS', hasReport: false, reportPath: null, reportText: null },
-    initialTab: 'report',
+    tab: 'report',
   },
 };
 
@@ -90,7 +114,7 @@ export const WithoutTicketFile: Story = {
   args: { documents: { ...withReport, hasTicket: false, ticketPath: null, ticketText: null } },
 };
 
-export const Loading: Story = { args: { documents: null, loading: true } };
+export const Loading: Story = { args: { documents: null } };
 
 export const Failed: Story = { args: { documents: null, error: 'The host answered 500 Internal Server Error' } };
 
@@ -178,6 +202,7 @@ export const InteractiveLinksAndHistory: Story = {
       <TicketDialog
         ticket={currentTicket}
         documents={LINKED_DOCS[current.ticketId]}
+        error={undefined}
         tab={current.tab}
         onTabChange={(nextTab: DocumentTab) =>
           setNav((prev) => ({

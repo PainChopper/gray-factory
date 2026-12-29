@@ -99,7 +99,7 @@ interface BalloonProviderProps {
   ticketsByNumber: ReadonlyMap<string, BoardTicket>;
   links: readonly TicketLink[];
   texts: DocumentMemory<TicketDocuments>;
-  onNavigateTicket?: (ticketId: string, tab: DocumentTab) => void;
+  onNavigateTicket: (ticketId: string, tab: DocumentTab) => void;
   children: ReactNode;
 }
 
@@ -290,7 +290,7 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
   const navigate = useCallback(
     (ticketId: string, tab: DocumentTab) => {
       control.hide();
-      onNavigateTicket?.(ticketId, tab);
+      onNavigateTicket(ticketId, tab);
     },
     [control, onNavigateTicket],
   );
@@ -316,7 +316,7 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
               {open.subject.kind === 'link' ? (
                 <LinkBalloon {...open.subject} {...sources} onRead={() => placeByLine(true)} />
               ) : (
-                <SectionBalloon {...open.subject} {...sources} onNavigate={onNavigateTicket && navigate} />
+                <SectionBalloon {...open.subject} {...sources} onNavigate={navigate} />
               )}
             </ErrorBoundary>
           </div>,
@@ -431,7 +431,7 @@ function SectionBalloon({
   section,
   onNavigate,
   ...sources
-}: { ticketId: string; section: string; onNavigate?: (ticketId: string, tab: DocumentTab) => void } & Sources) {
+}: { ticketId: string; section: string; onNavigate: (ticketId: string, tab: DocumentTab) => void } & Sources) {
   const { documents, error } = useTicketTexts(sources.texts, ticketId, sources.ticketsByNumber.get(ticketId), sources.links);
   const text = documents?.reportText ? reportSection(documents.reportText, section) : null;
   return (

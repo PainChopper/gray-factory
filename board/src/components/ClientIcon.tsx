@@ -3,43 +3,32 @@ import { getClientMeta } from '../clientActivity';
 export interface ClientIconProps {
   /** Raw client slug (e.g. 'claude-code', 'antigravity', 'codex', or a future slug). */
   client: string | null | undefined;
-  /** Icon width and height in pixels (default: 14). */
-  size?: number;
-  /** Visual mode: 'color' shows brand colors directly; 'mono' uses muted monochrome until hovered. */
-  mode?: 'color' | 'mono';
-  className?: string;
-  title?: string;
+  /** Icon width and height in pixels. */
+  size: number;
 }
 
 const CODEX_PETAL_ANGLES = [0, 60, 120, 180, 240, 300] as const;
 
 /** SVG icon for tracking clients (Claude Code, Antigravity, Codex, the board owner, and unknown slug fallback). */
-export function ClientIcon({ client, size = 14, mode = 'color', className, title }: ClientIconProps) {
+export function ClientIcon({ client, size }: ClientIconProps) {
   const meta = getClientMeta(client);
   if (meta === null) {
     return null;
   }
 
-  const classes = ['cli-svg'];
-  if (mode === 'mono') classes.push('cli-svg-mono');
-  if (className) classes.push(className);
-
   const svgProps = {
-    className: classes.join(' '),
+    className: 'cli-svg',
     'data-c': meta.key,
     width: size,
     height: size,
     viewBox: '0 0 20 20',
-    'aria-hidden': title === undefined ? true : undefined,
-    role: title !== undefined ? 'img' : undefined,
-    'aria-label': title,
+    'aria-hidden': true,
   } as const;
 
   switch (meta.key) {
     case 'claude-code':
       return (
         <svg {...svgProps}>
-          {title !== undefined && <title>{title}</title>}
           <g stroke="var(--cm)" strokeLinecap="round">
             <line x1="10" y1="2.2" x2="10" y2="17.8" strokeWidth="2.1" />
             <line x1="2.2" y1="10" x2="17.8" y2="10" strokeWidth="2.1" />
@@ -52,7 +41,6 @@ export function ClientIcon({ client, size = 14, mode = 'color', className, title
     case 'antigravity':
       return (
         <svg {...svgProps}>
-          {title !== undefined && <title>{title}</title>}
           <path d="M10 2.6 L16.8 16.4 L13.4 16.4 L10 9.1 L6.6 16.4 L3.2 16.4 Z" fill="var(--cm)" />
           <circle cx="10" cy="14.9" r="2.0" fill="var(--ch)" />
         </svg>
@@ -60,7 +48,6 @@ export function ClientIcon({ client, size = 14, mode = 'color', className, title
     case 'codex':
       return (
         <svg {...svgProps}>
-          {title !== undefined && <title>{title}</title>}
           <g fill="none" stroke="var(--cm)" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
             {CODEX_PETAL_ANGLES.map((deg) => (
               <path
@@ -75,7 +62,6 @@ export function ClientIcon({ client, size = 14, mode = 'color', className, title
     case 'owner':
       return (
         <svg {...svgProps}>
-          {title !== undefined && <title>{title}</title>}
           <circle cx="10" cy="6.4" r="3.6" fill="var(--ch)" />
           <path d="M3.4 17.2 C3.4 13 6.3 11.4 10 11.4 C13.7 11.4 16.6 13 16.6 17.2 Z" fill="var(--cm)" />
         </svg>
@@ -83,7 +69,6 @@ export function ClientIcon({ client, size = 14, mode = 'color', className, title
     case 'unknown':
       return (
         <svg {...svgProps}>
-          {title !== undefined && <title>{title}</title>}
           <rect
             x="2.6"
             y="3.2"

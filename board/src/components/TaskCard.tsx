@@ -11,17 +11,17 @@ interface TaskCardProps {
   ticketCount: number;
   openTicketCount: number;
   /** Open tickets with a filled `BLOCKED` section, to be marked on the card; zero draws nothing. */
-  blockedCount?: number;
+  blockedCount: number;
   /** The open tasks this one waits for, to be named on the card; none draws nothing. */
-  blockers?: readonly number[];
+  blockers: readonly number[];
   /** The moment ages are counted to, ISO 8601. */
   now: string;
-  selected?: boolean;
-  onSelect?: (taskId: number) => void;
+  selected: boolean;
+  onSelect: (taskId: number) => void;
 }
 
-export function TaskCard({ task, ticketCount, openTicketCount, blockedCount = 0, blockers = [], now, selected = false, onSelect }: TaskCardProps) {
-  const select = () => onSelect?.(task.id);
+export function TaskCard({ task, ticketCount, openTicketCount, blockedCount, blockers, now, selected, onSelect }: TaskCardProps) {
+  const select = () => onSelect(task.id);
   const clientActivity = resolveTaskClientActivity(task);
   const waitsFor = `Waits for ${blockers.map((id) => `#${id}`).join(', ')}`;
   const clientIndicator = (

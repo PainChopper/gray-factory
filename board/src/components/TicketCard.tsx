@@ -9,24 +9,24 @@ interface TicketCardProps {
   ticket: BoardTicket;
   now: string;
   /** The state of the ticket's task: in a closed one `OUT_OF_SCOPE` is grey and `BLOCKED` is not shown. */
-  taskState?: TaskState;
+  taskState: TaskState | undefined;
   /** Called when the ticket is clicked or opened from the keyboard. */
-  onOpen?: (ticket: BoardTicket) => void;
+  onOpen: (ticket: BoardTicket) => void;
 }
 
 /** An open ticket in its role's box: number, name, state, the task and the time in state. */
 export function TicketCard({ ticket, now, taskState, onOpen }: TicketCardProps) {
-  const open = () => onOpen?.(ticket);
+  const open = () => onOpen(ticket);
   const clientActivity = resolveTicketClientActivity(ticket);
   return (
     <div
-      className={onOpen ? 'role-item row-click' : 'role-item'}
+      className="role-item row-click"
       data-role={ticket.role}
-      role={onOpen ? 'button' : undefined}
-      tabIndex={onOpen ? 0 : undefined}
+      role="button"
+      tabIndex={0}
       onClick={open}
       onKeyDown={(event) => {
-        if (onOpen && (event.key === 'Enter' || event.key === ' ')) {
+        if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           open();
         }

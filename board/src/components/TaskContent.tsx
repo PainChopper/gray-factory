@@ -6,7 +6,7 @@ import { TaskLinkIcon } from './TaskLinkIcon';
 interface TaskContentProps {
   description: string | null;
   groups: TaskLinkGroup[];
-  onOpenTask?: (taskId: number) => void;
+  onOpenTask: (taskId: number) => void;
   descriptionOpen: boolean;
   onDescriptionOpenChange: (open: boolean) => void;
 }
@@ -31,7 +31,7 @@ export function TaskContent({ description, groups, onOpenTask, descriptionOpen, 
                     // The number is struck through only when it is the cancelled task itself.
                     className={`tl tl-${chip.tone}${chip.tone === 'cancelled' && group.label === 'waits for' ? ' tl-struck' : ''}`}
                     title={chip.tooltip}
-                    onClick={() => onOpenTask?.(chip.taskId)}
+                    onClick={() => onOpenTask(chip.taskId)}
                   >
                     <TaskLinkIcon tone={chip.tone} />
                     <b>#{chip.taskId}</b>

@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useLayoutEffect } from 'react';
 import type { BoardTask, BoardTicket } from '../model';
 import type { ReviewFailure } from '../review';
 import { NOW, ago, task, ticket } from '../sample';
-import { EMPTY_DRAFT, useReviews, type DraftFile, type ReviewDraft } from '../useReviews';
-import { TaskDetail } from './TaskDetail';
+import { useReviews, type DraftFile, type ReviewDraft } from '../useReviews';
+import { StoryTaskDetail } from './StoryTaskDetail';
 
 interface ReviewStoryProps {
   task: BoardTask;
@@ -18,11 +19,13 @@ function ReviewStory({ task: shown, tickets, draft, answer = null }: ReviewStory
   const reviews = useReviews(
     async () => answer,
     () => undefined,
-    new Map([[shown.id, { ...EMPTY_DRAFT, ...draft }]]),
   );
+  // The draft of the story is put in as the form would put it.
+  const { update } = reviews;
+  useLayoutEffect(() => update(shown.id, () => draft ?? {}), [update, shown.id, draft]);
   return (
     <div style={{ padding: 20 }}>
-      <TaskDetail task={shown} tickets={tickets} now={NOW} reviews={reviews} onCentred={() => undefined} />
+      <StoryTaskDetail task={shown} tickets={tickets} now={NOW} reviews={reviews} />
     </div>
   );
 }
