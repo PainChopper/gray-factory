@@ -17,6 +17,7 @@ import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
 import { findMentions, reportSection, type DocumentMemory } from '../ticketTexts';
 import { useTicketTexts } from '../useTicketTexts';
 import { placeBalloon, type BalloonMark, type BalloonPlace } from './balloonPlace';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Markdown, type DocumentTab } from './Markdown';
 import { RolePlate } from './RolePlate';
 import { StatePill } from './StatePill';
@@ -311,11 +312,13 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
               if (event.buttons === 0) control.exit();
             }}
           >
-            {open.subject.kind === 'link' ? (
-              <LinkBalloon {...open.subject} {...sources} onRead={() => placeByLine(true)} />
-            ) : (
-              <SectionBalloon {...open.subject} {...sources} onNavigate={onNavigateTicket && navigate} />
-            )}
+            <ErrorBoundary part="these words" resetKeys={[ticketsByNumber, links]}>
+              {open.subject.kind === 'link' ? (
+                <LinkBalloon {...open.subject} {...sources} onRead={() => placeByLine(true)} />
+              ) : (
+                <SectionBalloon {...open.subject} {...sources} onNavigate={onNavigateTicket && navigate} />
+              )}
+            </ErrorBoundary>
           </div>,
           document.body,
         )}

@@ -28,6 +28,10 @@ code{font-family:var(--mono);font-size:.92em}
 .age,.empty,.role-count,.lane-count{color:var(--muted)}
 .empty{font-style:italic;padding:6px 2px;font-size:.92em}
 .error{background:color-mix(in srgb,var(--s-blk) 18%,transparent);border-left:4px solid var(--s-blk);padding:7px 10px;margin:0 0 16px}
+/* stands where a part of the page has failed; over the page for the ticket window (10), as wide as its words */
+.part-error{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;align-self:start;margin:0;min-width:0;overflow-wrap:anywhere}
+.part-error.over{position:fixed;z-index:11;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);background:color-mix(in srgb,var(--s-blk) 18%,var(--panel));box-shadow:0 8px 24px #000a}
+#lanes>.part-error{grid-row:span 2}
 
 /* Canonical state icons & pills */
 .st-ico{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex:none}

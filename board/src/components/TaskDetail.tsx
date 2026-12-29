@@ -9,6 +9,7 @@ import { taskLinkGroups, type Pointed } from '../taskLinks';
 import { readShowAllLinks, saveShowAllLinks } from '../showAllLinks';
 import type { Reviews } from '../useReviews';
 import { ClientTrail } from './ClientTrail';
+import { ErrorBoundary } from './ErrorBoundary';
 import type { DocumentTab } from './Markdown';
 import { ReviewBar } from './ReviewBar';
 import { StateIcon } from './StateIcon';
@@ -390,36 +391,39 @@ function SelectedTaskDetail({
         )}
       </div>
 
-      {mode === 'tree' ? (
-        tickets.length === 0 ? (
-          <div className="empty">No tickets in task #{task.id} yet.</div>
+      {/* Its own boundary: a card that fails leaves the header with the note of the owner. */}
+      <ErrorBoundary part="the tickets of the task" resetKeys={[task, tickets, mode]}>
+        {mode === 'tree' ? (
+          tickets.length === 0 ? (
+            <div className="empty">No tickets in task #{task.id} yet.</div>
+          ) : (
+            <TicketTreeView
+              taskId={task.id}
+              taskState={task.state}
+              tickets={tickets}
+              tasksById={tasksById}
+              links={links}
+              layout={tree.layout}
+              drags={drags}
+              onDragsChange={setDrags}
+              walk={walk}
+              onWalkChange={changeWalk}
+              allTicketsById={allTicketsById}
+              now={now}
+              onOpenTicket={onOpenTicket}
+              onEnterTask={onEnterTask}
+              fullScreen={fullScreen}
+              showAllLinks={showAllLinks}
+              signalFilter={signalFilter}
+              isSeenRef={isSeenRef}
+              pointed={pointed}
+              onCentred={onCentred}
+            />
+          )
         ) : (
-          <TicketTreeView
-            taskId={task.id}
-            taskState={task.state}
-            tickets={tickets}
-            tasksById={tasksById}
-            links={links}
-            layout={tree.layout}
-            drags={drags}
-            onDragsChange={setDrags}
-            walk={walk}
-            onWalkChange={changeWalk}
-            allTicketsById={allTicketsById}
-            now={now}
-            onOpenTicket={onOpenTicket}
-            onEnterTask={onEnterTask}
-            fullScreen={fullScreen}
-            showAllLinks={showAllLinks}
-            signalFilter={signalFilter}
-            isSeenRef={isSeenRef}
-            pointed={pointed}
-            onCentred={onCentred}
-          />
-        )
-      ) : (
-        <TicketKanban tickets={tickets} taskState={task.state} now={now} onOpen={onOpenTicket} />
-      )}
+          <TicketKanban tickets={tickets} taskState={task.state} now={now} onOpen={onOpenTicket} />
+        )}
+      </ErrorBoundary>
     </section>
   );
 }

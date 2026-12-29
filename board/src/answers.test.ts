@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { parseDocuments, parseSnapshot } from './answers.ts';
+
+const BOARD = {
+  databasePath: 'state.db',
+  generatedAt: '2026-12-29T12:00:00Z',
+  tasks: [
+    {
+      id: 1, externalId: null, title: 'Task', description: null, claimedInSessionId: null, state: 'IN_REVIEW', createdAt: '2026-12-28T12:00:00Z', updatedAt: '2026-12-29T11:00:00+00:00',
+      createdByClient: null, createdInSessionId: null, claimedByClient: null, lastMovedByClient: 'owner', lastMovedInSessionId: null,
+    },
+  ],
+  tickets: [
+    {
+      ticketId: 'T0001', taskId: 1, role: 'CODER', name: 'name', state: 'DONE', outcome: 'done', ticketPath: 'MAIL/CODER/IN/T0001.md', createdAt: '2026-12-28T12:00:00Z', updatedAt: '2026-12-28T13:00:00Z',
+      createdByClient: null, createdInSessionId: null, lastMovedByClient: null, lastMovedInSessionId: null, hasBlocked: false, hasOutOfScope: true,
+    },
+  ],
+  ticketsByTask: { 1: ['T0001'] },
+  links: [{ from: 'T0001', to: 'T0002', strength: 'strong', direction: 'back', sections: ['Inputs'], mutual: false }],
+  taskLinks: [{ kind: 'BLOCKS', fromTaskId: 1, toTaskId: 2 }],
+};
+const [TASK] = BOARD.tasks;
+const [TICKET] = BOARD.tickets;
+const { title: _title, ...UNTITLED } = TASK;
+const { links: _links, ...UNLINKED } = BOARD;
+
+test('a whole snapshot is taken as it is, fields unknown to the page are left out', () => {
+  assert.deepStrictEqual(parseSnapshot(BOARD), BOARD);
+  assert.deepStrictEqual(parseSnapshot({ ...BOARD, version: 2, tasks: [{ ...TASK, priority: 'HIGH' }] }), BOARD);
+});
+
+for (const [what, answer, message] of [
+  ['an unknown state of a task', { ...BOARD, tasks: [TASK, { ...TASK, state: 'ARCHIVED' }] }, /^Error: board\.tasks\[1\]\.state is "ARCHIVED", /],
+  ['an unknown state of a ticket', { ...BOARD, tickets: [{ ...TICKET, state: 'PAUSED' }] }, /^Error: board\.tickets\[0\]\.state is "PAUSED", /],
+  ['a task without a field', { ...BOARD, tasks: [UNTITLED] }, /^Error: board\.tasks\[0\]\.title is missing\./],
+  ['a snapshot without a list', UNLINKED, /^Error: board\.links is missing\./],
+  ['a list of another kind', { ...BOARD, ticketsByTask: { 1: 'T0001' } }, /^Error: board\.ticketsByTask\.1 is "T0001", /],
+  ['a date that is not one', { ...BOARD, generatedAt: 'yesterday' }, /^Error: board\.generatedAt is "yesterday", /],
+  ['no snapshot at all', null, /^Error: board is null, /],
+] as const) {
+  test(`${what} is refused, and the message names the place`, () => {
+    assert.throws(() => parseSnapshot(answer), message);
+  });
+}
+
+test('the documents of a ticket are checked too', () => {
+  const documents = {
+    ticketId: 'T0001', role: 'CODER', name: 'name', state: 'DONE',
+    hasTicket: true, ticketPath: 'MAIL/CODER/IN/T0001.md', ticketText: '# T0001', hasReport: false, reportPath: null, reportText: null,
+  };
+  assert.deepStrictEqual(parseDocuments(documents), documents);
+  assert.throws(() => parseDocuments({ ...documents, ticketText: 5 }), /^Error: documents\.ticketText is 5, /);
+});

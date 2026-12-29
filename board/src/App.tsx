@@ -4,6 +4,7 @@ import { addressOf, findPlace } from './boardAddress';
 import { AddressMiss } from './components/AddressMiss';
 import { AgeLegend } from './components/AgeLegend';
 import { BalloonProvider } from './components/Balloon';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { computeLaneGridTemplate, toggleLaneExpand, type ExpandedLane, type LaneExpandMode } from './components/laneWidth';
 import { revealSelectedCard } from './components/revealCard';
 import { RoleBox } from './components/RoleBox';
@@ -268,7 +269,9 @@ export function App() {
               <h2 className="h">Open tickets by role</h2>
               <div id="roles">
                 {ROLES.map((role) => (
-                  <RoleBox key={role} role={role} tickets={tickets.filter((ticket) => ticket.role === role && isOpenTicket(ticket))} now={now} taskStates={taskStates} onOpen={openTicket} />
+                  <ErrorBoundary key={role} part={`the tickets of ${role}`} resetKeys={[snapshot]}>
+                    <RoleBox role={role} tickets={tickets.filter((ticket) => ticket.role === role && isOpenTicket(ticket))} now={now} taskStates={taskStates} onOpen={openTicket} />
+                  </ErrorBoundary>
                 ))}
               </div>
             </div>
@@ -278,63 +281,68 @@ export function App() {
                 {TASK_STATES.map((state) => {
                   const layout = laneLayout.byState[state];
                   return (
-                    <TaskLane
-                      key={state}
-                      state={state}
-                      tasks={tasksByState[state]}
-                      ticketsOf={ticketsOf}
-                      blockersOf={blockersOf}
-                      now={now}
-                      selectedTaskId={selection.taskId}
-                      onSelect={selectTask}
-                      expandMode={layout?.isExpanded ? expandedLane?.mode ?? null : null}
-                      compressed={layout?.compressed ?? false}
-                      onToggleExpand={toggleExpandLane}
-                      onRestoreWidth={restoreLaneWidth}
-                    />
+                    <ErrorBoundary key={state} part={`the column ${state}`} resetKeys={[snapshot]}>
+                      <TaskLane
+                        state={state}
+                        tasks={tasksByState[state]}
+                        ticketsOf={ticketsOf}
+                        blockersOf={blockersOf}
+                        now={now}
+                        selectedTaskId={selection.taskId}
+                        onSelect={selectTask}
+                        expandMode={layout?.isExpanded ? expandedLane?.mode ?? null : null}
+                        compressed={layout?.compressed ?? false}
+                        onToggleExpand={toggleExpandLane}
+                        onRestoreWidth={restoreLaneWidth}
+                      />
+                    </ErrorBoundary>
                   );
                 })}
               </div>
             </div>
-            <TaskDetail
-              task={selectedTask}
-              tickets={selectedTask ? ticketsOf(selectedTask.id) : []}
-              links={links}
-              taskLinks={snapshot.taskLinks}
-              tasksById={tasksById}
-              onOpenTask={openTask}
-              onEnterTask={enterTask}
-              canvas={selection.canvas}
-              backTaskId={selection.back.at(-1) ?? null}
-              onBack={backToTask}
-              allTicketsById={ticketsByNumber}
-              now={now}
-              onOpenTicket={openTicket}
-              ticketDialogOpen={openedTicket !== null}
-              reviews={reviews}
-              pointed={selection.pointed}
-              onCentred={onCentred}
-            />
+            <ErrorBoundary part="the task" resetKeys={[snapshot, selection.taskId]}>
+              <TaskDetail
+                task={selectedTask}
+                tickets={selectedTask ? ticketsOf(selectedTask.id) : []}
+                links={links}
+                taskLinks={snapshot.taskLinks}
+                tasksById={tasksById}
+                onOpenTask={openTask}
+                onEnterTask={enterTask}
+                canvas={selection.canvas}
+                backTaskId={selection.back.at(-1) ?? null}
+                onBack={backToTask}
+                allTicketsById={ticketsByNumber}
+                now={now}
+                onOpenTicket={openTicket}
+                ticketDialogOpen={openedTicket !== null}
+                reviews={reviews}
+                pointed={selection.pointed}
+                onCentred={onCentred}
+              />
+            </ErrorBoundary>
           </>
         )}
       </main>
       <ScrollButtons />
       {snapshot && waiting && !place && <AddressMiss address={waiting} onDismiss={settle} />}
       {openedTicket && currentNav && (
-        <TicketWindow
-          ticket={openedTicket}
-          texts={texts}
-          tab={currentNav.tab}
-          onTabChange={changeDialogTab}
-          history={dialogHistory}
-          canGoBack={nav.index > 0}
-          onGoBack={goBackInDialog}
-          onSelectHistory={selectHistoryIndex}
-          onNavigateTicket={navigateToTicket}
-          ticketsByNumber={ticketsByNumber}
-          links={links}
-          onClose={closeTicket}
-        />
+        <ErrorBoundary part="the ticket window" resetKeys={[snapshot, currentNav]} onClose={closeTicket}>
+          <TicketWindow
+            ticket={openedTicket}
+            texts={texts}
+            tab={currentNav.tab}
+            onTabChange={changeDialogTab}
+            history={dialogHistory}
+            canGoBack={nav.index > 0}
+            onGoBack={goBackInDialog}
+            onSelectHistory={selectHistoryIndex}
+            onNavigateTicket={navigateToTicket}
+            ticketsByNumber={ticketsByNumber}
+            links={links}
+            onClose={closeTicket}
+          />
+        </ErrorBoundary>
       )}
     </BalloonProvider>
   );

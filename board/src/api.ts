@@ -1,26 +1,35 @@
+import { parseDocuments, parseSnapshot } from './answers';
 import type { BoardSnapshot, TicketDocuments } from './model';
 import type { ReviewFailure, ReviewRequest } from './review';
 
-/** Reads the snapshot of the board. */
-export async function fetchBoard(signal?: AbortSignal): Promise<BoardSnapshot> {
-  // `no-store`: otherwise the browser holds a second read of the board back until the first one has ended.
-  const response = await fetch('/api/board', { signal, cache: 'no-store' });
-  if (!response.ok) {
-    throw new Error(`The host answered ${response.status} ${response.statusText}`.trim());
+/** A reading that takes longer is given up: the board is not polled again while one is under way. */
+const READ_LIMIT_S = 20;
+
+async function read(address: string, options?: RequestInit): Promise<unknown> {
+  try {
+    const response = await fetch(address, { ...options, signal: AbortSignal.timeout(READ_LIMIT_S * 1000) });
+    if (!response.ok) {
+      throw new Error(`The host answered ${response.status} ${response.statusText}`.trim());
+    }
+    return await response.json();
+  } catch (failure) {
+    const isLate = failure instanceof DOMException && failure.name === 'TimeoutError';
+    throw isLate ? new Error(`The host has not answered in ${READ_LIMIT_S} s`) : failure;
   }
-  return (await response.json()) as BoardSnapshot;
+}
+
+/** Reads the snapshot of the board. */
+export async function fetchBoard(): Promise<BoardSnapshot> {
+  // `no-store`: otherwise the browser holds a second read of the board back until the first one has ended.
+  return parseSnapshot(await read('/api/board', { cache: 'no-store' }));
 }
 
 /** Reads the ticket file and the report of a ticket; the host only reads them. */
 export async function fetchDocuments(ticketId: string): Promise<TicketDocuments> {
-  const response = await fetch(`/api/tickets/${encodeURIComponent(ticketId)}/documents`);
-  if (!response.ok) {
-    throw new Error(`The host answered ${response.status} ${response.statusText}`.trim());
-  }
-  return (await response.json()) as TicketDocuments;
+  return parseDocuments(await read(`/api/tickets/${encodeURIComponent(ticketId)}/documents`));
 }
 
-/** The only write of the board: the owner accepts or returns a task. Null is success. */
+/** The only write of the board: the owner accepts or returns a task. Null is success. It has no time limit: given up, it may still be carried out. */
 export async function postReview(taskId: number, body: ReviewRequest): Promise<ReviewFailure | null> {
   const failure = { decision: body.decision, status: null, error: null };
   let response: Response;
