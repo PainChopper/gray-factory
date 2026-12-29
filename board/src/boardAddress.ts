@@ -8,7 +8,7 @@ export type BoardAddress =
   | { kind: 'ticket'; ticketId: string; tab: DocumentTab | null };
 
 /** An address found on the board. */
-export interface Place {
+export interface FoundOnBoard {
   /** `null`: the task of the ticket is not on the board. */
   taskId: number | null;
   ticket: { ticketId: string; tab: DocumentTab | null } | null;
@@ -48,11 +48,11 @@ export function addressOf(taskId: number | null, pointedId: string | null, inWin
 }
 
 /** `null` when the board has no such number. */
-export function findPlace(
+export function findOnBoard(
   address: BoardAddress,
   tasksById: ReadonlyMap<number, unknown>,
   ticketsByNumber: ReadonlyMap<string, Pick<BoardTicket, 'taskId'>>,
-): Place | null {
+): FoundOnBoard | null {
   if (address.kind === 'task') return tasksById.has(address.taskId) ? { taskId: address.taskId, ticket: null } : null;
   const ticket = ticketsByNumber.get(address.ticketId);
   if (!ticket) return null;

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { keepUnchanged } from './answers';
 import { fetchBoard, fetchDocuments, postReview } from './api';
-import { addressOf, findPlace } from './boardAddress';
+import { addressOf, findOnBoard } from './boardAddress';
 import { AddressMiss } from './components/AddressMiss';
 import { AgeLegend } from './components/AgeLegend';
 import { BalloonProvider } from './components/Balloon';
@@ -11,7 +11,8 @@ import { revealSelectedCard } from './components/revealCard';
 import { RoleBox } from './components/RoleBox';
 import { ScrollButtons } from './components/ScrollButtons';
 import { TaskDetail } from './components/TaskDetail';
-import type { DialogTab, TicketHistoryEntry } from './components/TicketDialog';
+import type { DocumentTab } from './components/Markdown';
+import type { TicketHistoryEntry } from './components/TicketDialog';
 import { TicketWindow } from './components/TicketWindow';
 import { TaskLane } from './components/TaskLane';
 import { formatMoment } from './age';
@@ -147,12 +148,12 @@ export function App() {
 
   const currentNav = nav.index >= 0 && nav.index < nav.stack.length ? nav.stack[nav.index] : null;
 
-  const openTicket = (ticket: BoardTicket, initialTab: DialogTab = 'ticket') => {
+  const openTicket = (ticket: BoardTicket, initialTab: DocumentTab = 'ticket') => {
     setNav({ stack: [{ ticketId: ticket.ticketId, tab: initialTab }], index: 0 });
   };
 
   const navigateToTicket = useCallback(
-    (ticketId: string, tab: DialogTab = 'ticket') => {
+    (ticketId: string, tab: DocumentTab = 'ticket') => {
       if (!ticketsByNumber.has(ticketId)) return;
       setNav((prev) => {
         const base = prev.index >= 0 ? prev.stack.slice(0, prev.index + 1) : [];
@@ -170,7 +171,7 @@ export function App() {
     setNav((prev) => (index >= 0 && index <= prev.index ? { ...prev, index } : prev));
   };
 
-  const changeDialogTab = (tab: DialogTab) => {
+  const changeDialogTab = (tab: DocumentTab) => {
     setNav((prev) =>
       prev.index >= 0 && prev.index < prev.stack.length
         ? { ...prev, stack: prev.stack.map((entry, idx) => (idx === prev.index ? { ...entry, tab } : entry)) }
@@ -184,10 +185,10 @@ export function App() {
 
   const openedTicket = currentNav && (ticketsByNumber.get(currentNav.ticketId) ?? null);
   const { waiting, settle } = useBoardAddress(addressOf(selection.taskId, selection.pointed?.ticketId ?? null, openedTicket && currentNav), dropTicket);
-  const place = snapshot && waiting ? findPlace(waiting, tasksById, ticketsByNumber) : null;
+  const found = snapshot && waiting ? findOnBoard(waiting, tasksById, ticketsByNumber) : null;
   // During the render, so that the board is not drawn without it first; `settle` makes the condition false.
-  if (place) {
-    const { taskId, ticket } = place;
+  if (found) {
+    const { taskId, ticket } = found;
     settle();
     setNav(ticket?.tab ? { stack: [{ ticketId: ticket.ticketId, tab: ticket.tab }], index: 0 } : { stack: [], index: -1 });
     if (taskId !== null) {
@@ -297,7 +298,7 @@ export function App() {
                 canvas={selection.canvas}
                 backTaskId={selection.back.at(-1) ?? null}
                 onBack={backToTask}
-                allTicketsById={ticketsByNumber}
+                ticketsByNumber={ticketsByNumber}
                 now={now}
                 onOpenTicket={openTicket}
                 ticketDialogOpen={openedTicket !== null}
@@ -310,7 +311,7 @@ export function App() {
         )}
       </main>
       <ScrollButtons />
-      {snapshot && waiting && !place && <AddressMiss address={waiting} onDismiss={settle} />}
+      {snapshot && waiting && !found && <AddressMiss address={waiting} onDismiss={settle} />}
       {openedTicket && currentNav && (
         <ErrorBoundary part="the ticket window" resetKeys={[snapshot, currentNav]} onClose={closeTicket}>
           <TicketWindow

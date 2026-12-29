@@ -40,7 +40,7 @@ interface TaskDetailProps {
   /** The task the back button returns to; null hides the button. */
   backTaskId?: number | null;
   onBack?: () => void;
-  allTicketsById?: ReadonlyMap<string, BoardTicket>;
+  ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
   initialMode?: TaskViewMode;
@@ -66,7 +66,7 @@ export function TaskDetail({
   canvas,
   backTaskId = null,
   onBack,
-  allTicketsById,
+  ticketsByNumber,
   now,
   onOpenTicket,
   initialMode = 'tree',
@@ -148,7 +148,7 @@ export function TaskDetail({
       onEnterTask={onEnterTask}
       backTaskId={backTaskId}
       onBack={onBack}
-      allTicketsById={allTicketsById}
+      ticketsByNumber={ticketsByNumber}
       now={now}
       onOpenTicket={onOpenTicket}
       mode={mode}
@@ -172,7 +172,7 @@ export function TaskDetail({
   );
 }
 
-interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'allTicketsById' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onEnterTask' | 'onBack' | 'pointed' | 'onCentred'> {
+interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'ticketsByNumber' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onEnterTask' | 'onBack' | 'pointed' | 'onCentred'> {
   taskLinks: readonly TaskLink[];
   tasksById: ReadonlyMap<number, BoardTask>;
   backTaskId: number | null;
@@ -199,7 +199,7 @@ function SelectedTaskDetail({
   onEnterTask,
   backTaskId,
   onBack,
-  allTicketsById,
+  ticketsByNumber,
   now,
   onOpenTicket,
   mode,
@@ -243,7 +243,7 @@ function SelectedTaskDetail({
     // The folder of another task has been double-clicked.
     const saved = savedDrags.get(task.id) ?? NO_DRAGS;
     const former = { taskId: tree.taskId, own: applyCardOffsets(tree.layout, drags.offsets), walk };
-    const entered = enterTask(former, task.id, { layout, offsets: saved.offsets }, links, (id) => allTicketsById?.get(id)?.taskId, isSeenRef.current ?? undefined);
+    const entered = enterTask(former, task.id, { layout, offsets: saved.offsets }, links, (id) => ticketsByNumber?.get(id)?.taskId, isSeenRef.current ?? undefined);
     setTree({ taskId: task.id, auto: layout, layout: entered.layout });
     setDrags(saved);
     setWalk(entered.walk);
@@ -409,7 +409,7 @@ function SelectedTaskDetail({
               onDragsChange={setDrags}
               walk={walk}
               onWalkChange={changeWalk}
-              allTicketsById={allTicketsById}
+              ticketsByNumber={ticketsByNumber}
               now={now}
               onOpenTicket={onOpenTicket}
               onEnterTask={onEnterTask}

@@ -1,61 +1,14 @@
 import type { ItemState } from '../model';
 
-export interface StateMeta {
-  label: ItemState;
-  title: string;
-  description: string;
-  scope: 'Tasks & tickets' | 'Tasks only' | 'Tickets only';
-}
-
-export const STATE_META: Record<ItemState, StateMeta> = {
-  NEW: {
-    label: 'NEW',
-    title: 'New',
-    description: 'Fresh item, work has not started yet',
-    scope: 'Tasks & tickets',
-  },
-  IN_PROGRESS: {
-    label: 'IN_PROGRESS',
-    title: 'In progress',
-    description: 'Actively being worked on right now',
-    scope: 'Tasks & tickets',
-  },
-  IN_REVIEW: {
-    label: 'IN_REVIEW',
-    title: 'In review',
-    description: 'Waiting for verification or owner acceptance',
-    scope: 'Tasks only',
-  },
-  PAUSED: {
-    label: 'PAUSED',
-    title: 'Paused',
-    description: 'Temporarily paused task',
-    scope: 'Tasks only',
-  },
-  BLOCKED: {
-    label: 'BLOCKED',
-    title: 'Blocked',
-    description: 'Hard stop waiting on an external blocker',
-    scope: 'Tasks only',
-  },
-  DONE: {
-    label: 'DONE',
-    title: 'Done',
-    description: 'Finished: emerald-gold flag and lively emerald tone',
-    scope: 'Tasks & tickets',
-  },
-  REJECTED: {
-    label: 'REJECTED',
-    title: 'Rejected',
-    description: 'Rejected: rose-crimson cross and struck-through title',
-    scope: 'Tickets only',
-  },
-  CANCELLED: {
-    label: 'CANCELLED',
-    title: 'Cancelled',
-    description: 'Cancelled: slate-amber slash and pale struck-through title',
-    scope: 'Tasks & tickets',
-  },
+export const STATE_META: Record<ItemState, { title: string }> = {
+  NEW: { title: 'New' },
+  IN_PROGRESS: { title: 'In progress' },
+  IN_REVIEW: { title: 'In review' },
+  PAUSED: { title: 'Paused' },
+  BLOCKED: { title: 'Blocked' },
+  DONE: { title: 'Done' },
+  REJECTED: { title: 'Rejected' },
+  CANCELLED: { title: 'Cancelled' },
 };
 
 interface StateIconProps {
@@ -64,7 +17,7 @@ interface StateIconProps {
   title?: string;
 }
 
-/** Canonical colorful SVG icon for all 8 task and ticket states (Deep Sea palette). */
+/** A coloured SVG icon for each of the 8 task and ticket states. */
 export function StateIcon({ state, size = 16, title }: StateIconProps) {
   const iconTitle = title ?? STATE_META[state].title;
   const svgProps = {

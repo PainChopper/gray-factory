@@ -381,7 +381,7 @@ const TREE_LINKS: TicketLink[] = [
   { from: 'T0104', to: 'T0107', strength: 'strong', direction: 'back', sections: ['Context'], mutual: false },
 ];
 
-/** Task header, tree nodes, RoleBox rows, and Kanban cards with Variant D indicators. */
+/** Task header, tree nodes, RoleBox rows, and Kanban cards with client indicators. */
 export const TreeAndRoleAndKanban: Story = {
   render: () => (
     <div style={{ padding: 24, display: 'grid', gap: 24, maxWidth: 1200 }}>

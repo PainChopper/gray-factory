@@ -1,14 +1,14 @@
-/* The look of board-mockup-6 (Deep Sea): a dark slate board with one teal accent and canonical state colors. */
+/* The look of the board: dark slate with one teal accent and a colour for each state. */
 *{box-sizing:border-box}
 html,body{margin:0}
 :root{
   color-scheme:dark;scrollbar-color:#3d4a51 #171c20;
   --bg:#161a1d;--panel:#1d2327;--panel2:#191f23;--card:#242b30;--ink:#e4e9e9;--muted:#8b979a;--line:#2e373c;--accent:#4fc9c0;--radius:12px;
   --font:system-ui,"Segoe UI",sans-serif;--mono:Consolas,"Cascadia Mono",monospace;
-  /* Canonical colorful state tokens (approved 15.12) */
+  /* State colours */
   --s-new:#7dd3fc;--s-prog:#38bdf8;--s-rev:#e879f9;--s-paus:#c084fc;--s-blk:#fb7185;
   --s-done:#2ee8a5;--s-done-gold:#ffd166;--s-rej:#f43f5e;--s-canc:#94a3b8;
-  /* Role plates Schema D (approved) */
+  /* Role plates */
   --r-ANALYST:#e9d58a;--r-CODER:#b5d99c;--r-TESTER:#f0b48f;--r-REVIEWER:#e8a0c4;
   /* Tree edge colors */
   --edge-tree:#4b6169;--edge-tree-hi:#4fc9c0;--edge-cycle:#fb7185;--edge-forward:#8da2d6;--branch:#ffb454;--foreign:#6b7a80;
@@ -33,7 +33,7 @@ code{font-family:var(--mono);font-size:.92em}
 .part-error.over{position:fixed;z-index:11;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);background:color-mix(in srgb,var(--s-blk) 18%,var(--panel));box-shadow:0 8px 24px #000a}
 #lanes>.part-error{grid-row:span 2}
 
-/* Canonical state icons & pills */
+/* State icons and pills */
 .st-ico{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex:none}
 .pill{
   display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:.74em;font-weight:700;
@@ -509,7 +509,7 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .md hr{border:0;border-top:1px solid var(--line)}
 .md li+li{margin-top:.2em}
 
-/* Client icon system (Variant D + Quiet Monochrome) */
+/* Client icons */
 .cli-svg{display:block;flex:none}
 [data-c="claude-code"]{--cm:var(--c-claude);--ch:var(--c-claude-hi)}
 [data-c="antigravity"]{--cm:var(--c-ag);--ch:var(--c-ag-hi)}

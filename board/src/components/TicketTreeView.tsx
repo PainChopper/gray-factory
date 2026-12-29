@@ -64,7 +64,7 @@ interface TicketTreeViewProps {
   /** The tickets of other tasks called by the chips. */
   walk: Walk;
   onWalkChange: (walk: Walk) => void;
-  allTicketsById?: ReadonlyMap<string, BoardTicket>;
+  ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
   now: string;
   onOpenTicket?: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
   /** A double click on the folder of another task. */
@@ -96,7 +96,7 @@ export function TicketTreeView({
   onDragsChange,
   walk,
   onWalkChange,
-  allTicketsById,
+  ticketsByNumber,
   now,
   onOpenTicket,
   onEnterTask,
@@ -121,20 +121,20 @@ export function TicketTreeView({
   );
   const ownIds = useMemo(() => new Set(tickets.map((t) => t.ticketId)), [tickets]);
   // Every ticket on the canvas: those of the task and those called from other tasks.
-  const ticketById = useMemo(() => {
+  const canvasTickets = useMemo(() => {
     const map = new Map<string, BoardTicket>(tickets.map((t) => [t.ticketId, t]));
     for (const { id } of walk.tickets) {
-      const ticket = allTicketsById?.get(id);
+      const ticket = ticketsByNumber?.get(id);
       if (ticket) map.set(id, ticket);
     }
     return map;
-  }, [tickets, walk.tickets, allTicketsById]);
+  }, [tickets, walk.tickets, ticketsByNumber]);
 
   // Cross-task mentions displayed as external chips on each ticket card.
   const externalRefsByTicket = useMemo(() => {
     const map = new Map<string, ExternalRef[]>();
     const seen = new Map<string, Set<string>>();
-    const taskOf = (id: string) => (ticketById.get(id) ?? allTicketsById?.get(id))?.taskId;
+    const taskOf = (id: string) => (canvasTickets.get(id) ?? ticketsByNumber?.get(id))?.taskId;
     const addRef = (ownerId: string, otherId: string, direction: 'in' | 'out') => {
       let set = seen.get(ownerId);
       if (!set) {
@@ -144,19 +144,19 @@ export function TicketTreeView({
       if (set.has(otherId)) return;
       set.add(otherId);
       const list = map.get(ownerId) ?? [];
-      list.push({ ticketId: otherId, direction, target: allTicketsById?.get(otherId) });
+      list.push({ ticketId: otherId, direction, target: ticketsByNumber?.get(otherId) });
       map.set(ownerId, list);
     };
     for (const link of links) {
       if (taskOf(link.from) === taskOf(link.to)) continue;
-      if (ticketById.has(link.from)) addRef(link.from, link.to, 'out');
-      if (ticketById.has(link.to)) addRef(link.to, link.from, 'in');
+      if (canvasTickets.has(link.from)) addRef(link.from, link.to, 'out');
+      if (canvasTickets.has(link.to)) addRef(link.to, link.from, 'in');
     }
     for (const list of map.values()) {
       list.sort((a, b) => ticketNumber(a.ticketId) - ticketNumber(b.ticketId));
     }
     return map;
-  }, [links, ticketById, allTicketsById]);
+  }, [links, canvasTickets, ticketsByNumber]);
 
   const ownLayout = useMemo(() => applyCardOffsets(autoLayout, drags.offsets), [autoLayout, drags.offsets]);
   const calledLinks = useMemo(() => walkLinks([...ownIds], walk.tickets, links), [ownIds, walk.tickets, links]);
@@ -171,9 +171,9 @@ export function TicketTreeView({
   // How many tickets each task has on the whole board, for the folders.
   const ticketCounts = useMemo(() => {
     const counts = new Map<number, number>();
-    for (const { taskId } of allTicketsById?.values() ?? []) counts.set(taskId, (counts.get(taskId) ?? 0) + 1);
+    for (const { taskId } of ticketsByNumber?.values() ?? []) counts.set(taskId, (counts.get(taskId) ?? 0) + 1);
     return counts;
-  }, [allTicketsById]);
+  }, [ticketsByNumber]);
   const folderTasks = useMemo(
     () => new Map([...walk.folders.keys()].flatMap((id) => tasksById.get(id) ?? []).map((task) => [folderIdOf(task.id), task])),
     [walk.folders, tasksById],
@@ -481,8 +481,8 @@ export function TicketTreeView({
   const branchFocus = draggedCard?.withBranch ?? shiftHeld;
   const branch = useMemo(() => (branchFocus ? branchOf(layout, focusId) : null), [branchFocus, focusId, layout]);
   const highlight = useMemo(
-    () => highlightOf(layout, { branch, focusId, cyclesOnly: signalFilter === 'cycles', tickets: ticketById }),
-    [branch, focusId, signalFilter, layout, ticketById],
+    () => highlightOf(layout, { branch, focusId, cyclesOnly: signalFilter === 'cycles', tickets: canvasTickets }),
+    [branch, focusId, signalFilter, layout, canvasTickets],
   );
   const litFolders = useMemo(() => litFoldersOf(walk.tickets, highlight), [walk.tickets, highlight]);
 
@@ -606,7 +606,7 @@ export function TicketTreeView({
                 </div>
               );
             }
-            const ticket = ticketById.get(node.id);
+            const ticket = canvasTickets.get(node.id);
             if (!ticket) return null;
             const foreign = !ownIds.has(node.id);
             return (

@@ -22,7 +22,7 @@ const meta = {
     // A pointer resting on a line, a chip or a mark brings the balloon.
     (Story, { args }) => (
       <BalloonProvider
-        ticketsByNumber={new Map([...args.tickets.map((t) => [t.ticketId, t] as const), ...(args.allTicketsById ?? [])])}
+        ticketsByNumber={new Map([...args.tickets.map((t) => [t.ticketId, t] as const), ...(args.ticketsByNumber ?? [])])}
         links={args.links ?? []}
         texts={createDocumentMemory((ticketId) => sampleDocuments(ticketId, args.links))}
       >
@@ -124,7 +124,7 @@ export const LinksAndCycle: Story = {
   args: {
     task: task({ id: 4, externalId: 'GF-44', title: 'Task tree with cycle & cross-task ref', state: 'IN_PROGRESS', updatedAt: ago(6 * HOUR) }),
     tickets: treeTickets,
-    allTicketsById: new Map<string, BoardTicket>([...treeTickets, ...externalTickets].map((t) => [t.ticketId, t])),
+    ticketsByNumber: new Map<string, BoardTicket>([...treeTickets, ...externalTickets].map((t) => [t.ticketId, t])),
     tasksById,
     links: treeLinks,
   },
@@ -179,7 +179,7 @@ export const ForestAndTaskSwitch: Story = {
       ticket({ ticketId: 'T0059', taskId: 4, name: 'follow-up', state: 'NEW' }),
     ],
     links: [...treeLinks, link('T0057', 'T0058'), link('T0050', 'T0053', 'weak')],
-    allTicketsById: new Map(externalTickets.map((t) => [t.ticketId, t])),
+    ticketsByNumber: new Map(externalTickets.map((t) => [t.ticketId, t])),
     tasksById,
   },
   render: (args) => <TaskSwitchingExample {...args} />,

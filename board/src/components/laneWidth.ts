@@ -14,8 +14,6 @@ export interface LaneWidthInput {
 
 export interface LaneLayoutEntry {
   state: TaskState;
-  /** Relative share on a 100-unit scale (sums to 100 across non-empty lane lists). */
-  weight: number;
   /** CSS grid-template-columns track size for this lane. */
   track: string;
   isExpanded: boolean;
@@ -24,7 +22,6 @@ export interface LaneLayoutEntry {
 
 export interface LaneGridLayout {
   gridTemplateColumns: string;
-  lanes: LaneLayoutEntry[];
   byState: Partial<Record<TaskState, LaneLayoutEntry>>;
 }
 
@@ -55,7 +52,7 @@ function buildResult(entries: LaneLayoutEntry[], gridTemplateColumns: string): L
   for (const entry of entries) {
     byState[entry.state] = entry;
   }
-  return { gridTemplateColumns, lanes: entries, byState };
+  return { gridTemplateColumns, byState };
 }
 
 /**
@@ -75,29 +72,15 @@ export function toggleLaneExpand(current: ExpandedLane, state: TaskState, mode: 
  * neighbors retain readable width.
  */
 export function computeLaneGridTemplate(lanes: readonly LaneWidthInput[], expanded: ExpandedLane): LaneGridLayout {
-  if (lanes.length === 0) {
-    return buildResult([], '');
-  }
-
   const hasTarget = expanded !== null && lanes.some((lane) => lane.state === expanded.state);
   if (expanded === null || !hasTarget) {
-    const equalWeight = 100 / lanes.length;
     const entries: LaneLayoutEntry[] = lanes.map((lane) => ({
       state: lane.state,
-      weight: equalWeight,
       track: NORMAL_TRACK,
       isExpanded: false,
       compressed: false,
     }));
     return buildResult(entries, `repeat(${lanes.length}, ${NORMAL_TRACK})`);
-  }
-
-  if (lanes.length === 1) {
-    const only = lanes[0];
-    return buildResult(
-      [{ state: only.state, weight: 100, track: NORMAL_TRACK, isExpanded: true, compressed: false }],
-      NORMAL_TRACK,
-    );
   }
 
   const expandedWeight = EXPANDED_SHARE[expanded.mode];
@@ -114,7 +97,6 @@ export function computeLaneGridTemplate(lanes: readonly LaneWidthInput[], expand
     if (lane.state === expanded.state) {
       return {
         state: lane.state,
-        weight: expandedWeight,
         track: `minmax(${expandedMinPx}px, ${formatFr(expandedWeight)})`,
         isExpanded: true,
         compressed: false,
@@ -128,15 +110,11 @@ export function computeLaneGridTemplate(lanes: readonly LaneWidthInput[], expand
 
     return {
       state: lane.state,
-      weight,
       track: `minmax(${minPx}px, ${formatFr(weight)})`,
       isExpanded: false,
       compressed: !isNonEmpty,
     };
   });
 
-  return buildResult(
-    entries,
-    entries.map((entry) => entry.track).join(' '),
-  );
+  return buildResult(entries, entries.map((entry) => entry.track).join(' '));
 }

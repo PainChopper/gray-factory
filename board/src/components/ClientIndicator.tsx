@@ -16,7 +16,7 @@ export interface ClientIndicatorProps {
   className?: string;
 }
 
-/** Variant D client indicator: quiet single icon (+ handoff or session-switch pip) with a fixed-portal tooltip. */
+/** Who has worked on an item: a quiet single icon (+ handoff or session-switch pip) with a tooltip in a portal. */
 export function ClientIndicator({ activity, size = 14, title, subtitle, mode = 'mono', className }: ClientIndicatorProps) {
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<{ x: number; y: number } | null>(null);
@@ -128,7 +128,6 @@ export function ClientIndicator({ activity, size = 14, title, subtitle, mode = '
         </span>
       </span>
       {open &&
-        typeof document !== 'undefined' &&
         createPortal(
           <div
             ref={tooltipRef}

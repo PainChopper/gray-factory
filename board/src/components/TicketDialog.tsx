@@ -8,11 +8,9 @@ import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
 
-export type DialogTab = DocumentTab;
-
 export interface TicketHistoryEntry {
   ticketId: string;
-  tab: DialogTab;
+  tab: DocumentTab;
 }
 
 interface TicketDialogProps {
@@ -23,18 +21,18 @@ interface TicketDialogProps {
   /** Why the files could not be read; the ones read before stay under it. */
   error?: string | null;
   onClose: () => void;
-  initialTab?: DialogTab;
+  initialTab?: DocumentTab;
   initialFullScreen?: boolean;
   /** Optional controlled active tab (used with navigation history). */
-  tab?: DialogTab;
-  onTabChange?: (tab: DialogTab) => void;
+  tab?: DocumentTab;
+  onTabChange?: (tab: DocumentTab) => void;
   /** Navigation trail up to the current ticket (last element is current). */
   history?: readonly TicketHistoryEntry[];
   canGoBack?: boolean;
   onGoBack?: () => void;
   onSelectHistory?: (index: number) => void;
   /** Called when a clickable `Txxxx` link inside Markdown or the relation strip is clicked. */
-  onNavigateTicket?: (ticketId: string, tab: DialogTab) => void;
+  onNavigateTicket?: (ticketId: string, tab: DocumentTab) => void;
   /** All known tickets on the board for validating and decorating `Txxxx` links. */
   ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
   /** All ticket links from the snapshot for the `Depends on / Referenced by` strip. */
@@ -63,14 +61,14 @@ export function TicketDialog({
   ticketsByNumber,
   links = NO_LINKS,
 }: TicketDialogProps) {
-  const [uncontrolledTab, setUncontrolledTab] = useState<DialogTab>(initialTab);
+  const [uncontrolledTab, setUncontrolledTab] = useState<DocumentTab>(initialTab);
   const [fullScreen, setFullScreen] = useState(initialFullScreen);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   /** A press that starts a series of clicks has been made in this window. */
   const pressedHereRef = useRef(false);
 
   const activeTab = controlledTab ?? uncontrolledTab;
-  const setTab = (next: DialogTab) => {
+  const setTab = (next: DocumentTab) => {
     if (onTabChange) onTabChange(next);
     else setUncontrolledTab(next);
   };
@@ -282,7 +280,7 @@ function RelationChip({
   ticketId: string;
   link: TicketLink;
   target?: BoardTicket;
-  onNavigate?: (ticketId: string, tab: DialogTab) => void;
+  onNavigate?: (ticketId: string, tab: DocumentTab) => void;
 }) {
   const tipParts = [ticketId];
   if (target) tipParts.push(target.role, target.name, target.state);
@@ -324,7 +322,7 @@ function DocumentView({
   missing: string;
   currentTicketId: string;
   ticketsByNumber?: ReadonlyMap<string, BoardTicket>;
-  onNavigateTicket?: (ticketId: string, tab: DialogTab) => void;
+  onNavigateTicket?: (ticketId: string, tab: DocumentTab) => void;
 }) {
   if (!present || text === null) {
     return <div className="empty">{missing}</div>;

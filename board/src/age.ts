@@ -1,7 +1,7 @@
 /** -1 is a closed item, which has no frame; 0 to 5 are the steps of the scale from lime to red. */
 export type AgeStep = -1 | 0 | 1 | 2 | 3 | 4 | 5;
 
-/** Example borders of the steps, in days (the owner has not fixed them yet). */
+/** The borders of the steps, in days. */
 export const AGE_STEP_DAYS = [1, 3, 7, 14, 30] as const;
 
 export const AGE_STEP_LABELS = ['today', '1\u20133 days', '3\u20137 days', '7\u201314 days', '14\u201330 days', '30 days or more'] as const;

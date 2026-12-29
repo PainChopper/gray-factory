@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
 import { ticket } from '../sample';
-import { TicketDialog, type DialogTab, type TicketHistoryEntry } from './TicketDialog';
+import type { DocumentTab } from './Markdown';
+import { TicketDialog, type TicketHistoryEntry } from './TicketDialog';
 
 const TICKET_TEXT = `# \`T0060\` — Board skeleton
 
@@ -178,7 +179,7 @@ export const InteractiveLinksAndHistory: Story = {
         ticket={currentTicket}
         documents={LINKED_DOCS[current.ticketId]}
         tab={current.tab}
-        onTabChange={(nextTab: DialogTab) =>
+        onTabChange={(nextTab: DocumentTab) =>
           setNav((prev) => ({
             ...prev,
             stack: prev.stack.map((e, i) => (i === prev.index ? { ...e, tab: nextTab } : e)),

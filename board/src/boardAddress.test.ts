@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addressOf, findPlace, isBareHash, parseAddress, taskAddress, ticketAddress } from './boardAddress.ts';
+import { addressOf, findOnBoard, isBareHash, parseAddress, taskAddress, ticketAddress } from './boardAddress.ts';
 
 test('every address of the board is read and written back the same', () => {
   assert.deepStrictEqual(parseAddress('#64'), { kind: 'task', taskId: 64 });
@@ -31,7 +31,7 @@ test('a bare `#` is told from another text and from no fragment at all', () => {
 test('an address is found on the board with the task of the ticket', () => {
   const tasks = new Map([[40, 'a task']]);
   const tickets = new Map([['T0242', { taskId: 40 }], ['T0001', { taskId: 99 }]]);
-  const find = (hash: string) => findPlace(parseAddress(hash)!, tasks, tickets);
+  const find = (hash: string) => findOnBoard(parseAddress(hash)!, tasks, tickets);
   assert.deepStrictEqual(find('#40'), { taskId: 40, ticket: null });
   assert.deepStrictEqual(find('#T0242'), { taskId: 40, ticket: { ticketId: 'T0242', tab: null } });
   assert.deepStrictEqual(find('#T0242/report'), { taskId: 40, ticket: { ticketId: 'T0242', tab: 'report' } });

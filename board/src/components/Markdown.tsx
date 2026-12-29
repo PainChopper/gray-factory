@@ -9,8 +9,6 @@ import { remarkTicketLinks } from '../markdown/remarkTicketLinks';
 import { resolveRuntimeImageSrc } from '../markdown/runtimeImageSrc';
 import { StateIcon } from './StateIcon';
 
-export { resolveRuntimeImageSrc } from '../markdown/runtimeImageSrc';
-
 export type DocumentTab = 'ticket' | 'report';
 
 const TICKET_LINK_URL_RE = /^ticket:\/\/(T[0-9]{4})\?tab=(ticket|report)$/;
