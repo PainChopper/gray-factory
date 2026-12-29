@@ -295,6 +295,8 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 .tree-viewport{
   position:relative;height:560px;min-height:380px;min-width:0;max-width:100%;overflow:hidden;border:1px solid var(--line);border-radius:12px;
   background:radial-gradient(circle at 50% 0%,#1d292d 0%,var(--bg) 60%);cursor:grab;user-select:none;
+  /* A finger moves the tree and two zoom it; the page scrolls beside the tree. */
+  touch-action:none;
 }
 .tree-viewport.is-dragging,.tree-viewport.is-dragging .tree-node{cursor:grabbing}
 .tree-node.dragged{z-index:2}

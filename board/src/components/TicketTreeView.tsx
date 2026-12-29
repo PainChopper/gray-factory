@@ -34,6 +34,7 @@ import {
   type TreeViewMetrics,
   type ViewTransform,
 } from './treeViewportMath';
+import { useTreeTouch } from './useTreeTouch';
 
 export type SignalFilter = null | 'cycles';
 
@@ -342,6 +343,10 @@ export function TicketTreeView({
 
   const onCardPointerDown = (event: ReactPointerEvent<HTMLDivElement>, cardId: string) => {
     if (event.button !== 0 || (event.target instanceof Element && event.target.closest('button, a, input, label'))) return;
+    if (event.pointerType === 'touch') {
+      fingers.pressCard(cardId);
+      return;
+    }
     const card = layout.nodes.find((n) => n.id === cardId)!;
     cardDragRef.current = {
       pointerId: event.pointerId,
@@ -358,7 +363,22 @@ export function TicketTreeView({
     };
   };
 
+  const enterFolder = (folderTaskId: number) => {
+    enteredRef.current = { top: viewportRef.current!.getBoundingClientRect().top, cardId: walk.tickets.find((ticket) => ticket.taskId === folderTaskId)!.id };
+    onEnterTask(folderTaskId);
+  };
+
+  const openNode = (cardId: string) => {
+    const folder = folderTasks.get(cardId);
+    const ticket = canvasTickets.get(cardId);
+    if (folder) enterFolder(folder.id);
+    else if (ticket) onOpenTicket(ticket);
+  };
+
+  const fingers = useTreeTouch(view.scale, setView, openNode);
+
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (fingers.press(event)) return;
     if (event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest('.tree-node, button, a, input, label')) return;
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -373,6 +393,10 @@ export function TicketTreeView({
   };
 
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') {
+      fingers.move(event);
+      return;
+    }
     const card = cardDragRef.current;
     if (card && card.pointerId === event.pointerId) {
       // The button was released where the viewport did not hear it, before the drag had started.
@@ -439,11 +463,17 @@ export function TicketTreeView({
   };
 
   const onPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    fingers.release(event);
     if (cardDragRef.current?.pointerId === event.pointerId) endCardDrag();
     const origin = dragOriginRef.current;
     if (!origin || origin.pointerId !== event.pointerId) return;
     dragOriginRef.current = null;
     setDragging(false);
+  };
+
+  const onPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') fingers.cancel();
+    onPointerUp(event);
   };
 
   const onMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -494,8 +524,10 @@ export function TicketTreeView({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onPointerLeave={leaveLine}
+        onTouchEnd={fingers.onTouchEnd}
+        onDoubleClickCapture={fingers.onDoubleClickCapture}
       >
         <div
           className={mini ? 'tree-stage mini' : 'tree-stage'}
@@ -587,8 +619,7 @@ export function TicketTreeView({
                   onPointerDown={(event) => onCardPointerDown(event, node.id)}
                   onDoubleClick={(event) => {
                     if (event.shiftKey || clicksRef.current.onButton) return;
-                    enteredRef.current = { top: viewportRef.current!.getBoundingClientRect().top, cardId: walk.tickets.find((ticket) => ticket.taskId === folderTask.id)!.id };
-                    onEnterTask(folderTask.id);
+                    enterFolder(folderTask.id);
                   }}
                 >
                   <TaskFolder
