@@ -5,8 +5,8 @@
 - `RUNTIME_ROOT` — <path to the runtime directory outside the product repository>. Specify an absolute path or a path relative to the directory of this `AGENTS.md`.
 - `BOARD_URL` — <optional: address of the board of this project, for example http://127.0.0.1:5180; remove the line if not needed>.
 - Profiles (paths relative to the directory containing `router.md`; remove or adjust for your stack):
-  - `CODER` — `<for example, rules/csharp-coding.md or rules/go-coding.md>`.
-  - `REVIEWER`, `WATCHDOG` — `<for example, rules/review-csharp.md or rules/review-go.md>`.
+  - `CODER` — `<for example, rules/csharp-coding.md, rules/go-coding.md or rules/react-coding.md>`.
+  - `REVIEWER`, `WATCHDOG` — `<for example, rules/review-csharp.md, rules/review-go.md or rules/review-react.md>`.
 
 Before starting work, read the file `<path to the Gray Factory directory>/router.md`.
 
