@@ -83,6 +83,24 @@ public sealed class ToolCatalogTests : IDisposable
         Assert.Contains("without state, the tasks that are not closed", tools["list_tasks"].Description, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// In MCP, <c>destructiveHint: false</c> means that a tool only adds. The tools after which the database no longer
+    /// holds the earlier value say that they are destructive; a change of state keeps the earlier one in the journal.
+    /// </summary>
+    [Fact]
+    public async Task Catalog_ToolsThatLoseAnEarlierValueAreDestructive()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath);
+
+        var tools = await harness.ListToolsAsync();
+
+        Assert.Equal(
+            ["rename_task", "set_task_description", "unlink_tasks"],
+            tools.Where(tool => LeadTools.Contains(tool.Name) && tool.ProtocolTool.Annotations?.DestructiveHint != false)
+                .Select(tool => tool.Name)
+                .Order(StringComparer.Ordinal));
+    }
+
     /// <summary>The new text replaces the old one, so the model is told to read the old one first.</summary>
     [Fact]
     public async Task Catalog_SetTaskDescriptionTellsTheLeadToReadTheTextItReplaces()

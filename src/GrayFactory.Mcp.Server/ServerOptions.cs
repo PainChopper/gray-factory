@@ -66,7 +66,8 @@ public static class ServerOptions
                         + "The external number and the description are stored only when the task is created; an existing task is returned as it is, "
                         + "and a filled notice says that the description of this call was not stored. "
                         + "Rejections: INVALID_ARGUMENT (no title, or an empty or too long description), LEAD_REQUIRED." + LeadOnly,
-                        idempotent: true)),
+                        idempotent: true,
+                        destructive: false)),
                 McpServerTool.Create(
                     lead.ChangeTaskState,
                     ChangingTool(
@@ -75,7 +76,8 @@ public static class ServerOptions
                         + "a task that is already IN_PROGRESS cannot be taken again, and a NEW task cannot be started while a task that blocks it is not closed (DONE or CANCELLED). "
                         + "Rejections: INVALID_ARGUMENT (unknown state), NOT_FOUND, INVALID_TRANSITION (the answer carries the current task and lists the allowed states), "
                         + "BLOCKED_BY_TASK (the answer names the blocking tasks that are still open; the task stays NEW), LEAD_REQUIRED." + LeadOnly,
-                        idempotent: false)),
+                        idempotent: false,
+                        destructive: false)),
                 McpServerTool.Create(
                     lead.RenameTask,
                     ChangingTool(
@@ -85,7 +87,8 @@ public static class ServerOptions
                         + "The title is trimmed and compared exactly; the same title again changes nothing. "
                         + "A task that is not closed cannot take the title of another task that is not closed. "
                         + "Rejections: INVALID_ARGUMENT (blank title, or the title is held by another task that is not closed; the answer names that task), NOT_FOUND, LEAD_REQUIRED." + LeadOnly,
-                        idempotent: true)),
+                        idempotent: true,
+                        destructive: true)),
                 McpServerTool.Create(
                     lead.SetTaskDescription,
                     ChangingTool(
@@ -93,7 +96,8 @@ public static class ServerOptions
                         "Replaces the whole description of a task. First read the current text with show_task and send it back with your changes: lines you leave out are lost. "
                         + "The description says what the task is for, when it counts as done and what must not be touched. The state and the update time of the task do not change. "
                         + "Rejections: INVALID_ARGUMENT (empty text, more than 2000 characters, or a closed task: its description no longer changes), NOT_FOUND, LEAD_REQUIRED." + LeadOnly,
-                        idempotent: true)),
+                        idempotent: true,
+                        destructive: true)),
                 McpServerTool.Create(
                     lead.LinkTasks,
                     ChangingTool(
@@ -104,14 +108,16 @@ public static class ServerOptions
                         + "A pair of tasks has one link: the same link again changes nothing, and to replace a link, remove it first with unlink_tasks. The answer shows the first task with all its links. "
                         + "Rejections: INVALID_ARGUMENT (unknown kind, a task with itself, another link on this pair, or a cycle of blocking links; the answer names the link or the cycle), "
                         + "NOT_FOUND (no such task), LEAD_REQUIRED." + LeadOnly,
-                        idempotent: true)),
+                        idempotent: true,
+                        destructive: false)),
                 McpServerTool.Create(
                     lead.UnlinkTasks,
                     ChangingTool(
                         "unlink_tasks",
                         "Removes the link between two tasks, whatever its kind; the order of the numbers does not matter. The answer shows the first task with the links it still has. "
                         + "Rejections: NOT_FOUND (no such task, or the tasks are not linked), LEAD_REQUIRED." + LeadOnly,
-                        idempotent: true)),
+                        idempotent: true,
+                        destructive: true)),
                 McpServerTool.Create(
                     lead.GetOrCreateTicket,
                     ChangingTool(
@@ -123,7 +129,8 @@ public static class ServerOptions
                         + "Rejections: INVALID_ARGUMENT (unknown role, or an empty name or one with spaces, path separators or characters not allowed in a file name), "
                         + "ROLE_MISMATCH (the ticket with this task and name is addressed to another role), "
                         + "NOT_FOUND (no such task), LEAD_REQUIRED." + LeadOnly,
-                        idempotent: true)),
+                        idempotent: true,
+                        destructive: false)),
                 McpServerTool.Create(
                     lead.CommitTicket,
                     ChangingTool(
@@ -132,7 +139,8 @@ public static class ServerOptions
                         + "The file must already exist under the runtime root at the ticketPath that get_or_create_ticket returned. "
                         + "Rejections: INVALID_ARGUMENT (malformed number, or a missing file; the explanation names the expected path), "
                         + "NOT_FOUND, INVALID_TRANSITION (the ticket is not NEW; the answer lists the allowed states), LEAD_REQUIRED." + LeadOnly,
-                        idempotent: false)),
+                        idempotent: false,
+                        destructive: false)),
                 McpServerTool.Create(
                     lead.ChangeTicketState,
                     ChangingTool(
@@ -140,7 +148,8 @@ public static class ServerOptions
                         "Moves a ticket to another state along an allowed transition and optionally records its outcome. "
                         + "A NEW ticket is taken into work by commit_ticket. "
                         + "Rejections: INVALID_ARGUMENT (malformed number or unknown state), NOT_FOUND, INVALID_TRANSITION (the answer lists the allowed states), LEAD_REQUIRED." + LeadOnly,
-                        idempotent: false)),
+                        idempotent: false,
+                        destructive: false)),
             ],
         };
     }
@@ -155,13 +164,15 @@ public static class ServerOptions
             UseStructuredContent = true,
         };
 
-    private static McpServerToolCreateOptions ChangingTool(string name, string description, bool idempotent) =>
+    // Destructive: after the call the database no longer holds an earlier value. Otherwise the tool only adds, or the
+    // journal keeps what it changed.
+    private static McpServerToolCreateOptions ChangingTool(string name, string description, bool idempotent, bool destructive) =>
         new()
         {
             Name = name,
             Description = description,
             ReadOnly = false,
-            Destructive = false,
+            Destructive = destructive,
             Idempotent = idempotent,
             OpenWorld = false,
             UseStructuredContent = true,

@@ -87,6 +87,11 @@ call in `claimedByClient` and `claimedInSessionId` of `TaskView` (and `Tasks.Cla
 taken again, so the second of two leads gets `INVALID_TRANSITION` with the current task. The server does not check that
 the session that changes a task is the one that took it.
 
+`rename_task`, `set_task_description` and `unlink_tasks` carry the MCP annotation `destructiveHint: true`: after them the
+database no longer holds the old title, text or link. The other changing tools carry `false`: they add a record or a
+link, or change a state whose earlier value stays in the journal. The annotation is a hint: the server treats these
+tools like the other changing tools, but a client may ask before a destructive one (see [Codex](setup.md#codex)).
+
 - `get_or_create_task` (`title`, optional `externalId`, optional `description`) - the title is compared exactly, so call `list_tasks` without
   arguments first and use an open task that already covers the work instead of creating a new one. Only tasks that are not closed (any state except `DONE` and
   `CANCELLED`) are looked at: the same title returns the task as it is, whatever `externalId` and `description` the call carries; a closed

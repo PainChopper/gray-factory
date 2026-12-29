@@ -112,6 +112,25 @@ args = ["--runtime-root", "D:/path/to/runtime"]
 Codex 0.178.0-alpha.5 names the tools `mcp__gray_factory__<tool>`, with an underscore, although the server is named
 `gray-factory` in the settings. The pattern `[-_]` accepts both spellings; a pattern with only a hyphen does not match.
 
+The `allow` of the hook does not answer the approval question of Codex. In its default approval mode `auto`, Codex asks
+before `rename_task`, `set_task_description` and `unlink_tasks`, which are
+[marked destructive](mcp-server.md#tracking-tools), and refuses them when `approval_policy` is `never` without full
+write access to the disk. To let them through, add to `.codex/config.toml`:
+
+```toml
+[mcp_servers.gray-factory.tools.rename_task]
+approval_mode = "approve"
+
+[mcp_servers.gray-factory.tools.set_task_description]
+approval_mode = "approve"
+
+[mcp_servers.gray-factory.tools.unlink_tasks]
+approval_mode = "approve"
+```
+
+This follows the source code and the [configuration reference](https://developers.openai.com/codex/config-reference) of
+Codex; it has not been verified with a live call.
+
 Codex runs a new or changed hook only after you review and trust it: confirm it with the `/hooks` command. Verified
 live with `codex exec` in that version: the main chat gets `agentId` `main`, a subagent gets the id of its thread and
 `LEAD_REQUIRED` on changing calls, and the same holds after the session is resumed. While the hook is not trusted,
