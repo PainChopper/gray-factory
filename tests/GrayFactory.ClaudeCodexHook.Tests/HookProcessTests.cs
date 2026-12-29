@@ -73,7 +73,10 @@ public sealed class HookProcessTests
     [InlineData("codex")]
     public async Task Run_InvalidArguments_WritesAMessageToStderrAndNothingToStdoutAndExitsWithCode1(params string[] arguments)
     {
-        HookRun run = await RunAsync("""{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{}}""", arguments);
+        // More than a pipe holds, so the hook always exits while the test is still writing.
+        string input = new string(' ', 1 << 20) + """{"hook_event_name":"PreToolUse","tool_name":"mcp__gray-factory__probe","tool_input":{}}""";
+
+        HookRun run = await RunAsync(input, arguments);
 
         Assert.Equal(1, run.ExitCode);
         Assert.Equal(string.Empty, run.Output);
@@ -117,8 +120,17 @@ public sealed class HookProcessTests
         {
             Task<string> output = process.StandardOutput.ReadToEndAsync(limit.Token);
             Task<string> error = process.StandardError.ReadToEndAsync(limit.Token);
-            await process.StandardInput.WriteAsync(input);
-            process.StandardInput.Close();
+            try
+            {
+                await process.StandardInput.WriteAsync(input);
+                process.StandardInput.Close();
+            }
+            catch (IOException)
+            {
+                // The hook may exit without reading, as it does for wrong arguments, and close the pipe first.
+                // Its exit code and output, asserted by the test, say whether that was right.
+            }
+
             await process.WaitForExitAsync(limit.Token);
             return new HookRun(process.ExitCode, await output, await error);
         }
