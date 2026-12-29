@@ -195,7 +195,8 @@ function NoteForm({ task, draft, reviews, ticketDialogOpen, kept = false, childr
       onDragEnter={onDragOver}
       onDragOver={onDragOver}
       onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+        const next = event.relatedTarget;
+        if (!(next instanceof Node && event.currentTarget.contains(next))) setDragging(false);
       }}
       onDrop={(event) => {
         setDragging(false);

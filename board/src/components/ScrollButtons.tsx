@@ -90,9 +90,9 @@ export function ScrollButtons() {
         return;
       }
       const edge = edgeAt(event.clientY, window.innerHeight);
-      const target = event.target as Element;
+      const { target } = event;
       // The sideways scrollbar of the task columns belongs to `#lanes` itself and may stand at the bottom edge.
-      if (edge !== null && target.id !== 'lanes' && !target.closest(CONTROLS) && eligible(edge)) {
+      if (edge !== null && target instanceof Element && target.id !== 'lanes' && !target.closest(CONTROLS) && eligible(edge)) {
         dwell ??= window.setTimeout(show, DWELL, edge, event.clientX, event.clientY);
       } else {
         stopDwell();

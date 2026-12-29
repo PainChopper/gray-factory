@@ -341,7 +341,7 @@ export function TicketTreeView({
   }, []);
 
   const onCardPointerDown = (event: ReactPointerEvent<HTMLDivElement>, cardId: string) => {
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button, a, input, label')) return;
+    if (event.button !== 0 || (event.target instanceof Element && event.target.closest('button, a, input, label'))) return;
     const card = layout.nodes.find((n) => n.id === cardId)!;
     cardDragRef.current = {
       pointerId: event.pointerId,
@@ -360,8 +360,7 @@ export function TicketTreeView({
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('.tree-node, button, a, input, label')) return;
+    if (event.target instanceof Element && event.target.closest('.tree-node, button, a, input, label')) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragOriginRef.current = {
       pointerId: event.pointerId,
@@ -418,7 +417,7 @@ export function TicketTreeView({
   /** Lines are thin and lie under the cards, so the nearest one is found by its place, not by an element under the pointer. */
   const restOnLine = (event: ReactPointerEvent<HTMLDivElement>) => {
     const vp = event.currentTarget;
-    const onField = event.buttons === 0 && !(event.target as HTMLElement).closest('.tree-node, .tree-zoom-bar');
+    const onField = event.buttons === 0 && !(event.target instanceof Element && event.target.closest('.tree-node, .tree-zoom-bar'));
     const rect = vp.getBoundingClientRect();
     const point = { x: (event.clientX - rect.left - vp.clientLeft - view.x) / view.scale, y: (event.clientY - rect.top - vp.clientTop - view.y) / view.scale };
     const line = onField ? nearestEdge(linkLines, point, LINE_REACH / view.scale) : undefined;
@@ -448,13 +447,13 @@ export function TicketTreeView({
   };
 
   const onMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement;
-    const button = target.closest('button');
+    const target = event.target instanceof Element ? event.target : null;
+    const button = target?.closest('button') ?? null;
     // `detail` counts the presses of one series.
     if (event.detail <= 1) clicksRef.current = { first: button, onButton: false };
     if (button) clicksRef.current.onButton = true;
     // A `Shift` press would stretch the text selection of the page up to the card, and a stray one would take the focus.
-    if ((event.shiftKey && target.closest('.tree-node')) || isStrayPress(event, button)) event.preventDefault();
+    if ((event.shiftKey && target?.closest('.tree-node')) || isStrayPress(event, button)) event.preventDefault();
   };
 
   /** The press belongs to a double click that began on something else. */
