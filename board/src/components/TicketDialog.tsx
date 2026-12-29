@@ -65,6 +65,8 @@ export function TicketDialog({
   const [uncontrolledTab, setUncontrolledTab] = useState<DialogTab>(initialTab);
   const [fullScreen, setFullScreen] = useState(initialFullScreen);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  /** A press that starts a series of clicks has been made in this window. */
+  const pressedHereRef = useRef(false);
 
   const activeTab = controlledTab ?? uncontrolledTab;
   const setTab = (next: DialogTab) => {
@@ -116,7 +118,21 @@ export function TicketDialog({
   const ticketActivity = resolveTicketClientActivity(ticket);
 
   return (
-    <div className="backdrop" onClick={(event) => event.target === event.currentTarget && onClose()}>
+    <div
+      className="backdrop"
+      // A card of the lanes or of a role opens the window on a single click, and a second quick click then falls on the
+      // window: `detail` counts the clicks of a series, and the rest of a series that began outside does nothing here.
+      onMouseDownCapture={(event) => {
+        if (event.detail === 1) pressedHereRef.current = true;
+        else if (!pressedHereRef.current) event.preventDefault();
+      }}
+      onClickCapture={(event) => {
+        if (event.detail <= 1 || pressedHereRef.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onClick={(event) => event.target === event.currentTarget && onClose()}
+    >
       <div
         className={fullScreen ? 'dialog full' : 'dialog'}
         role="dialog"
