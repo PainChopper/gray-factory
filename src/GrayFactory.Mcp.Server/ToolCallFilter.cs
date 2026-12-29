@@ -28,28 +28,18 @@ internal sealed class ToolCallFilter(string? startupSessionHash, CallJournal jou
             Dictionary<string, JsonElement>? loggedArguments = arguments is null ? null : new(arguments);
             HookArguments.StripFrom(loggedArguments);
             string toolName = tool.ProtocolTool.Name;
+            void Log(CallOutcome outcome) =>
+                journal.Append(identity.Client, identity.SessionHash, identity.AgentId, toolName, loggedArguments, outcome);
 
             if (tool.ProtocolTool.Annotations?.ReadOnlyHint != true && identity.AgentId != HookArguments.MainAgentId)
             {
-                journal.Append(
-                    identity.Client,
-                    identity.SessionHash,
-                    identity.AgentId,
-                    toolName,
-                    loggedArguments,
-                    CallOutcome.Rejected(ServerRejectionCodes.LeadRequired));
+                Log(CallOutcome.Rejected(ServerRejectionCodes.LeadRequired));
                 return Refusal(tool, ServerRejectionCodes.LeadRequired, LeadRequiredExplanation(identity.AgentId));
             }
 
             if (MissingArgumentExplanation(tool, arguments) is { } missing)
             {
-                journal.Append(
-                    identity.Client,
-                    identity.SessionHash,
-                    identity.AgentId,
-                    toolName,
-                    loggedArguments,
-                    CallOutcome.Rejected(RejectionCodes.InvalidArgument));
+                Log(CallOutcome.Rejected(RejectionCodes.InvalidArgument));
                 return Refusal(tool, RejectionCodes.InvalidArgument, missing);
             }
 
@@ -60,17 +50,11 @@ internal sealed class ToolCallFilter(string? startupSessionHash, CallJournal jou
             }
             catch (Exception exception)
             {
-                journal.Append(
-                    identity.Client,
-                    identity.SessionHash,
-                    identity.AgentId,
-                    toolName,
-                    loggedArguments,
-                    CallOutcome.Failed(exception.Message));
+                Log(CallOutcome.Failed(exception.Message));
                 throw;
             }
 
-            journal.Append(identity.Client, identity.SessionHash, identity.AgentId, toolName, loggedArguments, OutcomeOf(result));
+            Log(OutcomeOf(result));
             return result;
         };
 

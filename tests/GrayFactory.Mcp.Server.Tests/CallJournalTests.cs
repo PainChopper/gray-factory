@@ -75,6 +75,34 @@ public sealed class CallJournalTests : IDisposable
         Assert.Contains("tracking database failed", failure.GetProperty("message").GetString(), StringComparison.Ordinal);
     }
 
+    /// <summary>One call for each way a call ends: the whole line, every field in its place. The clock stands still.</summary>
+    [Fact]
+    public async Task Calls_EveryWayACallEnds_WritesTheWholeLine()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath, SessionId, _time, _runtime.DirectoryPath);
+        await harness.CallAsync<ToolResponse<TaskView>>("get_or_create_task", ("title", "Journal"));
+        await harness.CallAsync<IssuedTicketResponse>("get_or_create_ticket", ("role", "CODER"), ("name", "t"));
+        harness.AgentId = SubagentId;
+        await harness.CallAsync<ToolResponse<TaskView>>("change_task_state", ("taskId", 1), ("newState", "IN_PROGRESS"));
+        harness.AgentId = "main";
+        _database.DropTickets();
+        await harness.CallErrorAsync("show_ticket", ("ticket", "T0001"));
+
+        string Line(string agentId, string tool, string arguments, string outcome) =>
+            $$"""{"time":"2026-12-14T07:51:09+00:00","client":"claude-code","sessionHash":"{{Sha256Hex(SessionId)}}","agentId":"{{agentId}}","tool":"{{tool}}","arguments":{{arguments}},"outcome":{{outcome}}}""";
+
+        string[] expected =
+            [
+                Line("main", "get_or_create_task", """{"title":"Journal"}""", """{"result":"success"}"""),
+                Line("main", "get_or_create_ticket", """{"role":"CODER","name":"t"}""", $$"""{"result":"rejected","code":"{{RejectionCodes.InvalidArgument}}"}"""),
+                Line(SubagentId, "change_task_state", """{"taskId":1,"newState":"IN_PROGRESS"}""", $$"""{"result":"rejected","code":"{{ServerRejectionCodes.LeadRequired}}"}"""),
+                Line("main", "show_ticket", """{"ticket":"T0001"}""", """{"result":"error","message":"The tracking database failed the call: SQLite Error 1: \u0027no such table: Tickets\u0027."}"""),
+            ];
+        Assert.Equal(
+            string.Join('\n', expected),
+            string.Join('\n', await File.ReadAllLinesAsync(Assert.Single(Directory.GetFiles(harness.CallsDirectory)))));
+    }
+
     [Fact]
     public async Task Calls_TwoCallsAnHourApart_OneFileNamedByStartTimeAndProcessNumber()
     {
