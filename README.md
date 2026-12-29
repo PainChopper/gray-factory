@@ -141,6 +141,7 @@ Written in C# on .NET 10 (ASP.NET Core, Dapper, DbUp, xUnit) and TypeScript (Rea
 - [Setup](docs/setup.md): connecting Claude Code, Codex and Antigravity, build, tests, publishing. For whoever installs it.
 - [MCP server](docs/mcp-server.md): the tools, their rules and rejection codes, the call journal. For whoever writes agent rules.
 - [Board](docs/board.md): what the board host accepts and how the owner's review is recorded. For whoever changes the board.
+- [Board page](board/README.md): a map of the code of the page, how to run and check it. For whoever changes the page.
 - [Storage](docs/storage.md): the database, its migrations and the import of an old ticket index. For whoever keeps the data.
 
 ## License

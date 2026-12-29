@@ -1,0 +1,97 @@
+# The board page
+
+The page that `GrayFactory.Board` serves: React and TypeScript, built with Vite. [docs/board.md](../docs/board.md) tells
+what the host accepts and what the address of the page may name. This file is a map of the code.
+
+## The page
+
+`index.html` loads `src/main.tsx`, which renders `App`. From top to bottom:
+
+```
+App
+├─ header                      database path, time of the reading, Refresh, AgeLegend
+├─ Open tickets by role        RoleBox for each role
+│  └─ TicketCard
+├─ Tasks by state              TaskLane for each of the seven task states
+│  └─ TaskCard
+├─ TaskDetail                  the selected task
+│  ├─ header, ReviewBar        ReviewBar: the owner accepts or returns the task
+│  ├─ TaskContent              description and task links
+│  └─ TicketTreeView           TreeTicketCard, TaskFolder, arrows
+│     or TicketKanban          KanbanCard
+├─ ScrollButtons               over the page
+├─ AddressMiss                 the address names something the board does not have
+└─ TicketWindow                TicketDialog, with Markdown for the ticket and the report
+```
+
+`BalloonProvider` wraps all of it and draws the one balloon of the page: it quotes the words behind a link between
+tickets, or shows the `BLOCKED` or `OUT_OF_SCOPE` section of a report.
+
+Error boundaries stand around the whole page, each role box, each task column, the task panel, the tickets inside that
+panel, the ticket window and the content of the balloon. A part that fails to render leaves the others on the screen.
+
+## Folders
+
+| Path | Contents |
+| --- | --- |
+| `src/` | `App`, data types, rules, requests, and the hooks (`use*.ts`) |
+| `src/components/` | React components, their stories, and the calculations they need as `.ts` files; `StoryTaskDetail.tsx` wraps the task panel for the stories |
+| `src/layout/` | Layout of the ticket tree and routing of its arrows: functions without React |
+| `src/markdown/` | Links and images inside ticket texts |
+| `demo/` | The public demo: `api.ts` in place of `src/api.ts`, the data, a check of the built demo |
+| `.storybook/` | Storybook settings; the stories are next to the components |
+
+`src/styles.css` holds the styles of the whole page. `src/sample.ts` holds sample data for the stories.
+
+## Data and state
+
+`src/api.ts` makes three requests: read the board, read the texts of a ticket, send the review of a task. A read is
+abandoned after 20 seconds; sending a review has no time limit. `src/answers.ts` checks both read responses as they
+arrive. It also reuses the previous object for every list of the board that has not changed, so that the tree is not
+computed again. The types are in `src/model.ts`.
+
+The browser gets the pictures kept in the runtime folder from `/api/runtime-file`: those in ticket texts
+(`src/markdown/runtimeImageSrc.ts`) and those linked from task descriptions (`src/descriptionLinks.ts`).
+
+| State | Where it lives |
+| --- | --- |
+| The board, the last reading error | `App` |
+| Selected task, the way back, the pointed ticket | `App`; the transitions are in `src/taskLinks.ts` |
+| History of the ticket window, the widened task column | `App` |
+| Ticket texts already read | A memory made by `createDocumentMemory` (`src/ticketTexts.ts`), held by `App` |
+| Review drafts of all tasks | `useReviews`, called by `App` |
+| Tree or kanban, full screen, card drags, `Show all links` | `TaskDetail`; `Show all links` is kept in `localStorage` |
+| Placed tree, tickets called from other tasks | `TaskDetail`; reset when another task is opened, except by a double click on its folder in the tree |
+| Pan, zoom, what the pointer is on | `TicketTreeView` |
+| The open balloon | `BalloonProvider` |
+
+## Main paths
+
+- **Polling.** While the tab is visible, `App` reads the board every 5 seconds: `fetchBoard`, the check of the answer,
+  `keepUnchanged`, new state. Only the answer to the latest request is shown.
+- **Opening a task.** A click on a `TaskCard` changes the selection; `TaskDetail` lays the tickets out with
+  `layoutTicketGraph`; `TicketTreeView` adds the dragged offsets and the called tickets and draws cards and SVG arrows.
+- **Changes on the canvas.** A drag moves cards with `dragCards`. When a reading changes which tickets the task has or how
+  they are linked, `regrowTree` puts the new layout where most of the cards have stayed.
+- **Ticket texts.** `TicketWindow` and the balloon get the texts through `useTicketTexts`: known texts are shown at once and
+  read again. A ticket number in a text becomes a link (`src/markdown/remarkTicketLinks.ts`).
+- **Review.** `ReviewBar`, then `useReviews`, then `postReview`; after the answer the board is read again.
+- **Address.** `useBoardAddress` keeps the part after `#` equal to what is open; `src/boardAddress.ts` parses an address
+  that comes from outside and finds what it names.
+
+## Run and check
+
+You need Node.js 24. Run the commands in `board/`, after `npm ci`.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server; it passes `/api` to a board host on `127.0.0.1:5180`, which has to be running (see [Quick start](../README.md#quick-start)) |
+| `npm test` | Tests of the `.ts` files, with the test runner of Node.js |
+| `npm run typecheck` | Type check |
+| `npm run lint` | Linter |
+| `npm run build` | Runs the linter and the type check, then builds the page into `../src/GrayFactory.Board/wwwroot` |
+| `npm run build:demo` | The public demo into `dist-demo/`, with its checks |
+| `npm run storybook` | Components one by one, on port 6006 |
+| `npm run build-storybook` | The same as a static site in `storybook-static/` |
+
+The components have no unit tests: look at them in Storybook and in the running page.
