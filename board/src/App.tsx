@@ -5,6 +5,7 @@ import { AddressMiss } from './components/AddressMiss';
 import { AgeLegend } from './components/AgeLegend';
 import { BalloonProvider } from './components/Balloon';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { partSelector } from './components/pageParts';
 import { RoleBox } from './components/RoleBox';
 import { ScrollButtons } from './components/ScrollButtons';
 import { TaskDetail } from './components/TaskDetail';
@@ -89,7 +90,7 @@ export function App() {
   const dropTicket = useCallback(() => setSelection(dropPointed), []);
 
   useLayoutEffect(() => {
-    if (picks > 0) document.querySelector('.d-head')?.scrollIntoView();
+    if (picks > 0) document.querySelector(partSelector('task-header'))?.scrollIntoView();
   }, [picks]);
 
   const currentNav = shownEntry(nav);

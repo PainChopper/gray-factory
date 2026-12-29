@@ -6,6 +6,7 @@ import { isLit, type Walk } from '../layout/walk';
 import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTicket, type TaskState } from '../model';
 import { useBalloon } from './Balloon';
 import { ClientIndicator } from './ClientIndicator';
+import { partMark } from './pageParts';
 import { ReportBadges } from './ReportBadges';
 import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
@@ -125,6 +126,7 @@ export const TreeTicketCard = memo(function TreeTicketCard({
   return (
     <div
       className={classNames.join(' ')}
+      {...partMark('tree-card')}
       data-role={ticket.role}
       data-st={ticket.state}
       title={mini ? `${ticket.ticketId} \u00b7 ${ticket.state} \u00b7 ${ticket.role} \u00b7 ${ticket.name}` : undefined}

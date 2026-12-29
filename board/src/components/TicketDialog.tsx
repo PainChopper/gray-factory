@@ -5,6 +5,7 @@ import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
 import type { TicketHistoryEntry } from '../ticketNav';
 import { ClientTrail } from './ClientTrail';
 import { Markdown, type DocumentTab } from './Markdown';
+import { partMark } from './pageParts';
 import { RolePlate } from './RolePlate';
 import { StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
@@ -101,6 +102,7 @@ export function TicketDialog({
   return (
     <div
       className="backdrop"
+      {...partMark('cover')}
       // A card of the lanes or of a role opens the window on a single click, and a second quick click then falls on the
       // window: `detail` counts the clicks of a series, and the rest of a series that began outside does nothing here.
       onMouseDownCapture={(event) => {

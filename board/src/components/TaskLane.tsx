@@ -1,6 +1,7 @@
 import type { BoardTask, BoardTicket, TaskState } from '../model';
 import { isOpenTicket, orderLaneTasks, taskBlockedCount } from '../model';
 import type { LaneExpandMode } from './laneWidth';
+import { partMark } from './pageParts';
 import { STATE_META, StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
 import { TaskCard } from './TaskCard';
@@ -105,7 +106,7 @@ export function TaskLane({
         )}
         <span className="lane-count">{tasks.length}</span>
       </header>
-      <div className="lane-body">
+      <div className="lane-body" {...partMark('lane-body')}>
         {tasks.length === 0 ? (
           <div className="empty">No tasks</div>
         ) : (

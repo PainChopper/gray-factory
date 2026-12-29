@@ -11,6 +11,7 @@ import type { Reviews } from '../useReviews';
 import { ClientTrail } from './ClientTrail';
 import { ErrorBoundary } from './ErrorBoundary';
 import type { DocumentTab } from './Markdown';
+import { partMark } from './pageParts';
 import { ReviewBar } from './ReviewBar';
 import { StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
@@ -266,8 +267,8 @@ function SelectedTaskDetail({
   };
 
   return (
-    <section className={fullScreen ? 'under full' : 'under'}>
-      <div className="d-head" data-age={ageStep(task.state, task.updatedAt, now)} data-st={task.state}>
+    <section className={fullScreen ? 'under full' : 'under'} {...(fullScreen && partMark('cover'))}>
+      <div className="d-head" {...partMark('task-header')} data-age={ageStep(task.state, task.updatedAt, now)} data-st={task.state}>
         <div className="d-info">
           <div className="d-title">
             {backTaskId !== null && (

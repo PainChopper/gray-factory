@@ -21,6 +21,7 @@ import { useBalloon, type BalloonSubject } from './Balloon';
 import { lineInSight } from './balloonPlace';
 import { watchDoubleClickHint } from './doubleClickHint';
 import type { DocumentTab } from './Markdown';
+import { partMark, partSelector } from './pageParts';
 import { TaskFolder } from './TaskFolder';
 import { TreeTicketCard, type ExternalRef } from './TreeTicketCard';
 import {
@@ -380,7 +381,7 @@ export function TicketTreeView({
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (fingers.press(event)) return;
     if (event.button !== 0) return;
-    if (event.target instanceof Element && event.target.closest('.tree-node, button, a, input, label')) return;
+    if (event.target instanceof Element && event.target.closest(`${partSelector('tree-card')}, button, a, input, label`)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragOriginRef.current = {
       pointerId: event.pointerId,
@@ -441,7 +442,7 @@ export function TicketTreeView({
   /** Lines are thin and lie under the cards, so the nearest one is found by its place, not by an element under the pointer. */
   const restOnLine = (event: ReactPointerEvent<HTMLDivElement>) => {
     const vp = event.currentTarget;
-    const onField = event.buttons === 0 && !(event.target instanceof Element && event.target.closest('.tree-node, .tree-zoom-bar'));
+    const onField = event.buttons === 0 && !(event.target instanceof Element && event.target.closest(`${partSelector('tree-card')}, ${partSelector('tree-zoom-bar')}`));
     const rect = vp.getBoundingClientRect();
     const point = { x: (event.clientX - rect.left - vp.clientLeft - view.x) / view.scale, y: (event.clientY - rect.top - vp.clientTop - view.y) / view.scale };
     const line = onField ? nearestEdge(linkLines, point, LINE_REACH / view.scale) : undefined;
@@ -483,7 +484,7 @@ export function TicketTreeView({
     if (event.detail <= 1) clicksRef.current = { first: button, onButton: false };
     if (button) clicksRef.current.onButton = true;
     // A `Shift` press would stretch the text selection of the page up to the card, and a stray one would take the focus.
-    if ((event.shiftKey && target?.closest('.tree-node')) || isStrayPress(event, button)) event.preventDefault();
+    if ((event.shiftKey && target?.closest(partSelector('tree-card'))) || isStrayPress(event, button)) event.preventDefault();
   };
 
   /** The press belongs to a double click that began on something else. */
@@ -612,6 +613,7 @@ export function TicketTreeView({
                 <div
                   key={node.id}
                   className={folderClasses.join(' ')}
+                  {...partMark('tree-card')}
                   title={`#${folderTask.id} ${folderTask.title}`}
                   style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
                   onMouseEnter={() => enterCard(node.id)}
@@ -670,7 +672,7 @@ export function TicketTreeView({
           })}
         </div>
 
-        <div className="tree-zoom-bar" role="group" aria-label="Zoom controls">
+        <div className="tree-zoom-bar" {...partMark('tree-zoom-bar')} role="group" aria-label="Zoom controls">
           <button type="button" className="btn ghost tree-btn" title="Zoom out" onClick={() => zoomAt(1 / 1.2)}>
             &minus;
           </button>

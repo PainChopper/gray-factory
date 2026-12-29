@@ -2,6 +2,7 @@ import { ageStep, formatAge } from '../age';
 import { resolveTaskClientActivity } from '../clientActivity';
 import type { BoardTask } from '../model';
 import { ClientIndicator } from './ClientIndicator';
+import { partMark } from './pageParts';
 import { BlockedIcon } from './ReportBadges';
 import { TaskLinkIcon } from './TaskLinkIcon';
 import { StateIcon } from './StateIcon';
@@ -30,6 +31,7 @@ export function TaskCard({ task, ticketCount, openTicketCount, blockedCount, blo
   return (
     <div
       className={selected ? 'card sel' : 'card'}
+      {...(selected && partMark('selected-card'))}
       data-age={ageStep(task.state, task.updatedAt, now)}
       data-st={task.state}
       role="button"

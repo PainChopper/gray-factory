@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { TASK_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskState } from '../model';
 import { ErrorBoundary } from './ErrorBoundary';
 import { computeLaneGridTemplate, toggleLaneExpand, type ExpandedLane, type LaneExpandMode } from './laneWidth';
+import { partMark } from './pageParts';
 import { revealSelectedCard } from './revealCard';
 import { TaskLane } from './TaskLane';
 
@@ -56,7 +57,7 @@ export function TaskLanes({ snapshot, ticketsOf, blockersOf, selectedTaskId, onS
   );
 
   return (
-    <div id="lanes" ref={lanesRef} style={{ gridTemplateColumns: laneLayout.gridTemplateColumns }}>
+    <div id="lanes" {...partMark('lanes')} ref={lanesRef} style={{ gridTemplateColumns: laneLayout.gridTemplateColumns }}>
       {TASK_STATES.map((state) => {
         const layout = laneLayout.byState[state];
         return (

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { partSelector } from './pageParts';
 import { downWorth, edgeAt, upWorth, type Side } from './scrollRules';
 
 const DWELL = 400;
@@ -28,9 +29,9 @@ export function ScrollButtons() {
     let pressed = false;
 
     const eligible = (s: Side) => {
-      if (document.querySelector('.under.full, .backdrop')) return false;
-      if (s === 'up') return upWorth(document.getElementById('lanes')?.getBoundingClientRect().bottom ?? null);
-      return downWorth(document.querySelector('.d-head')?.getBoundingClientRect().top ?? null, window.innerHeight);
+      if (document.querySelector(partSelector('cover'))) return false;
+      if (s === 'up') return upWorth(document.querySelector(partSelector('lanes'))?.getBoundingClientRect().bottom ?? null);
+      return downWorth(document.querySelector(partSelector('task-header'))?.getBoundingClientRect().top ?? null, window.innerHeight);
     };
     const stopDwell = () => {
       window.clearTimeout(dwell);
@@ -52,7 +53,7 @@ export function ScrollButtons() {
       const button = buttons[s];
       const width = button.offsetWidth;
       const clamp = (left: number) => Math.max(8, Math.min(window.innerWidth - width - 8, left));
-      const controls = [...document.querySelectorAll(`.d-head :is(${CONTROLS})`)].map((control) => control.getBoundingClientRect());
+      const controls = [...document.querySelectorAll(`${partSelector('task-header')} :is(${CONTROLS})`)].map((control) => control.getBoundingClientRect());
       const top = button.offsetTop;
       const bottom = top + button.offsetHeight;
       let left = clamp(x - width / 2);
@@ -91,8 +92,8 @@ export function ScrollButtons() {
       }
       const edge = edgeAt(event.clientY, window.innerHeight);
       const { target } = event;
-      // The sideways scrollbar of the task columns belongs to `#lanes` itself and may stand at the bottom edge.
-      if (edge !== null && target instanceof Element && target.id !== 'lanes' && !target.closest(CONTROLS) && eligible(edge)) {
+      // The sideways scrollbar of the task columns belongs to the row of columns itself and may stand at the bottom edge.
+      if (edge !== null && target instanceof Element && !target.matches(partSelector('lanes')) && !target.closest(CONTROLS) && eligible(edge)) {
         dwell ??= window.setTimeout(show, DWELL, edge, event.clientX, event.clientY);
       } else {
         stopDwell();
@@ -123,7 +124,7 @@ export function ScrollButtons() {
     };
     const toTask = () => {
       hide();
-      document.querySelector('.d-head')?.scrollIntoView({ behavior: behavior() });
+      document.querySelector(partSelector('task-header'))?.scrollIntoView({ behavior: behavior() });
     };
 
     window.addEventListener('pointermove', move);

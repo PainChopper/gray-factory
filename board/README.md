@@ -44,6 +44,9 @@ panel, the ticket window and the content of the balloon. A part that fails to re
 
 `src/styles.css` holds the styles of the whole page. `src/sample.ts` holds sample data for the stories.
 
+Code that has to find another part of the page looks for its `data-part` mark (`src/components/pageParts.ts`), not for a
+class name. Only the temporary `doubleClickHint.ts` still goes by class names.
+
 ## Data and state
 
 `src/api.ts` makes three requests: read the board, read the texts of a ticket, send the review of a task. A read is
