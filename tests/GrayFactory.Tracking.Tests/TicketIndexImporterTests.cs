@@ -324,6 +324,7 @@ public sealed class TicketIndexImporterTests : IDisposable
         { "- · X0001 · CODER · DONE — goal", [], "line 2: 'X0001' is not a ticket number" },
         { "- · T0000 · CODER · DONE — goal", [], "line 2: 'T0000' is not a ticket number" },
         { "- · T10000 · CODER · DONE — goal", [], "line 2: 'T10000' is not a ticket number" },
+        { "- · T001\0 · CODER · DONE — goal", [], "line 2: 'T001\0' is not a ticket number" },
         { "- · T0001 · CODER · DONE — goal", [], "line 2: ticket T0001: there is no file starting with 'T0001_' in MAIL/CODER/IN/." },
         { "- · T0001 · CODER · DONE — goal", ["T0002_20261214-1608_CODER_other.md"], "line 2: ticket T0001: there is no file starting with 'T0001_'" },
         { "- · T0001 · CODER · DONE — goal", [CoderFile, "T0001_20261214-1700_CODER_copy.md"], "line 2: ticket T0001: 2 files start with 'T0001_'" },

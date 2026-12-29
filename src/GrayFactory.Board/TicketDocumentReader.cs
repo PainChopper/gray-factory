@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
 using GrayFactory.Tracking;
 
 namespace GrayFactory.Board;
@@ -8,7 +6,7 @@ namespace GrayFactory.Board;
 /// Reads the ticket file and the report of a ticket. Only files inside <c>MAIL/</c> of the runtime root are read, and
 /// only after the ticket number is checked against the database; nothing is written.
 /// </summary>
-public sealed partial class TicketDocumentReader
+public sealed class TicketDocumentReader
 {
     private readonly ITrackingReader _reader;
     private readonly MailPathResolver _mailPaths;
@@ -23,12 +21,12 @@ public sealed partial class TicketDocumentReader
     /// <returns>The documents, or the reason there are none: the number is not <c>T</c> and four digits, or the database has no such ticket.</returns>
     public DocumentsResult Read(string ticketId)
     {
-        if (!TicketIdPattern().IsMatch(ticketId))
+        if (!TicketId.TryParse(ticketId, out int number))
         {
             return DocumentsResult.InvalidId;
         }
 
-        TicketRecord? ticket = _reader.FindTicket(int.Parse(ticketId.AsSpan(1), CultureInfo.InvariantCulture));
+        TicketRecord? ticket = _reader.FindTicket(number);
         if (ticket is null)
         {
             return DocumentsResult.NotFound;
@@ -52,7 +50,4 @@ public sealed partial class TicketDocumentReader
             reportText is null ? null : _mailPaths.RelativeToRoot(reportFile!),
             reportText));
     }
-
-    [GeneratedRegex("^T[0-9]{4}$")]
-    private static partial Regex TicketIdPattern();
 }

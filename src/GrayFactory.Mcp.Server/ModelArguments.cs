@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using GrayFactory.Tracking;
 
 namespace GrayFactory.Mcp.Server;
@@ -10,8 +9,6 @@ namespace GrayFactory.Mcp.Server;
 /// </summary>
 internal static class ModelArguments
 {
-    private const int TicketNumberDigits = 4;
-
     public static bool TryRole(string? text, out TicketRole role, [NotNullWhen(false)] out string? rejection) =>
         TryParse(text, "role", ModelNames.ParseTicketRole, Enum.GetValues<TicketRole>().Select(ModelNames.ToText), out role, out rejection);
 
@@ -34,14 +31,12 @@ internal static class ModelArguments
             return false;
         }
 
-        if (text.Length == TicketNumberDigits + 1 && text[0] == 'T' && text.Skip(1).All(char.IsAsciiDigit))
+        if (TicketId.TryParse(text, out number))
         {
-            number = int.Parse(text.AsSpan(1), CultureInfo.InvariantCulture);
             rejection = null;
             return true;
         }
 
-        number = 0;
         rejection = $"'{text}' is not a ticket number: write the letter T and four digits, for example {TicketRecord.FormatTicketId(49)}.";
         return false;
     }

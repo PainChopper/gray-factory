@@ -137,6 +137,17 @@ public sealed class TicketDocumentsTests
         Assert.True(response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.NotFound, response.StatusCode.ToString());
     }
 
+    [Fact]
+    public async Task Line_feed_after_the_number_of_an_existing_ticket_is_refused()
+    {
+        await using BoardHarness board = await BoardHarness.StartAsync();
+        board.CreateTicket(TicketRole.Coder, "line-feed", TicketState.InProgress);
+
+        using HttpResponseMessage response = await board.Client.GetAsync("/api/tickets/T0001%0A/documents");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Theory]
     [InlineData("state.db")]
     [InlineData("MAIL/../state.db")]

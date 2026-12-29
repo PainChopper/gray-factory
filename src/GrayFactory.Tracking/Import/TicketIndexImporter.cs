@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace GrayFactory.Tracking;
 
 /// <summary>
@@ -235,12 +233,5 @@ public sealed class TicketIndexImporter
         }
     }
 
-    private static bool TryParseNumber(string text, out int number)
-    {
-        number = 0;
-        return text.Length == "T0000".Length
-            && text[0] == 'T'
-            && int.TryParse(text.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out number)
-            && number is >= 1 and <= HighestNumber;
-    }
+    private static bool TryParseNumber(string text, out int number) => TicketId.TryParse(text, out number) && number >= 1;
 }
