@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
-    "build:demo": "node demo/check.mjs --data && tsc --noEmit && vite build --config vite.demo.config.ts && node --test demo/check.mjs",
+    "lint": "oxlint",
+    "build": "oxlint && tsc --noEmit && vite build",
+    "build:demo": "node demo/check.mjs --data && oxlint && tsc --noEmit && vite build --config vite.demo.config.ts && node --test demo/check.mjs",
     "storybook": "storybook dev --port 6006 --no-open --disable-telemetry",
     "build-storybook": "storybook build --disable-telemetry",
     "test": "node --test \"src/**/*.test.ts\""
@@ -23,6 +24,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "storybook": "^11.0.5",
     "typescript": "^6",
     "vite": "^8.4.3"
