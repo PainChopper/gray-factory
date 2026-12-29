@@ -12,8 +12,8 @@ export async function fetchBoard(signal?: AbortSignal): Promise<BoardSnapshot> {
 }
 
 /** Reads the ticket file and the report of a ticket; the host only reads them. */
-export async function fetchDocuments(ticketId: string, signal?: AbortSignal): Promise<TicketDocuments> {
-  const response = await fetch(`/api/tickets/${encodeURIComponent(ticketId)}/documents`, { signal });
+export async function fetchDocuments(ticketId: string): Promise<TicketDocuments> {
+  const response = await fetch(`/api/tickets/${encodeURIComponent(ticketId)}/documents`);
   if (!response.ok) {
     throw new Error(`The host answered ${response.status} ${response.statusText}`.trim());
   }

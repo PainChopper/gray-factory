@@ -9,11 +9,13 @@ import { revealSelectedCard } from './components/revealCard';
 import { RoleBox } from './components/RoleBox';
 import { ScrollButtons } from './components/ScrollButtons';
 import { TaskDetail } from './components/TaskDetail';
-import { TicketDialog, type DialogTab, type TicketHistoryEntry } from './components/TicketDialog';
+import type { DialogTab, TicketHistoryEntry } from './components/TicketDialog';
+import { TicketWindow } from './components/TicketWindow';
 import { TaskLane } from './components/TaskLane';
 import { formatMoment } from './age';
-import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskState, type TicketDocuments } from './model';
+import { isOpenTicket, ROLES, TASK_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskState } from './model';
 import { NO_SELECTION, dropPointed, enterFolder, followLink, goBack, markCentred, openBlockers, openLink, pickTask, type TaskSelection } from './taskLinks';
+import { createDocumentMemory } from './ticketTexts';
 import { useBoardAddress } from './useBoardAddress';
 import { useReviews } from './useReviews';
 
@@ -29,8 +31,7 @@ export function App() {
   const lanesRef = useRef<HTMLDivElement>(null);
   const [expandedLane, setExpandedLane] = useState<ExpandedLane>(null);
   const [nav, setNav] = useState<{ stack: TicketHistoryEntry[]; index: number }>({ stack: [], index: -1 });
-  const [documents, setDocuments] = useState<TicketDocuments | null>(null);
-  const [documentsError, setDocumentsError] = useState<string | null>(null);
+  const [texts] = useState(() => createDocumentMemory(fetchDocuments));
 
   const requestsInFlight = useRef(0);
   const lastRequest = useRef(0);
@@ -152,7 +153,6 @@ export function App() {
   }, [picks]);
 
   const currentNav = nav.index >= 0 && nav.index < nav.stack.length ? nav.stack[nav.index] : null;
-  const openTicketId = currentNav?.ticketId ?? null;
 
   const openTicket = useCallback((ticket: BoardTicket, initialTab: DialogTab = 'ticket') => {
     setNav({ stack: [{ ticketId: ticket.ticketId, tab: initialTab }], index: 0 });
@@ -189,25 +189,7 @@ export function App() {
     setNav({ stack: [], index: -1 });
   }, []);
 
-  useEffect(() => {
-    setDocuments(null);
-    setDocumentsError(null);
-    if (openTicketId === null) {
-      return;
-    }
-    const controller = new AbortController();
-    fetchDocuments(openTicketId, controller.signal).then(
-      setDocuments,
-      (failure: unknown) => {
-        if (!controller.signal.aborted) {
-          setDocumentsError(failure instanceof Error ? failure.message : String(failure));
-        }
-      },
-    );
-    return () => controller.abort();
-  }, [openTicketId]);
-
-  const openedTicket = openTicketId === null ? null : (ticketsByNumber.get(openTicketId) ?? null);
+  const openedTicket = currentNav && (ticketsByNumber.get(currentNav.ticketId) ?? null);
   const { waiting, settle } = useBoardAddress(addressOf(selection.taskId, selection.pointed?.ticketId ?? null, openedTicket && currentNav), dropTicket);
   const place = snapshot && waiting ? findPlace(waiting, tasksById, ticketsByNumber) : null;
   // During the render, so that the board is not drawn without it first; `settle` makes the condition false.
@@ -262,7 +244,7 @@ export function App() {
   const selectedTask = selection.taskId === null ? null : (tasksById.get(selection.taskId) ?? null);
 
   return (
-    <BalloonProvider ticketsByNumber={ticketsByNumber} links={links} loadDocuments={fetchDocuments} onNavigateTicket={navigateToTicket}>
+    <BalloonProvider ticketsByNumber={ticketsByNumber} links={links} texts={texts} onNavigateTicket={navigateToTicket}>
       <header className="top">
         <h1>Board</h1>
         <span className="source">
@@ -339,10 +321,9 @@ export function App() {
       <ScrollButtons />
       {snapshot && waiting && !place && <AddressMiss address={waiting} onDismiss={settle} />}
       {openedTicket && currentNav && (
-        <TicketDialog
+        <TicketWindow
           ticket={openedTicket}
-          documents={documents}
-          error={documentsError}
+          texts={texts}
           tab={currentNav.tab}
           onTabChange={changeDialogTab}
           history={dialogHistory}

@@ -17,10 +17,10 @@ export interface TicketHistoryEntry {
 
 interface TicketDialogProps {
   ticket: BoardTicket;
-  /** The files of the ticket; `null` while they are loading or when reading failed. */
+  /** The files of the ticket; `null` until they are read. */
   documents: TicketDocuments | null;
   loading?: boolean;
-  /** Why the files could not be read. */
+  /** Why the files could not be read; the ones read before stay under it. */
   error?: string | null;
   onClose: () => void;
   initialTab?: DialogTab;
@@ -255,7 +255,7 @@ export function TicketDialog({
         <div ref={bodyRef} className="dlg-body" role="tabpanel">
           {error !== null && <div className="error">Cannot read the files: {error}</div>}
           {error === null && (loading || documents === null) && <div className="empty">Loading&hellip;</div>}
-          {error === null && !loading && documents !== null && (
+          {!loading && documents !== null && (
             <DocumentView
               present={activeTab === 'ticket' ? documents.hasTicket : documents.hasReport}
               path={activeTab === 'ticket' ? documents.ticketPath : documents.reportPath}

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
 import type { BoardTicket, TicketLink } from '../model';
 import { DAY, HOUR, NOW, ago, sampleDocuments, task, ticket } from '../sample';
+import { createDocumentMemory } from '../ticketTexts';
 import { BalloonProvider } from './Balloon';
 import { TaskDetail } from './TaskDetail';
 
@@ -23,7 +24,7 @@ const meta = {
       <BalloonProvider
         ticketsByNumber={new Map([...args.tickets.map((t) => [t.ticketId, t] as const), ...(args.allTicketsById ?? [])])}
         links={args.links ?? []}
-        loadDocuments={(ticketId) => sampleDocuments(ticketId, args.links)}
+        texts={createDocumentMemory((ticketId) => sampleDocuments(ticketId, args.links))}
       >
         <div style={{ padding: 20, maxWidth: 1260, margin: '0 auto' }}>
           <Story />

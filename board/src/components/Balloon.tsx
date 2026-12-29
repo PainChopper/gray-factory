@@ -14,7 +14,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
-import { createDocumentMemory, findMentions, reportSection, type DocumentMemory } from '../ticketTexts';
+import { findMentions, reportSection, type DocumentMemory } from '../ticketTexts';
+import { useTicketTexts } from '../useTicketTexts';
 import { placeBalloon, type BalloonMark, type BalloonPlace } from './balloonPlace';
 import { Markdown, type DocumentTab } from './Markdown';
 import { RolePlate } from './RolePlate';
@@ -96,7 +97,7 @@ function distanceTo({ left, width, top, bottom }: BalloonPlace, { x, y }: { x: n
 interface BalloonProviderProps {
   ticketsByNumber: ReadonlyMap<string, BoardTicket>;
   links: readonly TicketLink[];
-  loadDocuments: (ticketId: string) => Promise<TicketDocuments>;
+  texts: DocumentMemory<TicketDocuments>;
   onNavigateTicket?: (ticketId: string, tab: DocumentTab) => void;
   children: ReactNode;
 }
@@ -119,10 +120,9 @@ interface Open {
 }
 
 /** The only balloon of the page: it tells about the line, the chip or the mark the pointer rests on. */
-export function BalloonProvider({ ticketsByNumber, links, loadDocuments, onNavigateTicket, children }: BalloonProviderProps) {
+export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicket, children }: BalloonProviderProps) {
   const [open, setOpen] = useState<Open | null>(null);
   const balloonRef = useRef<HTMLDivElement | null>(null);
-  const [memory] = useState<DocumentMemory<TicketDocuments>>(() => createDocumentMemory((ticketId) => loadDocuments(ticketId)));
 
   // The timers live outside the state: a move of the pointer draws nothing.
   const [control] = useState(() => {
@@ -294,7 +294,7 @@ export function BalloonProvider({ ticketsByNumber, links, loadDocuments, onNavig
     [control, onNavigateTicket],
   );
 
-  const sources: Sources = { ticketsByNumber, links, memory };
+  const sources: Sources = { ticketsByNumber, links, texts };
   return (
     <BalloonContext.Provider value={control.api}>
       {children}
@@ -326,36 +326,7 @@ export function BalloonProvider({ ticketsByNumber, links, loadDocuments, onNavig
 interface Sources {
   ticketsByNumber: ReadonlyMap<string, BoardTicket>;
   links: readonly TicketLink[];
-  memory: DocumentMemory<TicketDocuments>;
-}
-
-/** The texts of a ticket: the known ones at once, and read again each time, also when the board shows no change of the ticket. */
-function useTexts(ticketId: string, { ticketsByNumber, links, memory }: Sources): { documents?: TicketDocuments; error?: string } {
-  const ticket = ticketsByNumber.get(ticketId);
-  const version = useMemo(
-    () =>
-      JSON.stringify([
-        ticket?.updatedAt,
-        ticket?.ticketPath,
-        ticket?.hasBlocked,
-        ticket?.hasOutOfScope,
-        links.filter((link) => link.to === ticketId).map((link) => [link.from, link.sections]),
-      ]),
-    [ticketId, ticket, links],
-  );
-  const [state, setState] = useState<{ documents?: TicketDocuments; error?: string }>(() => ({ documents: memory.known(ticketId, version) }));
-  useEffect(() => {
-    let current = true;
-    memory.read(ticketId, version).then(
-      // The same texts leave the balloon as it is; a failed reading leaves the known ones.
-      (documents) => current && setState((prev) => (prev.documents === documents ? prev : { documents })),
-      (failure: unknown) => current && setState((prev) => (prev.documents ? prev : { error: failure instanceof Error ? failure.message : String(failure) })),
-    );
-    return () => {
-      current = false;
-    };
-  }, [memory, ticketId, version]);
-  return state;
+  texts: DocumentMemory<TicketDocuments>;
 }
 
 function TicketLines({ ticketId, ticketsByNumber }: { ticketId: string } & Pick<Sources, 'ticketsByNumber'>) {
@@ -397,7 +368,7 @@ const sectionName = (section: string | null) => section ?? 'heading';
 
 /** The words of the ticket `by` about the first of `ticketIds`, then `children`, then its words about the rest. */
 function Mentions({ ticketIds, by, onRead, children, ...sources }: { ticketIds: readonly string[]; by: string; onRead: () => void; children?: ReactNode } & Sources) {
-  const { documents, error } = useTexts(by, sources);
+  const { documents, error } = useTicketTexts(sources.texts, by, sources.ticketsByNumber.get(by), sources.links);
   const reading = !documents && error === undefined;
   useLayoutEffect(() => {
     if (!reading) onRead();
@@ -410,8 +381,9 @@ function Mentions({ ticketIds, by, onRead, children, ...sources }: { ticketIds: 
       <div className="bl-text bl-note">{words}</div>
     </>
   );
-  if (error !== undefined || !text) {
-    const words = error !== undefined ? `Cannot read the text: ${error}` : documents ? 'The ticket file was not found.' : 'Reading the text\u2026';
+  // A failed reading is not told over the texts already known.
+  if (!text) {
+    const words = documents ? 'The ticket file was not found.' : error !== undefined ? `Cannot read the text: ${error}` : 'Reading the text\u2026';
     return (
       <>
         <div className="bl-quote" data-reading={reading || undefined}>
@@ -457,7 +429,7 @@ function SectionBalloon({
   onNavigate,
   ...sources
 }: { ticketId: string; section: string; onNavigate?: (ticketId: string, tab: DocumentTab) => void } & Sources) {
-  const { documents, error } = useTexts(ticketId, sources);
+  const { documents, error } = useTicketTexts(sources.texts, ticketId, sources.ticketsByNumber.get(ticketId), sources.links);
   const text = documents?.reportText ? reportSection(documents.reportText, section) : null;
   return (
     <>
@@ -469,7 +441,7 @@ function SectionBalloon({
         <Markdown text={text} documentPath={documents?.reportPath} currentTicketId={ticketId} ticketsByNumber={sources.ticketsByNumber} onOpenTicket={onNavigate} />
       ) : (
         <span className="bl-note">
-          {error !== undefined ? `Cannot read the report: ${error}` : documents ? 'The report has no such section any more.' : 'Reading the report\u2026'}
+          {documents ? 'The report has no such section any more.' : error !== undefined ? `Cannot read the report: ${error}` : 'Reading the report\u2026'}
         </span>
       )}
     </>

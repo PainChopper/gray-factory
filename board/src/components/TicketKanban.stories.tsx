@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { DAY, HOUR, NOW, ago, sampleDocuments, ticket } from '../sample';
+import { createDocumentMemory } from '../ticketTexts';
 import { BalloonProvider } from './Balloon';
 import { KanbanCard } from './KanbanCard';
 import { TicketKanban } from './TicketKanban';
@@ -10,7 +11,7 @@ const meta = {
   args: { now: NOW, tickets: [] },
   decorators: [
     (Story, { args }) => (
-      <BalloonProvider ticketsByNumber={new Map(args.tickets.map((t) => [t.ticketId, t]))} links={[]} loadDocuments={sampleDocuments}>
+      <BalloonProvider ticketsByNumber={new Map(args.tickets.map((t) => [t.ticketId, t]))} links={[]} texts={createDocumentMemory(sampleDocuments)}>
         <div style={{ width: 1100 }}>
           <Story />
         </div>

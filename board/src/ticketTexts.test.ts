@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createDocumentMemory, findMentions, reportSection, type LinkMention } from './ticketTexts.ts';
+import type { BoardTicket, TicketLink } from './model.ts';
+import { askTexts, createDocumentMemory, findMentions, reportSection, shownTexts, textVersion, type LinkMention, type ShownTexts } from './ticketTexts.ts';
 
 const wordsOf = (found: LinkMention) =>
   found.kind === 'quote' ? found.parts.map((part) => `${part.section}: ${part.texts.join(' | ')}`).join('; ') : `${found.kind}: ${found.kind === 'bare' ? found.sections.join() : ''}`;
@@ -128,4 +129,80 @@ test('the same texts read again are the same object, so a balloon is not drawn a
   const memory = createDocumentMemory(async () => ({ ticketText: 'text' }));
   const first = await memory.read('T0061', 'a');
   assert.equal(await memory.read('T0061', 'a'), first);
+});
+
+/** An open window over answers that come when the test says so. */
+function openWindow() {
+  const answers: { ticketId: string; come: (text: string) => void; fail: (why: string) => void }[] = [];
+  const memory = createDocumentMemory<string>(
+    (ticketId) => new Promise((come, refuse) => answers.push({ ticketId, come, fail: (why) => refuse(new Error(why)) })),
+  );
+  let asked = { ticketId: '', version: '' };
+  let kept: ShownTexts<string> | null = null;
+  let drop = () => {};
+  return {
+    answers,
+    show(ticketId: string, version = 'a') {
+      drop();
+      asked = { ticketId, version };
+      drop = askTexts(memory, ticketId, version, (change) => (kept = change(kept)));
+    },
+    /** What is on the screen once the answers so far have been taken. */
+    async shown() {
+      await new Promise((resolve) => setTimeout(resolve));
+      return shownTexts(memory, kept, asked.ticketId, asked.version);
+    },
+  };
+}
+
+test('the answers for two tickets come in the reverse order: the window shows the one that is open', async () => {
+  const { answers, show, shown } = openWindow();
+  show('T0061');
+  show('T0062');
+  answers[1].come('text of T0062');
+  assert.deepStrictEqual(await shown(), { ticketId: 'T0062', documents: 'text of T0062' });
+  answers[0].come('text of T0061');
+  assert.deepStrictEqual(await shown(), { ticketId: 'T0062', documents: 'text of T0062' });
+});
+
+test('the text of the former ticket is not shown while the next one is read, a late failure of it is not told', async () => {
+  const { answers, show, shown } = openWindow();
+  show('T0061');
+  answers[0].come('text of T0061');
+  await shown();
+  show('T0062');
+  assert.deepStrictEqual(await shown(), { ticketId: 'T0062', documents: undefined });
+  show('T0063');
+  answers[1].fail('no answer');
+  assert.deepStrictEqual(await shown(), { ticketId: 'T0063', documents: undefined });
+});
+
+test('a ticket that changes while its window is open is read again: the old text stays until the new one, a failure is told beside it', async () => {
+  const { answers, show, shown } = openWindow();
+  show('T0061', 'in work');
+  answers[0].come('no report');
+  await shown();
+  show('T0061', 'done');
+  assert.equal(answers.length, 2);
+  assert.equal((await shown()).documents, 'no report');
+  show('T0061', 'rejected');
+  answers[2].come('the last report');
+  answers[1].come('the report before it');
+  assert.deepStrictEqual(await shown(), { ticketId: 'T0061', documents: 'the last report' });
+  show('T0061', 'cancelled');
+  answers[3].fail('no answer');
+  assert.deepStrictEqual(await shown(), { ticketId: 'T0061', documents: 'the last report', error: 'no answer' });
+});
+
+test('the version of the texts follows the ticket and the links to it, not the rest of the board', () => {
+  const ticket: BoardTicket = {
+    ticketId: 'T0061', taskId: 1, role: 'CODER', name: 'name', state: 'IN_PROGRESS', outcome: null, ticketPath: null,
+    createdAt: '2026-12-29T10:00:00Z', updatedAt: '2026-12-29T10:00:00Z', createdByClient: null, createdInSessionId: null,
+    lastMovedByClient: null, lastMovedInSessionId: null, hasBlocked: false, hasOutOfScope: false,
+  };
+  const link = (from: string, to: string): TicketLink => ({ from, to, strength: 'strong', direction: 'back', sections: [], mutual: false });
+  const version = textVersion('T0061', ticket, [link('T0060', 'T0061')]);
+  assert.equal(textVersion('T0061', { ...ticket }, [link('T0060', 'T0061'), link('T0061', 'T0062')]), version);
+  assert.ok(textVersion('T0061', { ...ticket, state: 'DONE', updatedAt: '2026-12-29T11:00:00Z' }, [link('T0060', 'T0061')]) !== version);
+  assert.ok(textVersion('T0061', ticket, []) !== version);
 });

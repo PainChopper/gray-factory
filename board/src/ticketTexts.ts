@@ -1,3 +1,5 @@
+import type { BoardTicket, TicketLink } from './model';
+
 /** What a ticket says about another one, picked from its text for a balloon. A section is a `##` heading, `null` before the first one. */
 export type LinkMention =
   /** Every place with an explanation: the sections in the order of the text, each with its fragments. */
@@ -207,4 +209,49 @@ export function createDocumentMemory<T>(load: (ticketId: string) => Promise<T>):
       return entry?.version === version ? entry.value : undefined;
     },
   };
+}
+
+/** The texts a window or a balloon keeps, with the ticket they belong to; `error` is why the last reading has failed. */
+export interface ShownTexts<T> {
+  ticketId: string;
+  documents?: T;
+  error?: string;
+}
+
+/** What to show of `ticketId`: nothing kept of another ticket counts, the known texts stand in for it. */
+export function shownTexts<T>(memory: DocumentMemory<T>, kept: ShownTexts<T> | null, ticketId: string, version: string): ShownTexts<T> {
+  return kept?.ticketId === ticketId ? kept : { ticketId, documents: memory.known(ticketId, version) };
+}
+
+/** Reads the texts of a ticket and gives them to `keep`. The answer that comes after the returned function is called is dropped. */
+export function askTexts<T>(
+  memory: DocumentMemory<T>,
+  ticketId: string,
+  version: string,
+  keep: (change: (kept: ShownTexts<T> | null) => ShownTexts<T>) => void,
+): () => void {
+  let isWanted = true;
+  memory.read(ticketId, version).then(
+    (documents) => {
+      if (isWanted) keep(() => ({ ticketId, documents }));
+    },
+    (failure: unknown) => {
+      const error = failure instanceof Error ? failure.message : String(failure);
+      if (isWanted) keep((kept) => ({ ...shownTexts(memory, kept, ticketId, version), error }));
+    },
+  );
+  return () => {
+    isWanted = false;
+  };
+}
+
+/** Another one when the board shows a change after which the texts of the ticket may differ. */
+export function textVersion(ticketId: string, ticket: BoardTicket | undefined, links: readonly TicketLink[]): string {
+  return JSON.stringify([
+    ticket?.updatedAt,
+    ticket?.ticketPath,
+    ticket?.hasBlocked,
+    ticket?.hasOutOfScope,
+    links.filter((link) => link.to === ticketId).map((link) => [link.from, link.sections]),
+  ]);
 }
