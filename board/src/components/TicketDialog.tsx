@@ -42,6 +42,7 @@ interface TicketDialogProps {
 }
 
 const MAX_VISIBLE_CRUMBS = 5;
+const NO_LINKS: readonly TicketLink[] = [];
 
 /** A modal window over the board with the ticket and its report, read only; supports clickable `Txxxx` links and Back history. */
 export function TicketDialog({
@@ -60,7 +61,7 @@ export function TicketDialog({
   onSelectHistory,
   onNavigateTicket,
   ticketsByNumber,
-  links = [],
+  links = NO_LINKS,
 }: TicketDialogProps) {
   const [uncontrolledTab, setUncontrolledTab] = useState<DialogTab>(initialTab);
   const [fullScreen, setFullScreen] = useState(initialFullScreen);

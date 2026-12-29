@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, type ComponentPropsWithoutRef } from 'react';
+import { createContext, memo, useContext, useMemo, type ComponentPropsWithoutRef } from 'react';
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import type { Element } from 'hast';
 import remarkGfm from 'remark-gfm';
@@ -116,8 +116,11 @@ interface MarkdownProps {
   onOpenTicket?: (ticketId: string, tab: DocumentTab) => void;
 }
 
-/** Markdown as GitHub shows it: tables, lists, code, local runtime images, and clickable `Txxxx` ticket links. Raw HTML is left out. */
-export function Markdown({ text, documentPath, currentTicketId, ticketsByNumber, onOpenTicket }: MarkdownProps) {
+/**
+ * Markdown as GitHub shows it: tables, lists, code, local runtime images, and clickable `Txxxx` ticket links. Raw HTML is left out.
+ * Under `memo`: `ReactMarkdown` parses the whole text at every render.
+ */
+export const Markdown = memo(function Markdown({ text, documentPath, currentTicketId, ticketsByNumber, onOpenTicket }: MarkdownProps) {
   const knownTicketIds = useMemo<ReadonlySet<string>>(
     () => (ticketsByNumber ? new Set(ticketsByNumber.keys()) : new Set<string>()),
     [ticketsByNumber],
@@ -145,4 +148,4 @@ export function Markdown({ text, documentPath, currentTicketId, ticketsByNumber,
       </MarkdownRenderContext.Provider>
     </div>
   );
-}
+});

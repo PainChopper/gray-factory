@@ -121,3 +121,20 @@ export const parseSnapshot = (answer: unknown): BoardSnapshot => snapshot(answer
 
 /** Checks the answer of `GET /api/tickets/{ticketId}/documents`. */
 export const parseDocuments = (answer: unknown): TicketDocuments => documents(answer, 'documents');
+
+/**
+ * The new snapshot with the lists of the one before where they say the same. What is computed from a list is computed
+ * again only for another list, so a poll without changes leaves the tree and its arrows alone.
+ */
+export function keepUnchanged(before: BoardSnapshot | null, now: BoardSnapshot): BoardSnapshot {
+  if (before === null) return now;
+  const pick = <T>(old: T, fresh: T): T => (JSON.stringify(old) === JSON.stringify(fresh) ? old : fresh);
+  return {
+    ...now,
+    tasks: pick(before.tasks, now.tasks),
+    tickets: pick(before.tickets, now.tickets),
+    ticketsByTask: pick(before.ticketsByTask, now.ticketsByTask),
+    links: pick(before.links, now.links),
+    taskLinks: pick(before.taskLinks, now.taskLinks),
+  };
+}

@@ -94,17 +94,18 @@ export function TaskDetail({
   const draft = task === null ? undefined : reviews?.draftOf(task.id);
   const reviewOpen = task?.state === 'IN_REVIEW' && draft !== undefined && draft.view !== 'idle' && draft.sending === null;
 
+  const updateDraft = reviews?.update;
   // `Esc` closes the confirmation or the note form, then collapses the panel; a ticket window open over it takes the key first.
   useEffect(() => {
     if ((!fullScreen && !reviewOpen) || ticketDialogOpen) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return;
-      if (reviewOpen) reviews?.update(task.id, () => ({ view: 'idle', failure: null, notice: null }));
+      if (reviewOpen) updateDraft?.(task.id, () => ({ view: 'idle', failure: null, notice: null }));
       else setFullScreenRequested(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [fullScreen, ticketDialogOpen, reviewOpen, reviews, task]);
+  }, [fullScreen, ticketDialogOpen, reviewOpen, updateDraft, task]);
 
   // The expanded panel leaves the flow, the page gets shorter and the browser clamps its scroll: the position is put back on the way out.
   const savedScrollRef = useRef<number | null>(null);
@@ -217,7 +218,7 @@ function SelectedTaskDetail({
   // Kept here: full screen does not draw the description, and an unfolded one has to come back unfolded.
   const [descriptionOpen, setDescriptionOpen] = useState(false);
 
-  // `App` hands over fresh arrays on every poll, so the key is computed each render; the cache keeps the same layout object while the structure is the same.
+  // `App` hands over other arrays when anything on the board changes, so the key is computed each render; the cache keeps the same layout object while the structure is the same.
   const layoutInputs = tickets.map((t) => ({ id: t.ticketId }));
   const layoutKey = computeLayoutStructuralKey(layoutInputs, links);
   const layoutCacheRef = useRef<{ key: string; result: TicketLayoutResult } | null>(null);

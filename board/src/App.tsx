@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { keepUnchanged } from './answers';
 import { fetchBoard, fetchDocuments, postReview } from './api';
 import { addressOf, findPlace } from './boardAddress';
 import { AddressMiss } from './components/AddressMiss';
@@ -19,6 +20,9 @@ import { NO_SELECTION, dropPointed, enterFolder, followLink, goBack, markCentred
 import { createDocumentMemory } from './ticketTexts';
 import { useBoardAddress } from './useBoardAddress';
 import { useReviews } from './useReviews';
+
+/** What the board holds before the first answer. */
+const NOTHING: Pick<BoardSnapshot, 'tasks' | 'tickets' | 'ticketsByTask' | 'links' | 'taskLinks'> = { tasks: [], tickets: [], ticketsByTask: {}, links: [], taskLinks: [] };
 
 export function App() {
   const [snapshot, setSnapshot] = useState<BoardSnapshot | null>(null);
@@ -49,7 +53,7 @@ export function App() {
     try {
       const board = await fetchBoard();
       if (request === lastRequest.current) {
-        setSnapshot(board);
+        setSnapshot((before) => keepUnchanged(before, board));
         setError(null);
       }
     } catch (failure) {
@@ -97,49 +101,37 @@ export function App() {
     };
   }, [refresh]);
 
-  const ticketsByNumber = useMemo(
-    () => new Map<string, BoardTicket>((snapshot?.tickets ?? []).map((ticket) => [ticket.ticketId, ticket])),
-    [snapshot],
-  );
+  // Each of them stays the same object until a poll brings a change: the tree is computed from them.
+  const { tasks, tickets, ticketsByTask, links, taskLinks } = snapshot ?? NOTHING;
+  const ticketsByNumber = useMemo(() => new Map(tickets.map((ticket) => [ticket.ticketId, ticket])), [tickets]);
   const ticketsOf = useCallback(
-    (taskId: number): BoardTicket[] =>
-      (snapshot?.ticketsByTask[String(taskId)] ?? []).flatMap((id) => ticketsByNumber.get(id) ?? []),
-    [snapshot, ticketsByNumber],
+    (taskId: number): BoardTicket[] => (ticketsByTask[String(taskId)] ?? []).flatMap((id) => ticketsByNumber.get(id) ?? []),
+    [ticketsByTask, ticketsByNumber],
   );
+  const selectedTickets = useMemo(() => (selection.taskId === null ? [] : ticketsOf(selection.taskId)), [selection.taskId, ticketsOf]);
+  const taskStates = useMemo(() => new Map(tasks.map((task) => [task.id, task.state])), [tasks]);
+  const tasksById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
+  const blockersOf = (taskId: number) => openBlockers(taskId, taskLinks, tasksById);
 
-  const taskStates = useMemo(
-    () => new Map<number, TaskState>((snapshot?.tasks ?? []).map((task) => [task.id, task.state])),
-    [snapshot],
-  );
-
-  const tasksById = useMemo(
-    () => new Map<number, BoardTask>((snapshot?.tasks ?? []).map((task) => [task.id, task])),
-    [snapshot],
-  );
-  const blockersOf = useCallback(
-    (taskId: number) => openBlockers(taskId, snapshot?.taskLinks ?? [], tasksById),
-    [snapshot, tasksById],
-  );
-
-  const selectTask = useCallback((taskId: number) => {
+  const selectTask = (taskId: number) => {
     setSelection((prev) => pickTask(prev, taskId));
     setPicks((count) => count + 1);
-  }, []);
+  };
 
-  const enterTask = useCallback((taskId: number) => {
+  const enterTask = (taskId: number) => {
     setSelection((prev) => enterFolder(prev, taskId));
     setPicks((count) => count + 1);
-  }, []);
+  };
 
-  const openTask = useCallback((taskId: number) => {
+  const openTask = (taskId: number) => {
     setSelection((prev) => followLink(prev, taskId));
     setMoves((count) => count + 1);
-  }, []);
+  };
 
-  const backToTask = useCallback(() => {
+  const backToTask = () => {
     setSelection(goBack);
     setMoves((count) => count + 1);
-  }, []);
+  };
 
   const onCentred = useCallback(() => setSelection(markCentred), []);
 
@@ -155,9 +147,9 @@ export function App() {
 
   const currentNav = nav.index >= 0 && nav.index < nav.stack.length ? nav.stack[nav.index] : null;
 
-  const openTicket = useCallback((ticket: BoardTicket, initialTab: DialogTab = 'ticket') => {
+  const openTicket = (ticket: BoardTicket, initialTab: DialogTab = 'ticket') => {
     setNav({ stack: [{ ticketId: ticket.ticketId, tab: initialTab }], index: 0 });
-  }, []);
+  };
 
   const navigateToTicket = useCallback(
     (ticketId: string, tab: DialogTab = 'ticket') => {
@@ -174,17 +166,17 @@ export function App() {
     setNav((prev) => (prev.index > 0 ? { ...prev, index: prev.index - 1 } : prev));
   }, []);
 
-  const selectHistoryIndex = useCallback((index: number) => {
+  const selectHistoryIndex = (index: number) => {
     setNav((prev) => (index >= 0 && index <= prev.index ? { ...prev, index } : prev));
-  }, []);
+  };
 
-  const changeDialogTab = useCallback((tab: DialogTab) => {
+  const changeDialogTab = (tab: DialogTab) => {
     setNav((prev) =>
       prev.index >= 0 && prev.index < prev.stack.length
         ? { ...prev, stack: prev.stack.map((entry, idx) => (idx === prev.index ? { ...entry, tab } : entry)) }
         : prev,
     );
-  }, []);
+  };
 
   const closeTicket = useCallback(() => {
     setNav({ stack: [], index: -1 });
@@ -206,13 +198,8 @@ export function App() {
   }
   const dialogHistory = nav.index >= 0 ? nav.stack.slice(0, nav.index + 1) : [];
 
-  const toggleExpandLane = useCallback((state: TaskState, mode: LaneExpandMode) => {
-    setExpandedLane((prev) => toggleLaneExpand(prev, state, mode));
-  }, []);
-
-  const restoreLaneWidth = useCallback(() => {
-    setExpandedLane(null);
-  }, []);
+  const toggleExpandLane = (state: TaskState, mode: LaneExpandMode) => setExpandedLane((prev) => toggleLaneExpand(prev, state, mode));
+  const restoreLaneWidth = () => setExpandedLane(null);
 
   const tasksByState = useMemo(() => {
     const grouped: Record<TaskState, BoardTask[]> = {
@@ -224,11 +211,11 @@ export function App() {
       DONE: [],
       CANCELLED: [],
     };
-    for (const task of snapshot?.tasks ?? []) {
+    for (const task of tasks) {
       grouped[task.state].push(task);
     }
     return grouped;
-  }, [snapshot]);
+  }, [tasks]);
 
   const laneLayout = useMemo(
     () =>
@@ -240,8 +227,6 @@ export function App() {
   );
 
   const now = snapshot?.generatedAt ?? new Date().toISOString();
-  const tickets = snapshot?.tickets ?? [];
-  const links = snapshot?.links ?? [];
   const selectedTask = selection.taskId === null ? null : (tasksById.get(selection.taskId) ?? null);
 
   return (
@@ -303,9 +288,9 @@ export function App() {
             <ErrorBoundary part="the task" resetKeys={[snapshot, selection.taskId]}>
               <TaskDetail
                 task={selectedTask}
-                tickets={selectedTask ? ticketsOf(selectedTask.id) : []}
+                tickets={selectedTickets}
                 links={links}
-                taskLinks={snapshot.taskLinks}
+                taskLinks={taskLinks}
                 tasksById={tasksById}
                 onOpenTask={openTask}
                 onEnterTask={enterTask}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseDocuments, parseSnapshot } from './answers.ts';
+import { keepUnchanged, parseDocuments, parseSnapshot } from './answers.ts';
 
 const BOARD = {
   databasePath: 'state.db',
@@ -52,4 +52,20 @@ test('the documents of a ticket are checked too', () => {
   };
   assert.deepStrictEqual(parseDocuments(documents), documents);
   assert.throws(() => parseDocuments({ ...documents, ticketText: 5 }), /^Error: documents\.ticketText is 5, /);
+});
+
+test('a poll without changes brings a later moment and the same lists', () => {
+  const before = parseSnapshot(BOARD);
+  const later = '2026-12-29T12:00:05Z';
+  const now = keepUnchanged(before, parseSnapshot({ ...BOARD, generatedAt: later }));
+  assert.equal(now.generatedAt, later);
+  for (const part of ['tasks', 'tickets', 'ticketsByTask', 'links', 'taskLinks'] as const) assert.equal(now[part], before[part], part);
+});
+
+test('a poll with a change brings a new list for what has changed and leaves the others', () => {
+  const before = parseSnapshot(BOARD);
+  const now = keepUnchanged(before, parseSnapshot({ ...BOARD, tickets: [{ ...TICKET, state: 'REJECTED' }] }));
+  assert.equal(now.tickets[0].state, 'REJECTED');
+  assert.equal(now.links, before.links);
+  assert.equal(now.tasks, before.tasks);
 });
