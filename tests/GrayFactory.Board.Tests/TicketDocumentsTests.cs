@@ -68,6 +68,35 @@ public sealed class TicketDocumentsTests
         Assert.Equal(JsonValueKind.Null, documents.GetProperty("ticketText").ValueKind);
     }
 
+    /// <summary>An agent or an editor may hold a file open for writing while the card is opened.</summary>
+    [Fact]
+    public async Task Files_held_open_for_writing_are_read()
+    {
+        await using BoardHarness board = await BoardHarness.StartAsync();
+        TicketRecord ticket = board.CreateTicket(TicketRole.Coder, "busy", TicketState.Done);
+        const string report = "MAIL/CODER/OUT/T0001_20990101-1200_CODER_busy_report.md";
+        WriteReport(board, report, "# the report");
+
+        using FileStream ticketWriter = OpenForWriting(Path.Combine(board.Directory, ticket.TicketPath!));
+        using FileStream reportWriter = OpenForWriting(Path.Combine(board.Directory, report));
+        (HttpStatusCode status, JsonElement documents) = await GetDocumentsAsync(board, ticket.TicketId);
+
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("T0001", documents.GetProperty("ticketText").GetString());
+        Assert.Equal("# the report", documents.GetProperty("reportText").GetString());
+    }
+
+    /// <summary>A file can disappear between the check that it exists and the read; the card then treats it as missing.</summary>
+    [Theory]
+    [InlineData("gone.md")]
+    [InlineData("gone/gone.md")]
+    public void Reading_a_file_that_is_gone_gives_no_text(string relativePath)
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"gf-gone-{Guid.NewGuid():N}", relativePath);
+
+        Assert.Null(SharedFile.TryReadAllText(path));
+    }
+
     [Fact]
     public async Task New_ticket_without_a_path_has_no_ticket_text()
     {
@@ -145,6 +174,8 @@ public sealed class TicketDocumentsTests
 
         Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
     }
+
+    private static FileStream OpenForWriting(string path) => new(path, FileMode.Open, FileAccess.Write, FileShare.Read);
 
     private static void WriteReport(BoardHarness board, string relativePath, string text)
     {

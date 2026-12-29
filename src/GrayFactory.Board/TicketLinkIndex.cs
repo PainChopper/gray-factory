@@ -200,14 +200,7 @@ public sealed partial class TicketLinkIndex
         MarkdownFence fence = default;
         int? excludedScopeIndent = null;
 
-        using FileStream stream = new(
-            fullPath,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
-            bufferSize: 4096,
-            FileOptions.SequentialScan);
-        using StreamReader reader = new(stream);
+        using StreamReader reader = SharedFile.OpenText(fullPath);
 
         while (reader.ReadLine() is string line)
         {

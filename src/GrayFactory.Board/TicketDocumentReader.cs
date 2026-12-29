@@ -37,17 +37,20 @@ public sealed partial class TicketDocumentReader
         string role = ModelNames.ToText(ticket.Role);
         string? ticketFile = _mailPaths.ResolveExistingFile(ticket.TicketPath);
         string? reportFile = ReportLocator.FindReports(_mailPaths, role, ticket.TicketId).GetValueOrDefault(ticket.TicketId)?.FullName;
+        // A file that is gone by the time it is read counts as missing: no flag, no path, no text.
+        string? ticketText = ticketFile is null ? null : SharedFile.TryReadAllText(ticketFile);
+        string? reportText = reportFile is null ? null : SharedFile.TryReadAllText(reportFile);
         return DocumentsResult.Found(new TicketDocuments(
             ticket.TicketId,
             role,
             ticket.Name,
             ModelNames.ToText(ticket.State),
-            ticketFile is not null,
-            ticketFile is null ? null : _mailPaths.RelativeToRoot(ticketFile),
-            ticketFile is null ? null : File.ReadAllText(ticketFile),
-            reportFile is not null,
-            reportFile is null ? null : _mailPaths.RelativeToRoot(reportFile),
-            reportFile is null ? null : File.ReadAllText(reportFile)));
+            ticketText is not null,
+            ticketText is null ? null : _mailPaths.RelativeToRoot(ticketFile!),
+            ticketText,
+            reportText is not null,
+            reportText is null ? null : _mailPaths.RelativeToRoot(reportFile!),
+            reportText));
     }
 
     [GeneratedRegex("^T[0-9]{4}$")]

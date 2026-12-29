@@ -58,9 +58,7 @@ public sealed class ReportSectionIndex(string runtimeRoot, ILogger<ReportSection
                 return cached.Sections;
             }
 
-            using FileStream stream = new(
-                report.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using StreamReader reader = new(stream);
+            using StreamReader reader = SharedFile.OpenText(report.FullName);
             List<string> lines = [];
             while (reader.ReadLine() is string line)
             {
