@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
-import { pathPoints } from './edgeHit.ts';
+import { curveTo, pathPoints, straightTo, type LinePath } from './linePath.ts';
 import {
   applyCardOffsets,
   CARD_H,
@@ -11,8 +11,10 @@ import {
   hiddenLinks,
   layoutTicketGraph,
   straightTips,
+  TIP,
   type CardOffsets,
   type LayoutPositionedNode,
+  type LayoutRoutedEdge,
   type LayoutTicketEdgeInput,
   type LayoutTicketNodeInput,
 } from './ticketLayout.ts';
@@ -34,6 +36,14 @@ function edge(
 /** A link of a mutual dependency that points forward: the only arc with a label. */
 function mutualArc(from: string, to: string): TicketLink {
   return { ...edge(from, to, 'weak', 'forward'), mutual: true };
+}
+
+/** The x of the vertical run of a side arc, on which it turns twice; a straight arrow has none. */
+function laneOf({ kind, path: { pieces } }: LayoutRoutedEdge): number | undefined {
+  const [, turn, run] = pieces;
+  if (kind === 'tree' || pieces.length === 1) return undefined;
+  assert.equal(turn.to.x, run.to.x, 'an arc runs up or down between its turns');
+  return run.to.x;
 }
 
 function centerX(n: LayoutPositionedNode): number {
@@ -132,7 +142,7 @@ test('20-ticket linear chain assigns 20 strictly descending ranks and consistent
 
   assert.strictEqual(result.nodes.length, 20);
   assert.strictEqual(result.edges.length, 19);
-  assert.strictEqual(result.stats.cycleEdgeCount, 0);
+  assert.ok(result.edges.every((e) => e.kind === 'tree'));
   assert.strictEqual(result.height, 20 * 132 + 19 * 54 + 24 * 2);
 
   const baseX = map.get('T0301')!.x;
@@ -194,8 +204,8 @@ test('a forward mention is a calm forward arc without breaking rank order', () =
   const result = layoutTicketGraph(nodes, edges);
   const map = byIdMap(result.nodes);
 
-  assert.strictEqual(result.stats.cycleEdgeCount, 0);
-  assert.deepStrictEqual(result.stats.cycleNodeIds, []);
+  assert.ok(result.edges.every((e) => e.kind !== 'cycle'));
+  assert.deepStrictEqual(result.cycleNodeIds, []);
   assert.strictEqual(map.get('T0003')!.hasCycle, false);
   assert.ok(map.get('T0001')!.y < map.get('T0002')!.y);
   assert.ok(map.get('T0002')!.y < map.get('T0003')!.y);
@@ -215,8 +225,7 @@ test('a mutual dependency stays a cycle', () => {
 
   const result = layoutTicketGraph(nodes, edges);
 
-  assert.strictEqual(result.stats.cycleEdgeCount, 1);
-  assert.deepStrictEqual(result.stats.cycleNodeIds, ['T0001', 'T0002']);
+  assert.deepStrictEqual(result.cycleNodeIds, ['T0001', 'T0002']);
   assert.ok(result.nodes.every((n) => n.hasCycle));
   assert.strictEqual(result.edges.filter((e) => e.kind === 'cycle').length, 1);
 });
@@ -227,7 +236,7 @@ test('a forward arc has no label and keeps no room for one', () => {
   const arcs = [edge('T0003', 'T0001', 'weak', 'forward'), edge('T0004', 'T0002', 'weak', 'forward')];
 
   const result = layoutTicketGraph(nodes, [...chain, ...arcs]);
-  const [inner, outer] = result.edges.filter((e) => e.kind === 'forward').map((e) => e.laneX!).sort((a, b) => a - b);
+  const [inner, outer] = result.edges.filter((e) => e.kind === 'forward').map((e) => laneOf(e)!).sort((a, b) => a - b);
 
   assert.ok(result.edges.every((e) => e.labelPos === undefined));
   // The arcs share a height, so the second one stands a line gap away, and the canvas ends right after it.
@@ -246,7 +255,7 @@ test('every arc label sits against the vertical run of its own arc, clear of car
   ];
 
   const result = layoutTicketGraph(nodes, [...chain, ...arcs]);
-  const labels = result.edges.filter((e) => e.kind === 'cycle').map((e) => ({ laneX: e.laneX!, ...e.labelPos! }));
+  const labels = result.edges.filter((e) => e.kind === 'cycle').map((e) => ({ laneX: laneOf(e)!, ...e.labelPos! }));
   const cardsRight = Math.max(...result.nodes.map((n) => n.x + n.width));
 
   assert.strictEqual(labels.length, arcs.length);
@@ -265,14 +274,16 @@ test('every arc label sits against the vertical run of its own arc, clear of car
 /** The vertical run of every arc, and the label if it has one, stay off the cards; the label box is the one the layout reserves. */
 function assertArcsClearOfCards(result: ReturnType<typeof layoutTicketGraph>): void {
   const map = byIdMap(result.nodes);
-  for (const arc of result.edges.filter((e) => e.laneX !== undefined)) {
+  for (const arc of result.edges) {
+    const lane = laneOf(arc);
+    if (lane === undefined) continue;
     const u = map.get(arc.from)!;
     const v = map.get(arc.to)!;
     const top = Math.min(u.y, v.y) + u.height * 0.35;
     const bottom = Math.max(u.y, v.y) + u.height * 0.45;
     const label = arc.labelPos;
     for (const c of result.nodes) {
-      const lineHits = c.x <= arc.laneX! && arc.laneX! <= c.x + c.width && c.y < bottom && c.y + c.height > top;
+      const lineHits = c.x <= lane && lane <= c.x + c.width && c.y < bottom && c.y + c.height > top;
       const labelHits =
         label !== undefined && c.x < label.x + 84 && c.x + c.width > label.x && c.y < label.y + 7 && c.y + c.height > label.y - 7;
       assert.ok(!lineHits && !labelHits, `arc ${arc.from}->${arc.to} runs over ${c.id}`);
@@ -317,26 +328,23 @@ for (const { name, ids, edges, besideId } of nearArcCases) {
       edges,
     );
     const beside = byIdMap(result.nodes).get(besideId)!;
-    const arc = result.edges.find((e) => e.laneX !== undefined)!;
+    const lane = result.edges.map(laneOf).find((x) => x !== undefined)!;
 
     // The two cards of an arc may differ by a fraction of a pixel after relaxation.
-    assert.ok(Math.abs(arc.laneX! - (beside.x + beside.width + 22)) < 1, `lane at ${arc.laneX}, card ends at ${beside.x + beside.width}`);
-    assert.ok(result.nodes.some((n) => n.x > arc.laneX!), 'the scenario needs a card further right');
+    assert.ok(Math.abs(lane - (beside.x + beside.width + 22)) < 1, `lane at ${lane}, card ends at ${beside.x + beside.width}`);
+    assert.ok(result.nodes.some((n) => n.x > lane), 'the scenario needs a card further right');
     assertArcsClearOfCards(result);
   });
 }
 
-test('empty task returns empty layout with positive dimensions and zeroed stats', () => {
+test('empty task returns empty layout with positive dimensions', () => {
   const result = layoutTicketGraph([], []);
 
   assert.deepStrictEqual(result.nodes, []);
   assert.deepStrictEqual(result.edges, []);
   assert.ok(result.width > 0);
   assert.ok(result.height > 0);
-  assert.deepStrictEqual(result.stats, {
-    cycleEdgeCount: 0,
-    cycleNodeIds: [],
-  });
+  assert.deepStrictEqual(result.cycleNodeIds, []);
 });
 
 test('computeLayoutStructuralKey ignores the order of tickets and changes with the links', () => {
@@ -358,9 +366,9 @@ function dragSample() {
 }
 
 /** The first and the last point of a path. */
-function pathEnds(path: string): number[] {
-  const numbers = path.match(/-?\d+(\.\d+)?/g)!.map(Number);
-  return [...numbers.slice(0, 2), ...numbers.slice(-2)];
+function pathEnds({ start, pieces }: LinePath): number[] {
+  const end = pieces.at(-1)!.to;
+  return [start.x, start.y, end.x, end.y];
 }
 
 test('without a moved card the layout is returned as it is', () => {
@@ -376,10 +384,10 @@ test('links of a dragged card start and end on its new edges and the other tree 
   const path = (id: string) => moved.edges.find((e) => e.id === id)!.path;
   assert.deepStrictEqual(pathEnds(path('T0001->T0002:tree')).slice(2), [centerX(card), card.y]);
   assert.deepStrictEqual(pathEnds(path('T0002->T0003:tree')).slice(0, 2), [centerX(card), card.y + card.height]);
-  assert.equal(path('T0001->T0004:tree'), layout.edges.find((e) => e.id === 'T0001->T0004:tree')!.path);
+  assert.deepStrictEqual(path('T0001->T0004:tree'), layout.edges.find((e) => e.id === 'T0001->T0004:tree')!.path);
   const arc = moved.edges.find((e) => e.kind === 'forward')!;
   const other = byIdMap(moved.nodes).get('T0004')!;
-  assert.ok(arc.laneX! > card.x + card.width && arc.laneX! > other.x + other.width);
+  assert.ok(laneOf(arc)! > card.x + card.width && laneOf(arc)! > other.x + other.width);
   assert.ok(moved.left + moved.width > card.x + card.width && moved.top + moved.height > card.y + card.height);
 });
 
@@ -427,7 +435,7 @@ for (const [way, from, to] of [['left', 'T0003', 'T0002'], ['right', 'T0002', 'T
     const [x1, y1, x2, y2] = pathEnds(forwardArc(result).path);
 
     assert.strictEqual(gapBetween(result, from, to), 72);
-    assert.strictEqual(forwardArc(result).laneX, undefined);
+    assert.strictEqual(laneOf(forwardArc(result)), undefined);
     assert.strictEqual(y1, y2);
     assert.deepStrictEqual([x1, x2], u.x > v.x ? [u.x, v.x + v.width] : [u.x + u.width, v.x]);
   });
@@ -436,7 +444,7 @@ for (const [way, from, to] of [['left', 'T0003', 'T0002'], ['right', 'T0002', 'T
 test('with a card between its ends a forward arc goes round, and the row keeps its gaps', () => {
   const result = row(['T0002', 'T0003', 'T0004'], 'T0004', 'T0002');
 
-  assert.ok(forwardArc(result).laneX !== undefined);
+  assert.ok(laneOf(forwardArc(result)) !== undefined);
   assert.deepStrictEqual([gapBetween(result, 'T0002', 'T0003'), gapBetween(result, 'T0003', 'T0004')], [24, 24]);
 });
 
@@ -446,7 +454,7 @@ test('neighbours in a wrapped fan move apart too', () => {
 
   assert.strictEqual(gapBetween(result, 'T0002', 'T0003'), 72);
   assert.strictEqual(gapBetween(result, 'T0003', 'T0004'), 20);
-  assert.strictEqual(forwardArc(result).laneX, undefined);
+  assert.strictEqual(laneOf(forwardArc(result)), undefined);
 });
 
 test('a straight arrow keeps off the heights at which side arcs use the same card edge', () => {
@@ -462,7 +470,7 @@ test('a straight arrow keeps off the heights at which side arcs use the same car
   const arrow = result.edges.find((e) => e.from === 'T0003' && e.kind === 'forward')!;
   const height = pathEnds(arrow.path)[1];
 
-  assert.strictEqual(arrow.laneX, undefined);
+  assert.strictEqual(laneOf(arrow), undefined);
   for (const used of [0.35, 0.45]) assert.ok(Math.abs(height - (card.y + card.height * used)) >= 20);
 });
 
@@ -471,13 +479,13 @@ test('a drag into a row and out of it switches between the straight arrow and th
   const map = byIdMap(layout.nodes);
   const beside = map.get('T0002')!.x + 220 + 40 - map.get('T0004')!.x;
   const lane = (dx: number, dy: number) =>
-    forwardArc(applyCardOffsets(layout, new Map([['T0004', { dx, dy }], ['T0003', { dx: 900, dy: 0 }]]))).laneX;
+    laneOf(forwardArc(applyCardOffsets(layout, new Map([['T0004', { dx, dy }], ['T0003', { dx: 900, dy: 0 }]]))));
 
   assert.strictEqual(lane(beside, 0), undefined);
   assert.strictEqual(lane(beside, 40), undefined);
   assert.ok(lane(beside, 100) !== undefined, 'apart in height');
   assert.ok(lane(beside - 30, 0) !== undefined, 'no room for an arrow');
-  assert.ok(forwardArc(applyCardOffsets(layout, new Map([['T0004', { dx: 500, dy: 0 }], ['T0003', { dx: 0, dy: 1 }]]))).laneX !== undefined, 'a card between');
+  assert.ok(laneOf(forwardArc(applyCardOffsets(layout, new Map([['T0004', { dx: 500, dy: 0 }], ['T0003', { dx: 0, dy: 1 }]])))) !== undefined, 'a card between');
 });
 
 test('a spread row takes the lines passing through it along, so no card slides onto one', () => {
@@ -494,18 +502,18 @@ test('a spread row takes the lines passing through it along, so no card slides o
       edge('T0005', 'T0004', 'weak', 'forward'),
     ],
   );
-  assert.strictEqual(forwardArc(result).laneX, undefined);
+  assert.strictEqual(laneOf(forwardArc(result)), undefined);
   // The point of a long line in a row is where one curve of its path ends and the next one begins.
-  for (const line of result.edges.filter((e) => e.laneX === undefined && e.kind !== 'forward')) {
-    for (const [, x, y] of line.path.matchAll(/, (-?[\d.]+) (-?[\d.]+) C/g)) {
-      const hit = result.nodes.find((n) => +x > n.x && +x < n.x + n.width && +y >= n.y && +y <= n.y + n.height);
-      assert.strictEqual(hit, undefined, `${line.from}->${line.to} goes through ${hit?.id}`);
-    }
+  const passes = result.edges.filter((e) => e.kind === 'tree').flatMap(({ from, to, path }) => path.pieces.slice(0, -1).map((piece) => ({ line: `${from}->${to}`, ...piece.to })));
+  assert.deepStrictEqual(passes.map(({ line }) => line), ['T0003->T0006']);
+  for (const { line, x, y } of passes) {
+    const hit = result.nodes.find((n) => x > n.x && x < n.x + n.width && y >= n.y && y <= n.y + n.height);
+    assert.strictEqual(hit, undefined, `${line} goes through ${hit?.id}`);
   }
 });
 
 /** The points of the last piece of a path that are no farther than the tip from its end, against the straight line through it. */
-function strayAtTip(path: string): number {
+function strayAtTip(path: LinePath): number {
   const points = pathPoints(path);
   const [x, y] = points.slice(-2);
   let stray = 0;
@@ -524,9 +532,10 @@ for (const [name, dy, loop] of [['a little below', CARD_H + 20, 110], ['above', 
     const drawn = straightTips(moved);
     const card = byIdMap(drawn.nodes).get('T0002')!;
     const path = drawn.edges.find((e) => e.id === 'T0001->T0002:tree')!.path;
-    assert.match(path, new RegExp(`, ${centerX(card)} ${card.y - 15} L ${centerX(card)} ${card.y}$`));
+    const [curve, tip] = path.pieces.slice(-2);
+    assert.deepStrictEqual([curve.to, tip], [{ x: centerX(card), y: card.y - 15 }, straightTo(centerX(card), card.y)]);
     assert.ok(strayAtTip(path) < 0.01);
-    if (loop) assert.match(path, new RegExp(`, ${centerX(card)} ${card.y - 15 - loop}, ${centerX(card)} ${card.y - 15} L`));
+    if (loop) assert.deepStrictEqual(curve.bends[1], { x: centerX(card), y: card.y - 15 - loop });
     // It comes to the straight piece from above, and the canvas holds all of it.
     const points = pathPoints(path);
     assert.ok(points.every((value, i) => i % 2 === 0 || value >= drawn.top));
@@ -536,9 +545,10 @@ for (const [name, dy, loop] of [['a little below', CARD_H + 20, 110], ['above', 
 
 test('a routed line gets its straight piece without a wider loop, which would take it past its way', () => {
   const layout = dragSample();
-  const routed = { ...layout.edges[0], path: 'M 0 0 C 0 40, -500 92, -500 132' };
+  const start = { x: 0, y: 0 };
+  const routed = { ...layout.edges[0], path: { start, pieces: [curveTo({ x: 0, y: 40 }, { x: -500, y: 92 }, { x: -500, y: 132 })] } };
   const [drawn] = straightTips({ ...layout, edges: [routed] }).edges;
-  assert.equal(drawn.path, 'M 0 0 C 0 40, -500 77, -500 117 L -500 132');
+  assert.deepStrictEqual(drawn.path, { start, pieces: [curveTo({ x: 0, y: 40 }, { x: -500, y: 77 }, { x: -500, y: 117 }), straightTo(-500, 132)] });
 });
 
 test('a line that already comes straight into its card is not changed', () => {
@@ -550,16 +560,27 @@ test('a line that already comes straight into its card is not changed', () => {
 
 test('an arrow that turns once into the side of a card keeps a straight piece before its tip', () => {
   const layout = dragSample();
-  const turned = { ...layout.edges[0], path: 'M 0 0 L 0 74 Q 0 100, 26 100 L 26 100' };
-  const [drawn] = straightTips({ ...layout, edges: [turned] }).edges;
-  assert.equal(drawn.path, 'M 0 0 L 0 89 Q 0 100, 11 100 L 26 100');
+  /** Down, round the corner at the height of 100, and to the right. */
+  const turnAt = (down: number, right: number): LinePath => ({ start: { x: 0, y: 0 }, pieces: [straightTo(0, down), { bends: [{ x: 0, y: 100 }], to: { x: right, y: 100 } }, straightTo(26, 100)] });
+  const [drawn] = straightTips({ ...layout, edges: [{ ...layout.edges[0], path: turnAt(74, 26) }] }).edges;
+  assert.deepStrictEqual(drawn.path, turnAt(89, 11));
+});
+
+test('a side arc keeps its end, though it is shorter than the tip', () => {
+  const layout = layoutTicketGraph(['T0001', 'T0002', 'T0003'].map(node), [...trunk, edge('T0003', 'T0001', 'weak', 'forward')]);
+  const arcs = { ...layout, edges: layout.edges.filter((e) => laneOf(e) !== undefined) };
+  assert.equal(arcs.edges.length, 1);
+  const [turn, end] = arcs.edges[0].path.pieces.slice(-2);
+  assert.ok(turn.to.x - end.to.x < TIP - 3);
+  assert.equal(straightTips(arcs), arcs);
 });
 
 test('the canvas takes in the loop of a link to a card dragged above its parent', () => {
   const layout = row(['T0002', 'T0003'], 'T0003', 'T0002');
   const moved = applyCardOffsets(layout, new Map([['T0002', { dx: 0, dy: -3000 }]]));
   const link = moved.edges.find((e) => e.id === 'T0001->T0002:tree')!;
-  const [, y1, , c1, , c2, , y2] = link.path.match(/-?[\d.]+/g)!.map(Number);
+  const [{ bends, to }] = link.path.pieces;
+  const [y1, c1, c2, y2] = [link.path.start, ...bends, to].map(({ y }) => y);
   // A tenth of the way along, the curve is below every card.
   const low = 0.729 * y1 + 0.243 * c1 + 0.027 * c2 + 0.001 * y2;
   assert.ok(low > Math.max(...moved.nodes.map((n) => n.y + n.height)));

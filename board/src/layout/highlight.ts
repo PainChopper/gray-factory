@@ -65,7 +65,7 @@ export function highlightOf(
     return { active: true, nodes, edges };
   }
   if (cyclesOnly) {
-    const nodes = new Set<string>(layout.stats.cycleNodeIds);
+    const nodes = new Set<string>(layout.cycleNodeIds);
     const edges = new Set<string>(layout.edges.filter((e) => e.kind === 'cycle' && nodes.has(e.from) && nodes.has(e.to)).map((e) => e.id));
     return { active: nodes.size > 0, nodes, edges };
   }

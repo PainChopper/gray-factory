@@ -3,7 +3,7 @@ import test from 'node:test';
 import { NO_DRAGS, regrowTree, type Drags } from './regrow.ts';
 import { applyCardOffsets, dragCards, layoutTicketGraph, type CardOffsets, type LayoutPositionedNode, type LayoutTicketEdgeInput, type TicketLayoutResult } from './ticketLayout.ts';
 
-const link = (from: string, to: string): LayoutTicketEdgeInput => ({ from, to, strength: 'strong', direction: 'back', sections: ['RequiredReads'], mutual: false });
+const link = (from: string, to: string): LayoutTicketEdgeInput => ({ from, to, strength: 'strong', direction: 'back', mutual: false });
 const treeOf = (ids: string[], links: LayoutTicketEdgeInput[]) => layoutTicketGraph(ids.map((id) => ({ id })), links);
 
 /** T0010 over a row of three; the ticket that comes later is the first of the row, so all the rest of the row gets other places. */

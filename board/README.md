@@ -71,7 +71,7 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 | The tree on the canvas: the placed cards, their drags, the tickets called from other tasks | `TaskTickets`, as one state; the transitions are in `src/layout/taskTree.ts`. Reset when another task is opened, except by a double click on its folder in the tree |
 | Card drags of all tasks | A map held by `App`; `TaskTickets` writes the drags of its task there |
 | Pan, zoom, the size of the viewport | `TaskTickets`: a changed tree is put where the cards in sight stay |
-| What the pointer is on | `TicketTreeView` |
+| What the pointer is on, the arrows last added by `Show all links` | `TicketTreeView` |
 | The open balloon | `BalloonProvider` |
 
 ## Main paths
@@ -81,6 +81,7 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
   latest request is shown.
 - **Opening a task.** A click on a `TaskCard` changes the selection; `openTree` lays the tickets out with
   `layoutTicketGraph`; `TicketTreeView` adds the dragged offsets and the called tickets and draws cards and SVG arrows.
+  The way of an arrow is kept in numbers (`src/layout/linePath.ts`); the text for SVG is made of them only when it is drawn.
 - **Changes on the canvas.** A drag with the mouse or a pen moves cards with `dragCards`. `TaskTickets` passes every reading
   through `followBoard`, a pure function. When the task has other tickets or other links, `regrowTree` puts the new layout
   where most of the cards have stayed. After a double click on a folder, `enterTask` makes its task the tree. Otherwise the

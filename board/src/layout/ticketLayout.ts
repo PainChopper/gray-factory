@@ -1,5 +1,5 @@
 import type { LinkDirection, LinkStrength, TicketLink } from '../model';
-import { pathPoints } from './edgeHit.ts';
+import { curveAt, curveTo, movePath, pathHeights, polyline, straightTo, type LinePath, type PathPiece, type Point } from './linePath.ts';
 
 export interface LayoutTicketNodeInput {
   id: string;
@@ -10,7 +10,6 @@ export interface LayoutTicketEdgeInput {
   to: string;
   strength: LinkStrength;
   direction: LinkDirection;
-  sections: readonly string[];
   mutual: boolean;
 }
 
@@ -33,18 +32,11 @@ export interface LayoutRoutedEdge {
   from: string;
   to: string;
   kind: LayoutEdgeKind;
-  path: string;
+  path: LinePath;
   /** Left edge and vertical middle of the label of a `cycle` arc; other edges have no label. */
-  labelPos?: { x: number; y: number };
-  /** The x of the vertical run of an arc, right of both of its cards. */
-  laneX?: number;
+  labelPos?: Point;
   /** A drag has turned the route of the layout into a plain curve. */
   bent?: boolean;
-}
-
-export interface TicketLayoutStats {
-  cycleEdgeCount: number;
-  cycleNodeIds: string[];
 }
 
 export interface TicketLayoutResult {
@@ -55,7 +47,8 @@ export interface TicketLayoutResult {
   top: number;
   width: number;
   height: number;
-  stats: TicketLayoutStats;
+  /** The tickets of the task that a mutual dependency runs through, by number. */
+  cycleNodeIds: string[];
 }
 
 interface InternalNode {
@@ -74,8 +67,6 @@ export interface CanvasLink {
   from: string;
   to: string;
   strength: LinkStrength;
-  direction: LinkDirection;
-  sections: string[];
   mutual: boolean;
   kind: LayoutEdgeKind;
 }
@@ -204,7 +195,7 @@ type SideLink = Pick<LayoutRoutedEdge, 'from' | 'to' | 'kind'>;
  * The straight path from one card to another at about the same height with no card between them, or nothing. It keeps off
  * the heights at which side arcs leave (0.45) and enter (0.35) the right edge of the left card.
  */
-function directPath(u: CardRect, v: CardRect, cards: readonly CardRect[]): string | undefined {
+function directPath(u: CardRect, v: CardRect, cards: readonly CardRect[]): LinePath | undefined {
   const [left, right] = u.x < v.x ? [u, v] : [v, u];
   const leftEnd = left.x + left.width;
   if (right.x - leftEnd < DIRECT_MIN_GAP || Math.abs(left.y - right.y) > left.height / 2) return undefined;
@@ -214,7 +205,8 @@ function directPath(u: CardRect, v: CardRect, cards: readonly CardRect[]): strin
     (c) => c !== left && c !== right && c.x < right.x && c.x + c.width > leftEnd && c.y < y && c.y + c.height > y,
   );
   if (blocked) return undefined;
-  return u === left ? `M ${leftEnd} ${y} L ${right.x} ${y}` : `M ${right.x} ${y} L ${leftEnd} ${y}`;
+  const [atLeft, atRight] = [{ x: leftEnd, y }, { x: right.x, y }];
+  return u === left ? polyline([atLeft, atRight]) : polyline([atRight, atLeft]);
 }
 
 /**
@@ -312,9 +304,16 @@ function routeSideArcs(links: readonly SideLink[], cards: readonly CardRect[]): 
   const sideEdges = arcs.map(({ edge, from, to, top, bottom, x, labelY }): LayoutRoutedEdge => {
     const down = to.y >= from.y ? 1 : -1;
     const r = Math.min(ARC_RADIUS, (bottom - top) / 2);
-    const path =
-      `M ${from.x} ${from.y} L ${x - r} ${from.y} Q ${x} ${from.y} ${x} ${from.y + down * r} ` +
-      `L ${x} ${to.y - down * r} Q ${x} ${to.y} ${x - r} ${to.y} L ${to.x} ${to.y}`;
+    const path: LinePath = {
+      start: from,
+      pieces: [
+        straightTo(x - r, from.y),
+        { bends: [{ x, y: from.y }], to: { x, y: from.y + down * r } },
+        straightTo(x, to.y - down * r),
+        { bends: [{ x, y: to.y }], to: { x: x - r, y: to.y } },
+        straightTo(to.x, to.y),
+      ],
+    };
 
     return {
       id: `${edge.from}->${edge.to}:${edge.kind}`,
@@ -323,7 +322,6 @@ function routeSideArcs(links: readonly SideLink[], cards: readonly CardRect[]): 
       kind: edge.kind,
       path,
       labelPos: labelY === undefined ? undefined : { x: x + ARC_LABEL_DX, y: labelY },
-      laneX: x,
     };
   });
   let side = 0;
@@ -357,8 +355,6 @@ export function splitLinks(ids: ReadonlySet<string>, links: readonly LayoutTicke
       from: raw.from,
       to: raw.to,
       strength: raw.strength,
-      direction: raw.direction,
-      sections: [...raw.sections],
       mutual: raw.mutual,
       kind: isForward ? (raw.mutual ? 'cycle' : 'forward') : 'tree',
     });
@@ -430,10 +426,7 @@ export function layoutTicketGraph(
       top: 0,
       width: CARD_W + PAD_X * 2,
       height: PAD_Y * 2,
-      stats: {
-        cycleEdgeCount: 0,
-        cycleNodeIds: [],
-      },
+      cycleNodeIds: [],
     };
   }
 
@@ -989,7 +982,8 @@ export function layoutTicketGraph(
     const srcWrap = wrappedInfo.get(e.from);
     const srcRelLane = bypassLaneRelX.get(e.from);
 
-    let fanExit: { x: number; belowFanY: number; prefix: string } | null = null;
+    /** The way out of a card of a fan, and the x and the height at which it has left the fan. */
+    let fanExit: { way: [Point, ...Point[]]; x: number; belowFanY: number } | null = null;
     if (srcWrap) {
       const parent = byId.get(e.from)!;
       const px = parent.x + parent.w / 2;
@@ -1002,13 +996,13 @@ export function layoutTicketGraph(
         fanExit = {
           x: laneX,
           belowFanY,
-          prefix: `M ${px} ${py} L ${px} ${exitY} L ${laneX} ${exitY}`,
+          way: [{ x: px, y: py }, { x: px, y: exitY }, { x: laneX, y: exitY }],
         };
       } else {
         fanExit = {
           x: px,
           belowFanY,
-          prefix: `M ${px} ${py}`,
+          way: [{ x: px, y: py }],
         };
       }
     }
@@ -1021,22 +1015,21 @@ export function layoutTicketGraph(
       const cx = child.x + child.w / 2;
       const cy = child.y;
       const topBusY = layerY[dstWrap.fg.rank] - 20;
-      const startPrefix = fanExit ? `${fanExit.prefix} L ${fanExit.x} ${topBusY}` : `M ${px} ${py} L ${px} ${topBusY}`;
-
-      let path: string;
+      const way: [Point, ...Point[]] = fanExit ? [...fanExit.way, { x: fanExit.x, y: topBusY }] : [{ x: px, y: py }, { x: px, y: topBusY }];
       if (dstWrap.row === 0) {
-        path = `${startPrefix} L ${cx} ${topBusY} L ${cx} ${cy}`;
+        way.push({ x: cx, y: topBusY });
       } else {
         const rowBusY = cy - FAN_GAP_Y / 2;
         const gx = dstWrap.fg.gutterX;
-        path = `${startPrefix} L ${gx} ${topBusY} L ${gx} ${rowBusY} L ${cx} ${rowBusY} L ${cx} ${cy}`;
+        way.push({ x: gx, y: topBusY }, { x: gx, y: rowBusY }, { x: cx, y: rowBusY });
       }
+      way.push({ x: cx, y: cy });
       routedEdges.push({
         id: `${e.from}->${e.to}:${e.kind}`,
         from: e.from,
         to: e.to,
         kind: e.kind,
-        path,
+        path: polyline(way),
       });
       continue;
     }
@@ -1045,28 +1038,29 @@ export function layoutTicketGraph(
       if (idx === 0) return { x: it.x + it.w / 2, y: it.y + it.h };
       return { x: it.x + it.w / 2, y: it.y };
     });
-    let d: string;
+    let start = pts[0];
+    const pieces: PathPiece[] = [];
     let startIdx = 0;
     if (fanExit) {
       const b = pts[1];
       const dy = Math.max(16, (b.y - fanExit.belowFanY) * 0.52);
-      d = `${fanExit.prefix} L ${fanExit.x} ${fanExit.belowFanY} C ${fanExit.x} ${fanExit.belowFanY + dy}, ${b.x} ${b.y - dy}, ${b.x} ${b.y}`;
+      const out = polyline([...fanExit.way, { x: fanExit.x, y: fanExit.belowFanY }]);
+      start = out.start;
+      pieces.push(...out.pieces, curveTo({ x: fanExit.x, y: fanExit.belowFanY + dy }, { x: b.x, y: b.y - dy }, b));
       startIdx = 1;
-    } else {
-      d = `M ${pts[0].x} ${pts[0].y}`;
     }
     for (let i = startIdx; i < pts.length - 1; i++) {
       const a = pts[i];
       const b = pts[i + 1];
       const dy = Math.max(20, (b.y - a.y) * 0.52);
-      d += ` C ${a.x} ${a.y + dy}, ${b.x} ${b.y - dy}, ${b.x} ${b.y}`;
+      pieces.push(curveTo({ x: a.x, y: a.y + dy }, { x: b.x, y: b.y - dy }, b));
     }
     routedEdges.push({
       id: `${e.from}->${e.to}:${e.kind}`,
       from: e.from,
       to: e.to,
       kind: e.kind,
-      path: d,
+      path: { start, pieces },
     });
   }
 
@@ -1111,10 +1105,7 @@ export function layoutTicketGraph(
     top: 0,
     width,
     height,
-    stats: {
-      cycleEdgeCount: arcEdges.filter((edge) => edge.mutual).length,
-      cycleNodeIds: [...cycleNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
-    },
+    cycleNodeIds: [...cycleNodeSet].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
   };
 }
 
@@ -1134,11 +1125,6 @@ export function isShifted(offsets: CardOffsets, id: string): boolean {
   return offset !== undefined && (Math.abs(offset.dx) >= SHIFT_EPSILON || Math.abs(offset.dy) >= SHIFT_EPSILON);
 }
 
-/** All numbers of the paths built here are `x y` pairs. */
-export function translatePath(path: string, { dx, dy }: CardOffset): string {
-  return path.replace(/(-?[\d.e+-]+) (-?[\d.e+-]+)/g, (_, x, y) => `${Number(x) + dx} ${Number(y) + dy}`);
-}
-
 /** The same layout at another place of the canvas. */
 export function moveLayout(layout: TicketLayoutResult, { x: dx, y: dy }: { x: number; y: number }): TicketLayoutResult {
   return {
@@ -1146,9 +1132,8 @@ export function moveLayout(layout: TicketLayoutResult, { x: dx, y: dy }: { x: nu
     nodes: layout.nodes.map((n) => ({ ...n, x: n.x + dx, y: n.y + dy })),
     edges: layout.edges.map((edge) => ({
       ...edge,
-      path: translatePath(edge.path, { dx, dy }),
+      path: movePath(edge.path, dx, dy),
       labelPos: edge.labelPos && { x: edge.labelPos.x + dx, y: edge.labelPos.y + dy },
-      laneX: edge.laneX === undefined ? undefined : edge.laneX + dx,
     })),
     left: layout.left + dx,
     top: layout.top + dy,
@@ -1185,10 +1170,10 @@ export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffset
     const a = shifts.get(edge.from) ?? still;
     const b = shifts.get(edge.to) ?? still;
     if (Math.abs(a.dx - b.dx) < SHIFT_EPSILON && Math.abs(a.dy - b.dy) < SHIFT_EPSILON) {
-      return { ...edge, path: translatePath(edge.path, a) };
+      return { ...edge, path: movePath(edge.path, a.dx, a.dy) };
     }
     const path = linkCurve(byId.get(edge.from)!, byId.get(edge.to)!);
-    heights.push(...pathPoints(path).filter((_, i) => i % 2 === 1));
+    heights.push(...pathHeights(path));
     return { ...edge, path, bent: true };
   });
 
@@ -1206,13 +1191,13 @@ export function applyCardOffsets(layout: TicketLayoutResult, offsets: CardOffset
 }
 
 /** A curve from the bottom of one card to the top of another. */
-export function linkCurve(u: LayoutPositionedNode, v: LayoutPositionedNode): string {
+export function linkCurve(u: LayoutPositionedNode, v: LayoutPositionedNode): LinePath {
   const x1 = u.x + u.width / 2;
   const y1 = u.y + u.height;
   const x2 = v.x + v.width / 2;
   const y2 = v.y;
   const bend = Math.max(40, Math.abs(y2 - y1) * 0.52);
-  return `M ${x1} ${y1} C ${x1} ${y1 + bend}, ${x2} ${y2 - bend}, ${x2} ${y2}`;
+  return { start: { x: x1, y: y1 }, pieces: [curveTo({ x: x1, y: y1 + bend }, { x: x2, y: y2 - bend }, { x: x2, y: y2 })] };
 }
 
 /** The straight piece a line needs before its tip: a little more than the widest arrow is long. */
@@ -1223,53 +1208,47 @@ const TIP_STRAY = 1;
 const LOOP = 110;
 const LOOP_SHARE = 0.25;
 
-const PAIR = String.raw`(-?[\d.e+-]+) (-?[\d.e+-]+)`;
-/** A path that ends with a curve, and one that ends with a rounded corner and a straight piece. */
-const LAST_CURVE = new RegExp(`^(.*) C ${PAIR}, ${PAIR}, ${PAIR}$`);
-const LAST_CORNER = new RegExp(`^M ${PAIR} L ${PAIR} Q ${PAIR}, ${PAIR} L ${PAIR}$`);
-
 /**
  * The same way with a straight piece before the tip, in the direction the tip points. A curve that leans at the tip ends
  * sooner and, on its way down or up into a card, may take a wider loop, up to `loop`, the farther aside it comes from.
- * A corner too near to the end is rounded less.
+ * The corner of a line that turns once is rounded less when it is too near to the end. Every other line that ends with a
+ * straight piece keeps it as it is, also a side arc, which turns twice and may end with less than the tip is long.
  */
-function straightTip(path: string, loop: number): string {
-  const corner = path.match(LAST_CORNER);
-  if (corner) {
-    const [ax, ay, nx, ny, bx, by, cx, cy, x, y] = corner.slice(1).map(Number);
-    const tail = Math.hypot(x - cx, y - cy);
-    const r = Math.hypot(x - bx, y - by) - TIP;
+function straightTip(path: LinePath, loop: number): LinePath {
+  const { start, pieces } = path;
+  const [first, turn] = pieces;
+  const { bends, to: end } = pieces.at(-1)!;
+  if (pieces.length === 3 && first.bends.length === 0 && turn.bends.length === 1 && bends.length === 0) {
+    const [corner] = turn.bends;
+    const tail = Math.hypot(end.x - turn.to.x, end.y - turn.to.y);
+    const r = Math.hypot(end.x - corner.x, end.y - corner.y) - TIP;
     if (tail >= TIP - 3 || r <= 0) return path;
-    const at = (px: number, py: number) => {
-      const k = r / Math.hypot(px - bx, py - by);
-      return `${bx + (px - bx) * k} ${by + (py - by) * k}`;
+    const at = ({ x, y }: Point): Point => {
+      const k = r / Math.hypot(x - corner.x, y - corner.y);
+      return { x: corner.x + (x - corner.x) * k, y: corner.y + (y - corner.y) * k };
     };
-    return `M ${ax} ${ay} L ${at(nx, ny)} Q ${bx} ${by}, ${at(cx, cy)} L ${x} ${y}`;
+    return { start, pieces: [{ bends: [], to: at(first.to) }, { bends: [corner], to: at(turn.to) }, { bends: [], to: end }] };
   }
-  const curve = path.match(LAST_CURVE);
-  if (!curve) return path;
-  const prefix = curve[1];
-  const [c1x, c1y, c2x, c2y, x, y] = curve.slice(2).map(Number);
-  const [x0, y0] = prefix.match(/-?[\d.]+(?:e[+-]?\d+)?/g)!.slice(-2).map(Number);
-  const handle = Math.hypot(x - c2x, y - c2y);
-  const [dx, dy] = [(x - c2x) / handle, (y - c2y) / handle];
+  if (bends.length !== 2) return path;
+  const [out, into] = bends;
+  const from = pieces.at(-2)?.to ?? start;
+  const { x, y } = end;
+  const handle = Math.hypot(x - into.x, y - into.y);
+  const [dx, dy] = [(x - into.x) / handle, (y - into.y) / handle];
   // How far the curve is from the line of its tip where the tip ends.
   let stray = Infinity;
   for (let i = 99; i >= 0; i--) {
-    const t = i / 100;
-    const s = 1 - t;
-    const [a, b, c, e] = [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t];
-    const px = a * x0 + b * c1x + c * c2x + e * x - x;
-    const py = a * y0 + b * c1y + c * c2y + e * y - y;
+    const at = curveAt(i / 100, from, out, into, end);
+    const [px, py] = [at.x - x, at.y - y];
     if (-(px * dx + py * dy) < TIP) continue;
     stray = Math.abs(px * dy - py * dx);
     break;
   }
   if (stray <= TIP_STRAY) return path;
   const upright = Math.abs(dy) > Math.abs(dx);
-  const reach = upright ? Math.max(handle, Math.min(loop, Math.abs(x - x0) * LOOP_SHARE)) : Math.max(handle - TIP, TIP);
+  const reach = upright ? Math.max(handle, Math.min(loop, Math.abs(x - from.x) * LOOP_SHARE)) : Math.max(handle - TIP, TIP);
   const [fx, fy] = [x - dx * TIP, y - dy * TIP];
-  return `${prefix} C ${c1x} ${c1y}, ${fx - dx * reach} ${fy - dy * reach}, ${fx} ${fy} L ${x} ${y}`;
+  return { start, pieces: [...pieces.slice(0, -1), curveTo(out, { x: fx - dx * reach, y: fy - dy * reach }, { x: fx, y: fy }), straightTo(x, y)] };
 }
 
 /**
@@ -1285,7 +1264,7 @@ export function straightTips(layout: TicketLayoutResult): TicketLayoutResult {
     if (path === edge.path) return edge;
     changed = true;
     // A wider loop may rise over the top of the canvas.
-    top = Math.min(top, ...pathPoints(path).filter((_, i) => i % 2 === 1).map((y) => y - PAD_Y));
+    top = Math.min(top, ...pathHeights(path).map((y) => y - PAD_Y));
     return { ...edge, path };
   });
   return changed ? { ...layout, edges, top, height: layout.height + layout.top - top } : layout;

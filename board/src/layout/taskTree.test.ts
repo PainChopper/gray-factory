@@ -170,6 +170,6 @@ test('a closed ticket takes along those left with no line to the tree', () => {
 test('the cycles are counted as the layout counts them', () => {
   const links = [...LINKS, link('T0022', 'T0021', { direction: 'forward', mutual: true }), link('T0023', 'T0022', { direction: 'forward' }), link('T0601', 'T0023', { direction: 'forward', mutual: true })];
   assert.equal(countCycles(TASKS[1], links), 1);
-  assert.equal(layoutTicketGraph(TASKS[1].map((id) => ({ id })), links).stats.cycleEdgeCount, 1);
+  assert.equal(layoutTicketGraph(TASKS[1].map((id) => ({ id })), links).edges.filter((edge) => edge.kind === 'cycle').length, 1);
   assert.equal(countCycles([], links), 0);
 });

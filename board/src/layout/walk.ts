@@ -20,7 +20,7 @@ import {
 } from './ticketLayout.ts';
 import { findOpenPlace, findPlace, GAP_X, GAP_Y, overlap, type Place } from './freePlace.ts';
 import { stayShift } from './regrow.ts';
-import { pathPoints } from './edgeHit.ts';
+import { pathPoints } from './linePath.ts';
 import { ARC_PORT, CARD_HARM, comesNear, CROSS_HARM, crosses, drawnLine, openWay, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
 
 /** A ticket of another task that a chip has called onto the canvas, at the place the board chose for it. */
@@ -389,8 +389,8 @@ export function addWalk(own: TicketLayoutResult, walk: Walk, { links, parents }:
   for (const node of called) {
     const folder = folderOf.get(node.id);
     if (!folder) continue;
-    const { path } = openWay(folder, node, TREE_PORT, nodes.filter((n) => taskOf.get(n.id) !== folder.id), lines);
-    lines.push(drawnLine(folder.id, node.id, path));
+    const { path, line } = openWay(folder, node, TREE_PORT, nodes.filter((n) => taskOf.get(n.id) !== folder.id), lines);
+    lines.push(line);
     edges.push({ id: `${folder.id}->${node.id}`, from: folder.id, to: node.id, kind: 'folder', path });
   }
   for (const { from, to, kind } of links) {

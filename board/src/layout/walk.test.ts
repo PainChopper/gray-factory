@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
-import { pathPoints } from './edgeHit.ts';
+import { pathPoints } from './linePath.ts';
 import { applyCardOffsets, branchIds, dragCards, hiddenLinks, layoutTicketGraph, moveLayout, type CardOffsets, type LayoutPositionedNode } from './ticketLayout.ts';
 import { NO_DRAGS, regrowTree } from './regrow.ts';
 import {
@@ -291,8 +291,9 @@ test('a link at the same height goes from side to side, and the folder is tied t
   const steps: Step[] = [['T0050', 7, 'T0090', 'in'], ['T0051', 7, 'T0102', 'in']];
   const { nodes, edges } = callAll(steps, [link('T0050', 'T0051')]).picture;
   const [card, caller] = ['T0050', 'T0090'].map((id) => nodeOf(nodes, id));
-  const [x1, y1, , , , , x2, y2] = edges.find((e) => e.id === 'T0050->T0090:tree')!.path.match(/-?[\d.]+/g)!.map(Number);
-  assert.deepStrictEqual([x1, x2, y1], [card.x + card.width, caller.x, y2]);
+  const { start, pieces } = edges.find((e) => e.id === 'T0050->T0090:tree')!.path;
+  const end = pieces.at(-1)!.to;
+  assert.deepStrictEqual([start.x, end.x, start.y], [card.x + card.width, caller.x, end.y]);
   assert.deepStrictEqual(edges.filter((e) => e.kind === 'folder').map((e) => e.to), ['T0050']);
   const free = callAll(steps).picture;
   assert.deepStrictEqual(free.edges.filter((e) => e.kind === 'folder').map((e) => e.to), ['T0050', 'T0051']);

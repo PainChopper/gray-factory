@@ -1,6 +1,7 @@
 import { CLEARANCE, comesNear, drawnLine, merge, MERGE_GAP, openWay, roundCorners, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
 import type { Place } from './freePlace.ts';
-import { PAD_X, PAD_Y, TIP, translatePath, undrawnLinks, type LayoutPositionedNode, type LayoutRoutedEdge, type LayoutTicketEdgeInput, type TicketLayoutResult } from './ticketLayout.ts';
+import { movePath, type LinePath } from './linePath.ts';
+import { PAD_X, PAD_Y, TIP, undrawnLinks, type LayoutPositionedNode, type LayoutRoutedEdge, type LayoutTicketEdgeInput, type TicketLayoutResult } from './ticketLayout.ts';
 
 /** The lanes beside a card: the nearest one, the step to the next ones and their number. */
 const LANE = 8;
@@ -93,7 +94,7 @@ function firstFrom(values: readonly number[], value: number): number {
 }
 
 /** The cheapest way from `u` to `v` along the lanes that goes under no card and along no line, or nothing. */
-function wayRound(u: LayoutPositionedNode, v: LayoutPositionedNode, all: readonly LayoutPositionedNode[], lines: readonly DrawnLine[], room: number): string | undefined {
+function wayRound(u: LayoutPositionedNode, v: LayoutPositionedNode, all: readonly LayoutPositionedNode[], lines: readonly DrawnLine[], room: number): LinePath | undefined {
   const [left, right] = [Math.min(u.x, v.x) - room, Math.max(u.x + u.width, v.x + v.width) + room];
   const [top, bottom] = [Math.min(u.y, v.y) - room, Math.max(u.y + u.height, v.y + v.height) + room];
   const cards = all.filter((n) => n.x < right && n.x + n.width > left && n.y < bottom && n.y + n.height > top);
@@ -233,8 +234,8 @@ class Queue {
 }
 
 /** The cheapest free way from `u` to `v`, as a path and as a line on the canvas. */
-function routeLink(u: LayoutPositionedNode, v: LayoutPositionedNode, nodes: readonly LayoutPositionedNode[], lines: readonly DrawnLine[]): { path: string; line: DrawnLine } {
-  let found: { path: string; line: DrawnLine } | undefined;
+function routeLink(u: LayoutPositionedNode, v: LayoutPositionedNode, nodes: readonly LayoutPositionedNode[], lines: readonly DrawnLine[]): { path: LinePath; line: DrawnLine } {
+  let found: { path: LinePath; line: DrawnLine } | undefined;
   // Where all lanes near by are taken, the line goes farther out.
   for (const room of [ROOM, Infinity]) {
     const path = wayRound(u, v, nodes, lines, room);
@@ -259,29 +260,34 @@ export interface AddedLinks {
 /**
  * The picture with an arrow of its own for every link between its cards. The cards and the arrows there keep their places;
  * the new ones go round the cards. The short ones come first and take the nearer lanes. In a drag only the arrows that
- * the drag concerns are looked for: the others stay, and the picture follows the pointer.
+ * the drag concerns are looked for: the others stay, and the picture follows the pointer. `last` is what was `added` to
+ * the picture before; while nothing has changed since, `added` is the same object.
  */
-export function drawAllLinks(layout: TicketLayoutResult, links: readonly LayoutTicketEdgeInput[], dragging = false, memory: { current: AddedLinks | null } = { current: null }): TicketLayoutResult {
+export function drawAllLinks(
+  layout: TicketLayoutResult,
+  links: readonly LayoutTicketEdgeInput[],
+  dragging = false,
+  last: AddedLinks | null = null,
+): { picture: TicketLayoutResult; added: AddedLinks | null } {
   const { nodes } = layout;
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const undrawn = undrawnLinks(layout, links);
-  if (undrawn.length === 0) return layout;
-  const last = memory.current;
+  if (undrawn.length === 0) return { picture: layout, added: last };
   const key = JSON.stringify([nodes.map(({ id, x, y }) => [id, x, y]), layout.edges.map(({ path }) => path), undrawn.map(({ from, to }) => [from, to])]);
-  let edges = last?.edges ?? [];
-  if (last?.key !== key || (last.kept && !dragging)) {
+  let added = last;
+  if (added?.key !== key || (added.kept && !dragging)) {
     const before = new Map(dragging ? last?.edges.map((edge) => [edge.id, edge]) : []);
     const lines = layout.edges.map((edge) => drawnLine(edge.from, edge.to, edge.path));
-    const paths = new Map<string, string>();
-    const added = undrawn.map((link) => ({ ...link, id: `${link.from}->${link.to}:${link.kind}`, u: byId.get(link.from)!, v: byId.get(link.to)! }));
-    for (const { id, u, v } of added) {
+    const paths = new Map<string, LinePath>();
+    const missing = undrawn.map((link) => ({ ...link, id: `${link.from}->${link.to}:${link.kind}`, u: byId.get(link.from)!, v: byId.get(link.to)! }));
+    for (const { id, u, v } of missing) {
       const edge = before.get(id);
       const [a, b] = [last?.nodes.get(u.id), last?.nodes.get(v.id)];
       if (!edge || !a || !b) continue;
       const by = { dx: u.x - a.x, dy: u.y - a.y };
       // The ends of the line have to have moved alike.
       if (Math.hypot(v.x - b.x - by.dx, v.y - b.y - by.dy) > 0.01) continue;
-      const path = by.dx === 0 && by.dy === 0 ? edge.path : translatePath(edge.path, by);
+      const path = by.dx === 0 && by.dy === 0 ? edge.path : movePath(edge.path, by.dx, by.dy);
       const line = drawnLine(u.id, v.id, path);
       // Only a card that has moved against the arrow can have got into its way: a corner passes others closely.
       const moved = (n: LayoutPositionedNode) => {
@@ -292,19 +298,19 @@ export function drawAllLinks(layout: TicketLayoutResult, links: readonly LayoutT
       paths.set(id, path);
       lines.push(line);
     }
-    const far = ({ u, v }: (typeof added)[number]) => Math.abs(u.x - v.x) + Math.abs(u.y - v.y);
-    for (const { id, u, v } of added.filter((link) => !paths.has(link.id)).sort((a, b) => far(a) - far(b))) {
+    const far = ({ u, v }: (typeof missing)[number]) => Math.abs(u.x - v.x) + Math.abs(u.y - v.y);
+    for (const { id, u, v } of missing.filter((link) => !paths.has(link.id)).sort((a, b) => far(a) - far(b))) {
       const { path, line } = routeLink(u, v, nodes, lines);
       paths.set(id, path);
       lines.push(line);
     }
-    edges = added.map(({ id, from, to, kind }) => ({ id, from, to, kind, path: paths.get(id)! }));
-    memory.current = { key, nodes: byId, edges, kept: dragging };
+    added = { key, nodes: byId, edges: missing.map(({ id, from, to, kind }) => ({ id, from, to, kind, path: paths.get(id)! })), kept: dragging };
   }
+  const { edges } = added;
   const boxes = edges.map(({ from, to, path }) => drawnLine(from, to, path).box);
   const left = Math.min(layout.left, ...boxes.map((box) => box[0] - PAD_X));
   const top = Math.min(layout.top, ...boxes.map((box) => box[1] - PAD_Y));
-  return {
+  const picture = {
     ...layout,
     edges: [...layout.edges, ...edges],
     left,
@@ -312,4 +318,5 @@ export function drawAllLinks(layout: TicketLayoutResult, links: readonly LayoutT
     width: Math.max(layout.left + layout.width, ...boxes.map((box) => box[2] + PAD_X)) - left,
     height: Math.max(layout.top + layout.height, ...boxes.map((box) => box[3] + PAD_Y)) - top,
   };
+  return { picture, added };
 }

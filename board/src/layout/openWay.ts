@@ -1,5 +1,5 @@
-import { pathPoints } from './edgeHit.ts';
 import type { Place } from './freePlace';
+import { curveTo, pathPoints, straightTo, type LinePath, type PathPiece } from './linePath.ts';
 import { linkCurve, type LayoutPositionedNode } from './ticketLayout.ts';
 
 /** Cards at least this far apart sideways are tied from side to side. */
@@ -58,19 +58,20 @@ function elbow(u: LayoutPositionedNode, v: LayoutPositionedNode, port: number): 
  * other, then those that turn once. Links leave a card at its bottom and come in at its top: a way that does the
  * opposite is easily taken for another link of that card, which counts as harm.
  */
-function shortWays(u: LayoutPositionedNode, v: LayoutPositionedNode, port: number): { path: string; harm: number }[] {
+function shortWays(u: LayoutPositionedNode, v: LayoutPositionedNode, port: number): { path: LinePath; harm: number }[] {
   const toRight = v.x + v.width / 2 >= u.x + u.width / 2;
   const [left, right] = toRight ? [u, v] : [v, u];
   const down = v.y + v.height / 2 >= u.y + u.height / 2;
   const [x1, x2] = [u.x + u.width / 2, v.x + v.width / 2];
   const [y1, y2] = down ? [u.y + u.height, v.y] : [u.y, v.y + v.height];
   const bend = Math.max(40, Math.abs(y1 - y2) * 0.52) * (down ? 1 : -1);
-  const upright = down ? linkCurve(u, v) : `M ${x1} ${y1} C ${x1} ${y1 + bend}, ${x2} ${y2 - bend}, ${x2} ${y2}`;
+  const upright = down ? linkCurve(u, v) : { start: { x: x1, y: y1 }, pieces: [curveTo({ x: x1, y: y1 + bend }, { x: x2, y: y2 - bend }, { x: x2, y: y2 })] };
   if (right.x - left.x - left.width < SIDE_GAP) return [{ path: upright, harm: 0 }];
   const [sx1, sy1] = [toRight ? u.x + u.width : u.x, u.y + u.height * port];
   const [sx2, sy2] = [toRight ? v.x : v.x + v.width, v.y + v.height * port];
   const middle = (sx1 + sx2) / 2;
-  const ways = [{ path: `M ${sx1} ${sy1} C ${middle} ${sy1}, ${middle} ${sy2}, ${sx2} ${sy2}`, harm: 0 }];
+  const sideways = { start: { x: sx1, y: sy1 }, pieces: [curveTo({ x: middle, y: sy1 }, { x: middle, y: sy2 }, { x: sx2, y: sy2 })] };
+  const ways: { path: LinePath; harm: number }[] = [{ path: sideways, harm: 0 }];
   const out = elbow(u, v, port);
   const into = elbow(v, u, port)?.reverse();
   if (out) ways.push({ path: roundCorners(out, CORNER), harm: out[1].y > out[0].y ? 0 : WRONG_SIDE_HARM });
@@ -80,18 +81,20 @@ function shortWays(u: LayoutPositionedNode, v: LayoutPositionedNode, port: numbe
 }
 
 /** A line through the points, its corners rounded by `radius` where there is room for that. */
-export function roundCorners(points: readonly Place[], radius: number): string {
+export function roundCorners(points: readonly Place[], radius: number): LinePath {
   const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
   // Two corners share the piece between them.
   const room = (i: number) => (i === 0 || i === lengths.length - 1 ? lengths[i] : lengths[i] / 2);
-  let path = `M ${points[0].x} ${points[0].y}`;
+  const pieces: PathPiece[] = [];
   for (let i = 1; i < points.length - 1; i++) {
     const b = points[i];
     const r = Math.min(radius, room(i - 1), room(i));
-    const near = (p: Place, length: number) => `${b.x + (p.x - b.x) * (r / length)} ${b.y + (p.y - b.y) * (r / length)}`;
-    path += ` L ${near(points[i - 1], lengths[i - 1])} Q ${b.x} ${b.y}, ${near(points[i + 1], lengths[i])}`;
+    const near = (p: Place, length: number) => ({ x: b.x + (p.x - b.x) * (r / length), y: b.y + (p.y - b.y) * (r / length) });
+    const before = near(points[i - 1], lengths[i - 1]);
+    pieces.push(straightTo(before.x, before.y), { bends: [b], to: near(points[i + 1], lengths[i]) });
   }
-  return `${path} L ${points.at(-1)!.x} ${points.at(-1)!.y}`;
+  const end = points.at(-1)!;
+  return { start: points[0], pieces: [...pieces, straightTo(end.x, end.y)] };
 }
 
 /** A straight piece of a line, up and down or from side to side. */
@@ -113,7 +116,7 @@ export interface DrawnLine {
   runs: readonly Run[];
 }
 
-export function drawnLine(from: string, to: string, path: string): DrawnLine {
+export function drawnLine(from: string, to: string, path: LinePath): DrawnLine {
   const points = pathPoints(path);
   const runs: Run[] = [];
   for (let i = 2; i < points.length; i += 2) {
@@ -142,7 +145,7 @@ export function merge(a: DrawnLine, b: DrawnLine): boolean {
 }
 
 /** Of the short ways the first one with the least harm: from the cards over it and from the drawn `lines` it merges with. */
-export function openWay(u: LayoutPositionedNode, v: LayoutPositionedNode, port: number, nodes: readonly LayoutPositionedNode[], lines: readonly DrawnLine[]): { path: string; line: DrawnLine; harm: number } {
+export function openWay(u: LayoutPositionedNode, v: LayoutPositionedNode, port: number, nodes: readonly LayoutPositionedNode[], lines: readonly DrawnLine[]): { path: LinePath; line: DrawnLine; harm: number } {
   // The ways hardly leave the space between the two cards.
   const [left, top] = [Math.min(u.x, v.x) - REACH, Math.min(u.y, v.y) - REACH];
   const [right, bottom] = [Math.max(u.x + u.width, v.x + v.width) + REACH, Math.max(u.y + u.height, v.y + v.height) + REACH];

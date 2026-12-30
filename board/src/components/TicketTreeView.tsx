@@ -2,8 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from 'react-dom';
 import { drawAllLinks, type AddedLinks } from '../layout/allLinks';
 import { NO_DRAGS, type Drags } from '../layout/regrow';
-import { nearestEdge, pathPoints } from '../layout/edgeHit';
+import { nearestEdge } from '../layout/edgeHit';
 import { branchOf, highlightOf, litFoldersOf } from '../layout/highlight';
+import { pathPoints, pathText } from '../layout/linePath';
 import { applyCardOffsets, branchIds, dragCards, hiddenLinks, straightTips, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
 import {
   addWalk,
@@ -169,11 +170,17 @@ export function TicketTreeView({
   // The picture only: the search of a place reads the lines as they are routed.
   const drawn = useMemo(() => straightTips(addWalk(ownLayout, walk, calledLinks)), [ownLayout, walk, calledLinks]);
   const [draggedCard, setDraggedCard] = useState<{ id: string; withBranch: boolean } | null>(null);
-  const addedLinksRef = useRef<AddedLinks | null>(null);
-  const layout = useMemo(
-    () => (showAllLinks ? drawAllLinks(drawn, links, draggedCard !== null, addedLinksRef) : drawn),
-    [drawn, links, draggedCard, showAllLinks],
+  const isCardDragged = draggedCard !== null;
+  // The arrows added to the last picture: a drag goes on from them.
+  const [lastAdded, setLastAdded] = useState<AddedLinks | null>(null);
+  const { picture: layout, added } = useMemo(
+    () => (showAllLinks ? drawAllLinks(drawn, links, isCardDragged, lastAdded) : { picture: drawn, added: lastAdded }),
+    [drawn, links, isCardDragged, showAllLinks, lastAdded],
   );
+  // During the render: the same picture drawn from them adds nothing new, so this happens once for a change.
+  if (added !== lastAdded) setLastAdded(added);
+  // Once for a picture: every move of the field renders the tree, and the texts of 150 arrows take about a millisecond.
+  const pathTexts = useMemo(() => layout.edges.map(({ path }) => pathText(path)), [layout]);
   // How many tickets each task has on the whole board, for the folders.
   const ticketCounts = useMemo(() => {
     const counts = new Map<number, number>();
@@ -560,7 +567,7 @@ export function TicketTreeView({
               </marker>
             </defs>
 
-            {layout.edges.map((edge) => {
+            {layout.edges.map((edge, i) => {
               const isTold = edge.id === toldLine;
               const isHi = isTold || (highlight.active && highlight.edges.has(edge.id));
               // The line of a folder stands for no link: it keeps its look to a lit card and fades to any other.
@@ -580,7 +587,7 @@ export function TicketTreeView({
               return (
                 <g key={edge.id}>
                   <path
-                    d={edge.path}
+                    d={pathTexts[i]}
                     className={`edge-path ${edge.kind}${isHi ? ' hi' : ''}${isDim ? ' dimmed' : ''}${inBranch ? ' branch' : ''}${isTold ? ' told' : ''}`}
                     // As thick on the screen at any zoom.
                     style={isTold ? { strokeWidth: TOLD_LINE_WIDTH / view.scale } : undefined}

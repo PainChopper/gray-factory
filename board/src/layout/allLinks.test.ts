@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
 import { drawAllLinks, type AddedLinks } from './allLinks.ts';
+import { pathPoints, pathText } from './linePath.ts';
 import { drawnLine, merge, runsUnder } from './openWay.ts';
 import { applyCardOffsets, hiddenLinks, layoutTicketGraph, TIP, type TicketLayoutResult } from './ticketLayout.ts';
 import { addWalk, callTicket, NO_WALK, walkLinks } from './walk.ts';
@@ -14,7 +15,22 @@ const CHAIN = [1, 2, 3, 4, 5, 6];
 const LINKS = CHAIN.flatMap((to) => CHAIN.filter((from) => from < to).map((from) => link(from, to)));
 const chain = layoutTicketGraph(CHAIN.map((n) => ({ id: idOf(n) })), LINKS);
 
-const lineOf = (picture: TicketLayoutResult, id: string) => picture.edges.find((edge) => edge.id === id)!.path;
+const pathOf = (picture: TicketLayoutResult, id: string) => picture.edges.find((edge) => edge.id === id)!.path;
+/** The same text for the same way. */
+const lineOf = (picture: TicketLayoutResult, id: string) => pathText(pathOf(picture, id));
+const drawAnew = (layout: TicketLayoutResult, links: readonly TicketLink[] = LINKS) => drawAllLinks(layout, links).picture;
+
+/** Draws one picture after another, each from the arrows added to the former one, as the tree does. */
+function drawInTurn() {
+  let last: AddedLinks | null = null;
+  return (layout: TicketLayoutResult, dragging = false): TicketLayoutResult => {
+    const { picture, added } = drawAllLinks(layout, LINKS, dragging, last);
+    // The tree keeps them while it is rendered: another object for the same picture would make it render without end.
+    assert.equal(drawAllLinks(layout, LINKS, dragging, added).added, added);
+    last = added;
+    return picture;
+  };
+}
 
 /** Every link has one arrow, what was there is as it was, and the new arrows are in sight and apart from all others. */
 function assertAllDrawn(before: TicketLayoutResult, after: TicketLayoutResult, links: readonly TicketLink[]): void {
@@ -35,13 +51,13 @@ function assertAllDrawn(before: TicketLayoutResult, after: TicketLayoutResult, l
 
 test('every link gets an arrow of its own, clear of the cards and of the other arrows, and none tells about a hidden link', () => {
   assert.ok(hiddenLinks(chain, LINKS).size > 0);
-  const all = drawAllLinks(chain, LINKS);
+  const all = drawAnew(chain);
   assertAllDrawn(chain, all, LINKS);
   assert.equal(hiddenLinks(all, LINKS).size, 0);
 });
 
 test('an added arrow leaves the edge of one card and comes straight into the other', () => {
-  const all = drawAllLinks(chain, LINKS);
+  const all = drawAnew(chain);
   for (const { from, to, path } of all.edges.slice(chain.edges.length)) {
     const { points } = drawnLine(from, to, path);
     const onEdge = (id: string, x: number, y: number) => {
@@ -60,45 +76,45 @@ test('the links of a called ticket get their arrows too', () => {
   const walk = callTicket(NO_WALK, { own: chain, links }, { id: idOf(9), taskId: 7, callerId: idOf(1) });
   const picture = addWalk(chain, walk, walkLinks(chain.nodes.map((n) => n.id), walk.tickets, links));
   assert.ok(!picture.edges.some((edge) => edge.id === 'T0001->T0009:tree'));
-  assertAllDrawn(picture, drawAllLinks(picture, links), links);
+  assertAllDrawn(picture, drawAnew(picture, links), links);
 });
 
 test('in a drag the arrows between the other cards stay, and after it the picture is the one found anew', () => {
-  const memory: { current: AddedLinks | null } = { current: null };
-  const before = drawAllLinks(chain, LINKS, false, memory);
+  const draw = drawInTurn();
+  const before = draw(chain);
   // The card between the ends of T0001 -> T0003 goes away: there is a shorter way now.
   const moved = applyCardOffsets(chain, new Map([[idOf(2), { dx: 900, dy: 0 }]]));
-  const during = drawAllLinks(moved, LINKS, true, memory);
+  const during = draw(moved, true);
   for (const { id, from, to } of before.edges.slice(chain.edges.length)) {
     assert.equal(lineOf(during, id) === lineOf(before, id), from !== idOf(2) && to !== idOf(2), id);
   }
-  const after = drawAllLinks(moved, LINKS, false, memory);
+  const after = draw(moved);
   assert.ok(lineOf(after, 'T0001->T0003:tree') !== lineOf(before, 'T0001->T0003:tree'));
-  assert.deepStrictEqual(after, drawAllLinks(moved, LINKS));
-  assert.deepStrictEqual(drawAllLinks(chain, LINKS, false, memory), before);
+  assert.deepStrictEqual(after, drawAnew(moved));
+  assert.deepStrictEqual(draw(chain), before);
 });
 
 test('an arrow gives way to a card dragged over it, and goes along when both of its cards are dragged alike', () => {
-  const memory: { current: AddedLinks | null } = { current: null };
-  const before = drawAllLinks(chain, LINKS, false, memory);
+  const draw = drawInTurn();
+  const before = draw(chain);
   const id = 'T0001->T0003:tree';
   // A point of its way past the card between its ends.
-  const x = drawnLine('', '', lineOf(before, id)).runs.find((run) => run.upright && run.end - run.start > 132)!.at;
+  const x = drawnLine('', '', pathOf(before, id)).runs.find((run) => run.upright && run.end - run.start > 132)!.at;
   const [aside, two] = [chain.nodes.find((n) => n.id === idOf(6))!, chain.nodes.find((n) => n.id === idOf(2))!];
   // Over the arrow, beside the card it goes round.
   const over = applyCardOffsets(chain, new Map([[idOf(6), { dx: (x > two.x ? two.x + two.width + 4 : two.x - 4 - aside.width) - aside.x, dy: two.y - aside.y }]]));
-  assert.ok(lineOf(drawAllLinks(over, LINKS, true, memory), id) !== lineOf(before, id));
+  assert.ok(lineOf(draw(over, true), id) !== lineOf(before, id));
 
-  drawAllLinks(chain, LINKS, false, memory);
+  draw(chain);
   const alike = applyCardOffsets(chain, new Map(CHAIN.map((n) => [idOf(n), { dx: 50, dy: -30 }])));
-  const [a, b] = [before, drawAllLinks(alike, LINKS, true, memory)].map((picture) => drawnLine('', '', lineOf(picture, id)).points);
+  const [a, b] = [before, draw(alike, true)].map((picture) => pathPoints(pathOf(picture, id)));
   assert.ok(a.every((value, i) => Math.abs(b[i] - value - (i % 2 === 0 ? 50 : -30)) < 0.01));
 });
 
 test('a card laid over an end of a link takes away its way, not its arrow', () => {
   const [one, three] = [1, 3].map((n) => chain.nodes.find((node) => node.id === idOf(n))!);
   const laid = applyCardOffsets(chain, new Map([[idOf(1), { dx: three.x - one.x, dy: three.y - one.y }]]));
-  assert.ok(lineOf(drawAllLinks(laid, LINKS), 'T0001->T0003:tree'));
+  assert.ok(pathOf(drawAnew(laid), 'T0001->T0003:tree'));
 });
 
 test('a card with no free way into it takes a short arrow at once, without a search over the whole field', () => {
@@ -110,19 +126,19 @@ test('a card with no free way into it takes a short arrow at once, without a sea
   // Cards spread far apart make the field large.
   const spread = Array.from({ length: 6 }, (_, i) => ({ ...three, id: `T010${i}`, x: 600 + i * 263, y: 1200 + i * 171 }));
   const started = performance.now();
-  const all = drawAllLinks({ ...row, nodes: [...row.nodes, ...spread] }, LINKS);
+  const all = drawAnew({ ...row, nodes: [...row.nodes, ...spread] });
   // The search over this field takes seconds, the rest a small part of one.
   assert.ok(performance.now() - started < 1500);
-  assert.ok(lineOf(all, 'T0001->T0003:tree'));
+  assert.ok(pathOf(all, 'T0001->T0003:tree'));
 });
 
 test('in a drag an arrow that rounds a card closely stays while nothing moves by it', () => {
   const laid = applyCardOffsets(chain, new Map([[idOf(3), { dx: 200, dy: -200 }]]));
   // A card without links far from all others: its drag concerns no arrow.
   const withFar = (x: number): TicketLayoutResult => ({ ...laid, nodes: [...laid.nodes, { ...laid.nodes[0], id: idOf(9), x, y: 3000 }] });
-  const memory: { current: AddedLinks | null } = { current: null };
-  const before = drawAllLinks(withFar(3000), LINKS, false, memory);
-  const close = drawnLine('', '', lineOf(before, 'T0002->T0006:tree')).points;
+  const draw = drawInTurn();
+  const before = draw(withFar(3000));
+  const close = pathPoints(pathOf(before, 'T0002->T0006:tree'));
   assert.ok(runsUnder(close, laid.nodes.find((n) => n.id === idOf(4))!), 'an arrow rounds a corner closely');
-  assert.deepStrictEqual(drawAllLinks(withFar(3100), LINKS, true, memory).edges, before.edges);
+  assert.deepStrictEqual(draw(withFar(3100), true).edges, before.edges);
 });
