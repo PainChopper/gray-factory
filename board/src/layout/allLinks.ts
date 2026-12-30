@@ -1,6 +1,5 @@
 import { CLEARANCE, comesNear, drawnLine, merge, MERGE_GAP, openWay, roundCorners, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
-import type { Place } from './freePlace.ts';
-import { movePath, type LinePath } from './linePath.ts';
+import { movePath, type LinePath, type Point } from './linePath.ts';
 import { PAD_X, PAD_Y, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './picture.ts';
 import { TIP } from './straightTips.ts';
 import { undrawnLinks, type LayoutTicketEdgeInput } from './ticketLinks.ts';
@@ -31,8 +30,8 @@ const DY = [0, 1, 0, -1];
 
 /** An end of a line at a card, and the point straight before the card from which the way is looked for. */
 interface Port {
-  at: Place;
-  off: Place;
+  at: Point;
+  off: Point;
   /** The direction of the line there. */
   dir: number;
 }
@@ -165,7 +164,7 @@ function wayRound(u: LayoutPositionedNode, v: LayoutPositionedNode, all: readonl
   for (let state = queue.next(); state !== undefined; state = queue.next()) {
     const goal = ends.get(state);
     if (goal) {
-      const points: Place[] = [goal.at];
+      const points: Point[] = [goal.at];
       let [cur, dir] = [state, -1];
       for (;;) {
         const [cell, turned] = [cur >> 2, (cur & 3) !== dir];

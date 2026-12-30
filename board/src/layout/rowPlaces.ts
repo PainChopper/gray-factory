@@ -227,8 +227,8 @@ export function stackRows({ layers }: Rows, { groups, placeOf }: Fans): number[]
   const tops: number[] = [];
   let top = PAD_Y;
   layers.forEach((layer, r) => {
-    const cards = layer.filter((it) => !it.isDummy);
-    const height = Math.max(cards.length > 0 ? Math.max(...cards.map((n) => n.h)) : 40, ...groups.filter((fg) => fg.rank === r).map((fg) => fg.totalHeight));
+    // There is a card in every row: the longest path has one in each.
+    const height = Math.max(...layer.filter((it) => !it.isDummy).map((n) => n.h), ...groups.filter((fg) => fg.rank === r).map((fg) => fg.totalHeight));
     for (const it of layer) {
       const place = placeOf.get(it.id);
       if (place) it.y = top + place.fg.rowOffsets[place.row];

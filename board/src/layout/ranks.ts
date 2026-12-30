@@ -49,14 +49,7 @@ export function rankTickets(ids: readonly string[], links: readonly CanvasLink[]
       if (rank.get(u)! < minChildRank - 1) rank.set(u, minChildRank - 1);
     }
   }
-  const minRank = Math.min(...ids.map((id) => rank.get(id)!));
-  let maxRank = 0;
-  for (const id of ids) {
-    const normalized = rank.get(id)! - minRank;
-    rank.set(id, normalized);
-    if (normalized > maxRank) maxRank = normalized;
-  }
-  return { rankOf: rank, maxRank, childrenOf: outAdj, linksInto: inEdges };
+  return { rankOf: rank, maxRank: Math.max(...rank.values()), childrenOf: outAdj, linksInto: inEdges };
 }
 
 /** The ticket whose branch a ticket belongs to: the other end of its strong link before a weak one, then the nearest row, then the latest number. */

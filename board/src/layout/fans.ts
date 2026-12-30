@@ -13,11 +13,13 @@ export interface FanGroup {
   /** The gap after each column but the last. */
   colGaps: readonly number[];
   gridW: number;
+  /** The left edge of the grid; 0 until `repackBelowFans` gives the fan its place. */
   gridStartX: number;
   extraRightW: number;
   rowHeights: readonly number[];
   rowOffsets: readonly number[];
   totalHeight: number;
+  /** The x of the line that leads to the lower rows; 0 until `repackBelowFans`, like `gridStartX`. */
   gutterX: number;
 }
 

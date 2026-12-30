@@ -1,4 +1,5 @@
-import { findPlace, GAP_Y, overlap, type Place } from './freePlace.ts';
+import { findPlace, GAP_Y, overlap } from './freePlace.ts';
+import type { Point } from './linePath.ts';
 import { applyCardOffsets, isShifted, type CardOffset, type CardOffsets } from './cardDrags.ts';
 import { moveLayout, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './picture.ts';
 
@@ -27,13 +28,13 @@ function isLaid({ offsets, byOwner }: Drags, id: string): boolean {
  * How far to move a tree laid out anew, so that its cards leave their places as little as possible: a new ticket at the
  * edge of a tree gives other places to all the rest. `before` are the cards that may stay, those in sight first.
  */
-export function stayShift(before: readonly LayoutPositionedNode[], after: readonly LayoutPositionedNode[], isSeen: (n: LayoutPositionedNode) => boolean = () => true): Place {
+export function stayShift(before: readonly LayoutPositionedNode[], after: readonly LayoutPositionedNode[], isSeen: (n: LayoutPositionedNode) => boolean = () => true): Point {
   const places = new Map(after.map((n) => [n.id, n]));
   const shifts = before.flatMap((n) => {
     const now = places.get(n.id);
     return now ? [{ x: n.x - now.x, y: n.y - now.y, weight: isSeen(n) ? SEEN_WEIGHT : 1 }] : [];
   });
-  let best: Place = { x: 0, y: 0 };
+  let best: Point = { x: 0, y: 0 };
   let least = Infinity;
   for (const { x, y } of shifts) {
     const away = shifts.reduce((sum, o) => sum + o.weight * Math.hypot(o.x - x, o.y - y), 0);
@@ -93,7 +94,7 @@ function keepPlaces(
     const all = [...places.filter((o) => o !== n).map((o) => moved(o)), ...others];
     const laidOver = (o: LayoutPositionedNode) => old !== undefined && covers(before.get(o.id) ?? o, old) > 0 && covers(o, wanted) < covers(before.get(o.id) ?? o, old) + SLIP * n.height;
     const inTheWay = all.filter((o) => (parentDrag || held.has(o.id) || stays(o)) && !laidOver(o));
-    let place: Place = wanted;
+    let place: Point = wanted;
     if (inTheWay.some((o) => overlap(o, wanted))) {
       const parents = edges.filter((edge) => edge.kind === 'tree' && edge.to === n.id).map((edge) => moved(byId.get(edge.from)!));
       const y = Math.max(wanted.y, ...parents.map((p) => p.y + p.height + GAP_Y));

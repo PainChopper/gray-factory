@@ -1,5 +1,4 @@
-import type { Place } from './freePlace';
-import { curveTo, pathPoints, straightTo, type LinePath, type PathPiece } from './linePath.ts';
+import { curveTo, pathPoints, straightTo, type LinePath, type PathPiece, type Point } from './linePath.ts';
 import type { LayoutPositionedNode } from './picture.ts';
 
 /** Cards at least this far apart sideways are tied from side to side. */
@@ -53,7 +52,7 @@ export function linkCurve(u: LayoutPositionedNode, v: LayoutPositionedNode): Lin
 }
 
 /** A way from the edge of `u` over or under it to the side of `v`: up or down, round the corner, then straight. */
-function elbow(u: LayoutPositionedNode, v: LayoutPositionedNode, port: number): Place[] | null {
+function elbow(u: LayoutPositionedNode, v: LayoutPositionedNode, port: number): Point[] | null {
   const x1 = u.x + u.width / 2;
   const y2 = v.y + v.height * port;
   const down = y2 > u.y + u.height / 2;
@@ -91,7 +90,7 @@ function shortWays(u: LayoutPositionedNode, v: LayoutPositionedNode, port: numbe
 }
 
 /** A line through the points, its corners rounded by `radius` where there is room for that. */
-export function roundCorners(points: readonly Place[], radius: number): LinePath {
+export function roundCorners(points: readonly Point[], radius: number): LinePath {
   const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
   // Two corners share the piece between them.
   const room = (i: number) => (i === 0 || i === lengths.length - 1 ? lengths[i] : lengths[i] / 2);
@@ -99,7 +98,7 @@ export function roundCorners(points: readonly Place[], radius: number): LinePath
   for (let i = 1; i < points.length - 1; i++) {
     const b = points[i];
     const r = Math.min(radius, room(i - 1), room(i));
-    const near = (p: Place, length: number) => ({ x: b.x + (p.x - b.x) * (r / length), y: b.y + (p.y - b.y) * (r / length) });
+    const near = (p: Point, length: number) => ({ x: b.x + (p.x - b.x) * (r / length), y: b.y + (p.y - b.y) * (r / length) });
     const before = near(points[i - 1], lengths[i - 1]);
     pieces.push(straightTo(before.x, before.y), { bends: [b], to: near(points[i + 1], lengths[i]) });
   }

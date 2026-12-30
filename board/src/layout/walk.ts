@@ -3,12 +3,12 @@ import { ARC_PORT, CARD_HARM, comesNear, CROSS_HARM, crosses, drawnLine, linkCur
 import { CARD_H, CARD_W, moveLayout, PAD_X, PAD_Y, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './picture.ts';
 import { DIRECT_GAP } from './sideArcs.ts';
 import { pathRepeatTest, splitLinks, ticketNumber, type CanvasLink, type LayoutTicketEdgeInput } from './ticketLinks.ts';
-import { findOpenPlace, findPlace, GAP_X, GAP_Y, overlap, type Place } from './freePlace.ts';
+import { findOpenPlace, findPlace, GAP_X, GAP_Y, overlap } from './freePlace.ts';
 import { stayShift } from './regrow.ts';
-import { pathPoints } from './linePath.ts';
+import { pathPoints, type Point } from './linePath.ts';
 
 /** A ticket of another task that a chip has called onto the canvas, at the place the board chose for it. */
-export interface CalledTicket extends Place {
+export interface CalledTicket extends Point {
   id: string;
   taskId: number;
   callerId: string;
@@ -19,7 +19,7 @@ export interface Walk {
   /** In the order of the calls. */
   tickets: readonly CalledTicket[];
   /** The folder of every task with a called ticket. */
-  folders: ReadonlyMap<number, Place>;
+  folders: ReadonlyMap<number, Point>;
   /**
    * The chips the owner has pressed, each as `chipKey` of its card and its ticket; both of them are on the canvas. They
    * hold a called ticket against a chip on a called card going out, a press on a card of the tree as well.
@@ -57,7 +57,7 @@ export function folderIdOf(taskId: number): string {
   return `folder:${taskId}`;
 }
 
-function nodeAt(id: string, { x, y }: Place, height: number, offsets: CardOffsets): LayoutPositionedNode {
+function nodeAt(id: string, { x, y }: Point, height: number, offsets: CardOffsets): LayoutPositionedNode {
   const offset = offsets.get(id);
   return { id, x: x + (offset?.dx ?? 0), y: y + (offset?.dy ?? 0), width: CARD_W, height, primaryParentId: null, hasCycle: false };
 }
@@ -98,7 +98,7 @@ export interface Ground {
  * task with it, right above; the next ones join that folder. Nothing already standing moves. `fallback` stands for the
  * place of the caller when it is not on the canvas.
  */
-export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Place = { x: 0, y: 0 }): Walk {
+export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Point = { x: 0, y: 0 }): Walk {
   const { own, links } = ground;
   const ownIds = own.nodes.map((n) => n.id);
   const shown = addWalk(own, walk, walkLinks(ownIds, walk.tickets, links));
@@ -139,13 +139,13 @@ export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Pla
     const tied = !added.parents.has(call.id);
     // Right under a folder or a ticket of another task it would be taken for one of that task.
     const others = shownNodes(walk).filter((n) => !same.has(n.id));
-    const strays = ({ x, y }: Place) => others.some((n) => n.x < x + CARD_W && n.x + n.width > x && n.y < y && y - n.y - n.height < STRAY_GAP);
-    const harmAt = (place: Place, limit: number) => {
+    const strays = ({ x, y }: Point) => others.some((n) => n.x < x + CARD_W && n.x + n.width > x && n.y < y && y - n.y - n.height < STRAY_GAP);
+    const harmAt = (place: Point, limit: number) => {
       const card = nodeAt(call.id, place, CARD_H, NO_OFFSETS);
       const tie = tied ? openWay(folder, card, TREE_PORT, foreign, lines) : null;
       return harmWith(card, [card], tie ? [tie.line] : [], limit) + (tie?.harm ?? 0) + (strays(place) ? CARD_HARM : 0);
     };
-    const costOf = (place: Place) => {
+    const costOf = (place: Point) => {
       const card = nodeAt(call.id, place, CARD_H, NO_OFFSETS);
       // Rather a longer arrow than a ticket far from the folder of its task.
       return costWith(card, [card]) + 2 * wayBetween(card, folder);
@@ -157,12 +157,12 @@ export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Pla
   const caller = byId.get(call.callerId);
   const near = caller ?? fallback;
   const columns = [near.x, ...(caller ? [near.x - DIRECT_GAP - CARD_W, near.x + caller.width + DIRECT_GAP] : [])];
-  const blockAt = (place: Place) => [nodeAt(folderIdOf(call.taskId), place, FOLDER_H, NO_OFFSETS), nodeAt(call.id, { x: place.x, y: place.y + above }, CARD_H, NO_OFFSETS)];
-  const costOf = (place: Place) => {
+  const blockAt = (place: Point) => [nodeAt(folderIdOf(call.taskId), place, FOLDER_H, NO_OFFSETS), nodeAt(call.id, { x: place.x, y: place.y + above }, CARD_H, NO_OFFSETS)];
+  const costOf = (place: Point) => {
     const block = blockAt(place);
     return costWith(block[1], block);
   };
-  const harmAt = (place: Place, limit: number) => {
+  const harmAt = (place: Point, limit: number) => {
     const [folder, card] = blockAt(place);
     return harmWith(card, [folder, card], [drawnLine(folder.id, card.id, linkCurve(folder, card))], limit);
   };
@@ -423,13 +423,13 @@ function crossLinks(links: readonly LayoutTicketEdgeInput[], taskOf: TaskOf): Ma
 const TREE_STEP = 24;
 
 /** The shortest way to move a tree so that none of its cards comes onto `taken`. */
-function clearShift(tree: readonly LayoutPositionedNode[], taken: readonly LayoutPositionedNode[]): Place {
+function clearShift(tree: readonly LayoutPositionedNode[], taken: readonly LayoutPositionedNode[]): Point {
   const isFree = (dx: number, dy: number) =>
     !tree.some((n) =>
       taken.some((o) => n.x + dx < o.x + o.width + GAP_X && o.x < n.x + dx + n.width + GAP_X && n.y + dy < o.y + o.height + GAP_Y && o.y < n.y + dy + n.height + GAP_Y),
     );
   for (let ring = 0; ; ring++) {
-    let best: Place | undefined;
+    let best: Point | undefined;
     for (let i = -ring; i <= ring; i++) {
       for (const [x, y] of [[i, -ring], [i, ring], [-ring, i], [ring, i]]) {
         const place = { x: x * TREE_STEP, y: y * TREE_STEP };
@@ -461,7 +461,7 @@ export function enterTask(
 
   // The former task gets its folder over the ticket nearest to the clicked task.
   const centre = cards[0];
-  const away = (n: Place) => Math.hypot(n.x - centre.x, n.y - centre.y);
+  const away = (n: Point) => Math.hypot(n.x - centre.x, n.y - centre.y);
   const folders = new Map([...walk.folders].filter(([id]) => id !== taskId));
   // A poll may have taken away the last link of the former task.
   if (former.length > 0) {
@@ -472,7 +472,7 @@ export function enterTask(
   }
 
   // The calls now start from the new tree, so that `Reset Layout` can lay them out from there.
-  const places = new Map<string, Place>([...called, ...former].map(({ id, x, y }) => [id, { x, y }]));
+  const places = new Map<string, Point>([...called, ...former].map(({ id, x, y }) => [id, { x, y }]));
   const tickets: CalledTicket[] = [];
   const front = [...cards, ...layout.nodes].map((n) => n.id);
   const left = new Set(places.keys());

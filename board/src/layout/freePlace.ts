@@ -1,9 +1,5 @@
+import type { Point } from './linePath.ts';
 import { DEFAULT_GAP_X, type LayoutPositionedNode } from './picture.ts';
-
-export interface Place {
-  x: number;
-  y: number;
-}
 
 /** The free room around a called card; the vertical one lets a short arrow be seen. */
 export const GAP_X = DEFAULT_GAP_X;
@@ -33,14 +29,14 @@ export interface OpenSearch {
   /** Never above `y`. */
   down?: boolean;
   /** What the place costs in pixels: the ways to its neighbours and what the canvas grows by. */
-  costOf: (place: Place) => number;
+  costOf: (place: Point) => number;
   /** What the place does to the arrows. Past `limit` it does not matter how much more. */
-  harmAt: (place: Place, limit: number) => number;
+  harmAt: (place: Point, limit: number) => number;
 }
 
 /** The free place for a block with the least cost and harm, on any side of what already stands. */
-export function findOpenPlace(width: number, height: number, taken: readonly LayoutPositionedNode[], { columns, y: from, down, costOf, harmAt }: OpenSearch): Place {
-  const places: { place: Place; cost: number }[] = [];
+export function findOpenPlace(width: number, height: number, taken: readonly LayoutPositionedNode[], { columns, y: from, down, costOf, harmAt }: OpenSearch): Point {
+  const places: { place: Point; cost: number }[] = [];
   for (const x of new Set([...columns, ...taken.flatMap((n) => [n.x - OPEN_GAP_X - width, n.x + n.width + OPEN_GAP_X])])) {
     const inColumn = taken.filter((n) => n.x - GAP_X - width < x - EPSILON && n.x + n.width + GAP_X > x + EPSILON);
     for (let step = down ? 0 : -SEARCH_STEPS; step <= SEARCH_STEPS; step++) {
@@ -60,13 +56,13 @@ export function findOpenPlace(width: number, height: number, taken: readonly Lay
 }
 
 /** Going sideways, a place opens only at the wanted spot or right past a card. */
-function columnsFor(ideal: Place, width: number, taken: readonly LayoutPositionedNode[]): number[] {
+function columnsFor(ideal: Point, width: number, taken: readonly LayoutPositionedNode[]): number[] {
   const all = new Set([ideal.x, ...taken.flatMap((n) => [n.x - GAP_X - width, n.x + n.width + GAP_X])]);
   return [...all].sort((a, b) => Math.abs(a - ideal.x) - Math.abs(b - ideal.x));
 }
 
 /** The free place for a block of the given size nearest to `ideal`. */
-export function findPlace(ideal: Place, width: number, height: number, taken: readonly LayoutPositionedNode[], { down: onlyDown }: Search = {}): Place {
+export function findPlace(ideal: Point, width: number, height: number, taken: readonly LayoutPositionedNode[], { down: onlyDown }: Search = {}): Point {
   let best = ideal;
   let bestCost = Infinity;
   for (const x of columnsFor(ideal, width, taken)) {

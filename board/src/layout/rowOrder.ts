@@ -15,7 +15,7 @@ export interface RowItem {
 }
 
 export interface Rows {
-  /** The items by rank, each row from left to right. */
+  /** The items by rank, each row from left to right. `repackBelowFans` may put them in another order and leaves this one as it is. */
   layers: RowItem[][];
   /** Every drawn link through the items on its way, from card to card. */
   chains: readonly { link: CanvasLink; items: readonly RowItem[] }[];
