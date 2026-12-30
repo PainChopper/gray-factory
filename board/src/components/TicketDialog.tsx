@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { hasClientActivity, resolveTicketClientActivity } from '../clientActivity';
 import { ticketNumber } from '../layout/ticketLinks';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
@@ -17,6 +17,8 @@ interface TicketDialogProps {
   /** Why the files could not be read; the ones read before stay under it. */
   error: string | undefined;
   onClose: () => void;
+  /** Gets the element of the open window: what has to lie over the window is drawn inside it. */
+  ref?: Ref<HTMLDialogElement>;
   /** The tab of the current entry of the navigation history. */
   tab: DocumentTab;
   onTabChange: (tab: DocumentTab) => void;
@@ -34,6 +36,10 @@ interface TicketDialogProps {
 }
 
 const MAX_VISIBLE_CRUMBS = 5;
+const TABS: readonly { name: DocumentTab; label: string }[] = [
+  { name: 'ticket', label: 'Ticket' },
+  { name: 'report', label: 'Report' },
+];
 
 /** A modal window over the board with the ticket and its report, read only; supports clickable `Txxxx` links and Back history. */
 export function TicketDialog({
@@ -41,6 +47,7 @@ export function TicketDialog({
   documents,
   error,
   onClose,
+  ref,
   tab,
   onTabChange,
   history,
@@ -52,9 +59,22 @@ export function TicketDialog({
   links,
 }: TicketDialogProps) {
   const [fullScreen, setFullScreen] = useState(false);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const id = useId();
   /** A press that starts a series of clicks has been made in this window. */
   const pressedHereRef = useRef(false);
+
+  // The browser keeps the focus in a modal dialog, closes it by `Esc` and gives the focus back at `close`.
+  // Both elements are drawn at every render, so the refs are set in the effects.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
+    dialog.showModal();
+    // The keys scroll the text at once. The frame of the focus is left for those who come here with `Tab`.
+    bodyRef.current!.focus({ focusVisible: false });
+    return () => dialog.close();
+  }, []);
+  useImperativeHandle(ref, () => dialogRef.current!, []);
 
   useEffect(() => {
     if (bodyRef.current) {
@@ -64,16 +84,14 @@ export function TicketDialog({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      } else if (event.altKey && event.key === 'ArrowLeft' && canGoBack) {
+      if (event.altKey && event.key === 'ArrowLeft' && canGoBack) {
         event.preventDefault();
         onGoBack();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, canGoBack, onGoBack]);
+  }, [canGoBack, onGoBack]);
 
   const { dependsOn, referencedBy } = useMemo(() => {
     const depMap = new Map<string, TicketLink>();
@@ -100,9 +118,15 @@ export function TicketDialog({
   const ticketActivity = resolveTicketClientActivity(ticket);
 
   return (
-    <div
+    <dialog
+      ref={dialogRef}
       className="backdrop"
       {...partMark('cover')}
+      aria-label={`${ticket.ticketId} ${ticket.name}`}
+      // The browser has closed the window. In the strict mode of React the event of the first, trial run comes when it is open again.
+      onClose={(event) => {
+        if (!event.currentTarget.open) onClose();
+      }}
       // A card of the lanes or of a role opens the window on a single click, and a second quick click then falls on the
       // window: `detail` counts the clicks of a series, and the rest of a series that began outside does nothing here.
       onMouseDownCapture={(event) => {
@@ -116,13 +140,7 @@ export function TicketDialog({
       }}
       onClick={(event) => event.target === event.currentTarget && onClose()}
     >
-      <div
-        className={fullScreen ? 'dialog full' : 'dialog'}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${ticket.ticketId} ${ticket.name}`}
-        data-role={ticket.role}
-      >
+      <div className={fullScreen ? 'dialog full' : 'dialog'} data-role={ticket.role}>
         {showNav && (
           <nav className="dlg-nav" aria-label="Ticket navigation history">
             <button
@@ -226,16 +244,36 @@ export function TicketDialog({
           </div>
         )}
 
-        <div className="tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'ticket'} className="tab" onClick={() => onTabChange('ticket')}>
-            Ticket
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'report'} className="tab" onClick={() => onTabChange('report')}>
-            Report
-          </button>
+        <div
+          className="tabs"
+          role="tablist"
+          onKeyDown={(event) => {
+            // `Alt` with an arrow goes back in the history.
+            if ((event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            event.preventDefault();
+            // There are two tabs: either arrow leads to the other one.
+            event.currentTarget.querySelector<HTMLElement>('[aria-selected=false]')?.focus();
+            onTabChange(tab === 'ticket' ? 'report' : 'ticket');
+          }}
+        >
+          {TABS.map(({ name, label }) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              id={`${id}-${name}`}
+              aria-selected={tab === name}
+              aria-controls={`${id}-text`}
+              tabIndex={tab === name ? 0 : -1}
+              className="tab"
+              onClick={() => onTabChange(name)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
-        <div ref={bodyRef} className="dlg-body" role="tabpanel">
+        <div ref={bodyRef} className="dlg-body" role="tabpanel" id={`${id}-text`} aria-labelledby={`${id}-${tab}`} tabIndex={0}>
           {error !== undefined && <div className="error">Cannot read the files: {error}</div>}
           {error === undefined && documents === null && <div className="empty">Loading&hellip;</div>}
           {documents !== null && (
@@ -251,7 +289,7 @@ export function TicketDialog({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 

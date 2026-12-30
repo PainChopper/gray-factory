@@ -100,6 +100,8 @@ interface BalloonProviderProps {
   links: readonly TicketLink[];
   texts: DocumentMemory<TicketDocuments>;
   onNavigateTicket: (ticketId: string, tab: DocumentTab) => void;
+  /** The open ticket window: the balloon lies inside it, or else the window would cover it. */
+  ticketWindow: Element | null;
   children: ReactNode;
 }
 
@@ -121,7 +123,7 @@ interface Open {
 }
 
 /** The only balloon of the page: it tells about the line, the chip or the mark the pointer rests on. */
-export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicket, children }: BalloonProviderProps) {
+export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicket, ticketWindow, children }: BalloonProviderProps) {
   const [open, setOpen] = useState<Open | null>(null);
   const balloonRef = useRef<HTMLDivElement | null>(null);
 
@@ -234,10 +236,13 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
     const up = (event: PointerEvent) => {
       if (control.isShown() && !inside(event)) control.exit();
     };
-    // The first `Esc` closes only the balloon, before the full screen or a form sees it.
+    // The first `Esc` closes only the balloon: neither the full screen or a form sees it, nor does the browser close the ticket window.
     const key = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        if (control.isShown()) event.stopPropagation();
+        if (control.isShown()) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
         control.hide();
       } else if ((event.key === 'Enter' || event.key === ' ') && !inside(event)) {
         control.hide();
@@ -320,7 +325,7 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
               )}
             </ErrorBoundary>
           </div>,
-          document.body,
+          ticketWindow ?? document.body,
         )}
     </BalloonContext.Provider>
   );

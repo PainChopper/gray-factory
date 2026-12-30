@@ -24,6 +24,7 @@ const meta = {
         links={args.links ?? []}
         texts={createDocumentMemory((ticketId) => sampleDocuments(ticketId, args.links))}
         onNavigateTicket={() => undefined}
+        ticketWindow={null}
       >
         <div style={{ padding: 20, maxWidth: 1260, margin: '0 auto' }}>
           <Story />

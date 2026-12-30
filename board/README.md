@@ -29,6 +29,12 @@ App
 `BalloonProvider` wraps all of it and draws the one balloon of the page: it quotes the words behind a link between
 tickets, or shows the `BLOCKED` or `OUT_OF_SCOPE` section of a report.
 
+The ticket window is a `<dialog>` opened with `showModal()`: the browser keeps the focus inside, closes the window by `Esc`
+and gives the focus back. It lies above every `z-index`, and nothing outside it takes a click, so `App` holds its element,
+and the balloon and `AddressMiss` are drawn inside it while it is open. `Esc` closes one layer at a time: a balloon or a
+tooltip, the window, the review form, the full screen of the task. A balloon and a tooltip take the key with
+`preventDefault`, or else the browser would close the window as well; the task panel does not listen while a window is open.
+
 Error boundaries stand around the whole page, each role box, each task column, the task panel, the tickets inside that
 panel, the ticket window and the content of the balloon. A part that fails to render leaves the others on the screen. The
 tickets of the panel have two: the outer one takes a tree that cannot be laid out, the inner one a card that cannot be drawn.
@@ -78,7 +84,7 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 | --- | --- |
 | The board, the last reading error | `useBoardPolling`, called by `App` |
 | Selected task, the way back, the pointed ticket | `App`; the transitions are in `src/taskLinks.ts` |
-| History of the ticket window | `App`; the transitions are in `src/ticketNav.ts` |
+| History of the ticket window, its element | `App`; the transitions are in `src/ticketNav.ts` |
 | The widened task column | `TaskLanes` |
 | Ticket texts already read | A memory made by `createDocumentMemory` (`src/ticketTexts.ts`), held by `App` |
 | Review drafts of all tasks | `useReviews`, called by `App` |

@@ -11,7 +11,7 @@ const meta = {
   args: { now: NOW, tickets: [], taskState: 'IN_PROGRESS', onOpen: () => undefined },
   decorators: [
     (Story, { args }) => (
-      <BalloonProvider ticketsByNumber={new Map(args.tickets.map((t) => [t.ticketId, t]))} links={[]} texts={createDocumentMemory(sampleDocuments)} onNavigateTicket={() => undefined}>
+      <BalloonProvider ticketsByNumber={new Map(args.tickets.map((t) => [t.ticketId, t]))} links={[]} texts={createDocumentMemory(sampleDocuments)} onNavigateTicket={() => undefined} ticketWindow={null}>
         <div style={{ width: 1100 }}>
           <Story />
         </div>

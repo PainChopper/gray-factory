@@ -196,7 +196,7 @@ h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12
 /* the gap above a sideways scrollbar goes into the panel padding */
 .under:not(.full)>.kanban{margin-bottom:-6px}
 
-/* task panel expanded to the whole browser window (below the ticket window, .backdrop z-index 10) */
+/* task panel expanded to the whole browser window (the ticket window is above it, in the top layer of the browser) */
 .d-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .under.full{position:fixed;inset:0;z-index:9;border:0;border-radius:0;padding:14px 20px;overflow:hidden}
 .under.full .d-head{margin-bottom:10px;max-height:50%;overflow-y:auto}
@@ -444,12 +444,13 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 /* Its height follows the content, so the outcome is no longer measured against the given height. */
 .node-card.expanded .n-out-box{flex:1 0 auto;container-type:normal}
 
-/* ticket dialog: a modal window over the dimmed board that can fill the screen */
+/* ticket dialog: a modal window over the dimmed board that can fill the screen; the <dialog> itself takes the whole page */
 .row-click{cursor:pointer}
 .role-item.row-click:hover{background:#ffffff0d}
 .card.row-click:hover{background:#2c353b}
 .card[data-st="DONE"].row-click:hover{background:linear-gradient(150deg,#20403c 0%,#243238 68%,#26353c 100%)}
-.backdrop{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;padding:28px;z-index:10}
+.backdrop{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;background:#0009;color:inherit;overflow:visible;display:flex;align-items:center;justify-content:center;padding:28px}
+.backdrop::backdrop{display:none}
 .dialog{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:var(--radius);box-shadow:0 24px 60px #000c;
   width:min(940px,100%);height:min(800px,100%);display:flex;flex-direction:column;overflow:hidden}
 .dialog.full{width:100%;height:100%;border-radius:0}
@@ -473,6 +474,7 @@ svg.tree-edges{position:absolute;inset:0;pointer-events:none;overflow:visible}
 .tab{font:inherit;cursor:pointer;color:var(--muted);background:none;border:0;border-bottom:2px solid transparent;padding:8px 14px}
 .tab[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
 .dlg-body{flex:1;overflow:auto;padding:16px 22px}
+.dlg-body:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .doc-path{font-family:var(--mono);font-size:.8em;color:var(--muted);margin-bottom:12px}
 
 /* Clickable Txxxx link chip (in Markdown and relation strip) */
@@ -681,10 +683,10 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
   .under.full .d-stats{grid-area:2 / 1 / auto / -1;flex-wrap:wrap;min-height:0}
 }
 
-/* the number in the address of the page is not on the board: over the ticket window (10) */
+/* the number in the address of the page is not on the board; it lies inside the ticket window when one is open */
 .address-miss{position:fixed;z-index:11;top:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);align-items:center;box-shadow:0 8px 24px #000a}
 
-/* the buttons that scroll back to the task cards and down to the selected task: below the task panel in full screen (9) and the ticket window (10) */
+/* the buttons that scroll back to the task cards and down to the selected task: below the task panel in full screen (9) */
 .scroll-button{position:fixed;z-index:8;width:120px;height:86px;padding:0;display:grid;place-items:center;cursor:pointer;user-select:none;
   background:#10201fd1;border:3px solid #4fc9c0;border-radius:24px;color:#4fc9c0;box-shadow:0 6px 18px #0009;
   opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s,visibility .4s,background-color .12s,border-color .12s,color .12s}

@@ -64,9 +64,10 @@ export function ClientIndicator({ activity, size, title, subtitle, className }: 
     if (!open) return;
 
     const close = () => setOpen(false);
-    // Capture phase on window: the first `Esc` closes only the tooltip, before the panel or the ticket window sees it.
+    // Capture phase on window: the first `Esc` closes only the tooltip, before the panel sees it or the browser closes the ticket window.
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
+      event.preventDefault();
       event.stopPropagation();
       close();
     };
@@ -103,7 +104,9 @@ export function ClientIndicator({ activity, size, title, subtitle, className }: 
           updatePosition();
         }}
         onMouseLeave={() => setOpen(false)}
-        onFocus={() => {
+        onFocus={(event) => {
+          // Closed with the mouse, the ticket window gives the focus back to an icon the pointer may have left.
+          if (!event.currentTarget.matches(':focus-visible')) return;
           const rect = triggerRef.current?.getBoundingClientRect();
           if (rect) {
             anchorRef.current = { x: rect.left + rect.width / 2, y: rect.bottom };

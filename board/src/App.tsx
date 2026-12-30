@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { fetchDocuments, postReview } from './api';
 import { addressOf, findOnBoard } from './boardAddress';
 import { AddressMiss } from './components/AddressMiss';
@@ -33,6 +34,8 @@ export function App() {
   // Counts the clicks on task cards, a repeated one too: after each one the page is scrolled to the header of the selected task.
   const [picks, setPicks] = useState(0);
   const [nav, setNav] = useState(NO_TICKET);
+  // The element of the open ticket window. The browser keeps it above all others, so what lies over it has to be inside.
+  const [ticketWindow, setTicketWindow] = useState<HTMLDialogElement | null>(null);
   // The drags of the cards by task: kept here while the page is open, so that they outlive a failure of the task panel.
   const [savedDrags] = useState(() => new Map<number, Drags>());
   const [texts] = useState(() => createDocumentMemory(fetchDocuments));
@@ -129,8 +132,10 @@ export function App() {
   const now = snapshot?.generatedAt ?? new Date().toISOString();
   const selectedTask = selection.taskId === null ? null : (tasksById.get(selection.taskId) ?? null);
 
+  const addressMiss = snapshot && waiting && !found && <AddressMiss address={waiting} onDismiss={settle} />;
+
   return (
-    <BalloonProvider ticketsByNumber={ticketsByNumber} links={links} texts={texts} onNavigateTicket={navigateToTicket}>
+    <BalloonProvider ticketsByNumber={ticketsByNumber} links={links} texts={texts} onNavigateTicket={navigateToTicket} ticketWindow={ticketWindow}>
       <header className="top">
         <h1>Board</h1>
         <span className="source">
@@ -190,10 +195,11 @@ export function App() {
         )}
       </main>
       <ScrollButtons />
-      {snapshot && waiting && !found && <AddressMiss address={waiting} onDismiss={settle} />}
+      {ticketWindow ? createPortal(addressMiss, ticketWindow) : addressMiss}
       {openedTicket && currentNav && (
         <ErrorBoundary part="the ticket window" resetKeys={[snapshot, currentNav]} onClose={closeTicket}>
           <TicketWindow
+            ref={setTicketWindow}
             ticket={openedTicket}
             texts={texts}
             tab={currentNav.tab}
