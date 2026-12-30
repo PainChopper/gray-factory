@@ -1,7 +1,9 @@
 import { CLEARANCE, comesNear, drawnLine, merge, MERGE_GAP, openWay, roundCorners, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
 import type { Place } from './freePlace.ts';
 import { movePath, type LinePath } from './linePath.ts';
-import { PAD_X, PAD_Y, TIP, undrawnLinks, type LayoutPositionedNode, type LayoutRoutedEdge, type LayoutTicketEdgeInput, type TicketLayoutResult } from './ticketLayout.ts';
+import { PAD_X, PAD_Y, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './picture.ts';
+import { TIP } from './straightTips.ts';
+import { undrawnLinks, type LayoutTicketEdgeInput } from './ticketLinks.ts';
 
 /** The lanes beside a card: the nearest one, the step to the next ones and their number. */
 const LANE = 8;

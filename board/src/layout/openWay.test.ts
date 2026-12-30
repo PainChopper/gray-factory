@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { findOpenPlace } from './freePlace.ts';
-import { polyline } from './linePath.ts';
+import { pathHeights, polyline } from './linePath.ts';
 import { CARD_HARM, crosses, drawnLine, openWay, runsUnder, TREE_PORT } from './openWay.ts';
-import type { LayoutPositionedNode } from './ticketLayout.ts';
+import type { LayoutPositionedNode } from './picture.ts';
 
 const card = (id: string, x: number, y: number): LayoutPositionedNode => ({ id, x, y, width: 220, height: 132, primaryParentId: null, hasCycle: false });
 const [u, v] = [card('T0001', 0, 0), card('T0002', 800, 0)];
@@ -27,6 +27,15 @@ test('an arrow that merges with a drawn line does harm, unless the two begin or 
 test('an arrow along the very edge of a card does as much harm as one under it', () => {
   for (const [gap, harm] of [[-20, CARD_HARM], [3, CARD_HARM], [12, 0]]) {
     assert.equal(openWay(u, v, TREE_PORT, [u, v, card('T0003', 400, at + gap)], []).harm, harm, `${gap} px`);
+  }
+});
+
+test('an arrow between two cards one over the other goes from edge to edge, down as well as up', () => {
+  const [over, under] = [card('T0001', 0, 0), card('T0002', 30, 300)];
+  for (const [a, b, from, to] of [[over, under, 132, 300], [under, over, 300, 132]] as const) {
+    const heights = pathHeights(openWay(a, b, TREE_PORT, [a, b], []).path);
+    assert.deepStrictEqual([heights[0], heights.at(-1)], [from, to]);
+    assert.ok(heights.every((y) => y >= 132 && y <= 300), `${a.id}->${b.id} stays between the cards`);
   }
 });
 

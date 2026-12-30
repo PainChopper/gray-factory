@@ -1,4 +1,4 @@
-import { DEFAULT_GAP_X, type LayoutPositionedNode } from './ticketLayout.ts';
+import { DEFAULT_GAP_X, type LayoutPositionedNode } from './picture.ts';
 
 export interface Place {
   x: number;

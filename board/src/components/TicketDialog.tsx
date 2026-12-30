@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { hasClientActivity, resolveTicketClientActivity } from '../clientActivity';
-import { ticketNumber } from '../layout/ticketLayout';
+import { ticketNumber } from '../layout/ticketLinks';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
 import type { TicketHistoryEntry } from '../ticketNav';
 import { ClientTrail } from './ClientTrail';

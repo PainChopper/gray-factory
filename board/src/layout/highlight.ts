@@ -1,4 +1,5 @@
-import { branchIds, type TicketLayoutResult } from './ticketLayout.ts';
+import { branchIds } from './cardDrags.ts';
+import type { TicketLayoutResult } from './picture.ts';
 import { folderIdOf } from './walk.ts';
 
 export interface Branch {

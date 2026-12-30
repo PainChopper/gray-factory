@@ -1,5 +1,6 @@
 import { findPlace, GAP_Y, overlap, type Place } from './freePlace.ts';
-import { applyCardOffsets, isShifted, moveLayout, type CardOffset, type CardOffsets, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './ticketLayout.ts';
+import { applyCardOffsets, isShifted, type CardOffset, type CardOffsets } from './cardDrags.ts';
+import { moveLayout, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './picture.ts';
 
 /** A card in sight outweighs any number of those out of it. */
 const SEEN_WEIGHT = 1000;

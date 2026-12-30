@@ -1,6 +1,9 @@
 import type { TicketLink } from '../model.ts';
 import { regrowTree, type Drags } from './regrow.ts';
-import { applyCardOffsets, computeLayoutStructuralKey, isShifted, layoutTicketGraph, splitLinks, type LayoutPositionedNode, type TicketLayoutResult } from './ticketLayout.ts';
+import { applyCardOffsets, isShifted } from './cardDrags.ts';
+import type { LayoutPositionedNode, TicketLayoutResult } from './picture.ts';
+import { computeLayoutStructuralKey, layoutTicketGraph } from './ticketLayout.ts';
+import { splitLinks } from './ticketLinks.ts';
 import { enterTask, NO_WALK, shownNodes, stepAside, withoutStrays, type Walk } from './walk.ts';
 
 /** What the board says about the selected task, as far as its tree is laid out from it. */

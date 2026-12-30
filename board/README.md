@@ -44,6 +44,21 @@ tickets of the panel have two: the outer one takes a tree that cannot be laid ou
 | `demo/` | The public demo: `api.ts` in place of `src/api.ts`, the data, a check of the built demo |
 | `.storybook/` | Storybook settings; the stories are next to the components |
 
+`src/layout/ticketLayout.ts` lists the steps of the automatic layout; each step is in a file of its own:
+
+| File in `src/layout/` | What it answers |
+| --- | --- |
+| `ticketLinks.ts` | Which links there are between the tickets, which of them repeat a path and are not drawn |
+| `ranks.ts` | In which row a card stands, and whose branch it belongs to |
+| `rowOrder.ts` | In which order the cards of a row stand |
+| `fans.ts` | How many children of one parent wrap into a grid |
+| `rowPlaces.ts` | Where the rows and their cards stand |
+| `treeLines.ts`, `sideArcs.ts` | How the arrows go down the tree, and beside it |
+| `picture.ts`, `linePath.ts` | What a laid out tree and the way of a line consist of |
+
+What changes a picture afterwards: `cardDrags.ts` for the dragged cards, `straightTips.ts` for the ends of the arrows,
+`allLinks.ts` for `Show all links`, `walk.ts` for the tickets of other tasks, `regrow.ts` for a changed board.
+
 `src/styles.css` holds the styles of the whole page. `src/sample.ts` holds sample data for the stories.
 
 Code that has to find another part of the page looks for its `data-part` mark (`src/components/pageParts.ts`), not for a

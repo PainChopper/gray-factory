@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NO_DRAGS, regrowTree, type Drags } from './regrow.ts';
-import { applyCardOffsets, dragCards, layoutTicketGraph, type CardOffsets, type LayoutPositionedNode, type LayoutTicketEdgeInput, type TicketLayoutResult } from './ticketLayout.ts';
+import { applyCardOffsets, dragCards, type CardOffsets } from './cardDrags.ts';
+import type { LayoutPositionedNode, TicketLayoutResult } from './picture.ts';
+import { layoutTicketGraph } from './ticketLayout.ts';
+import type { LayoutTicketEdgeInput } from './ticketLinks.ts';
 
 const link = (from: string, to: string): LayoutTicketEdgeInput => ({ from, to, strength: 'strong', direction: 'back', mutual: false });
 const treeOf = (ids: string[], links: LayoutTicketEdgeInput[]) => layoutTicketGraph(ids.map((id) => ({ id })), links);

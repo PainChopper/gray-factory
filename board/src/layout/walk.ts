@@ -1,27 +1,11 @@
-import {
-  applyCardOffsets,
-  CARD_H,
-  CARD_W,
-  DIRECT_GAP,
-  isShifted,
-  linkCurve,
-  moveLayout,
-  PAD_X,
-  PAD_Y,
-  pathRepeatTest,
-  splitLinks,
-  ticketNumber,
-  type CanvasLink,
-  type CardOffsets,
-  type LayoutPositionedNode,
-  type LayoutRoutedEdge,
-  type LayoutTicketEdgeInput,
-  type TicketLayoutResult,
-} from './ticketLayout.ts';
+import { applyCardOffsets, isShifted, type CardOffsets } from './cardDrags.ts';
+import { ARC_PORT, CARD_HARM, comesNear, CROSS_HARM, crosses, drawnLine, linkCurve, openWay, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
+import { CARD_H, CARD_W, moveLayout, PAD_X, PAD_Y, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './picture.ts';
+import { DIRECT_GAP } from './sideArcs.ts';
+import { pathRepeatTest, splitLinks, ticketNumber, type CanvasLink, type LayoutTicketEdgeInput } from './ticketLinks.ts';
 import { findOpenPlace, findPlace, GAP_X, GAP_Y, overlap, type Place } from './freePlace.ts';
 import { stayShift } from './regrow.ts';
 import { pathPoints } from './linePath.ts';
-import { ARC_PORT, CARD_HARM, comesNear, CROSS_HARM, crosses, drawnLine, openWay, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
 
 /** A ticket of another task that a chip has called onto the canvas, at the place the board chose for it. */
 export interface CalledTicket extends Place {

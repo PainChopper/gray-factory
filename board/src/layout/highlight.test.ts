@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
 import { branchOf, highlightOf, litFoldersOf } from './highlight.ts';
-import { layoutTicketGraph, type TicketLayoutResult } from './ticketLayout.ts';
+import type { TicketLayoutResult } from './picture.ts';
+import { layoutTicketGraph } from './ticketLayout.ts';
 import { addWalk, callTicket, folderIdOf, NO_WALK, walkLinks } from './walk.ts';
 
 function link(from: string, to: string, extra: Partial<TicketLink> = {}): TicketLink {

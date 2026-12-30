@@ -2,9 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
 import { drawAllLinks, type AddedLinks } from './allLinks.ts';
-import { pathPoints, pathText } from './linePath.ts';
+import { applyCardOffsets } from './cardDrags.ts';
+import { movePath, pathPoints, pathText } from './linePath.ts';
 import { drawnLine, merge, runsUnder } from './openWay.ts';
-import { applyCardOffsets, hiddenLinks, layoutTicketGraph, TIP, type TicketLayoutResult } from './ticketLayout.ts';
+import type { TicketLayoutResult } from './picture.ts';
+import { TIP } from './straightTips.ts';
+import { layoutTicketGraph } from './ticketLayout.ts';
+import { hiddenLinks } from './ticketLinks.ts';
 import { addWalk, callTicket, NO_WALK, walkLinks } from './walk.ts';
 
 const link = (from: number, to: number): TicketLink => ({ from: idOf(from), to: idOf(to), strength: 'strong', direction: 'back', sections: [], mutual: false });
@@ -54,6 +58,12 @@ test('every link gets an arrow of its own, clear of the cards and of the other a
   const all = drawAnew(chain);
   assertAllDrawn(chain, all, LINKS);
   assert.equal(hiddenLinks(all, LINKS).size, 0);
+});
+
+test('the added arrows are looked for anew when an arrow of the tree goes another way between the same cards', () => {
+  const { added } = drawAllLinks(chain, LINKS);
+  const other = { ...chain, edges: chain.edges.map((e) => ({ ...e, path: movePath(e.path, 7, 0) })) };
+  assert.ok(drawAllLinks(other, LINKS, false, added).added !== added);
 });
 
 test('an added arrow leaves the edge of one card and comes straight into the other', () => {

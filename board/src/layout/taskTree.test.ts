@@ -3,7 +3,9 @@ import test from 'node:test';
 import type { TicketLink } from '../model';
 import { NO_DRAGS, type Drags } from './regrow.ts';
 import { changeWalk, countCycles, followBoard, openTree, readSource, type TaskTree, type TreeSource, type TreeSurroundings } from './taskTree.ts';
-import { applyCardOffsets, dragCards, layoutTicketGraph, type CardOffsets, type LayoutPositionedNode } from './ticketLayout.ts';
+import { applyCardOffsets, dragCards, type CardOffsets } from './cardDrags.ts';
+import type { LayoutPositionedNode } from './picture.ts';
+import { layoutTicketGraph } from './ticketLayout.ts';
 import { callTicket, closeTicket, folderIdOf, shownNodes } from './walk.ts';
 
 const link = (from: string, to: string, extra: Partial<TicketLink> = {}): TicketLink => ({ from, to, strength: 'strong', direction: 'back', sections: ['RequiredReads'], mutual: false, ...extra });

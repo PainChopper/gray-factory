@@ -1,7 +1,7 @@
 import { memo, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { formatAge } from '../age';
 import { resolveTicketClientActivity } from '../clientActivity';
-import type { LayoutPositionedNode } from '../layout/ticketLayout';
+import type { LayoutPositionedNode } from '../layout/picture';
 import { isLit, type Walk } from '../layout/walk';
 import { isOpenTicket, shortTicketNumber, showsBlockedMark, type BoardTicket, type TaskState } from '../model';
 import { useBalloon } from './Balloon';

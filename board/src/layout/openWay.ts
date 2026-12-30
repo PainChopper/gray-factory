@@ -1,6 +1,6 @@
 import type { Place } from './freePlace';
 import { curveTo, pathPoints, straightTo, type LinePath, type PathPiece } from './linePath.ts';
-import { linkCurve, type LayoutPositionedNode } from './ticketLayout.ts';
+import type { LayoutPositionedNode } from './picture.ts';
 
 /** Cards at least this far apart sideways are tied from side to side. */
 const SIDE_GAP = 20;
@@ -40,6 +40,16 @@ export function runsUnder(line: readonly number[], n: LayoutPositionedNode): boo
     if (Math.max(y1, y2) > top && Math.min(y1, y2) < bottom) return true;
   }
   return false;
+}
+
+/** A curve from the bottom of one card to the top of another. */
+export function linkCurve(u: LayoutPositionedNode, v: LayoutPositionedNode): LinePath {
+  const x1 = u.x + u.width / 2;
+  const y1 = u.y + u.height;
+  const x2 = v.x + v.width / 2;
+  const y2 = v.y;
+  const bend = Math.max(40, Math.abs(y2 - y1) * 0.52);
+  return { start: { x: x1, y: y1 }, pieces: [curveTo({ x: x1, y: y1 + bend }, { x: x2, y: y2 - bend }, { x: x2, y: y2 })] };
 }
 
 /** A way from the edge of `u` over or under it to the side of `v`: up or down, round the corner, then straight. */

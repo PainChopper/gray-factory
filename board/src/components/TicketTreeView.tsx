@@ -5,7 +5,10 @@ import { NO_DRAGS, type Drags } from '../layout/regrow';
 import { nearestEdge } from '../layout/edgeHit';
 import { branchOf, highlightOf, litFoldersOf } from '../layout/highlight';
 import { pathPoints, pathText } from '../layout/linePath';
-import { applyCardOffsets, branchIds, dragCards, hiddenLinks, straightTips, ticketNumber, type CardOffsets, type TicketLayoutResult } from '../layout/ticketLayout';
+import { applyCardOffsets, branchIds, dragCards, type CardOffsets } from '../layout/cardDrags';
+import type { TicketLayoutResult } from '../layout/picture';
+import { straightTips } from '../layout/straightTips';
+import { hiddenLinks, ticketNumber } from '../layout/ticketLinks';
 import {
   addWalk,
   closeTask,

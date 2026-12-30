@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TicketLink } from '../model';
 import { pathPoints } from './linePath.ts';
-import { applyCardOffsets, branchIds, dragCards, hiddenLinks, layoutTicketGraph, moveLayout, type CardOffsets, type LayoutPositionedNode } from './ticketLayout.ts';
+import { applyCardOffsets, branchIds, dragCards, type CardOffsets } from './cardDrags.ts';
+import { moveLayout, type LayoutPositionedNode } from './picture.ts';
+import { layoutTicketGraph } from './ticketLayout.ts';
+import { hiddenLinks } from './ticketLinks.ts';
 import { NO_DRAGS, regrowTree } from './regrow.ts';
 import {
   addWalk,
