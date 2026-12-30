@@ -7,10 +7,4 @@ public sealed class ClosedStateTests
         Assert.Equal(
             [TaskState.Done, TaskState.Cancelled],
             Enum.GetValues<TaskState>().Where(state => state.IsClosed()));
-
-    [Fact]
-    public void IsClosed_OverAllTicketStates_OnlyDoneRejectedAndCancelled() =>
-        Assert.Equal(
-            [TicketState.Done, TicketState.Rejected, TicketState.Cancelled],
-            Enum.GetValues<TicketState>().Where(state => state.IsClosed()));
 }

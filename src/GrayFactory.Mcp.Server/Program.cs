@@ -26,11 +26,6 @@ catch (Exception exception) when (exception is SqliteException or InvalidOperati
     return 2;
 }
 
-if (arguments.ImportIndexPath is not null)
-{
-    return IndexImportRun.Run(arguments, trackingStore, TimeProvider.System, Console.Out, Console.Error);
-}
-
 CommandRunner runner = new(trackingStore, TimeProvider.System, arguments.RuntimeRoot);
 string? sessionHash = SessionHashReader.Hash(Environment.GetEnvironmentVariable("CLAUDE_CODE_SESSION_ID"));
 CallJournal journal = new(CallJournal.DirectoryNextTo(arguments.DatabasePath), TimeProvider.System, Environment.ProcessId);

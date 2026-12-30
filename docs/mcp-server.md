@@ -100,7 +100,7 @@ tools like the other changing tools, but a client may ask before a destructive o
   `set_task_description`; if the task already exists with another description or none, `notice` says that the text was not
   stored. When a new task is created, `createdByClient` and `createdInSessionId` on
   `TaskDetailView` (and `Tasks.CreatedByClient` / `Tasks.CreatedInSessionId` in SQLite) record the effective client and
-  session hash of the call; existing, closed, pre-0003, and imported tasks never have these fields altered. Rejections:
+  session hash of the call; existing, closed, and pre-0003 tasks never have these fields altered. Rejections:
   `INVALID_ARGUMENT`.
 - `change_task_state` (`taskId`, `newState`). A task cannot move from `NEW` to `IN_PROGRESS` while at least one task that
   blocks it is not closed (`DONE` or `CANCELLED`): `BLOCKED_BY_TASK`, and the explanation names the number, title and state
@@ -134,7 +134,7 @@ tools like the other changing tools, but a client may ask before a destructive o
   local time, and returns it as `ticketPath`: for a new ticket the path to write the statement to, for a published one
   the registered path. When a new ticket is created, `createdByClient` and `createdInSessionId` on `TicketView` (and
   `Tickets.CreatedByClient` / `Tickets.CreatedInSessionId` in SQLite) record the effective client and session hash of
-  the call; existing, published, closed, pre-0002, and imported tickets never have these fields altered. Only tickets
+  the call; existing, published, closed, and pre-0002 tickets never have these fields altered. Only tickets
   that are not closed (`NEW`, `IN_PROGRESS`) are looked at: the same role, task and
   name return the same ticket and path; a closed ticket (`DONE`, `REJECTED`, `CANCELLED`) with that name does not count,
   and a new ticket with a new number is created. Rejections: `INVALID_ARGUMENT` (the explanation says what is wrong

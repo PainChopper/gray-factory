@@ -30,15 +30,6 @@ public interface ITrackingTransaction
     /// </summary>
     TicketRecord? FindOpenTicketByName(int taskId, string name);
 
-    /// <summary>Tells whether the store holds no task and no ticket.</summary>
-    bool IsEmpty();
-
-    /// <summary>
-    /// Stores a ticket under the number it already has, <see cref="TicketRecord.Number"/> of the argument, instead of
-    /// the next number of the store. The numbers the store issues afterwards continue after the highest number it holds.
-    /// </summary>
-    void InsertNumberedTicket(TicketRecord ticket);
-
     /// <summary>Stores a new task and returns it with the number the store issued; <see cref="TaskRecord.Id"/> of the argument is ignored.</summary>
     TaskRecord InsertTask(TaskRecord task);
 

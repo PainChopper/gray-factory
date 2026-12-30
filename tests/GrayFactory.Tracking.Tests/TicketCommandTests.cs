@@ -118,6 +118,14 @@ public sealed class TicketCommandTests : IDisposable
         Assert.Equal([1, 2, 3], numbers);
     }
 
+    [Fact]
+    public void GetOrCreateTicket_NameWithADot_IsAcceptedAndKeptInTheTicketPath()
+    {
+        IssuedTicket issued = _harness.IssueTicket(name: "review.v2");
+
+        Assert.EndsWith("_review.v2.md", issued.TicketPath, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("", "The ticket name is required.")]
     [InlineData("   ", "The ticket name is required.")]

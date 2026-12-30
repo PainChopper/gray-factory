@@ -16,6 +16,9 @@ path below is the one of a plain Release build; a [published](#publish-framework
   "--runtime-root", "D:/path/to/runtime" ] } } }
 ```
 
+The file holds paths of this machine. To keep your settings local, add `/.mcp.json` to your repository’s
+`.git/info/exclude` and do not commit the file.
+
 ## Agent hooks
 
 A hook is connected once per computer, in the user-level settings of each client. The server is connected separately

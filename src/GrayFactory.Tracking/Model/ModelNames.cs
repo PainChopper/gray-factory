@@ -77,8 +77,4 @@ public static class ModelNames
 
     public static TaskLinkKind ParseTaskLinkKind(string text) =>
         TaskLinkKinds.TryGetValue(text, out TaskLinkKind kind) ? kind : throw new FormatException($"Unknown task link kind '{text}'.");
-
-    public static bool TryParseTicketState(string text, out TicketState state) => TicketStates.TryGetValue(text, out state);
-
-    public static bool TryParseTicketRole(string text, out TicketRole role) => TicketRoles.TryGetValue(text, out role);
 }

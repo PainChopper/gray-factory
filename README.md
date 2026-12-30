@@ -124,7 +124,7 @@ stays empty until an agent is connected.
 | --- | --- |
 | `router.md`, `principles.md`, `roadmap.md` | Entry point of the rules, shared principles, plans for the rules |
 | `rules/`, `templates/` | Rules of each role and language; ticket and report templates |
-| `setup/` | `AGENTS.md` template for a project; move from the old ticket index |
+| `setup/` | `AGENTS.md` template for a project |
 | `src/GrayFactory.Tracking`, `src/GrayFactory.Tracking.Sqlite` | Tasks, tickets and state rules; SQLite storage |
 | `src/GrayFactory.Mcp.Server` | MCP server over stdio |
 | `src/GrayFactory.Board`, `board/` | Web host of the board and its page |
@@ -142,7 +142,7 @@ Written in C# on .NET 10 (ASP.NET Core, Dapper, DbUp, xUnit) and TypeScript (Rea
 - [MCP server](docs/mcp-server.md): the tools, their rules and rejection codes, the call journal. For whoever writes agent rules.
 - [Board](docs/board.md): what the board host accepts and how the owner's review is recorded. For whoever changes the board.
 - [Board page](board/README.md): a map of the code of the page, how to run and check it. For whoever changes the page.
-- [Storage](docs/storage.md): the database, its migrations and the import of an old ticket index. For whoever keeps the data.
+- [Storage](docs/storage.md): the database and its migrations. For whoever keeps the data.
 
 ## License
 

@@ -131,7 +131,7 @@ public sealed class BoardSnapshotTests
         board.Execute(new CommitTicket(sessionB, handoffTicket.Ticket.Number, "claude-code"));
         board.Execute(new ChangeTicketState(sessionB, handoffTicket.Ticket.Number, TicketState.Done, "Accepted", "claude-code"));
 
-        // Unmarked task & ticket (simulating imported / pre-0003 rows with NULL client & session)
+        // Unmarked task & ticket (simulating rows with NULL client & session, such as pre-0003 ones)
         TaskRecord unmarkedTask = board.Execute(new GetOrCreateTask(null, "Unmarked task", null, null));
         board.Execute(new GetOrCreateTicket(null, TicketRole.Analyst, "unmarked-ticket", unmarkedTask.Id, null));
 

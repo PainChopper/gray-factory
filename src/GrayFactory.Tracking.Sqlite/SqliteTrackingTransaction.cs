@@ -59,32 +59,6 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             },
             transaction)?.ToRecord();
 
-    // Every ticket belongs to a task, so a store without tasks has no tickets either.
-    public bool IsEmpty() =>
-        connection.ExecuteScalar<long>("SELECT NOT EXISTS (SELECT 1 FROM Tasks)", transaction: transaction) == 1;
-
-    public void InsertNumberedTicket(TicketRecord ticket)
-    {
-        const string sql = """
-            INSERT INTO Tickets (Number, TaskId, Role, Name, State, Outcome, TicketPath, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId)
-            VALUES ($number, $taskId, $role, $name, $state, $outcome, $ticketPath, $createdAt, $updatedAt, $createdByClient, $createdInSessionId)
-            """;
-        connection.Execute(sql, new
-        {
-            number = ticket.Number,
-            taskId = ticket.TaskId,
-            role = ModelNames.ToText(ticket.Role),
-            name = ticket.Name,
-            state = ModelNames.ToText(ticket.State),
-            outcome = ticket.Outcome,
-            ticketPath = ticket.TicketPath,
-            createdAt = StoredTime.Format(ticket.CreatedAt),
-            updatedAt = StoredTime.Format(ticket.UpdatedAt),
-            createdByClient = ticket.CreatedByClient,
-            createdInSessionId = ticket.CreatedInSessionId,
-        }, transaction);
-    }
-
     public TaskRecord InsertTask(TaskRecord task)
     {
         const string sql = """

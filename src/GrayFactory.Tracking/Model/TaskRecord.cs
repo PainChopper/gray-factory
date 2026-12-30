@@ -12,8 +12,8 @@ namespace GrayFactory.Tracking;
 /// <param name="State">Current state.</param>
 /// <param name="CreatedAt">Creation time, UTC.</param>
 /// <param name="UpdatedAt">Time of the last change, UTC.</param>
-/// <param name="CreatedByClient">Client slug of the session that created the task; <c>null</c> if unknown or imported.</param>
-/// <param name="CreatedInSessionId">SHA-256 hash of the session that created the task; <c>null</c> if unknown or imported.</param>
+/// <param name="CreatedByClient">Client slug of the session that created the task; <c>null</c> if unknown.</param>
+/// <param name="CreatedInSessionId">SHA-256 hash of the session that created the task; <c>null</c> if unknown.</param>
 /// <param name="ClaimedByClient">
 /// Client slug of the session that took the task into work (moved it from <see cref="TaskState.New"/> to
 /// <see cref="TaskState.InProgress"/>); <c>null</c> until then and for a client that is unknown. No later move changes it.
