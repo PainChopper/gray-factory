@@ -95,6 +95,8 @@ public sealed class JournalTests : IDisposable
         AssertWriteFails(new ReturnTask(null, inReview.Id, "Lost remark"));
         AssertWriteFails(new RenameTask(SessionA, inProgress.Id, "Lost title"));
         AssertWriteFails(new SetTaskDescription(SessionA, inProgress.Id, "Lost description"));
+        AssertWriteFails(new LinkTasks(SessionA, inProgress.Id, TaskLinkKind.Blocks, newTask.Id));
+        AssertWriteFails(new UnlinkTasks(SessionA, newTask.Id, inReview.Id));
 
         _harness.Database.RestoreJournal();
         Assert.Equal([newTask], _harness.Store.ListTasks(TaskState.New));
@@ -154,6 +156,6 @@ public sealed class JournalTests : IDisposable
         where TRecord : class
     {
         SqliteException failure = Assert.Throws<SqliteException>(() => _harness.Runner.Execute(command));
-        Assert.Contains("no such table: Journal", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("journal is broken", failure.Message, StringComparison.Ordinal);
     }
 }

@@ -254,7 +254,7 @@ public sealed class SqliteTrackingStore : ITrackingStore
         ArgumentNullException.ThrowIfNull(change);
         using SqliteConnection connection = OpenConnection();
         using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
-        RefuseNewerSchema(connection, transaction);
+        RefuseNewerSchema(connection, connection.DataSource, transaction);
         TResult result = change(new SqliteTrackingTransaction(connection, transaction));
         transaction.Commit();
         return result;
@@ -292,24 +292,23 @@ public sealed class SqliteTrackingStore : ITrackingStore
         connection.Execute("COMMIT");
     }
 
-    private static void RefuseNewerSchema(SqliteConnection connection, SqliteTransaction transaction)
+    /// <summary>Returns the applied schema scripts, or throws if this build does not know one of them.</summary>
+    private static List<string> RefuseNewerSchema(SqliteConnection connection, string databasePath, SqliteTransaction? transaction = null)
     {
-        List<string> unknownScripts =
-        [
-            .. connection.Query<string>("SELECT ScriptName FROM SchemaVersions ORDER BY ScriptName", transaction: transaction)
-                .Where(name => !KnownScripts.Contains(name)),
-        ];
+        List<string> executedScripts =
+            [.. connection.Query<string>("SELECT ScriptName FROM SchemaVersions ORDER BY ScriptName", transaction: transaction)];
+        List<string> unknownScripts = [.. executedScripts.Where(name => !KnownScripts.Contains(name))];
         if (unknownScripts.Count > 0)
         {
-            throw new DatabaseSchemaTooNewException(connection.DataSource, unknownScripts);
+            throw new DatabaseSchemaTooNewException(databasePath, unknownScripts);
         }
+
+        return executedScripts;
     }
 
     private void VerifyExistingSchema(string fullPath)
     {
         using SqliteConnection connection = OpenConnection();
-        UpgradeEngine upgrader = CreateUpgrader(connection);
-        List<string> expectedScripts = [.. upgrader.GetDiscoveredScripts().Select(script => script.Name)];
 
         bool hasSchemaVersions = connection.ExecuteScalar<long>(
             "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'SchemaVersions')") == 1;
@@ -318,16 +317,8 @@ public sealed class SqliteTrackingStore : ITrackingStore
             throw new DatabaseSchemaTooOldException(fullPath, []);
         }
 
-        List<string> executedScripts = [.. connection.Query<string>("SELECT ScriptName FROM SchemaVersions ORDER BY ScriptName")];
-        HashSet<string> expectedSet = [.. expectedScripts];
-        List<string> unknownScripts = [.. executedScripts.Where(name => !expectedSet.Contains(name))];
-        if (unknownScripts.Count > 0)
-        {
-            throw new DatabaseSchemaTooNewException(fullPath, unknownScripts);
-        }
-
-        HashSet<string> executedSet = [.. executedScripts];
-        List<string> missingScripts = [.. expectedScripts.Where(name => !executedSet.Contains(name))];
+        HashSet<string> executedSet = [.. RefuseNewerSchema(connection, fullPath)];
+        List<string> missingScripts = [.. KnownScripts.Where(name => !executedSet.Contains(name)).Order(StringComparer.Ordinal)];
         if (missingScripts.Count > 0)
         {
             throw new DatabaseSchemaTooOldException(fullPath, missingScripts);

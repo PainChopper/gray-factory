@@ -20,7 +20,7 @@ WAL on startup. `GrayFactory.Board` opens an existing database without running m
 build expects, the board prints an error (telling the operator to upgrade via the MCP server when the schema is older)
 and exits with code 2 without modifying the database or `SchemaVersions`.
 
-Every call opens its own connection (pooling off) and waits up to 30 seconds for a lock held by another process. One board poll (`GET /api/board`) is one call: it reads all tasks, their links, tickets and last activities over a single connection in one transaction. If the
+Every call opens its own connection (pooling off) and waits up to 30 seconds for a lock held by another process. One board poll (`GET /api/board`) is one call: it reads all tasks, their links, tickets, returns and last activities over a single connection in one transaction. If the
 database has a newer schema than this build knows, the server does not start. A server or board that was already running
 when a newer version upgraded the database keeps reading it, but every write is refused until it is restarted on that
 version: the check of `SchemaVersions` is part of the write transaction, a tool answers with a tool error and the board

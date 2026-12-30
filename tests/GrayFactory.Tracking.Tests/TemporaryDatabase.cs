@@ -128,12 +128,12 @@ public sealed class TemporaryDatabase : IDisposable
         return lines;
     }
 
-    /// <summary>Hides the journal table, so that every insert into the journal fails, until <see cref="RestoreJournal"/>.</summary>
+    /// <summary>Makes every insert into the journal fail, while reads of it still work, until <see cref="RestoreJournal"/>.</summary>
     public void BreakJournal()
     {
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "ALTER TABLE Journal RENAME TO Journal_Hidden";
+        command.CommandText = "CREATE TRIGGER BreakJournal BEFORE INSERT ON Journal BEGIN SELECT RAISE(ABORT, 'journal is broken'); END";
         command.ExecuteNonQuery();
     }
 
@@ -141,7 +141,7 @@ public sealed class TemporaryDatabase : IDisposable
     {
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "ALTER TABLE Journal_Hidden RENAME TO Journal";
+        command.CommandText = "DROP TRIGGER BreakJournal";
         command.ExecuteNonQuery();
     }
 
