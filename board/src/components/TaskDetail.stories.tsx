@@ -102,6 +102,21 @@ export const FullScreenKanban: Story = {
 /** A description longer than three lines and five links of every look. */
 export const DescriptionAndLinks: Story = { args: { task: described, taskLinks, tasksById, backTaskId: 17 } };
 
+/** The owner has returned the task twice: the newest note comes first, then the older one, then the description. */
+export const TwoReturns: Story = {
+  args: {
+    task: {
+      ...described,
+      state: 'IN_PROGRESS',
+      returns: [
+        { at: ago(2 * HOUR), note: 'The links are there, but a cancelled blocker still looks like an open one.' },
+        { at: ago(26 * HOUR), note: 'The description hides the links in a narrow window. Put the links first.' },
+      ],
+    },
+    tasksById,
+  },
+};
+
 /** A task with neither a description nor links: the header has no extra block. */
 export const NoDescriptionNoLinks: Story = { args: { task: other(12, 'NEW', 'An older task'), tasksById } };
 

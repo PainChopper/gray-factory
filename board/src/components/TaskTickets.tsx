@@ -69,7 +69,7 @@ export function TaskTickets({
 
   // A boundary of its own: a card that fails leaves the dragged cards and the called tickets.
   return (
-    <ErrorBoundary part="the tickets of the task" resetKeys={[task, tickets, mode]}>
+    <ErrorBoundary part="the tickets of the task" resetKeys={[task, tickets, links, mode, showAllLinks]}>
       {mode === 'tree' ? (
         tickets.length === 0 ? (
           <div className="empty">No tickets in task #{task.id} yet.</div>

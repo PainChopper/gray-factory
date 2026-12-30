@@ -208,7 +208,7 @@ function SelectedTaskDetail({
   // Kept here: full screen does not draw the description, and an unfolded one has to come back unfolded.
   const [descriptionOpen, setDescriptionOpen] = useState(false);
 
-  const cycleCount = useMemo(() => countCycles(tickets.map((ticket) => ticket.ticketId), links), [tickets, links]);
+  const cycleCount = countCycles(tickets.map((ticket) => ticket.ticketId), links);
   const stateCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const t of tickets) counts.set(t.state, (counts.get(t.state) ?? 0) + 1);
@@ -339,8 +339,9 @@ function SelectedTaskDetail({
         )}
       </div>
 
-      {/* Its own boundary: a tree that cannot be laid out leaves the header with the note of the owner. */}
-      <ErrorBoundary part="the tickets of the task" resetKeys={[task, tickets, links]}>
+      {/* Its own boundary: a tree that cannot be laid out leaves the header with the note of the owner. Every reading of
+          the board tries it again: the failure may be in the change of the tree, and a tree opened anew has none. */}
+      <ErrorBoundary part="the tickets of the task" resetKeys={[task, tickets, links, now]}>
         <TaskTickets
           task={task}
           tickets={tickets}
