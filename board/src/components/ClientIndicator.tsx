@@ -64,10 +64,9 @@ export function ClientIndicator({ activity, size, title, subtitle, className }: 
     if (!open) return;
 
     const close = () => setOpen(false);
-    // Capture phase on window: the first `Esc` closes only the tooltip, before the panel sees it or the browser closes the ticket window.
+    // Capture phase on window: the first `Esc` closes only the tooltip, before the panel or the ticket window sees it.
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      event.preventDefault();
       event.stopPropagation();
       close();
     };

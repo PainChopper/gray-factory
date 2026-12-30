@@ -18,7 +18,7 @@ interface TicketDialogProps {
   error: string | undefined;
   onClose: () => void;
   /** Gets the element of the open window: what has to lie over the window is drawn inside it. */
-  ref?: Ref<HTMLDialogElement>;
+  ref: Ref<HTMLDialogElement>;
   /** The tab of the current entry of the navigation history. */
   tab: DocumentTab;
   onTabChange: (tab: DocumentTab) => void;

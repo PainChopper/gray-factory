@@ -72,6 +72,7 @@ const meta = {
     documents: withReport,
     error: undefined,
     onClose: () => undefined,
+    ref: null,
     tab: 'ticket',
     onTabChange: () => undefined,
     history: [],
@@ -211,6 +212,7 @@ export const InteractiveLinksAndHistory: Story = {
         ticketsByNumber={ticketsMap}
         links={LINKED_EDGES}
         onClose={() => undefined}
+        ref={null}
       />
     );
   },

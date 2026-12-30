@@ -479,6 +479,7 @@ export const TicketDialogHeader: Story = {
       links={TREE_LINKS}
       ticketsByNumber={new Map(TREE_TICKETS.map((t) => [t.ticketId, t]))}
       onClose={() => undefined}
+      ref={null}
     />
   ),
 };
