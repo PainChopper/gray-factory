@@ -18,8 +18,9 @@ App
 ├─ TaskDetail                  the selected task
 │  ├─ header, ReviewBar        ReviewBar: the owner accepts or returns the task
 │  ├─ TaskContent              description and task links
-│  └─ TicketTreeView           TreeTicketCard, TaskFolder, arrows
-│     or TicketKanban          KanbanCard
+│  └─ TaskTickets              keeps the tree up with the board
+│     └─ TicketTreeView        TreeTicketCard, TaskFolder, arrows
+│        or TicketKanban       KanbanCard
 ├─ ScrollButtons               over the page
 ├─ AddressMiss                 the address names something the board does not have
 └─ TicketWindow                TicketDialog, with Markdown for the ticket and the report
@@ -29,7 +30,8 @@ App
 tickets, or shows the `BLOCKED` or `OUT_OF_SCOPE` section of a report.
 
 Error boundaries stand around the whole page, each role box, each task column, the task panel, the tickets inside that
-panel, the ticket window and the content of the balloon. A part that fails to render leaves the others on the screen.
+panel, the ticket window and the content of the balloon. A part that fails to render leaves the others on the screen. The
+tickets of the panel have two: the outer one takes a tree that cannot be laid out, the inner one a card that cannot be drawn.
 
 ## Folders
 
@@ -65,9 +67,11 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 | The widened task column | `TaskLanes` |
 | Ticket texts already read | A memory made by `createDocumentMemory` (`src/ticketTexts.ts`), held by `App` |
 | Review drafts of all tasks | `useReviews`, called by `App` |
-| Tree or kanban, full screen, card drags, `Show all links` | `TaskDetail`; `Show all links` is kept in `localStorage` |
-| Placed tree, tickets called from other tasks | `TaskDetail`; reset when another task is opened, except by a double click on its folder in the tree |
-| Pan, zoom, what the pointer is on | `TicketTreeView` |
+| Tree or kanban, full screen, `Show all links` | `TaskDetail`; `Show all links` is kept in `localStorage` |
+| The tree on the canvas: the placed cards, their drags, the tickets called from other tasks | `TaskTickets`, as one state; the transitions are in `src/layout/taskTree.ts`. Reset when another task is opened, except by a double click on its folder in the tree |
+| Card drags of all tasks | A map held by `App`; `TaskTickets` writes the drags of its task there |
+| Pan, zoom, the size of the viewport | `TaskTickets`: a changed tree is put where the cards in sight stay |
+| What the pointer is on | `TicketTreeView` |
 | The open balloon | `BalloonProvider` |
 
 ## Main paths
@@ -75,10 +79,12 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 - **Polling.** While the tab is visible, `useBoardPolling` reads the board every 5 seconds: `fetchBoard`, the check of the
   answer, `keepUnchanged`, new state. `createBoardReader` (`src/boardReader.ts`) keeps the order: only the answer to the
   latest request is shown.
-- **Opening a task.** A click on a `TaskCard` changes the selection; `TaskDetail` lays the tickets out with
+- **Opening a task.** A click on a `TaskCard` changes the selection; `openTree` lays the tickets out with
   `layoutTicketGraph`; `TicketTreeView` adds the dragged offsets and the called tickets and draws cards and SVG arrows.
-- **Changes on the canvas.** A drag with the mouse or a pen moves cards with `dragCards`. When a reading changes which
-  tickets the task has or how they are linked, `regrowTree` puts the new layout where most of the cards have stayed.
+- **Changes on the canvas.** A drag with the mouse or a pen moves cards with `dragCards`. `TaskTickets` passes every reading
+  through `followBoard`, a pure function. When the task has other tickets or other links, `regrowTree` puts the new layout
+  where most of the cards have stayed. After a double click on a folder, `enterTask` makes its task the tree. Otherwise the
+  tree stays the same object, and nothing is computed again.
 - **Fingers.** `TicketTreeView` tells a finger from a mouse by `pointerType` at each press and gives it to `useTreeTouch`.
   One finger moves the whole tree, also from a card, two fingers zoom it (`followFingers` in `treeTouch.ts`), and a double tap
   opens what a double click does. A finger never moves a card. `touch-action: none` on `.tree-viewport` keeps the browser

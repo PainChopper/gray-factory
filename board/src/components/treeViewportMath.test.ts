@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { computeCardView, computeFitView, computeInitialView, computeZoomScale, isMiniScale, MIN_SCALE, MAX_SCALE, revealRect, scrollToCenter, VIEW_PAD } from './treeViewportMath.ts';
+import { computeCardView, computeFitView, computeInitialView, computeZoomScale, isInSight, isMiniScale, MIN_SCALE, MAX_SCALE, revealRect, scrollToCenter, VIEW_PAD } from './treeViewportMath.ts';
 
 test('computeInitialView preserves minimum 0.7 scale on deep graphs', () => {
   const view = computeInitialView({
@@ -105,4 +105,23 @@ test('the card of a link stands in the middle of the window at full size', () =>
 test('the page scrolls to a card only when a tall header keeps the tree out of the middle of the window', () => {
   assert.strictEqual(scrollToCenter(200, 1000, 100), 0);
   assert.strictEqual(scrollToCenter(700, 1000, 100), 700 + VIEW_PAD - 450);
+});
+
+test('a card is in sight while any part of it is inside the viewport', () => {
+  const view = { x: 50, y: -20, scale: 0.5 };
+  const viewport = { width: 800, height: 400 };
+  const card = { x: 0, y: 100, width: 200, height: 100 };
+  // At this view the card may stand from -300 to 1500 across and from -60 to 840 down, the ends are out of sight.
+  const cases: [Partial<typeof card>, boolean][] = [
+    [{}, true],
+    [{ x: -300 }, false],
+    [{ x: -298 }, true],
+    [{ x: 1500 }, false],
+    [{ x: 1498 }, true],
+    [{ y: -60 }, false],
+    [{ y: -58 }, true],
+    [{ y: 840 }, false],
+    [{ y: 838 }, true],
+  ];
+  for (const [place, seen] of cases) assert.strictEqual(isInSight(view, viewport, { ...card, ...place }), seen, JSON.stringify(place));
 });

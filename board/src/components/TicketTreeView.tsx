@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction } from 'react';
 import { flushSync } from 'react-dom';
 import { drawAllLinks, type AddedLinks } from '../layout/allLinks';
 import { NO_DRAGS, type Drags } from '../layout/regrow';
@@ -33,6 +33,7 @@ import {
   revealRect,
   scrollToCenter,
   type TreeViewMetrics,
+  type ViewportSize,
   type ViewTransform,
 } from './treeViewportMath';
 import { useTreeTouch } from './useTreeTouch';
@@ -75,14 +76,15 @@ interface TicketTreeViewProps {
   /** Every link has an arrow of its own, also one that repeats a path. */
   showAllLinks: boolean;
   signalFilter: SignalFilter;
-  /** Tells whether a card is in the visible part of the canvas; `null` while the tree is not drawn. */
-  isSeenRef: RefObject<IsSeen | null>;
+  /** The pan and the zoom. */
+  view: ViewTransform;
+  onViewChange: Dispatch<SetStateAction<ViewTransform>>;
+  /** Tells the room of the viewport, and `null` when the tree is no longer drawn. */
+  onViewportChange: (size: ViewportSize | null) => void;
   /** The ticket the address of the page has pointed at. */
   pointed: Pointed | undefined;
   onCentred: () => void;
 }
-
-export type IsSeen = (rect: { x: number; y: number; width: number; height: number }) => boolean;
 
 /** One list for every card without chips: a new one at each render would redraw the card. */
 const NO_REFS: readonly ExternalRef[] = [];
@@ -105,7 +107,9 @@ export function TicketTreeView({
   fullScreen,
   showAllLinks,
   signalFilter,
-  isSeenRef,
+  view,
+  onViewChange: setView,
+  onViewportChange,
   pointed,
   onCentred,
 }: TicketTreeViewProps) {
@@ -190,7 +194,6 @@ export function TicketTreeView({
   const { left: canvasLeft, top: canvasTop, width: canvasWidth, height: canvasHeight } = layout;
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
-  const [view, setView] = useState<ViewTransform>({ x: 0, y: 0, scale: 1 });
   const [dragging, setDragging] = useState(false);
   const dragOriginRef = useRef<{ pointerId: number; startX: number; startY: number; viewX: number; viewY: number } | null>(null);
   const cardDragRef = useRef<{
@@ -230,7 +233,7 @@ export function TicketTreeView({
       setView(compute({ viewportWidth, viewportHeight, canvasLeft, canvasTop, canvasWidth, canvasHeight }));
       return true;
     },
-    [canvasLeft, canvasTop, canvasWidth, canvasHeight],
+    [setView, canvasLeft, canvasTop, canvasWidth, canvasHeight],
   );
 
   // Fit on mount and when entering or leaving full screen. Graph updates keep the current view.
@@ -261,7 +264,7 @@ export function TicketTreeView({
       );
     });
     return () => cancelAnimationFrame(frame);
-  }, [taskId]);
+  }, [taskId, setView]);
 
   const askedId = pointed?.centred === false ? pointed.ticketId : null;
   // In the next frame, for the same reason as above.
@@ -281,19 +284,19 @@ export function TicketTreeView({
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [askedId, layout, fullScreen, onCentred]);
+  }, [askedId, layout, fullScreen, onCentred, setView]);
 
   useLayoutEffect(() => {
-    isSeenRef.current = ({ x, y, width, height }) => {
-      const vp = viewportRef.current;
-      if (!vp) return false;
-      const [left, top] = [view.x + x * view.scale, view.y + y * view.scale];
-      return left < vp.clientWidth && left + width * view.scale > 0 && top < vp.clientHeight && top + height * view.scale > 0;
-    };
+    const vp = viewportRef.current;
+    if (!vp) return;
+    // It tells the size also when it starts to observe.
+    const observer = new ResizeObserver(() => onViewportChange({ width: vp.clientWidth, height: vp.clientHeight }));
+    observer.observe(vp);
     return () => {
-      isSeenRef.current = null;
+      observer.disconnect();
+      onViewportChange(null);
     };
-  }, [isSeenRef, view]);
+  }, [onViewportChange]);
 
   const zoomAt = useCallback((factor: number, clientX?: number, clientY?: number) => {
     const vp = viewportRef.current;
@@ -310,13 +313,13 @@ export function TicketTreeView({
         y: py - (py - prev.y) * ratio,
       };
     });
-  }, []);
+  }, [setView]);
 
   const resetZoom = useCallback(() => {
     const vp = viewportRef.current;
     const width = vp ? (vp.clientWidth || vp.getBoundingClientRect().width) : canvasWidth;
     setView({ x: Math.round((width - canvasWidth) / 2 - canvasLeft), y: Math.round(-canvasTop), scale: 1 });
-  }, [canvasLeft, canvasTop, canvasWidth]);
+  }, [setView, canvasLeft, canvasTop, canvasWidth]);
 
   useEffect(() => {
     const vp = viewportRef.current;

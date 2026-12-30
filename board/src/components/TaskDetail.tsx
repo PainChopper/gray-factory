@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ageStep, formatAge, formatMoment } from '../age';
 import { hasClientActivity, resolveTaskClientActivity } from '../clientActivity';
-import { applyCardOffsets, computeLayoutStructuralKey, isShifted, layoutTicketGraph, type TicketLayoutResult } from '../layout/ticketLayout';
-import { NO_DRAGS, regrowTree, type Drags } from '../layout/regrow';
-import { enterTask, NO_WALK, shownNodes, stepAside, withoutStrays, type Walk } from '../layout/walk';
+import type { Drags } from '../layout/regrow';
+import { countCycles } from '../layout/taskTree';
 import { isOpenTicket, TICKET_STATES, type BoardTask, type BoardTicket, type TaskLink, type TicketLink } from '../model';
 import { taskLinkGroups, type Pointed } from '../taskLinks';
 import { readShowAllLinks, saveShowAllLinks } from '../showAllLinks';
@@ -16,10 +15,8 @@ import { ReviewBar } from './ReviewBar';
 import { StateIcon } from './StateIcon';
 import { StatePill } from './StatePill';
 import { TaskContent } from './TaskContent';
-import { TicketKanban } from './TicketKanban';
-import { TicketTreeView, type IsSeen, type SignalFilter } from './TicketTreeView';
-
-export type TaskViewMode = 'tree' | 'kanban';
+import { TaskTickets, type TaskViewMode } from './TaskTickets';
+import type { SignalFilter } from './TicketTreeView';
 
 interface TaskDetailProps {
   task: BoardTask | null;
@@ -42,6 +39,8 @@ interface TaskDetailProps {
   onOpenTicket: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
   /** A ticket window is open over the panel: `Esc` then belongs to it and does not collapse the panel. */
   ticketDialogOpen: boolean;
+  /** The drags of the cards by task. */
+  savedDrags: Map<number, Drags>;
   /** The owner's review drafts and requests. */
   reviews: Reviews;
   /** The ticket the address of the page has pointed at, if any. */
@@ -65,6 +64,7 @@ export function TaskDetail({
   now,
   onOpenTicket,
   ticketDialogOpen,
+  savedDrags,
   reviews,
   pointed,
   onCentred,
@@ -74,8 +74,6 @@ export function TaskDetail({
   if (pointed?.centred === false && mode !== 'tree') setMode('tree');
   const [showAllLinks, setShowAllLinks] = useState(readShowAllLinks);
   const [fullScreenRequested, setFullScreenRequested] = useState(false);
-  // The drags of the cards by task: kept while the page is open, a reload starts over.
-  const [savedDrags] = useState(() => new Map<number, Drags>());
   const hasTask = task !== null;
   const fullScreen = fullScreenRequested && hasTask;
 
@@ -165,7 +163,7 @@ export function TaskDetail({
   );
 }
 
-interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'ticketsByNumber' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onEnterTask' | 'onBack' | 'pointed' | 'onCentred'> {
+interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'ticketsByNumber' | 'now' | 'onOpenTicket' | 'onOpenTask' | 'onEnterTask' | 'onBack' | 'savedDrags' | 'pointed' | 'onCentred'> {
   taskLinks: readonly TaskLink[];
   tasksById: ReadonlyMap<number, BoardTask>;
   backTaskId: number | null;
@@ -177,7 +175,6 @@ interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'tic
   onShowAllLinksChange: (on: boolean) => void;
   fullScreen: boolean;
   onToggleFullScreen: () => void;
-  savedDrags: Map<number, Drags>;
   reviews: Reviews;
   ticketDialogOpen: boolean;
 }
@@ -211,49 +208,7 @@ function SelectedTaskDetail({
   // Kept here: full screen does not draw the description, and an unfolded one has to come back unfolded.
   const [descriptionOpen, setDescriptionOpen] = useState(false);
 
-  // `App` hands over other arrays when anything on the board changes, so the key is computed each render; the cache keeps the same layout object while the structure is the same.
-  const layoutInputs = tickets.map((t) => ({ id: t.ticketId }));
-  const layoutKey = computeLayoutStructuralKey(layoutInputs, links);
-  const layoutCacheRef = useRef<{ key: string; result: TicketLayoutResult } | null>(null);
-  let layout: TicketLayoutResult;
-  if (layoutCacheRef.current?.key === layoutKey) {
-    layout = layoutCacheRef.current.result;
-  } else {
-    layout = layoutTicketGraph(layoutInputs, links);
-    layoutCacheRef.current = { key: layoutKey, result: layout };
-  }
-
-  // The tickets of other tasks called onto the canvas: kept until the canvas starts clean.
-  const [walk, setWalk] = useState<Walk>(NO_WALK);
-  // The tree on the canvas: `auto` is the layout it comes from, put where most of the cards have stayed after the last change.
-  const [tree, setTree] = useState({ taskId: task.id, auto: layout, layout });
-  const [drags, setDrags] = useState(() => savedDrags.get(task.id) ?? NO_DRAGS);
-  useEffect(() => {
-    savedDrags.set(task.id, drags);
-  }, [savedDrags, task.id, drags]);
-  const isSeenRef = useRef<IsSeen | null>(null);
-  if (tree.taskId !== task.id) {
-    // The folder of another task has been double-clicked.
-    const saved = savedDrags.get(task.id) ?? NO_DRAGS;
-    const former = { taskId: tree.taskId, own: applyCardOffsets(tree.layout, drags.offsets), walk };
-    const entered = enterTask(former, task.id, { layout, offsets: saved.offsets }, links, (id) => ticketsByNumber.get(id)?.taskId, isSeenRef.current ?? undefined);
-    setTree({ taskId: task.id, auto: layout, layout: entered.layout });
-    setDrags(saved);
-    setWalk(entered.walk);
-    setSignalFilter(null);
-    setDescriptionOpen(false);
-  } else if (tree.auto !== layout) {
-    const called = shownNodes(walk);
-    const before = [...applyCardOffsets(tree.layout, drags.offsets).nodes, ...called];
-    const next = regrowTree({ layout: tree.layout, drags }, layout, called, (n) => isShifted(walk.offsets, n.id), isSeenRef.current ?? undefined);
-    setTree({ taskId: task.id, auto: layout, layout: next.layout });
-    setDrags(next.drags);
-    setWalk(stepAside(walk, { own: applyCardOffsets(next.layout, next.drags.offsets), links }, before));
-  }
-
-  // Closing a called card or folder may leave cards with no line to the tree: they go along.
-  const changeWalk = (next: Walk) => setWalk((cur) => withoutStrays(cur, next, layoutInputs.map((n) => n.id), links));
-
+  const cycleCount = useMemo(() => countCycles(tickets.map((ticket) => ticket.ticketId), links), [tickets, links]);
   const stateCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const t of tickets) counts.set(t.state, (counts.get(t.state) ?? 0) + 1);
@@ -352,7 +307,7 @@ function SelectedTaskDetail({
               </span>
             ) : null;
           })}
-          {layout.stats.cycleEdgeCount > 0 && (
+          {cycleCount > 0 && (
             <button
               type="button"
               className="stat-pill sig-cyc"
@@ -360,7 +315,7 @@ function SelectedTaskDetail({
               title="Highlight tickets that depend on each other"
               onClick={() => selectSignal('cycles')}
             >
-              &#x21BB; {layout.stats.cycleEdgeCount} {layout.stats.cycleEdgeCount === 1 ? 'cycle' : 'cycles'}
+              &#x21BB; {cycleCount} {cycleCount === 1 ? 'cycle' : 'cycles'}
             </button>
           )}
         </div>
@@ -383,38 +338,30 @@ function SelectedTaskDetail({
         )}
       </div>
 
-      {/* Its own boundary: a card that fails leaves the header with the note of the owner. */}
-      <ErrorBoundary part="the tickets of the task" resetKeys={[task, tickets, mode]}>
-        {mode === 'tree' ? (
-          tickets.length === 0 ? (
-            <div className="empty">No tickets in task #{task.id} yet.</div>
-          ) : (
-            <TicketTreeView
-              taskId={task.id}
-              taskState={task.state}
-              tickets={tickets}
-              tasksById={tasksById}
-              links={links}
-              layout={tree.layout}
-              drags={drags}
-              onDragsChange={setDrags}
-              walk={walk}
-              onWalkChange={changeWalk}
-              ticketsByNumber={ticketsByNumber}
-              now={now}
-              onOpenTicket={onOpenTicket}
-              onEnterTask={onEnterTask}
-              fullScreen={fullScreen}
-              showAllLinks={showAllLinks}
-              signalFilter={signalFilter}
-              isSeenRef={isSeenRef}
-              pointed={pointed}
-              onCentred={onCentred}
-            />
-          )
-        ) : (
-          <TicketKanban tickets={tickets} taskState={task.state} now={now} onOpen={onOpenTicket} />
-        )}
+      {/* Its own boundary: a tree that cannot be laid out leaves the header with the note of the owner. */}
+      <ErrorBoundary part="the tickets of the task" resetKeys={[task, tickets, links]}>
+        <TaskTickets
+          task={task}
+          tickets={tickets}
+          links={links}
+          tasksById={tasksById}
+          ticketsByNumber={ticketsByNumber}
+          now={now}
+          mode={mode}
+          fullScreen={fullScreen}
+          showAllLinks={showAllLinks}
+          signalFilter={signalFilter}
+          savedDrags={savedDrags}
+          onOpenTicket={onOpenTicket}
+          onEnterTask={(taskId) => {
+            // The canvas stays, and this component with it: what the header has open belongs to the former task.
+            setSignalFilter(null);
+            setDescriptionOpen(false);
+            onEnterTask(taskId);
+          }}
+          pointed={pointed}
+          onCentred={onCentred}
+        />
       </ErrorBoundary>
     </section>
   );

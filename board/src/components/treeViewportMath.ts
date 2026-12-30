@@ -85,10 +85,22 @@ export function computeZoomScale(prevScale: number, factor: number): number {
   return Math.max(lowerBound, Math.min(MAX_SCALE, prevScale * factor));
 }
 
+/** The room of the tree viewport, in screen pixels. */
+export interface ViewportSize {
+  width: number;
+  height: number;
+}
+
+/** Whether the viewport shows any part of the rectangle of the canvas. */
+export function isInSight(view: ViewTransform, viewport: ViewportSize, rect: { x: number; y: number; width: number; height: number }): boolean {
+  const [left, top] = [view.x + rect.x * view.scale, view.y + rect.y * view.scale];
+  return left < viewport.width && left + rect.width * view.scale > 0 && top < viewport.height && top + rect.height * view.scale > 0;
+}
+
 /** Moves the view just enough to show the whole rectangle of the canvas; a view that shows it stays. */
 export function revealRect(
   view: ViewTransform,
-  viewport: { width: number; height: number },
+  viewport: ViewportSize,
   rect: { x: number; y: number; width: number; height: number },
 ): ViewTransform {
   const shift = (start: number, size: number, room: number) => (start < 0 ? -start : Math.min(0, room - start - size));

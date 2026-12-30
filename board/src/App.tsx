@@ -13,6 +13,7 @@ import type { DocumentTab } from './components/Markdown';
 import { TicketWindow } from './components/TicketWindow';
 import { TaskLanes } from './components/TaskLanes';
 import { formatMoment } from './age';
+import type { Drags } from './layout/regrow';
 import { isOpenTicket, ROLES, type BoardSnapshot, type BoardTicket } from './model';
 import { NO_SELECTION, dropPointed, enterFolder, followLink, goBack, markCentred, openBlockers, openLink, pickTask, type TaskSelection } from './taskLinks';
 import { followTicket, jumpBack, NO_TICKET, openAt, shownEntry, stepBack, switchTab, trailOf } from './ticketNav';
@@ -32,6 +33,8 @@ export function App() {
   // Counts the clicks on task cards, a repeated one too: after each one the page is scrolled to the header of the selected task.
   const [picks, setPicks] = useState(0);
   const [nav, setNav] = useState(NO_TICKET);
+  // The drags of the cards by task: kept here while the page is open, so that they outlive a failure of the task panel.
+  const [savedDrags] = useState(() => new Map<number, Drags>());
   const [texts] = useState(() => createDocumentMemory(fetchDocuments));
 
   const reviews = useReviews(postReview, () => void refresh(true));
@@ -177,6 +180,7 @@ export function App() {
                 now={now}
                 onOpenTicket={openTicket}
                 ticketDialogOpen={openedTicket !== null}
+                savedDrags={savedDrags}
                 reviews={reviews}
                 pointed={selection.pointed}
                 onCentred={onCentred}
