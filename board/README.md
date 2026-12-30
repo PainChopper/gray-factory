@@ -17,7 +17,7 @@ App
 │     └─ TaskCard
 ├─ TaskDetail                  the selected task
 │  ├─ header, ReviewBar        ReviewBar: the owner accepts or returns the task
-│  ├─ TaskContent              description and task links
+│  ├─ TaskContent              returns by the owner, description, task links
 │  └─ TaskTickets              keeps the tree up with the board
 │     └─ TicketTreeView        TreeTicketCard, TaskFolder, arrows
 │        or TicketKanban       KanbanCard
@@ -54,10 +54,10 @@ class name. Only the temporary `doubleClickHint.ts` still goes by class names.
 `src/api.ts` makes three requests: read the board, read the texts of a ticket, send the review of a task. A read is
 abandoned after 20 seconds; sending a review has no time limit. `src/answers.ts` checks both read responses as they
 arrive. It also reuses the previous object for every list of the board that has not changed, so that the tree is not
-computed again. The types are in `src/model.ts`.
+computed again. A task from a host without `returns` has an empty list of them. The types are in `src/model.ts`.
 
 The browser gets the pictures kept in the runtime folder from `/api/runtime-file`: those in ticket texts
-(`src/markdown/runtimeImageSrc.ts`) and those linked from task descriptions (`src/descriptionLinks.ts`).
+(`src/markdown/runtimeImageSrc.ts`) and those linked from the returns and descriptions of tasks (`src/descriptionLinks.ts`).
 
 | State | Where it lives |
 | --- | --- |

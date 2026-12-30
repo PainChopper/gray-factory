@@ -329,6 +329,7 @@ function SelectedTaskDetail({
         {!fullScreen && (
           <TaskContent
             key={`content-${task.id}`}
+            returns={task.returns}
             description={task.description}
             groups={taskLinkGroups(task, taskLinks, tasksById)}
             onOpenTask={onOpenTask}

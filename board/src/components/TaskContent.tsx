@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { splitDescription } from '../descriptionLinks';
+import { splitDescription, taskText } from '../descriptionLinks';
+import type { TaskReturn } from '../model';
 import type { TaskLinkGroup } from '../taskLinks';
 import { TaskLinkIcon } from './TaskLinkIcon';
 
 interface TaskContentProps {
+  returns: TaskReturn[];
   description: string | null;
   groups: TaskLinkGroup[];
   onOpenTask: (taskId: number) => void;
@@ -11,9 +13,9 @@ interface TaskContentProps {
   onDescriptionOpenChange: (open: boolean) => void;
 }
 
-/** The links and the description of a task, under its header; a task with neither draws nothing. */
-export function TaskContent({ description, groups, onOpenTask, descriptionOpen, onDescriptionOpenChange }: TaskContentProps) {
-  const text = description?.trimEnd() ?? '';
+/** The links, the returns and the description of a task, under its header; a task with none of them draws nothing. */
+export function TaskContent({ returns, description, groups, onOpenTask, descriptionOpen, onDescriptionOpenChange }: TaskContentProps) {
+  const text = taskText(returns, description);
   if (groups.length === 0 && text === '') return null;
 
   return (

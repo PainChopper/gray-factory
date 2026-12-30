@@ -18,6 +18,7 @@ function linked(id: number, state: TaskState): BoardTask {
     claimedByClient: null,
     lastMovedByClient: null,
     lastMovedInSessionId: null,
+    returns: [],
   };
 }
 

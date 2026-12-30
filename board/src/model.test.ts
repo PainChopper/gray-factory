@@ -18,6 +18,7 @@ function laneTask(id: number, state: TaskState, updatedAt: string): BoardTask {
     claimedByClient: null,
     lastMovedByClient: null,
     lastMovedInSessionId: null,
+    returns: [],
   };
 }
 

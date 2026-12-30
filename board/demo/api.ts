@@ -1,6 +1,5 @@
 // Takes the place of src/api.ts in the demo build: the board lives in the memory of the page.
-import { formatMoment } from '../src/age';
-import type { BoardSnapshot, TicketDocuments } from '../src/model';
+import type { BoardSnapshot, BoardTask, TicketDocuments } from '../src/model';
 import type { ReviewFailure, ReviewRequest } from '../src/review';
 import { applyStage, type DemoMeta, type DemoStage, type DemoTask, type DemoText } from './demoTask';
 
@@ -44,7 +43,7 @@ const folders = structures
     );
     return {
       ...shown,
-      task: { ...shown.task, title: text.title, description: text.description && moveText(text.description) },
+      task: { ...shown.task, title: text.title, description: text.description && moveText(text.description), returns: [] },
       tickets: shown.tickets.map((ticket) => {
         const { name, outcome } = text.tickets[ticket.ticketId];
         return {
@@ -59,7 +58,7 @@ const folders = structures
   });
 
 const tickets = folders.flatMap((folder) => folder.tickets);
-let tasks = folders.map(({ task }) => task);
+let tasks: BoardTask[] = folders.map(({ task }) => task);
 
 export async function fetchBoard(): Promise<BoardSnapshot> {
   return {
@@ -100,8 +99,7 @@ export async function postReview(taskId: number, body: ReviewRequest): Promise<R
     if (task.id !== taskId) return task;
     const change = { ...task, updatedAt: moment, lastMovedByClient: 'owner', lastMovedInSessionId: null };
     if (body.decision === 'accept') return { ...change, state: 'DONE' as const };
-    const entry = `Returned by the owner ${formatMoment(moment)}\n${body.note}`;
-    return { ...change, state: 'IN_PROGRESS' as const, description: task.description ? `${entry}\n\n${task.description}` : entry };
+    return { ...change, state: 'IN_PROGRESS' as const, returns: [{ at: moment, note: body.note }, ...task.returns] };
   });
   return null;
 }

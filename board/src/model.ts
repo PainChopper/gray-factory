@@ -21,6 +21,12 @@ export interface TicketLink {
   mutual: boolean;
 }
 
+/** One return of a task by the owner: the moment in UTC, the remark and below it the paths of the attached files, one per line. */
+export interface TaskReturn {
+  at: string;
+  note: string;
+}
+
 /** A task as `/api/board` returns it. */
 export interface BoardTask {
   id: number;
@@ -37,6 +43,8 @@ export interface BoardTask {
   claimedByClient: string | null;
   lastMovedByClient: string | null;
   lastMovedInSessionId: string | null;
+  /** The newest first; empty also when the host is older than the returns. */
+  returns: TaskReturn[];
 }
 
 /** A link between two tasks, not to be mixed with the links between tickets. For `BLOCKS`, `fromTaskId` blocks `toTaskId`. */

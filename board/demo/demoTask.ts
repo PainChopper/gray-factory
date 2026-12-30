@@ -2,7 +2,7 @@ import type { BoardTask, BoardTicket, TaskLink, TaskState, TicketLink } from '..
 
 /** `<data>/<number>/task.json`: a task with its tickets; `links` are those that lead to its tickets. Holds nothing to translate. */
 export interface DemoTask {
-  task: Omit<BoardTask, 'title' | 'description'>;
+  task: Omit<BoardTask, 'title' | 'description' | 'returns'>;
   tickets: (Omit<BoardTicket, 'name' | 'outcome'> & { reportPath: string | null })[];
   links: TicketLink[];
   taskLinks: TaskLink[];

@@ -1,4 +1,4 @@
-import { ROLES, TASK_STATES, TICKET_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskLink, type TicketDocuments, type TicketLink } from './model.ts';
+import { ROLES, TASK_STATES, TICKET_STATES, type BoardSnapshot, type BoardTask, type BoardTicket, type TaskLink, type TaskReturn, type TicketDocuments, type TicketLink } from './model.ts';
 
 /** Gives a part of an answer back with its type, or throws an error that names the place and what stands there. */
 type Read<T> = (value: unknown, path: string) => T;
@@ -36,6 +36,12 @@ const recordOf =
       ? Object.fromEntries(Object.entries(value).map(([name, item]) => [name, read(item, `${path}.${name}`)]))
       : refuse(path, value);
 
+/** A field that an older host does not send. */
+const orAbsent =
+  <T>(read: Read<T>, absent: T): Read<T> =>
+  (value, path) =>
+    value === undefined ? absent : read(value, path);
+
 const anything: Read<unknown> = (value) => value;
 
 /** An object with the fields of `T`. Others are left out: a tab may be older than the host. */
@@ -47,6 +53,8 @@ const objectOf =
     // The type of `fields` asks for a reader of every field of `T`, and all of them have just run.
     return Object.fromEntries(taken) as T;
   };
+
+const taskReturn = objectOf<TaskReturn>({ at: moment, note: text });
 
 const task = objectOf<BoardTask>({
   id: number,
@@ -62,6 +70,7 @@ const task = objectOf<BoardTask>({
   claimedByClient: orNull(text),
   lastMovedByClient: orNull(text),
   lastMovedInSessionId: orNull(text),
+  returns: orAbsent(listOf(taskReturn), []),
 });
 
 const ticket = objectOf<BoardTicket>({

@@ -25,6 +25,7 @@ function makeTask(overrides: Partial<BoardTask> = {}): BoardTask {
     claimedByClient: null,
     lastMovedByClient: null,
     lastMovedInSessionId: null,
+    returns: [],
     ...overrides,
   };
 }
