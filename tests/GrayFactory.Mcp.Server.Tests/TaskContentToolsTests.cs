@@ -127,6 +127,20 @@ public sealed class TaskContentToolsTests : IDisposable
         Assert.Null((await ShowAsync(harness, 99)).Returns);
     }
 
+    /// <summary>A newer server has upgraded the database under this one: the lead is told to restart the session and can still read.</summary>
+    [Fact]
+    public async Task ChangingTool_DatabaseUpgradedByANewerServer_IsToolErrorAskingToRestartTheSession()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath);
+        int task = await CreateAsync(harness, "Task");
+        _database.RecordAppliedScript("GrayFactory.Tracking.Sqlite.Scripts.9999_FromNewerServer.sql");
+
+        string error = await harness.CallErrorAsync("rename_task", ("taskId", task), ("title", "Other"));
+
+        Assert.Contains("restart the session", error, StringComparison.Ordinal);
+        Assert.Equal("Task", (await ShowAsync(harness, task)).Record!.Title);
+    }
+
     /// <summary>The list may hold many tasks, so it carries neither descriptions nor links: its fields are the ones it always had.</summary>
     [Fact]
     public async Task ListTasks_TaskWithDescriptionAndLink_HasTheSameFieldsAsBefore()

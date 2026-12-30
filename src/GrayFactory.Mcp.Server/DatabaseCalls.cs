@@ -1,3 +1,4 @@
+using GrayFactory.Tracking.Sqlite;
 using Microsoft.Data.Sqlite;
 using ModelContextProtocol;
 
@@ -15,6 +16,10 @@ internal static class DatabaseCalls
         catch (SqliteException exception)
         {
             throw new McpException($"The tracking database failed the call: {exception.Message}", exception);
+        }
+        catch (DatabaseSchemaTooNewException exception)
+        {
+            throw new McpException(exception.Message, exception);
         }
     }
 }

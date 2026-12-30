@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Dapper;
 using DbUp;
 using DbUp.Engine;
@@ -20,6 +21,11 @@ public sealed class SqliteTrackingStore : ITrackingStore
     private const int LockTimeoutSeconds = 30;
 
     private const string ContainsIgnoreCase = "contains_ignore_case";
+
+    /// <summary>The names of the schema scripts of this build, as DbUp records them in <c>SchemaVersions</c>.</summary>
+    private static readonly FrozenSet<string> KnownScripts = typeof(SqliteTrackingStore).Assembly.GetManifestResourceNames()
+        .Where(name => name.EndsWith(".sql", StringComparison.OrdinalIgnoreCase))
+        .ToFrozenSet(StringComparer.Ordinal);
 
     private readonly string _connectionString;
 
@@ -238,13 +244,17 @@ public sealed class SqliteTrackingStore : ITrackingStore
     /// <inheritdoc/>
     /// <remarks>
     /// The transaction is immediate: it takes the write lock at the start, so the reads inside it see the state
-    /// the change is checked against, and no other writer can come in between.
+    /// the change is checked against, and no other writer can come in between. Under the same lock it checks that no newer
+    /// version has upgraded the database since the store was opened: this version could then break the rules of the new
+    /// schema. Reads are not checked.
     /// </remarks>
+    /// <exception cref="DatabaseSchemaTooNewException">A newer version of the server has upgraded the database; nothing is written.</exception>
     public TResult Write<TResult>(Func<ITrackingTransaction, TResult> change)
     {
         ArgumentNullException.ThrowIfNull(change);
         using SqliteConnection connection = OpenConnection();
         using SqliteTransaction transaction = connection.BeginTransaction(deferred: false);
+        RefuseNewerSchema(connection, transaction);
         TResult result = change(new SqliteTrackingTransaction(connection, transaction));
         transaction.Commit();
         return result;
@@ -280,6 +290,19 @@ public sealed class SqliteTrackingStore : ITrackingStore
         }
 
         connection.Execute("COMMIT");
+    }
+
+    private static void RefuseNewerSchema(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        List<string> unknownScripts =
+        [
+            .. connection.Query<string>("SELECT ScriptName FROM SchemaVersions ORDER BY ScriptName", transaction: transaction)
+                .Where(name => !KnownScripts.Contains(name)),
+        ];
+        if (unknownScripts.Count > 0)
+        {
+            throw new DatabaseSchemaTooNewException(connection.DataSource, unknownScripts);
+        }
     }
 
     private void VerifyExistingSchema(string fullPath)

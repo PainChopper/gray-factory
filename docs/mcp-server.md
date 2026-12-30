@@ -48,7 +48,8 @@ ordinary answer, not a tool error: the code and the explanation are filled in, a
 one when the core returned it. `show_task`, `link_tasks` and
 `unlink_tasks` add `links` and `returns`, `get_or_create_task` adds `notice`, `get_or_create_ticket` adds `ticketPath`. The list tools answer `{ "items", "rejectionCode", "rejection" }`: an empty `items` with
 a filled `rejectionCode` means the call was rejected, not that nothing was found. A failure of the database becomes a
-tool error in every tool. The server never retries a command. No tool takes a version: a changing call carries only
+tool error in every tool. So does a changing call after a newer version has upgraded the database: restart the session,
+until then the server only reads. The server never retries a command. No tool takes a version: a changing call carries only
 what the caller knows, the number and the new state, and the core checks the current state of the record in the same
 write transaction in which it changes it, so of two leads changing one record, the second one is rejected.
 

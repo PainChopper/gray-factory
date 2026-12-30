@@ -172,6 +172,30 @@ public sealed class TaskReviewTests
     }
 
     [Theory]
+    [InlineData("accept")]
+    [InlineData("return")]
+    public async Task A_review_after_a_newer_version_upgraded_the_database_gets_503_and_changes_nothing(string decision)
+    {
+        await using BoardHarness board = await StartAsync();
+        TaskRecord task = CreateInReview(board);
+        await using (SqliteConnection connection = new($"Data Source={board.DatabasePath};Pooling=False"))
+        {
+            await connection.OpenAsync();
+            await using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = "INSERT INTO SchemaVersions (ScriptName, Applied) VALUES ('GrayFactory.Tracking.Sqlite.Scripts.9999_FromNewerServer.sql', '2026-12-23 00:00:00')";
+            await command.ExecuteNonQueryAsync();
+        }
+
+        using HttpResponseMessage response = await PostAsync(board, task.Id, new { decision, note = "Note", files = new[] { File("a.png", 1) } });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        JsonElement body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("newer version", body.GetProperty("error").GetString(), StringComparison.Ordinal);
+        Assert.Empty(SavedFiles(board));
+        Assert.Equal(task, board.Store.FindTask(task.Id));
+    }
+
+    [Theory]
     [InlineData("text/plain", true)]
     [InlineData("application/x-www-form-urlencoded", true)]
     [InlineData(null, true)]

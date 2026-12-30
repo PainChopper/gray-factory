@@ -1,12 +1,14 @@
 using GrayFactory.Tracking;
+using GrayFactory.Tracking.Sqlite;
 
 namespace GrayFactory.Board;
 
 /// <summary>
 /// Records the decision of the owner on a task. The attachments of a return are saved before the command runs, because
 /// the return names them; if the command is rejected or anything fails, the files of this request are deleted.
+/// If a newer version has upgraded the database, the answer is 503: this board can then only read it.
 /// </summary>
-internal sealed class TaskReviewer(CommandRunner runner, string runtimeRoot, TimeProvider timeProvider)
+internal sealed class TaskReviewer(CommandRunner runner, string runtimeRoot, TimeProvider timeProvider, ILogger<TaskReviewer> logger)
 {
     private const string OwnerClient = "owner";
     private const int MaxFiles = 4;
@@ -14,14 +16,24 @@ internal sealed class TaskReviewer(CommandRunner runner, string runtimeRoot, Tim
 
     public async Task<IResult> ReviewAsync(int taskId, ReviewRequest request)
     {
-        switch (request.Decision)
+        try
         {
-            case "accept":
-                return Answer(runner.Execute(new ChangeTaskState(null, taskId, TaskState.Done, OwnerClient)));
-            case "return":
-                return await ReturnAsync(taskId, request.Note ?? string.Empty, request.Files ?? []);
-            default:
-                return Refuse(RejectionCodes.InvalidArgument, "The decision is 'accept' or 'return'.");
+            switch (request.Decision)
+            {
+                case "accept":
+                    return Answer(runner.Execute(new ChangeTaskState(null, taskId, TaskState.Done, OwnerClient)));
+                case "return":
+                    return await ReturnAsync(taskId, request.Note ?? string.Empty, request.Files ?? []);
+                default:
+                    return Refuse(RejectionCodes.InvalidArgument, "The decision is 'accept' or 'return'.");
+            }
+        }
+        catch (DatabaseSchemaTooNewException exception)
+        {
+            logger.LogError(exception, "The review of task {TaskId} was not recorded.", taskId);
+            return Results.Json(
+                new { error = "The database was upgraded by a newer version of Gray Factory, so this board can only read it. Start the board of that version." },
+                statusCode: StatusCodes.Status503ServiceUnavailable);
         }
     }
 

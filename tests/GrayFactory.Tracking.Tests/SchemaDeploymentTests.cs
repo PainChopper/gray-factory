@@ -82,6 +82,30 @@ public sealed class SchemaDeploymentTests : IDisposable
         Assert.Equal(upgraded, _database.ReadSchema());
     }
 
+    /// <summary>
+    /// A newer version may upgrade the database while this store is open: from then on the store reads but writes
+    /// nothing, and the change does not even run.
+    /// </summary>
+    [Fact]
+    public void Write_DatabaseUpgradedAfterTheStoreWasOpened_IsRefusedAndReadsGoOn()
+    {
+        const string NewerScript = "GrayFactory.Tracking.Sqlite.Scripts.9999_FromNewerServer.sql";
+        SqliteTrackingStore store = SqliteTrackingStore.Open(_database.FilePath);
+        CommandRunner runner = new(store, new ManualTimeProvider(TrackingHarness.Start, TimeZoneInfo.Utc), _database.DirectoryPath);
+        TaskRecord task = runner.Execute(new GetOrCreateTask(null, "Before the upgrade")).Record!;
+        IReadOnlyList<JournalRow> journal = _database.ReadJournal();
+        ExecuteSql($"INSERT INTO SchemaVersions (ScriptName, Applied) VALUES ('{NewerScript}', '2026-12-14 01:21:00')");
+
+        DatabaseSchemaTooNewException refusal =
+            Assert.Throws<DatabaseSchemaTooNewException>(() => runner.Execute(new RenameTask(null, task.Id, "After")));
+
+        Assert.Contains($"'{_database.FilePath}'", refusal.Message, StringComparison.Ordinal);
+        Assert.Contains(NewerScript, refusal.Message, StringComparison.Ordinal);
+        Assert.Contains("restart the session", refusal.Message, StringComparison.Ordinal);
+        Assert.Equal([task], store.ListOpenTasks());
+        Assert.Equal(journal, _database.ReadJournal());
+    }
+
     [Fact]
     public void Open_MissingDirectory_ThrowsAndCreatesNothing()
     {

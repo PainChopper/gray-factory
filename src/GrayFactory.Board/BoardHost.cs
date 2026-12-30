@@ -36,7 +36,11 @@ public static class BoardHost
             new TicketLinkIndex(runtimeRoot, sp.GetRequiredService<ILogger<TicketLinkIndex>>()),
             new ReportSectionIndex(runtimeRoot, sp.GetRequiredService<ILogger<ReportSectionIndex>>())));
         builder.Services.AddSingleton(new TicketDocumentReader(store, runtimeRoot));
-        builder.Services.AddSingleton(new TaskReviewer(new CommandRunner(store, timeProvider, runtimeRoot), runtimeRoot, timeProvider));
+        builder.Services.AddSingleton(sp => new TaskReviewer(
+            new CommandRunner(store, timeProvider, runtimeRoot),
+            runtimeRoot,
+            timeProvider,
+            sp.GetRequiredService<ILogger<TaskReviewer>>()));
         builder.Services.AddSingleton(new RuntimeFileResolver(runtimeRoot));
 
         WebApplication app = builder.Build();

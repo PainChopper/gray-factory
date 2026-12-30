@@ -28,6 +28,7 @@ port), so a page on a foreign name that resolves to this machine can neither rea
 - Success: 200 with `{ "taskId": 24, "state": "DONE" }` or `"IN_PROGRESS"`. Refusal: `{ "code", "error" }` with
   `INVALID_ARGUMENT` (400), `NOT_FOUND` (404) or `INVALID_TRANSITION` (409). A body that is not JSON gets 415, one
   above the request limit of Kestrel (30,000,000 bytes) 413; these may have no `code`.
+  After a newer version has upgraded the database, every review gets 503 with only `error`: restart the board on that version.
 - The journal records the change, `STATE_CHANGED` or `RETURNED`, with the client `owner` and no session hash.
 
 ## Links

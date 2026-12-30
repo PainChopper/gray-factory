@@ -2,7 +2,8 @@ namespace GrayFactory.Tracking.Sqlite;
 
 /// <summary>
 /// The database has schema scripts applied that this build does not know: a newer version of the server has upgraded
-/// it. This version must not work with it; the session has to be restarted to run the newer server.
+/// it. This version does not open it and, if it had it open before the upgrade, only reads it; the session has to be
+/// restarted to run the newer server.
 /// </summary>
 public sealed class DatabaseSchemaTooNewException(string databasePath, IReadOnlyList<string> unknownScripts)
     : Exception(
