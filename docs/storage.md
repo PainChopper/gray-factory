@@ -12,6 +12,8 @@ or session, and gets one `CREATED` line in the change journal. A database withou
 no journal line. Ticket numbers are kept, and the next ticket continues the previous numbering.
 `0005_AddTaskDescriptionAndLinks.sql` adds `Tasks.Description`, empty for the tasks that are already there, and the table
 `TaskLinks`; it changes no existing value.
+`0006_AddReturnsAndFullJournal.sql` builds `Journal` anew with the events below and the column `Detail`, because SQLite
+cannot change a `CHECK` in place. Every line and the numbering stay; `Detail` of the old lines is empty.
 **Only `GrayFactory.Mcp.Server` (`SqliteTrackingStore.Open`) applies schema migrations** and switches the database to
 WAL on startup. `GrayFactory.Board` opens an existing database without running migrations
 (`SqliteTrackingStore.OpenExisting`): if the database is missing or its `SchemaVersions` is older or newer than this
@@ -22,7 +24,24 @@ Every call opens its own connection (pooling off) and waits up to 30 seconds for
 database has a newer schema than this build knows, the server does not start. The server writes no files other than the
 database and its `-wal` and `-shm` companions and the [call journal](mcp-server.md#call-journal); ticket statement files are written by the lead.
 
-In the answer of `GET /api/board`, every element of `tasks` has `description` (`null` if there is none), and the top-level
+Every executed change writes one line into `Journal` in the same transaction; a rejected call or a repeat that changes
+nothing writes none. The lines are never changed or deleted. `At` is the time of the change:
+
+| `Event` | `StateBefore` -> `StateAfter` | `Detail` |
+|---|---|---|
+| `CREATED`, `STATE_CHANGED`, `PUBLISHED` | none for a created record; otherwise the move | empty |
+| `RETURNED` | `IN_REVIEW` -> `IN_PROGRESS` | the remark of the owner, below it the paths of the files, one per line |
+| `RENAMED` | the current state in both | the previous title |
+| `DESCRIBED` | the current state in both | the previous description; empty if there was none |
+| `LINKED`, `UNLINKED` | the current state in both | the link, for example `5 BLOCKS 9`; the line belongs to the first task of the call |
+
+The returns of a task are read from its `RETURNED` lines. A description may still begin with entries
+`Returned by the owner ...`: boards before `0006` wrote the remark there, and the migration leaves them as they are.
+
+In the answer of `GET /api/board`, every element of `tasks` has `description` (`null` if there is none) and `returns`, the
+returns of the task as `{ "at", "note" }`, the newest first (`[]` if there are none). `lastMovedByClient` and
+`lastMovedInSessionId` come from the last journal line that created, moved or returned the task or ticket; a new title,
+description or link does not count. The top-level
 `taskLinks` lists the links between tasks as `{ "kind": "BLOCKS" | "RELATED", "fromTaskId", "toTaskId" }`; `links` is
 about mentions between tickets.
 

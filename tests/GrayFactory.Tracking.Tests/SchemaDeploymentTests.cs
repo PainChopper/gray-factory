@@ -12,6 +12,7 @@ public sealed class SchemaDeploymentTests : IDisposable
     private const string SchemaScript0003 = "GrayFactory.Tracking.Sqlite.Scripts.0003_AddTaskAndJournalClient.sql";
     private const string SchemaScript0004 = "GrayFactory.Tracking.Sqlite.Scripts.0004_RequireTicketTask.sql";
     private const string SchemaScript0005 = "GrayFactory.Tracking.Sqlite.Scripts.0005_AddTaskDescriptionAndLinks.sql";
+    private const string SchemaScript0006 = "GrayFactory.Tracking.Sqlite.Scripts.0006_AddReturnsAndFullJournal.sql";
 
     private readonly TemporaryDatabase _database = new();
 
@@ -545,6 +546,58 @@ public sealed class SchemaDeploymentTests : IDisposable
         Assert.True(runner.Execute(new LinkTasks(null, 1, TaskLinkKind.Blocks, 4)).IsExecuted);
     }
 
+    /// <summary>
+    /// Migration 0006 builds the journal anew: every line, every other table and all counters stay, also the counter of a
+    /// journal whose last line is gone, and the journal then takes the new events.
+    /// </summary>
+    [Fact]
+    public void Open_DatabaseAt0005WithRealData_KeepsEveryRowAndCounterAndTheJournalTakesTheNewEvents()
+    {
+        CreateDatabaseAt0005WithData();
+        string[] tables = ["Tasks", "Tickets", "TaskLinks", "Journal"];
+        string[] columns = [.. tables.Select(table => string.Join(", ", ReadColumnNames(table)))];
+        string[][] before = [.. tables.Zip(columns, ReadRows)];
+        string[] countersBefore = ReadCounters();
+        DatabaseSchemaTooOldException refusal =
+            Assert.Throws<DatabaseSchemaTooOldException>(() => SqliteTrackingStore.OpenExisting(_database.FilePath));
+        Assert.Contains(SchemaScript0006, refusal.Message, StringComparison.Ordinal);
+
+        SqliteTrackingStore store = SqliteTrackingStore.Open(_database.FilePath);
+
+        AssertDeployedAll(_database.ReadSchema());
+        Assert.All(before, rows => Assert.NotEmpty(rows));
+        Assert.Equal(before, tables.Zip(columns, ReadRows));
+        Assert.Equal(["name=Journal | seq=9", "name=Tasks | seq=8", "name=Tickets | seq=7"], countersBefore);
+        Assert.Equal(countersBefore, ReadCounters());
+        Assert.All(_database.ReadJournal(), line => Assert.Null(line.Detail));
+        Assert.Contains(_database.ReadSchema(), line => line.StartsWith("index Journal_Entity_Id:", StringComparison.Ordinal));
+        CommandRunner runner = new(store, new ManualTimeProvider(TrackingHarness.Start, TimeZoneInfo.Utc), _database.DirectoryPath);
+        Assert.True(runner.Execute(new ReturnTask(null, 1, "Remark")).IsExecuted);
+        Assert.Equal((10L, "RETURNED", "Remark"), _database.ReadJournal().Select(line => (line.Id, line.Event, line.Detail)).Last());
+    }
+
+    /// <summary>
+    /// If script 0006 runs again, for example after its row in <c>SchemaVersions</c> was removed, it fails and rolls back
+    /// instead of copying the journal without its details.
+    /// </summary>
+    [Fact]
+    public void Open_Script0006RunsAgain_FailsAndKeepsTheJournalWithItsDetails()
+    {
+        CreateDatabaseAt0005WithData();
+        SqliteTrackingStore store = SqliteTrackingStore.Open(_database.FilePath);
+        CommandRunner runner = new(store, new ManualTimeProvider(TrackingHarness.Start, TimeZoneInfo.Utc), _database.DirectoryPath);
+        Assert.True(runner.Execute(new RenameTask(null, 1, "Renamed")).IsExecuted);
+        ExecuteSql($"DELETE FROM SchemaVersions WHERE ScriptName = '{SchemaScript0006}'");
+        IReadOnlyList<string> schema = _database.ReadSchema();
+        IReadOnlyList<JournalRow> journal = _database.ReadJournal();
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => SqliteTrackingStore.Open(_database.FilePath));
+
+        Assert.Contains(SchemaScript0006, error.Message, StringComparison.Ordinal);
+        Assert.Equal(schema, _database.ReadSchema());
+        Assert.Equal(journal, _database.ReadJournal());
+    }
+
     /// <summary>Reads the given columns of every row as text, one string per row.</summary>
     private string[] ReadRows(string table, string columns)
     {
@@ -552,6 +605,9 @@ public sealed class SchemaDeploymentTests : IDisposable
         return [.. connection.Query($"SELECT {columns} FROM {table} ORDER BY 1")
             .Select(row => string.Join(" | ", ((IDictionary<string, object?>)row).Select(cell => $"{cell.Key}={cell.Value ?? "NULL"}")))];
     }
+
+    /// <summary>Reads the last issued number of every table but the one of the applied scripts, which grows with every migration.</summary>
+    private string[] ReadCounters() => ReadRows("sqlite_sequence WHERE name <> 'SchemaVersions'", "name, seq");
 
     private long ReadTaskCount()
     {
@@ -572,6 +628,32 @@ public sealed class SchemaDeploymentTests : IDisposable
     }
 
     private void CreateDatabaseAt0003() => CreateDatabaseAt(SchemaScript0001, SchemaScript0002, SchemaScript0003);
+
+    /// <summary>
+    /// Fills every table and every column of the journal. Task 1 is in review. The last journal line, number 9, is
+    /// deleted, so the next one is number 10.
+    /// </summary>
+    private void CreateDatabaseAt0005WithData()
+    {
+        CreateDatabaseAt(SchemaScript0001, SchemaScript0002, SchemaScript0003, SchemaScript0004, SchemaScript0005);
+        ExecuteSql($"""
+            INSERT INTO Tasks (Id, ExternalId, Title, ClaimedInSessionId, State, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId, ClaimedByClient, Description)
+            VALUES (1, 'GF-1', 'Первая', '{TrackingHarness.SessionA}', 'IN_REVIEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T03:00:00.0000000Z', 'codex', '{TrackingHarness.SessionB}', 'claude-code', 'Зачем' || char(10) || 'Готово'),
+                   (5, NULL, 'Closed', NULL, 'CANCELLED', '2026-12-13T00:00:00.0000000Z', '2026-12-13T02:00:00.0000000Z', NULL, NULL, NULL, NULL),
+                   (8, NULL, 'Deleted', NULL, 'NEW', '2026-12-13T00:00:00.0000000Z', '2026-12-13T00:00:00.0000000Z', NULL, NULL, NULL, NULL);
+            DELETE FROM Tasks WHERE Id = 8;
+            INSERT INTO Tickets (Number, TaskId, Role, Name, State, Outcome, TicketPath, CreatedAt, UpdatedAt, CreatedByClient, CreatedInSessionId)
+            VALUES (7, 1, 'CODER', 'done', 'DONE', 'ok', 'done.md', '2026-12-13T00:00:00.0000000Z', '2026-12-13T01:00:00.0000000Z', 'codex', '{TrackingHarness.SessionB}');
+            INSERT INTO TaskLinks (Kind, FromTaskId, ToTaskId) VALUES ('BLOCKS', 5, 1);
+            INSERT INTO Journal (Id, At, SessionId, Client, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath)
+            VALUES (1, '2026-12-13T00:00:00.0000000Z', NULL, NULL, 'CREATED', 'TASK', 1, NULL, 'NEW', NULL, NULL),
+                   (3, '2026-12-13T00:30:00.0000000Z', '{TrackingHarness.SessionA}', 'claude-code', 'PUBLISHED', 'TICKET', 7, 'NEW', 'IN_PROGRESS', NULL, 'done.md'),
+                   (4, '2026-12-13T01:00:00.0000000Z', '{TrackingHarness.SessionA}', NULL, 'STATE_CHANGED', 'TICKET', 7, 'IN_PROGRESS', 'DONE', 'ok', 'done.md'),
+                   (6, '2026-12-13T03:00:00.0000000Z', '{TrackingHarness.SessionB}', 'codex', 'STATE_CHANGED', 'TASK', 1, 'IN_PROGRESS', 'IN_REVIEW', NULL, NULL),
+                   (9, '2026-12-13T04:00:00.0000000Z', NULL, NULL, 'CREATED', 'TASK', 8, NULL, 'NEW', NULL, NULL);
+            DELETE FROM Journal WHERE Id = 9;
+            """);
+    }
 
     private void CreateDatabaseAt(params string[] scripts)
     {
@@ -677,11 +759,12 @@ public sealed class SchemaDeploymentTests : IDisposable
     private static void AssertDeployedAll(IReadOnlyList<string> schema)
     {
         string[] applied = [.. schema.Where(line => line.StartsWith("applied ", StringComparison.Ordinal))];
-        Assert.Equal(5, applied.Length);
+        Assert.Equal(6, applied.Length);
         Assert.StartsWith($"applied {SchemaScript0001} at ", applied[0], StringComparison.Ordinal);
         Assert.StartsWith($"applied {SchemaScript0002} at ", applied[1], StringComparison.Ordinal);
         Assert.StartsWith($"applied {SchemaScript0003} at ", applied[2], StringComparison.Ordinal);
         Assert.StartsWith($"applied {SchemaScript0004} at ", applied[3], StringComparison.Ordinal);
         Assert.StartsWith($"applied {SchemaScript0005} at ", applied[4], StringComparison.Ordinal);
+        Assert.StartsWith($"applied {SchemaScript0006} at ", applied[5], StringComparison.Ordinal);
     }
 }

@@ -106,15 +106,15 @@ public sealed class TemporaryDatabase : IDisposable
         return (long)command.ExecuteScalar()!;
     }
 
-    /// <summary>Reads every journal line in the order of its <c>Id</c>.</summary>
+    /// <summary>Reads every journal line in the order of its <c>Id</c>, also from a database that is not upgraded yet.</summary>
     public IReadOnlyList<JournalRow> ReadJournal()
     {
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT Id, At, SessionId, Client, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath
-            FROM Journal ORDER BY Id
-            """;
+        command.CommandText = "SELECT EXISTS (SELECT 1 FROM pragma_table_info('Journal') WHERE name = 'Detail')";
+        string columns = "Id, At, SessionId, Client, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath, "
+            + ((long)command.ExecuteScalar()! == 1 ? "Detail" : "NULL");
+        command.CommandText = $"SELECT {columns} FROM Journal ORDER BY Id";
         using SqliteDataReader reader = command.ExecuteReader();
         List<JournalRow> lines = [];
         while (reader.Read())
@@ -122,7 +122,7 @@ public sealed class TemporaryDatabase : IDisposable
             lines.Add(new JournalRow(
                 reader.GetInt64(0), reader.GetString(1), NullableText(reader, 2), NullableText(reader, 3),
                 reader.GetString(4), reader.GetString(5), reader.GetInt64(6), NullableText(reader, 7),
-                reader.GetString(8), NullableText(reader, 9), NullableText(reader, 10)));
+                reader.GetString(8), NullableText(reader, 9), NullableText(reader, 10), NullableText(reader, 11)));
         }
 
         return lines;

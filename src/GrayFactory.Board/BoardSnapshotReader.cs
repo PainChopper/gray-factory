@@ -15,7 +15,8 @@ public sealed class BoardSnapshotReader(
         DateTimeOffset generatedAt = timeProvider.GetUtcNow();
         TrackingSnapshot stored = reader.ReadSnapshot();
         LastActivities activities = stored.Activities;
-        List<BoardTask> tasks = [.. stored.Tasks.Select(task => BoardTask.From(task, activities.Tasks.GetValueOrDefault(task.Id)))];
+        List<BoardTask> tasks = [.. stored.Tasks.Select(
+            task => BoardTask.From(task, stored.Returns[task.Id], activities.Tasks.GetValueOrDefault(task.Id)))];
         IReadOnlyDictionary<string, ReportSections> sections = sectionIndex.Read(stored.Tickets);
         List<BoardTicket> tickets = [.. stored.Tickets.Select(
             ticket => BoardTicket.From(

@@ -4,9 +4,8 @@ namespace GrayFactory.Tracking;
 /// Gives an existing task a new title, in any state. The title is trimmed and then compared exactly, case included,
 /// as in <see cref="GetOrCreateTask"/>. Only the title changes: the number, the state, the tickets and
 /// <see cref="TaskRecord.UpdatedAt"/> stay as they are, because the board counts how long a task has been in its
-/// state from <see cref="TaskRecord.UpdatedAt"/>. No journal line is written: the events of the journal are limited by
-/// the schema to a creation, a change of state and a publication, so who renamed the task and when stays only in the
-/// call journal of the server. The same title again is not an error and writes nothing.
+/// state from <see cref="TaskRecord.UpdatedAt"/>. The journal line keeps the previous title. The same title again is not
+/// an error and writes nothing.
 /// A task that is not closed cannot take a title that another task that is not closed already has
 /// (unique index <c>Tasks_OpenTitle</c>); a closed task has no such limit.
 /// </summary>
@@ -50,6 +49,8 @@ public sealed record RenameTask(string? SessionId, int TaskId, string Title, str
 
         TaskRecord renamed = task with { Title = title };
         transaction.UpdateTaskTitle(task.Id, title);
+        transaction.AppendJournalLine(
+            SessionId, Client, JournalEvent.Renamed, task, renamed, context.TimeProvider.GetUtcNow(), task.Title);
         return CommandResult<TaskRecord>.Executed(renamed);
     }
 }

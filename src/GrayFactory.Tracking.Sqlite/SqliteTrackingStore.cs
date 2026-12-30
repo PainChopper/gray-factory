@@ -178,7 +178,8 @@ public sealed class SqliteTrackingStore : ITrackingStore
     /// <inheritdoc/>
     /// <remarks>
     /// One connection and one deferred transaction: in WAL mode the transaction reads the state as of its first query,
-    /// takes no write lock and does not block writers.
+    /// takes no write lock and does not block writers. A new title, a description and a link are in the journal too, but
+    /// they do not move a task.
     /// </remarks>
     public TrackingSnapshot ReadSnapshot()
     {
@@ -188,6 +189,7 @@ public sealed class SqliteTrackingStore : ITrackingStore
             INNER JOIN (
                 SELECT MAX(Id) AS MaxId
                 FROM Journal
+                WHERE Event NOT IN ($renamed, $described, $linked, $unlinked)
                 GROUP BY Entity, EntityKey
             ) AS latest ON j.Id = latest.MaxId
             """;
@@ -201,10 +203,19 @@ public sealed class SqliteTrackingStore : ITrackingStore
                 $"SELECT {TicketRow.Columns} FROM Tickets ORDER BY Number", transaction: transaction, buffered: false)
             .Select(row => row.ToRecord())
             .ToList();
-        IReadOnlyList<TaskLink> taskLinks = new SqliteTrackingTransaction(connection, transaction).ListTaskLinks();
+        SqliteTrackingTransaction reads = new(connection, transaction);
+        IReadOnlyList<TaskLink> taskLinks = reads.ListTaskLinks();
+        ILookup<int, TaskReturn> returns = reads.ListReturns(null).ToLookup(row => checked((int)row.TaskId), row => row.ToRecord());
+        var contentEvents = new
+        {
+            renamed = ModelNames.ToText(JournalEvent.Renamed),
+            described = ModelNames.ToText(JournalEvent.Described),
+            linked = ModelNames.ToText(JournalEvent.Linked),
+            unlinked = ModelNames.ToText(JournalEvent.Unlinked),
+        };
         Dictionary<int, EntityLastActivity> taskActivities = [];
         Dictionary<int, EntityLastActivity> ticketActivities = [];
-        foreach (LastActivityRow row in connection.Query<LastActivityRow>(activitySql, transaction: transaction, buffered: false))
+        foreach (LastActivityRow row in connection.Query<LastActivityRow>(activitySql, contentEvents, transaction, buffered: false))
         {
             EntityLastActivity activity = new(row.Client, row.SessionId);
             int key = checked((int)row.EntityKey);
@@ -221,7 +232,7 @@ public sealed class SqliteTrackingStore : ITrackingStore
             }
         }
 
-        return new TrackingSnapshot(tasks, tickets, taskLinks, new LastActivities(taskActivities, ticketActivities));
+        return new TrackingSnapshot(tasks, tickets, taskLinks, returns, new LastActivities(taskActivities, ticketActivities));
     }
 
     /// <inheritdoc/>

@@ -80,6 +80,9 @@ public sealed class JournalTests : IDisposable
         IssuedTicket draft = _harness.IssueTicket(name: "draft", taskId: inProgress.Id);
         _harness.WriteStatement(draft);
         TicketRecord started = _harness.PublishTicket(_harness.IssueTicket(name: "started", taskId: inProgress.Id));
+        TaskRecord inReview = _harness.Execute(new ChangeTaskState(SessionA, _harness.CreateTaskInProgress(SessionA, "In review").Id, TaskState.InReview));
+        _harness.Execute(new LinkTasks(SessionA, newTask.Id, TaskLinkKind.Related, inReview.Id));
+        IReadOnlyList<TaskLink> links = _harness.Store.ReadSnapshot().TaskLinks;
         IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
         _harness.Database.BreakJournal();
 
@@ -89,10 +92,15 @@ public sealed class JournalTests : IDisposable
         AssertWriteFails(new GetOrCreateTicket(SessionA, TicketRole.Coder, "lost-ticket", inProgress.Id));
         AssertWriteFails(new CommitTicket(SessionA, draft.Ticket.Number));
         AssertWriteFails(new ChangeTicketState(SessionA, started.Number, TicketState.Done));
+        AssertWriteFails(new ReturnTask(null, inReview.Id, "Lost remark"));
+        AssertWriteFails(new RenameTask(SessionA, inProgress.Id, "Lost title"));
+        AssertWriteFails(new SetTaskDescription(SessionA, inProgress.Id, "Lost description"));
 
         _harness.Database.RestoreJournal();
         Assert.Equal([newTask], _harness.Store.ListTasks(TaskState.New));
         Assert.Equal(inProgress, _harness.Store.FindTask(inProgress.Id));
+        Assert.Equal(inReview, _harness.Store.FindTask(inReview.Id));
+        Assert.Equal(links, _harness.Store.ReadSnapshot().TaskLinks);
         Assert.Equal(2, _harness.Database.CountTickets());
         Assert.Equal(draft.Ticket, _harness.Store.FindTicket(draft.Ticket.Number));
         Assert.Equal(started, _harness.Store.FindTicket(started.Number));
@@ -103,6 +111,34 @@ public sealed class JournalTests : IDisposable
         // The rolled-back ticket did not use up its number.
         Assert.Equal(started.Number + 1, next.Ticket.Number);
         Assert.Equal(journal.Count + 1, _harness.Database.ReadJournal().Count);
+    }
+
+    /// <summary>A new title, description or link is not a move: the last mover stays the one who changed the state or returned the task.</summary>
+    [Fact]
+    public void ReadSnapshot_ContentChangedAfterTheLastMove_LastActivityStaysThatOfTheMove()
+    {
+        TaskRecord task = _harness.CreateTaskInProgress(SessionA);
+        TaskRecord other = _harness.Execute(new GetOrCreateTask(SessionA, "Other"));
+        _harness.Execute(new ChangeTaskState(SessionB, task.Id, TaskState.InReview, "codex"));
+        TrackingCommand<TaskRecord>[] contentChanges =
+            [new RenameTask(SessionC, task.Id, "Renamed", "antigravity"), new SetTaskDescription(SessionC, task.Id, "Described", "antigravity")];
+        TrackingCommand<TaskWithLinks>[] linkChanges =
+            [new LinkTasks(SessionC, task.Id, TaskLinkKind.Blocks, other.Id, "antigravity"), new UnlinkTasks(SessionC, task.Id, other.Id, "antigravity")];
+
+        Assert.All(contentChanges, AssertIsNoMove);
+        Assert.All(linkChanges, AssertIsNoMove);
+
+        _harness.Execute(new ReturnTask(null, task.Id, "Remark", Client: "owner"));
+        Assert.Equal(new EntityLastActivity("owner", null), LastMove());
+
+        void AssertIsNoMove<TRecord>(TrackingCommand<TRecord> command)
+            where TRecord : class
+        {
+            _harness.Execute(command);
+            Assert.Equal(new EntityLastActivity("codex", SessionB), LastMove());
+        }
+
+        EntityLastActivity LastMove() => _harness.Store.ReadSnapshot().Activities.Tasks[task.Id];
     }
 
     /// <summary>Executes a command that must succeed, then moves the clock one minute on.</summary>

@@ -8,7 +8,7 @@ public interface ITrackingReader
 {
     TaskRecord? FindTask(int id);
 
-    /// <summary>Finds a task and all its links in one consistent view.</summary>
+    /// <summary>Finds a task and all its links and returns in one consistent view.</summary>
     TaskWithLinks? FindTaskWithLinks(int id);
 
     IReadOnlyList<TaskRecord> ListTasks(TaskState state);
@@ -34,8 +34,8 @@ public interface ITrackingReader
     IReadOnlyList<TicketRecord> SearchTickets(string fragment);
 
     /// <summary>
-    /// Reads all tasks, all tickets, all links between tasks and the client and session of the latest journal entry for each of them over one
-    /// connection and in one transaction, so the parts agree with each other even while writers work.
+    /// Reads all tasks, all tickets, all links between tasks, all returns and the client and session of the latest move of each task and
+    /// ticket over one connection and in one transaction, so the parts agree with each other even while writers work.
     /// </summary>
     TrackingSnapshot ReadSnapshot();
 }

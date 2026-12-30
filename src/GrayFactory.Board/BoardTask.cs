@@ -2,7 +2,7 @@ using GrayFactory.Tracking;
 
 namespace GrayFactory.Board;
 
-/// <summary>A task in the snapshot: the state in the text of the model, such as <c>IN_PROGRESS</c>.</summary>
+/// <summary>A task in the snapshot: the state in the text of the model, such as <c>IN_PROGRESS</c>, and the returns by the owner, the newest first.</summary>
 public sealed record BoardTask(
     int Id,
     string? ExternalId,
@@ -11,6 +11,7 @@ public sealed record BoardTask(
     string State,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
+    IReadOnlyList<TaskReturn> Returns,
     string? CreatedByClient = null,
     string? CreatedInSessionId = null,
     string? ClaimedByClient = null,
@@ -18,7 +19,7 @@ public sealed record BoardTask(
     string? LastMovedInSessionId = null,
     string? Description = null)
 {
-    public static BoardTask From(TaskRecord task, EntityLastActivity? lastActivity = null) =>
+    public static BoardTask From(TaskRecord task, IEnumerable<TaskReturn> returns, EntityLastActivity? lastActivity) =>
         new(
             task.Id,
             task.ExternalId,
@@ -27,6 +28,7 @@ public sealed record BoardTask(
             ModelNames.ToText(task.State),
             task.CreatedAt,
             task.UpdatedAt,
+            [.. returns],
             task.CreatedByClient,
             task.CreatedInSessionId,
             task.ClaimedByClient,

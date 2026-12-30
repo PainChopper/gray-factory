@@ -22,7 +22,7 @@ server resolves `(agentId, client, sessionHash)` from hidden hook arguments (`ag
 - MCP `ClientInfo` is never used as a fallback.
 
 The nine changing tools pass both the effective `client` and `sessionHash` to the tracking core: every executed change
-records `Journal.Client` and `Journal.SessionId` (except `rename_task`, `set_task_description`, `link_tasks` and `unlink_tasks`, which write no journal row), `get_or_create_task` records `Tasks.CreatedByClient` and
+records `Journal.Client` and `Journal.SessionId`, `get_or_create_task` records `Tasks.CreatedByClient` and
 `Tasks.CreatedInSessionId` when creating a new task, `change_task_state` records `Tasks.ClaimedByClient` and
 `Tasks.ClaimedInSessionId` when taking a task into work (`NEW -> IN_PROGRESS`), and `get_or_create_ticket` records
 `Tickets.CreatedByClient` and `Tickets.CreatedInSessionId` when creating a new ticket.
@@ -46,7 +46,7 @@ the `ticketId` field of the answers. An unknown role, an unknown state or a malf
 The answer of a tool that works on one record is `{ "record", "rejectionCode", "rejection" }`. A rejection is an
 ordinary answer, not a tool error: the code and the explanation are filled in, and the record is the current stored
 one when the core returned it. `show_task`, `link_tasks` and
-`unlink_tasks` add `links`, `get_or_create_task` adds `notice`, `get_or_create_ticket` adds `ticketPath`. The list tools answer `{ "items", "rejectionCode", "rejection" }`: an empty `items` with
+`unlink_tasks` add `links` and `returns`, `get_or_create_task` adds `notice`, `get_or_create_ticket` adds `ticketPath`. The list tools answer `{ "items", "rejectionCode", "rejection" }`: an empty `items` with
 a filled `rejectionCode` means the call was rejected, not that nothing was found. A failure of the database becomes a
 tool error in every tool. The server never retries a command. No tool takes a version: a changing call carries only
 what the caller knows, the number and the new state, and the core checks the current state of the record in the same
@@ -73,7 +73,9 @@ Reading tools, for all roles:
   Rejections: `NOT_FOUND` if there is no such task.
 - `show_task` (`taskId`) - the task with its `description` and, beside `record`, its `links`: for each link the `kind` as
   seen from this task (`BLOCKED_BY`, `BLOCKS` or `RELATED`) and the `taskId`, `title` and `state` of the other task,
-  ordered by its number. Rejections: `NOT_FOUND`.
+  ordered by its number. `returns` lists the returns of the task by the owner, the newest first: `at` is the time and
+  `note` the remark with the paths of the attached files below it, one per line, relative to the runtime root. It is `[]`
+  for a task that was never returned and `null` without a record. No tool changes or removes a return. Rejections: `NOT_FOUND`.
 - `list_tasks` (optional `state`) - the tasks in a state. Without `state`, all tasks that are not closed (any state except
   `DONE` and `CANCELLED`), so one call without arguments lists the open tasks. The answer has no descriptions and
   no links, which would make it many times larger. Rejections: `INVALID_ARGUMENT`.
@@ -87,9 +89,9 @@ call in `claimedByClient` and `claimedInSessionId` of `TaskView` (and `Tasks.Cla
 taken again, so the second of two leads gets `INVALID_TRANSITION` with the current task. The server does not check that
 the session that changes a task is the one that took it.
 
-`rename_task`, `set_task_description` and `unlink_tasks` carry the MCP annotation `destructiveHint: true`: after them the
-database no longer holds the old title, text or link. The other changing tools carry `false`: they add a record or a
-link, or change a state whose earlier value stays in the journal. The annotation is a hint: the server treats these
+`rename_task`, `set_task_description` and `unlink_tasks` carry the MCP annotation `destructiveHint: true`: they replace or
+remove a title, a text or a link, and no tool brings the earlier one back, although `Journal.Detail` keeps it. The other
+changing tools carry `false`: they add a record or a link, or move a state. The annotation is a hint: the server treats these
 tools like the other changing tools, but a client may ask before a destructive one (see [Codex](setup.md#codex)).
 
 - `get_or_create_task` (`title`, optional `externalId`, optional `description`) - the title is compared exactly, so call `list_tasks` without
@@ -110,23 +112,24 @@ tools like the other changing tools, but a client may ask before a destructive o
   changed along the way (a study became a fix) instead of creating a new task. Both arguments are required. The title is
   trimmed and compared exactly, as in `get_or_create_task`; the same title again returns the task and changes nothing.
   Only the title changes: the number, state, tickets, external number and `updatedAt` stay, because the board counts the
-  time in the current state from `updatedAt`. No `Journal` row is written, because the events of that table are limited
-  by the schema to `CREATED`, `STATE_CHANGED` and `PUBLISHED`; who renamed the task and when is kept only by the
-  [call journal](#call-journal) of the server. A task that is not closed cannot take the title of another task that is
+  time in the current state from `updatedAt`. The `Journal` row `RENAMED` keeps the previous title (see
+  [Storage](storage.md)). A task that is not closed cannot take the title of another task that is
   not closed (index `Tasks_OpenTitle`): `INVALID_ARGUMENT`, and the explanation names the number of that task. A closed
   task has no such limit. Rejections: `INVALID_ARGUMENT` (blank title or a taken one), `NOT_FOUND`, `LEAD_REQUIRED`.
 - `set_task_description` (`taskId`, `description`) - replaces the whole description, so read the current text with
   `show_task` first. The text is trimmed, may have several lines and holds at most 2000 characters. An empty text is
-  rejected, and the description of a closed task no longer changes. As with `rename_task`, `updatedAt` stays and no
-  `Journal` row is written: earlier texts are kept only by the call journal. Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`.
+  rejected, and the description of a closed task no longer changes. As with `rename_task`, `updatedAt` stays, and the
+  `Journal` row `DESCRIBED` keeps the previous text; the same text again changes nothing. The remarks of the owner are not
+  in the description but in `returns`. Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`.
 - `link_tasks` (`taskId`, `kind`, `otherTaskId`) - reads as a phrase: `5 BLOCKS 9` means that task 9 cannot be started until
   task 5 is closed. `RELATED` holds nothing and has no direction. The tasks may be in any state; a link changes neither
-  their state nor `updatedAt` and writes no `Journal` row. A pair of tasks has one link: the same link again changes
+  their state nor `updatedAt`. The `Journal` row `LINKED` belongs to `taskId`. A pair of tasks has one link: the same link again changes
   nothing, and another kind or the opposite direction is rejected until `unlink_tasks` removes the present link. A
   blocking link that would close a cycle of blocking links is rejected with the chain of numbers; `RELATED` links do not
   count in a cycle. The answer is that of `show_task` for `taskId`. Rejections: `INVALID_ARGUMENT`, `NOT_FOUND`.
 - `unlink_tasks` (`taskId`, `otherTaskId`) - removes the link of the pair, whatever its kind; the order of the numbers does
-  not matter. The answer is that of `show_task` for `taskId`. Rejections: `NOT_FOUND` (no such task, or no link).
+  not matter. The `Journal` row `UNLINKED` belongs to `taskId`. The answer is that of `show_task` for `taskId`. Rejections:
+  `NOT_FOUND` (no such task, or no link).
 - `get_or_create_ticket` (`role`, `name`, `taskId`) - requires an existing task in any state and answers `{ "record", "ticketPath", ... }`. The name is
   the last part of the ticket file name, for example `server-rename`: not empty after trimming, with no spaces, path
   separators or characters that are not allowed in a file name. The server builds the path

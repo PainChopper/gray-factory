@@ -4,7 +4,7 @@ namespace GrayFactory.Board;
 
 /// <summary>
 /// Records the decision of the owner on a task. The attachments of a return are saved before the command runs, because
-/// its description names them; if the command is rejected or anything fails, the files of this request are deleted.
+/// the return names them; if the command is rejected or anything fails, the files of this request are deleted.
 /// </summary>
 internal sealed class TaskReviewer(CommandRunner runner, string runtimeRoot, TimeProvider timeProvider)
 {

@@ -83,14 +83,13 @@ public sealed class TaskLinkTests : IDisposable
         Assert.Equal(TaskState.InProgress, Start(blocked.Id).Record!.State);
     }
 
-    /// <summary>A link is allowed between tasks in any state and changes nothing in either of them, nor in the journal.</summary>
+    /// <summary>A link is allowed between tasks in any state and changes nothing in either of them.</summary>
     [Fact]
     public void LinkTasks_BlockedTaskAlreadyStartedAndBlockingOneClosed_LinksWithoutTouchingTheTasks()
     {
         TaskRecord open = _harness.Execute(new GetOrCreateTask(SessionA, "Open"));
         TaskRecord started = _harness.CreateTaskInProgress(SessionA, "Started");
         TaskRecord closed = _harness.Execute(new ChangeTaskState(SessionA, _harness.Execute(new GetOrCreateTask(SessionA, "Closed")).Id, TaskState.Cancelled));
-        IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
         _harness.Clock.Advance(TimeSpan.FromHours(1));
 
         Link(open.Id, TaskLinkKind.Blocks, started.Id);
@@ -103,7 +102,31 @@ public sealed class TaskLinkTests : IDisposable
         Assert.Equal(
             [new TaskLink(TaskLinkKind.Blocks, open.Id, started.Id), new TaskLink(TaskLinkKind.Blocks, closed.Id, started.Id)],
             snapshot.TaskLinks);
-        Assert.Equal(journal, _harness.Database.ReadJournal());
+    }
+
+    /// <summary>
+    /// A link and its removal are one line each: of the first task of the call, with the link as stored and the time of
+    /// the change. The same link again adds none.
+    /// </summary>
+    [Fact]
+    public void LinkAndUnlinkTasks_EachWriteOneJournalLineNamingTheLink()
+    {
+        int first = InsertTask(TaskState.Done);
+        int second = InsertTask(TaskState.InProgress);
+
+        _harness.Execute(new LinkTasks(SessionA, second, TaskLinkKind.Related, first, "codex"));
+        _harness.Execute(new LinkTasks(SessionA, second, TaskLinkKind.Related, first, "codex"));
+        _harness.Clock.Advance(TimeSpan.FromHours(1));
+        _harness.Execute(new UnlinkTasks(SessionB, first, second, "claude-code"));
+        _harness.Execute(new LinkTasks(SessionA, second, TaskLinkKind.Blocks, first));
+
+        Assert.Equal(
+            [
+                new JournalRow(1, "2026-12-13T17:52:00.0000000Z", SessionA, "codex", "LINKED", "TASK", second, "IN_PROGRESS", "IN_PROGRESS", null, null, "1 RELATED 2"),
+                new JournalRow(2, "2026-12-13T18:52:00.0000000Z", SessionB, "claude-code", "UNLINKED", "TASK", first, "DONE", "DONE", null, null, "1 RELATED 2"),
+                new JournalRow(3, "2026-12-13T18:52:00.0000000Z", SessionA, null, "LINKED", "TASK", second, "IN_PROGRESS", "IN_PROGRESS", null, null, "2 BLOCKS 1"),
+            ],
+            _harness.Database.ReadJournal());
     }
 
     [Fact]

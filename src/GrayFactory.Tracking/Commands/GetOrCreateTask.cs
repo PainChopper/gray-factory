@@ -46,7 +46,7 @@ public sealed record GetOrCreateTask(
         DateTimeOffset now = context.TimeProvider.GetUtcNow();
         TaskRecord task = transaction.InsertTask(
             new TaskRecord(0, externalId, title, null, TaskState.New, now, now, Client, SessionId, null, description));
-        transaction.AppendJournalLine(SessionId, Client, JournalEvent.Created, null, task);
+        transaction.AppendJournalLine(SessionId, Client, JournalEvent.Created, null, task, now);
         return CommandResult<TaskRecord>.Executed(task);
     }
 }

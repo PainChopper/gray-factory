@@ -12,23 +12,23 @@ port), so a page on a foreign name that resolves to this machine can neither rea
 ```
 
 - `accept` moves a task from `IN_REVIEW` to `DONE`; open tickets do not prevent it.
-- `return` moves a task from `IN_REVIEW` to `IN_PROGRESS`. `note` is required. `files` is optional: at most 4 files of
+- `return` moves a task from `IN_REVIEW` to `IN_PROGRESS`. `note` is required and has at
+  most 2000 characters. `files` is optional: at most 4 files of
   at most 5 MiB each. They are saved as `MAIL/LEAD/IN/task<number>_<YYYYMMDD-HHMM>_<name>` without overwriting; a taken
   name gets `-2`, `-3` and so on. If the return is refused or fails, the files of the request are deleted; files left by
   a process that died in between stay.
-- A return puts this entry at the top of the description, in local time, above an empty line and the previous text
-  (` · N files` and the paths only with files). The description limit of 2000 characters covers the whole result.
+- A return does not change the description. The note goes into the journal with the paths of the files below it, one per
+  line, and comes back as the first element of `returns` of the task, in `GET /api/board` and in the answer of
+  [`show_task`](mcp-server.md#tracking-tools):
 
   ```
-  Returned by the owner 2026-12-23 10:52 · 3 files
-  <note>
-  MAIL/LEAD/IN/task24_20261223-1052_screenshot-1.png
+  { "at": "2026-12-23T10:52:00+00:00", "note": "<note>\nMAIL/LEAD/IN/task24_20261223-1052_screenshot-1.png" }
   ```
 
 - Success: 200 with `{ "taskId": 24, "state": "DONE" }` or `"IN_PROGRESS"`. Refusal: `{ "code", "error" }` with
   `INVALID_ARGUMENT` (400), `NOT_FOUND` (404) or `INVALID_TRANSITION` (409). A body that is not JSON gets 415, one
   above the request limit of Kestrel (30,000,000 bytes) 413; these may have no `code`.
-- The journal records the change with the client `owner` and no session hash.
+- The journal records the change, `STATE_CHANGED` or `RETURNED`, with the client `owner` and no session hash.
 
 ## Links
 

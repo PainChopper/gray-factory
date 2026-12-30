@@ -33,18 +33,39 @@ public sealed class TaskDescriptionTests : IDisposable
         Assert.Equal(stored, _harness.Store.FindTask(created.Id)!.Description);
     }
 
-    /// <summary>The whole text is replaced; the update time, which the board counts the age from, and the journal stay.</summary>
-    [Fact]
-    public void SetTaskDescription_OpenTask_ReplacesTheWholeTextAndKeepsUpdateTimeAndJournal()
+    /// <summary>
+    /// The whole text is replaced; the update time, which the board counts the age from, stays, and the journal line has
+    /// the previous text and the time of the change.
+    /// </summary>
+    [Theory]
+    [InlineData("First line\nSecond line")]
+    [InlineData(null)]
+    public void SetTaskDescription_OpenTask_ReplacesTheWholeTextAndJournalsThePreviousOne(string? previous)
     {
-        TaskRecord created = _harness.Execute(new GetOrCreateTask(SessionA, "Task", Description: "First line\nSecond line"));
-        IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
+        TaskRecord created = _harness.Execute(new GetOrCreateTask(SessionA, "Task", Description: previous));
+        int journalLines = _harness.Database.ReadJournal().Count;
         _harness.Clock.Advance(TimeSpan.FromHours(5));
 
         TaskRecord changed = _harness.Execute(new SetTaskDescription(SessionB, created.Id, "  New text ", "antigravity"));
 
         Assert.Equal(created with { Description = "New text" }, changed);
         Assert.Equal(changed, _harness.Store.FindTask(created.Id));
+        JournalRow line = Assert.Single(_harness.Database.ReadJournal().Skip(journalLines));
+        Assert.Equal(
+            new JournalRow(
+                line.Id, "2026-12-13T22:52:00.0000000Z", SessionB, "antigravity", "DESCRIBED", "TASK", created.Id, "NEW", "NEW", null, null, previous),
+            line);
+    }
+
+    [Fact]
+    public void SetTaskDescription_SameTextAgain_ReturnsTheTaskAndWritesNothing()
+    {
+        TaskRecord created = _harness.Execute(new GetOrCreateTask(SessionA, "Task", Description: "Stored"));
+        IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
+
+        TaskRecord again = _harness.Execute(new SetTaskDescription(SessionA, created.Id, " Stored "));
+
+        Assert.Equal(created, again);
         Assert.Equal(journal, _harness.Database.ReadJournal());
     }
 

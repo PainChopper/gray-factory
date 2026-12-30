@@ -63,6 +63,11 @@ public static class ModelNames
         JournalEvent.Created => "CREATED",
         JournalEvent.StateChanged => "STATE_CHANGED",
         JournalEvent.Published => "PUBLISHED",
+        JournalEvent.Returned => "RETURNED",
+        JournalEvent.Renamed => "RENAMED",
+        JournalEvent.Described => "DESCRIBED",
+        JournalEvent.Linked => "LINKED",
+        JournalEvent.Unlinked => "UNLINKED",
         _ => throw new ArgumentOutOfRangeException(nameof(journalEvent), journalEvent, "Unknown journal event."),
     };
 

@@ -8,12 +8,12 @@ public sealed class RenameTaskTests : IDisposable
 
     public void Dispose() => _harness.Dispose();
 
-    /// <summary>Only the title changes: the update time, the journal and everything else of the task stay.</summary>
+    /// <summary>Only the title changes; the journal line has the previous title and the time of the change, not the update time of the task.</summary>
     [Fact]
-    public void RenameTask_OpenTask_ChangesOnlyTheTitleAndKeepsUpdateTimeAndJournal()
+    public void RenameTask_OpenTask_ChangesOnlyTheTitleAndJournalsThePreviousOne()
     {
         TaskRecord task = _harness.CreateTaskInProgress(SessionA, "Study");
-        IReadOnlyList<JournalRow> journal = _harness.Database.ReadJournal();
+        int journalLines = _harness.Database.ReadJournal().Count;
         _harness.Clock.Advance(TimeSpan.FromHours(5));
 
         TaskRecord renamed = _harness.Execute(new RenameTask(SessionB, task.Id, "  Fix  ", "antigravity"));
@@ -22,7 +22,11 @@ public sealed class RenameTaskTests : IDisposable
         Assert.Equal(expected, renamed);
         Assert.Equal(expected, _harness.Store.FindTask(task.Id));
         Assert.Equal(task.UpdatedAt, _harness.Store.FindTask(task.Id)!.UpdatedAt);
-        Assert.Equal(journal, _harness.Database.ReadJournal());
+        JournalRow line = Assert.Single(_harness.Database.ReadJournal().Skip(journalLines));
+        Assert.Equal(
+            new JournalRow(
+                line.Id, "2026-12-13T22:52:00.0000000Z", SessionB, "antigravity", "RENAMED", "TASK", task.Id, "IN_PROGRESS", "IN_PROGRESS", null, null, "Study"),
+            line);
     }
 
     [Theory]

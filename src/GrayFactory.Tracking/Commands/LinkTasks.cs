@@ -1,8 +1,8 @@
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// Links two tasks, in any state; neither task changes and no journal line is written. The same link again is not an
-/// error and writes nothing. A pair of tasks has one link, so another kind or a blocking link in the other direction is
+/// Links two tasks, in any state; neither task changes. The one journal line belongs to the first task and names the
+/// link. The same link again is not an error and writes nothing. A pair of tasks has one link, so another kind or a blocking link in the other direction is
 /// rejected until the present one is removed. A blocking link that would close a cycle of blocking links is rejected
 /// too, even when the cycle passes through a closed task, which no longer holds anything.
 /// <see cref="TaskLinkKind.Related"/> links hold nothing and do not count.
@@ -43,7 +43,7 @@ public sealed record LinkTasks(string? SessionId, int TaskId, TaskLinkKind Kind,
         {
             return CommandResult<TaskWithLinks>.Rejected(
                 RejectionCodes.InvalidArgument,
-                $"These tasks already have a link: {existing.FromTaskId} {ModelNames.ToText(existing.Kind)} {existing.ToTaskId}. A pair of tasks has one link; remove it first.",
+                $"These tasks already have a link: {existing.ToPhrase()}. A pair of tasks has one link; remove it first.",
                 current);
         }
 
@@ -56,6 +56,8 @@ public sealed record LinkTasks(string? SessionId, int TaskId, TaskLinkKind Kind,
         }
 
         transaction.InsertTaskLink(link);
+        transaction.AppendJournalLine(
+            SessionId, Client, JournalEvent.Linked, current.Task, current.Task, context.TimeProvider.GetUtcNow(), link.ToPhrase());
         return CommandResult<TaskWithLinks>.Executed(transaction.FindTaskWithLinks(TaskId)!);
     }
 

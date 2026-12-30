@@ -26,20 +26,22 @@ public sealed class TaskReviewTests
     }
 
     [Fact]
-    public async Task Return_without_files_writes_the_note_into_the_description()
+    public async Task Return_without_files_keeps_the_note_beside_the_description()
     {
         await using BoardHarness board = await StartAsync();
         TaskRecord task = CreateInReview(board);
+        board.Execute(new SetTaskDescription(BoardHarness.Session, task.Id, "Text"));
 
         using HttpResponseMessage response = await PostAsync(board, task.Id, new { decision = "return", note = " Again " });
 
         await AssertStateAsync(response, task.Id, "IN_PROGRESS");
-        Assert.Equal("Returned by the owner 2026-12-23 10:52\nAgain", board.Store.FindTask(task.Id)!.Description);
+        Assert.Equal("Text", board.Store.FindTask(task.Id)!.Description);
+        Assert.Equal("Again", Assert.Single(ReturnsOf(board, task)).Note);
         Assert.Empty(SavedFiles(board));
     }
 
     [Fact]
-    public async Task Return_saves_the_files_and_names_them_in_the_description()
+    public async Task Return_saves_the_files_and_names_them_below_the_note()
     {
         await using BoardHarness board = await StartAsync();
         TaskRecord task = CreateInReview(board);
@@ -53,9 +55,8 @@ public sealed class TaskReviewTests
         Assert.Equal(names.Order(StringComparer.Ordinal), SavedFiles(board));
         Assert.Equal([3], ReadSaved(board, $"{prefix}shot-2.png"));
         Assert.Equal(
-            "Returned by the owner 2026-12-23 10:52 · 4 files\nNote\n"
-            + string.Join('\n', names.Select(name => $"MAIL/LEAD/IN/{name}")),
-            board.Store.FindTask(task.Id)!.Description);
+            "Note\n" + string.Join('\n', names.Select(name => $"MAIL/LEAD/IN/{name}")),
+            Assert.Single(ReturnsOf(board, task)).Note);
     }
 
     [Fact]
@@ -102,7 +103,7 @@ public sealed class TaskReviewTests
             "too large a file" => Return(one, new { name = "big.bin", content = new byte[MaxFileBytes + 1] }),
             "blank note" => new { decision = "return", note = "  ", files = new[] { one } },
             "no note" => new { decision = "return", files = new[] { one } },
-            "too long" => new { decision = "return", note = new string('n', 2000), files = new[] { one } },
+            "too long" => new { decision = "return", note = new string('n', 2001), files = new[] { one } },
             _ => Return(one, new { content = new byte[] { 1 } }),
         };
 
@@ -240,6 +241,9 @@ public sealed class TaskReviewTests
 
     private static TaskRecord CreateInReview(BoardHarness board) =>
         board.CreateTask("Task", TaskState.InProgress, TaskState.InReview);
+
+    private static IReadOnlyList<TaskReturn> ReturnsOf(BoardHarness board, TaskRecord task) =>
+        board.Store.FindTaskWithLinks(task.Id)!.Returns;
 
     private static object File(string name, params byte[] content) => new { name, content };
 

@@ -50,6 +50,7 @@ public static class ServerOptions
                     read.ShowTask,
                     ReadingTool("show_task", "Shows the task with the given number: title, description, external number, creator client and creator session hash, claiming client and claiming session hash, and state. "
                         + "links holds its links to other tasks as seen from this one: BLOCKED_BY (this task cannot be started until that one is closed), BLOCKS or RELATED, with the number, title and state of the other task. "
+                        + "returns holds the remarks with which the owner returned the task from review, the newest first: note is the remark, and below it are the paths of the attached files, relative to RUNTIME_ROOT. "
                         + "Rejections: NOT_FOUND.")),
                 McpServerTool.Create(
                     read.ListTasks,
@@ -164,8 +165,8 @@ public static class ServerOptions
             UseStructuredContent = true,
         };
 
-    // Destructive: after the call the database no longer holds an earlier value. Otherwise the tool only adds, or the
-    // journal keeps what it changed.
+    // Destructive: the call replaces or removes a value, and no tool brings the earlier one back, although the journal of
+    // the database keeps it. Otherwise the tool only adds or moves a state.
     private static McpServerToolCreateOptions ChangingTool(string name, string description, bool idempotent, bool destructive) =>
         new()
         {

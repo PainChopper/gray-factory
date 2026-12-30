@@ -84,11 +84,11 @@ public sealed class ToolCatalogTests : IDisposable
     }
 
     /// <summary>
-    /// In MCP, <c>destructiveHint: false</c> means that a tool only adds. The tools after which the database no longer
-    /// holds the earlier value say that they are destructive; a change of state keeps the earlier one in the journal.
+    /// In MCP, <c>destructiveHint: false</c> means that a tool only adds. The tools that replace or remove a value which no
+    /// tool can bring back say that they are destructive, although the journal of the database keeps it.
     /// </summary>
     [Fact]
-    public async Task Catalog_ToolsThatLoseAnEarlierValueAreDestructive()
+    public async Task Catalog_ToolsThatReplaceOrRemoveAValueAreDestructive()
     {
         await using var harness = await ServerHarness.StartAsync(_database.FilePath);
 

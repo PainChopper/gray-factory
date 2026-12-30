@@ -209,6 +209,25 @@ public sealed class BoardSnapshotTests
         Assert.Equal([$"BLOCKS {first.Id} {second.Id}", $"RELATED {second.Id} {third.Id}"], links);
     }
 
+    /// <summary>The time of the last return equals the update time of the task: wait-for-review.mjs tells a fresh return by it.</summary>
+    [Fact]
+    public async Task Snapshot_carries_the_returns_of_every_task_newest_first()
+    {
+        await using BoardHarness board = await BoardHarness.StartAsync();
+        TaskRecord returned = board.CreateTask("returned", TaskState.InProgress, TaskState.InReview);
+        board.CreateTask("never returned");
+        board.Execute(new ReturnTask(null, returned.Id, "First", Client: "owner"));
+        board.Execute(new ChangeTaskState(BoardHarness.Session, returned.Id, TaskState.InReview));
+        board.Execute(new ReturnTask(null, returned.Id, "Second", ["MAIL/LEAD/IN/a.png"], "owner"));
+
+        JsonElement[] tasks = [.. (await GetSnapshotAsync(board)).GetProperty("tasks").EnumerateArray()];
+
+        JsonElement[] returns = [.. tasks[0].GetProperty("returns").EnumerateArray()];
+        Assert.Equal(["Second\nMAIL/LEAD/IN/a.png", "First"], returns.Select(entry => entry.GetProperty("note").GetString()));
+        Assert.Equal(tasks[0].GetProperty("updatedAt").GetString(), returns[0].GetProperty("at").GetString());
+        Assert.Empty(tasks[1].GetProperty("returns").EnumerateArray());
+    }
+
     [Fact]
     public async Task Snapshot_of_an_empty_database_is_empty()
     {

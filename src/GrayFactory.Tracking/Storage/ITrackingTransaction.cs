@@ -9,7 +9,7 @@ public interface ITrackingTransaction
 {
     TaskRecord? FindTask(int id);
 
-    /// <summary>Finds a task and all its links.</summary>
+    /// <summary>Finds a task and all its links and returns.</summary>
     TaskWithLinks? FindTaskWithLinks(int id);
 
     /// <summary>Lists all links between tasks.</summary>
@@ -54,16 +54,16 @@ public interface ITrackingTransaction
     /// <summary>Writes only the state, outcome, path and update time of the ticket <paramref name="number"/>.</summary>
     void UpdateTicketState(int number, TicketState state, string? outcome, string? ticketPath, DateTimeOffset updatedAt);
 
-    /// <summary>
-    /// Appends the journal line of a change to a task. The line is timed by <see cref="TaskRecord.UpdatedAt"/>
-    /// of <paramref name="after"/>.
-    /// </summary>
+    /// <summary>Appends the journal line of a change to a task.</summary>
     /// <param name="sessionId">The session the command came from; <c>null</c> if unknown.</param>
     /// <param name="client">The client slug the command came from; <c>null</c> if unknown.</param>
     /// <param name="journalEvent">What the command did.</param>
     /// <param name="before">The task before the change; <c>null</c> for a new task.</param>
     /// <param name="after">The task after the change.</param>
-    void AppendJournalLine(string? sessionId, string? client, JournalEvent journalEvent, TaskRecord? before, TaskRecord after);
+    /// <param name="at">When the change was made; not every change moves <see cref="TaskRecord.UpdatedAt"/>.</param>
+    /// <param name="detail">The remark of a return, the value the change replaced or the link it made or removed; <c>null</c> if there is none.</param>
+    void AppendJournalLine(
+        string? sessionId, string? client, JournalEvent journalEvent, TaskRecord? before, TaskRecord after, DateTimeOffset at, string? detail = null);
 
     /// <summary>
     /// Appends the journal line of a change to a ticket. The line is timed by <see cref="TicketRecord.UpdatedAt"/>

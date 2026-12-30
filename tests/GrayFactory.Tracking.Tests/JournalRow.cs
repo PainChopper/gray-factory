@@ -1,6 +1,6 @@
 namespace GrayFactory.Tracking.Tests;
 
-/// <summary>A line of the <c>Journal</c> table exactly as stored.</summary>
+/// <summary>A line of the <c>Journal</c> table exactly as stored; before schema script 0006 there is no <c>Detail</c>.</summary>
 public sealed record JournalRow(
     long Id,
     string At,
@@ -12,4 +12,5 @@ public sealed record JournalRow(
     string? StateBefore,
     string StateAfter,
     string? Outcome,
-    string? TicketPath);
+    string? TicketPath,
+    string? Detail = null);

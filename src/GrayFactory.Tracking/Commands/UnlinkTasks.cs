@@ -1,8 +1,8 @@
 namespace GrayFactory.Tracking;
 
 /// <summary>
-/// Removes the link between two tasks, whatever its kind; the order of the tasks does not matter. Neither task changes
-/// and no journal line is written.
+/// Removes the link between two tasks, whatever its kind; the order of the tasks does not matter. Neither task changes.
+/// The one journal line belongs to the first task and names the link.
 /// </summary>
 /// <param name="SessionId">The session the command comes from.</param>
 /// <param name="TaskId">One task of the pair; the command returns this one.</param>
@@ -28,6 +28,8 @@ public sealed record UnlinkTasks(string? SessionId, int TaskId, int OtherTaskId,
         }
 
         transaction.DeleteTaskLink(linked.Link);
+        transaction.AppendJournalLine(
+            SessionId, Client, JournalEvent.Unlinked, current.Task, current.Task, context.TimeProvider.GetUtcNow(), linked.Link.ToPhrase());
         return CommandResult<TaskWithLinks>.Executed(current with { Links = [.. current.Links.Where(other => other != linked)] });
     }
 }

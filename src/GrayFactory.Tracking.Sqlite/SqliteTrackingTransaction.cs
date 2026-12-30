@@ -7,8 +7,8 @@ namespace GrayFactory.Tracking.Sqlite;
 internal sealed class SqliteTrackingTransaction(SqliteConnection connection, SqliteTransaction transaction) : ITrackingTransaction
 {
     private const string InsertJournalLine = """
-        INSERT INTO Journal (At, SessionId, Client, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath)
-        VALUES ($at, $sessionId, $client, $event, $entity, $entityKey, $stateBefore, $stateAfter, $outcome, $ticketPath)
+        INSERT INTO Journal (At, SessionId, Client, Event, Entity, EntityKey, StateBefore, StateAfter, Outcome, TicketPath, Detail)
+        VALUES ($at, $sessionId, $client, $event, $entity, $entityKey, $stateBefore, $stateAfter, $outcome, $ticketPath, $detail)
         """;
 
     public TaskRecord? FindTask(int id) =>
@@ -27,8 +27,14 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             task,
             [.. links
                 .Select(link => new LinkedTask(link, FindTask(link.FromTaskId == id ? link.ToTaskId : link.FromTaskId)!))
-                .OrderBy(linked => linked.Task.Id)]);
+                .OrderBy(linked => linked.Task.Id)],
+            [.. ListReturns(id).Select(row => row.ToRecord())]);
     }
+
+    /// <summary>Lists the returns of the task <paramref name="taskId"/>, or of all tasks if it is <c>null</c>, the newest first.</summary>
+    public IEnumerable<TaskReturnRow> ListReturns(int? taskId) =>
+        connection.Query<TaskReturnRow>(
+            TaskReturnRow.Select, new { id = taskId, returned = ModelNames.ToText(JournalEvent.Returned) }, transaction);
 
     public IReadOnlyList<TaskLink> ListTaskLinks() =>
         [.. connection.Query<TaskLinkRow>(TaskLinkRow.SelectAll, transaction: transaction).Select(row => row.ToRecord())];
@@ -155,10 +161,11 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
         }, transaction);
     }
 
-    public void AppendJournalLine(string? sessionId, string? client, JournalEvent journalEvent, TaskRecord? before, TaskRecord after) =>
+    public void AppendJournalLine(
+        string? sessionId, string? client, JournalEvent journalEvent, TaskRecord? before, TaskRecord after, DateTimeOffset at, string? detail) =>
         connection.Execute(InsertJournalLine, new
         {
-            at = StoredTime.Format(after.UpdatedAt),
+            at = StoredTime.Format(at),
             sessionId,
             client,
             @event = ModelNames.ToText(journalEvent),
@@ -168,6 +175,7 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             stateAfter = ModelNames.ToText(after.State),
             outcome = (string?)null,
             ticketPath = (string?)null,
+            detail,
         }, transaction);
 
     public void AppendJournalLine(string? sessionId, string? client, JournalEvent journalEvent, TicketRecord? before, TicketRecord after) =>
@@ -183,5 +191,6 @@ internal sealed class SqliteTrackingTransaction(SqliteConnection connection, Sql
             stateAfter = ModelNames.ToText(after.State),
             outcome = after.Outcome,
             ticketPath = after.TicketPath,
+            detail = (string?)null,
         }, transaction);
 }

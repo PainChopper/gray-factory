@@ -1,9 +1,10 @@
 using System.Text.Json;
 using GrayFactory.Tracking;
+using GrayFactory.Tracking.Sqlite;
 
 namespace GrayFactory.Mcp.Server.Tests;
 
-/// <summary>Descriptions and links of tasks as the tools take and return them.</summary>
+/// <summary>Descriptions, links and returns of tasks as the tools take and return them.</summary>
 public sealed class TaskContentToolsTests : IDisposable
 {
     private readonly TemporaryDatabase _database = new();
@@ -98,6 +99,32 @@ public sealed class TaskContentToolsTests : IDisposable
         Assert.Equal(changed.Record, shown.Record);
         Assert.Empty(shown.Links!);
         Assert.Equal(RejectionCodes.NotFound, missing.RejectionCode);
+    }
+
+    /// <summary>The board returns the task; the tools that answer with a whole task show the remark, and no change of the content removes it.</summary>
+    [Fact]
+    public async Task Returns_StayInTheAnswersOfShowLinkAndUnlinkWhateverTheLeadChanges()
+    {
+        await using var harness = await ServerHarness.StartAsync(_database.FilePath);
+        int task = await CreateAsync(harness, "Task");
+        int other = await CreateAsync(harness, "Other");
+        await MoveAsync(harness, task, "IN_PROGRESS");
+        await MoveAsync(harness, task, "IN_REVIEW");
+        CommandRunner board = new(SqliteTrackingStore.OpenExisting(_database.FilePath), TimeProvider.System, Path.GetTempPath());
+        TaskRecord returned = board.Execute(new ReturnTask(null, task, "Remark", ["MAIL/LEAD/IN/a.png"], "owner")).Record!;
+        TaskReturn[] expected = [new(returned.UpdatedAt, "Remark\nMAIL/LEAD/IN/a.png")];
+
+        await harness.CallAsync<ToolResponse<TaskDetailView>>("set_task_description", ("taskId", task), ("description", "New text"));
+        var linked = await harness.CallAsync<TaskWithLinksResponse>("link_tasks", ("taskId", task), ("kind", "BLOCKS"), ("otherTaskId", other));
+        var unlinked = await harness.CallAsync<TaskWithLinksResponse>("unlink_tasks", ("taskId", task), ("otherTaskId", other));
+        TaskWithLinksResponse shown = await ShowAsync(harness, task);
+
+        Assert.Equal("New text", shown.Record!.Description);
+        Assert.Equal(expected, shown.Returns);
+        Assert.Equal(expected, linked.Returns);
+        Assert.Equal(expected, unlinked.Returns);
+        Assert.Empty((await ShowAsync(harness, other)).Returns!);
+        Assert.Null((await ShowAsync(harness, 99)).Returns);
     }
 
     /// <summary>The list may hold many tasks, so it carries neither descriptions nor links: its fields are the ones it always had.</summary>

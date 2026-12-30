@@ -2,8 +2,8 @@ namespace GrayFactory.Tracking;
 
 /// <summary>
 /// Replaces the whole description of a task that is not closed; a closed task keeps the one it was closed with. The
-/// text is trimmed. As in <see cref="RenameTask"/>, <see cref="TaskRecord.UpdatedAt"/> stays and no journal line is
-/// written: who changed the description and when stays only in the call journal of the server.
+/// text is trimmed. As in <see cref="RenameTask"/>, <see cref="TaskRecord.UpdatedAt"/> stays, the journal line keeps the
+/// previous text, and the same text again writes nothing. The returns of the task are not part of the description.
 /// </summary>
 /// <param name="SessionId">The session the command comes from.</param>
 /// <param name="TaskId">The task to describe.</param>
@@ -34,7 +34,15 @@ public sealed record SetTaskDescription(string? SessionId, int TaskId, string De
                 task);
         }
 
+        if (string.Equals(task.Description, description, StringComparison.Ordinal))
+        {
+            return CommandResult<TaskRecord>.Executed(task);
+        }
+
+        TaskRecord described = task with { Description = description };
         transaction.UpdateTaskDescription(TaskId, description);
-        return CommandResult<TaskRecord>.Executed(task with { Description = description });
+        transaction.AppendJournalLine(
+            SessionId, Client, JournalEvent.Described, task, described, context.TimeProvider.GetUtcNow(), task.Description);
+        return CommandResult<TaskRecord>.Executed(described);
     }
 }
