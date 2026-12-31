@@ -97,11 +97,12 @@ function probe(load) {
     return target.tagName.toLowerCase() + '.' + (target.getAttribute('class') ?? '').split(' ')[0] + (part ? ` in ${part}` : '');
   };
   for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'pointerdown', 'pointerup', 'pointercancel', 'gesturestart', 'mouseover', 'click', 'dblclick', 'contextmenu']) {
-    document.addEventListener(
+    // On the window and before the board, which may drop an event there.
+    addEventListener(
       type,
       (event) => {
         for (const at of event.changedTouches ?? [event]) {
-          add({ type, trusted: event.isTrusted, late: Math.round(performance.now() - event.timeStamp), x: round(at.clientX), y: round(at.clientY), target: name(event.target), inTree: !!event.target.closest?.('.tree-viewport'), fingers: event.touches?.length });
+          add({ type, trusted: event.isTrusted, late: Math.round(performance.now() - event.timeStamp), x: round(at.clientX), y: round(at.clientY), target: name(event.target), inTree: !!event.target.closest?.('.tree-viewport'), fingers: event.touches?.length, detail: /click/.test(type) ? event.detail : undefined });
         }
       },
       { capture: true, passive: true },
@@ -175,6 +176,33 @@ function placeOfTask(id) {
   const r = card?.getBoundingClientRect();
   const at = r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   return at && card.contains(document.elementFromPoint(at.x, at.y)) ? at : null;
+}
+
+/**
+ * Scrolls the page until the number of a card lies in the strip that a ticket window leaves above or below itself, and
+ * gives its middle. The window is not there yet: an empty one, unseen, tells its frame.
+ */
+function placeBesideWindow() {
+  const cover = document.createElement('div');
+  cover.className = 'backdrop';
+  cover.style.cssText = 'position:fixed;inset:0;visibility:hidden';
+  cover.innerHTML = '<div class="dialog"></div>';
+  document.body.append(cover);
+  const { left, top, right, bottom } = cover.firstChild.getBoundingClientRect();
+  cover.remove();
+  for (const y of [top / 2, (bottom + innerHeight) / 2]) {
+    for (const number of document.querySelectorAll('.tree-stage [data-part="tree-card"][data-role] :is(.n-id, .mini-num)')) {
+      const middle = () => {
+        const r = number.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      };
+      scrollBy({ top: middle().y - y, behavior: 'instant' });
+      const at = middle();
+      const beside = at.y < top - 5 || at.y > bottom + 5;
+      if (beside && number.contains(document.elementFromPoint(at.x, at.y))) return { ...at, ticket: number.textContent.trim(), frame: { left, top, right, bottom }, page: { width: innerWidth, height: innerHeight } };
+    }
+  }
+  return null;
 }
 
 /** The middle of the button with this text or label, if nothing lies over it. */
@@ -473,6 +501,8 @@ const STEPS = {
   pinch: 'two fingers zoom the tree',
   ticket: 'a double tap on a card opens its ticket',
   close: 'a tap on Close closes the ticket window',
+  beside: 'a double tap where the backdrop of the window will be leaves the window open',
+  closeAtOnce: 'a tap on Close right after such a double tap closes the window',
 };
 const results = new Map();
 let shots = 0;
@@ -512,17 +542,23 @@ function skip(why, ...keys) {
 function tell(record) {
   const told = [];
   let moves = 0;
-  for (const { ms, type, x, y, target, fingers, what, trusted, late } of record) {
+  for (const { ms, type, x, y, target, fingers, what, trusted, late, detail } of record) {
     if (type === 'touchmove') {
       moves++;
       continue;
     }
     if (moves) told.push(`touchmove x${moves}`);
     moves = 0;
-    told.push(type === 'change' ? `${ms} ms [${what}]` : `${ms} ms ${type}${trusted ? '' : ' (made by a script)'} ${x},${y} on ${target}${fingers > 1 ? `, ${fingers} fingers` : ''}${late > 100 ? `, came to the page ${late} ms late` : ''}`);
+    told.push(type === 'change' ? `${ms} ms [${what}]` : `${ms} ms ${type}${detail === undefined ? '' : ` (detail ${detail})`}${trusted ? '' : ' (made by a script)'} ${x},${y} on ${target}${fingers > 1 ? `, ${fingers} fingers` : ''}${late > 100 ? `, came to the page ${late} ms late` : ''}`);
   }
   if (moves) told.push(`touchmove x${moves}`);
   return told;
+}
+
+function showRecord(record) {
+  console.log('  page got:');
+  for (const line of tell(record)) console.log(`    ${line}`);
+  if (record.length === 0) console.log('    nothing');
 }
 
 const real = (record, wanted) => record.filter(({ type, trusted }) => type === wanted && trusted);
@@ -574,9 +610,7 @@ async function touch(order, at, wanted, hand = xctest) {
   await sleep(500);
   after = await state();
   const record = await ask(() => window.__probe.record());
-  console.log('  page got:');
-  for (const line of tell(record)) console.log(`    ${line}`);
-  if (record.length === 0) console.log('    nothing');
+  showRecord(record);
   const changed = Object.keys(after).filter((key) => JSON.stringify(after[key]) !== JSON.stringify(before[key]));
   console.log(`  changed: ${changed.map((key) => `${key} ${JSON.stringify(before[key])} -> ${JSON.stringify(after[key])}`).join('; ') || 'nothing'}`);
 
@@ -729,17 +763,16 @@ async function walk() {
     });
   });
 
+  const opensTicket = (ticket) => (now, old) => {
+    if (!now.ticket) return 'no ticket window';
+    // A small card shows the last digits only.
+    if (!now.ticket.endsWith(ticket.replace(/\D/g, ''))) return `the window of ${now.ticket} instead of ${ticket}`;
+    if (now.pageZoom !== old.pageZoom) return `the page was zoomed too: ${old.pageZoom} -> ${now.pageZoom}`;
+    return !now.ticketText && 'the ticket window has no text';
+  };
   const openTicket = async (kind, hand) => {
     const at = await see('the number of a card in sight', placeInTree, 'card');
-    // A small card shows the last digits only.
-    const digits = at.ticket.replace(/\D/g, '');
-    const wanted = (now, old) => {
-      if (!now.ticket) return 'no ticket window';
-      if (!now.ticket.endsWith(digits)) return `the window of ${now.ticket} instead of ${at.ticket}`;
-      if (now.pageZoom !== old.pageZoom) return `the page was zoomed too: ${old.pageZoom} -> ${now.pageZoom}`;
-      return !now.ticketText && 'the ticket window has no text';
-    };
-    await touch({ kind, taps: 2 }, at, wanted, hand);
+    await touch({ kind, taps: 2 }, at, opensTicket(at.ticket), hand);
   };
   // Each time on a fresh page, so that the card has its first size and place whatever the touches above have done.
   console.log('\nfor comparison, doubleTap() of XCTest, which leaves no time between the taps');
@@ -752,19 +785,71 @@ async function walk() {
         console.log(`note: doubleTap() does not open the ticket: ${error.message}`);
       },
     );
+  let mouse = null;
   const ticket = await step('ticket', async () => {
     await prepare(freshTree);
-    const mouse = await openMouse().catch(async (error) => {
+    mouse = await openMouse().catch(async (error) => {
       const file = join(OUT, 'mac-screen.png');
       await run('screencapture', '-x', file).then(() => console.log(`  the screen of the Mac: ${file}`), () => {});
       throw error;
     });
     await openTicket('two taps', mouse);
   });
-  if (!ticket) return skip('the ticket window did not open as it has to', 'close');
-  await step('close', async () => {
-    const at = await see('the Close button', placeOfButton, ':is([role="dialog"], dialog[open])', 'Close');
-    await touch({ kind: 'tap' }, at, (now) => now.ticket && 'the ticket window is still open');
+  const placeOfClose = () => see('the Close button', placeOfButton, ':is([role="dialog"], dialog[open])', 'Close');
+  if (!ticket) skip('the ticket window did not open as it has to', 'close');
+  else {
+    await step('close', async () => {
+      await touch({ kind: 'tap' }, await placeOfClose(), (now) => now.ticket && 'the ticket window is still open');
+    });
+  }
+
+  // Safari may send the click of a double tap after the window has opened. Beside the window that click would close it.
+  if (!mouse) return skip('the mouse of the Mac does not touch the phone', 'beside', 'closeAtOnce');
+  const inWindow = ({ target }) => / in cover$/.test(target ?? '');
+  const findBeside = async () => {
+    await prepare(freshTree);
+    const at = await see('a card that can be brought beside the frame of the window', placeBesideWindow);
+    await sleep(1000);
+    console.log(`  the window will take ${JSON.stringify(at.frame)} of the page ${JSON.stringify(at.page)}; the card ${at.ticket} is at ${Math.round(at.x)},${Math.round(at.y)}`);
+    return at;
+  };
+  let close = null;
+  const beside = await step('beside', async () => {
+    const at = await findBeside();
+    const { first } = await touch({ kind: 'two taps', taps: 2 }, at, opensTicket(at.ticket), mouse).catch(async (error) => {
+      const record = await ask(() => window.__probe.record()).catch(() => []);
+      const came = record.find((event) => event.type === 'click' && inWindow(event));
+      throw came ? new Error(`${error.message}; the window had opened, and the click of the same tap came to ${came.target}`) : error;
+    });
+    const onBackdrop = await ask((x, y) => document.elementFromPoint(x, y)?.matches('.backdrop') ?? false, first.x, first.y);
+    console.log(`  the place of the finger is ${onBackdrop ? '' : 'not '}on the backdrop of the window`);
+    if (!onBackdrop) throw new Error('the finger was not over the backdrop, the check is at fault');
+    close = await placeOfClose();
+    await sleep(1000);
+    const now = await state();
+    const wrong = opensTicket(at.ticket)(now, now);
+    if (wrong) throw new Error(`a second later: ${wrong}`);
+  });
+  if (!beside) return skip('the step before it failed', 'closeAtOnce');
+  await step('closeAtOnce', async () => {
+    const at = await findBeside();
+    await ask(() => window.__probe.start());
+    // Nothing is asked between the two, so that the finger comes to Close as soon as it can.
+    await mouse.send({ ...mouse.place(at), taps: 2 });
+    await mouse.send({ ...mouse.place(close), taps: 1 });
+    const recordNow = () => ask(() => window.__probe.record());
+    const isOnClose = ({ x, y }) => Math.hypot(x - close.x, y - close.y) <= NEAR;
+    await until('a touch on Close', async () => starts(await recordNow()).some(isOnClose), 10_000).catch((error) => console.log(`  ${error.message}`));
+    await sleep(1000);
+    const record = await recordNow();
+    showRecord(record);
+    const press = starts(record).find(isOnClose);
+    if (!press) throw new Error(real(record, 'click').some(isOnClose) ? 'a click came to Close without a touch' : 'no touch came to Close, the check is at fault');
+    const lifted = record.findLast(({ type, ms }) => type === 'touchend' && ms < press.ms);
+    if (!lifted) throw new Error('no touch came to the card, the check is at fault');
+    console.log(`  the finger came to Close ${press.ms - lifted.ms} ms after it had left the card`);
+    if (!inWindow(press)) throw new Error(`the window was not there when the finger came to Close, but ${press.target}`);
+    if ((await state()).ticket) throw new Error('the ticket window is still open');
   });
 }
 
