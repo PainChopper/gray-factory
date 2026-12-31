@@ -3,6 +3,9 @@ import { computeZoomScale, type ViewTransform } from './treeViewportMath.ts';
 /** A finger that has gone no further than this, in screen pixels, taps; one that has moves the tree. */
 export const TAP_REACH = 10;
 
+/** How long a finger stands still to open what is under it: sooner than the long press of a phone, which is half a second. */
+export const HOLD_TIME = 400;
+
 /** The longest time between the two presses of a double tap. */
 const DOUBLE_TAP_TIME = 500;
 
@@ -19,6 +22,28 @@ export interface Tap {
 
 export function isDoubleTap(first: Tap | null, second: Tap): boolean {
   return first !== null && first.cardId === second.cardId && second.time - first.time <= DOUBLE_TAP_TIME;
+}
+
+/** Opens what is under a finger that stands still, once: after `HOLD_TIME`, or as soon as the finger is lifted. */
+export function createHold() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let open: (() => void) | null = null;
+  /** The finger has moved, or is not alone. */
+  const drop = () => {
+    clearTimeout(timer);
+    open = null;
+  };
+  const end = () => {
+    const opens = open;
+    drop();
+    opens?.();
+  };
+  const start = (opens: () => void) => {
+    drop();
+    open = opens;
+    timer = setTimeout(end, HOLD_TIME);
+  };
+  return { start, end, drop };
 }
 
 /** The zoom of the tree and the distance between the fingers when the second one came down. */

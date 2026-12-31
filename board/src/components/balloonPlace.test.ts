@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lineInSight, placeBalloon, type BalloonPlace } from './balloonPlace.ts';
+import { fingerMark, lineInSight, placeBalloon, type BalloonPlace } from './balloonPlace.ts';
 
 const page = { width: 1000, height: 700 };
 
@@ -72,3 +72,21 @@ test('a balloon of a known size stands by the pointer with that size', () => {
 test('without a line in sight it stands as the balloon of a mark', () => {
   assert.deepStrictEqual(placeBalloon(markAt(300, 108), screen, []), placeBalloon(markAt(300, 108), screen));
 });
+
+for (const phone of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  test(`on a phone of ${phone.width}x${phone.height} the balloon stays in the window and never lies under the finger`, () => {
+    const seen = { left: 0, top: 0, right: phone.width, bottom: phone.height };
+    for (const size of [{ width: 374, height: 90 }, { width: 440, height: 380 }]) {
+      for (let x = 10; x < phone.width; x += 20) {
+        for (let y = 10; y < phone.height; y += 20) {
+          const { left, width, top: from, bottom, maxHeight } = placeBalloon(fingerMark({ x, y }), phone, lineInSight([x, 0, x, phone.height], { x: 0, y: 0, scale: 1 }, seen), size);
+          const top = from ?? phone.height - bottom! - maxHeight;
+          assert.ok(left >= 8 && left + width <= phone.width - 8 && top >= 8 && top + maxHeight <= phone.height - 8, `out of the window at ${x},${y}`);
+          assert.ok(maxHeight >= 90, `only ${maxHeight} high at ${x},${y}`);
+          const away = Math.hypot(Math.max(left - x, 0, x - left - width), Math.max(top - y, 0, y - top - maxHeight));
+          assert.ok(away >= 24, `${away} from the finger at ${x},${y}`);
+        }
+      }
+    }
+  });
+}

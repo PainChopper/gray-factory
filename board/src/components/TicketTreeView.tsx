@@ -50,6 +50,9 @@ const CARD_DRAG_THRESHOLD = 4;
 /** How near to a line, in screen pixels, the pointer finds it. */
 const LINE_REACH = 8;
 
+/** The same for a finger: together the two sides make the 44 pixels a finger needs. */
+const FINGER_LINE_REACH = 22;
+
 /** The line whose balloon is open, in screen pixels. */
 const TOLD_LINE_WIDTH = 3.4;
 
@@ -383,13 +386,46 @@ export function TicketTreeView({
   };
 
   const openNode = (cardId: string) => {
+    // The second tap may have opened one, on an arrow beside the card.
+    balloon.hide();
     const folder = folderTasks.get(cardId);
     const ticket = canvasTickets.get(cardId);
     if (folder) enterFolder(folder.id);
     else if (ticket) onOpenTicket(ticket);
   };
 
-  const fingers = useTreeTouch(view.scale, setView, openNode);
+  /** Lines are thin and lie under the cards, so the nearest one is found by its place, not by an element under the pointer. */
+  const findLine = (event: ReactPointerEvent<HTMLDivElement>, under: EventTarget | null, reach: number) => {
+    const vp = event.currentTarget;
+    const onField = !(under instanceof Element && under.closest(`${partSelector('tree-card')}, ${partSelector('tree-zoom-bar')}`));
+    const rect = vp.getBoundingClientRect();
+    const point = { x: (event.clientX - rect.left - vp.clientLeft - view.x) / view.scale, y: (event.clientY - rect.top - vp.clientTop - view.y) / view.scale };
+    const line = onField ? nearestEdge(linkLines, point, reach / view.scale) : undefined;
+    if (!line) return undefined;
+    const subject: BalloonSubject = { kind: 'link', from: line.from, to: line.to, hidden: hiddenByLine.get(line.id) };
+    // The balloon keeps off what the field shows of the line.
+    const [left, top] = [rect.left + vp.clientLeft, rect.top + vp.clientTop];
+    const field = { left: Math.max(0, left), top: Math.max(0, top), right: Math.min(window.innerWidth, left + vp.clientWidth), bottom: Math.min(window.innerHeight, top + vp.clientHeight) };
+    const inSight = () => lineInSight(pathPoints(line.path), { x: left + view.x, y: top + view.y, scale: view.scale }, field);
+    return { line, subject, target: { x: event.clientX, y: event.clientY, line: inSight }, onShown: (shown: boolean) => setToldLine(shown ? line.id : null) };
+  };
+
+  const findLineBalloon = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // The browser gives a touch beside a card to that card, so here the place itself counts. Beside a button the click goes to the button.
+    if (event.target instanceof Element && event.target.closest('button')) return undefined;
+    const found = findLine(event, document.elementFromPoint(event.clientX, event.clientY), FINGER_LINE_REACH);
+    return found && (() => balloon.tell(found.subject, { ...found.target, byFinger: true }, found.onShown));
+  };
+
+  const fingers = useTreeTouch(
+    view.scale,
+    (next) => {
+      balloon.hide();
+      setView(next);
+    },
+    openNode,
+    findLineBalloon,
+  );
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (fingers.press(event)) return;
@@ -452,23 +488,13 @@ export function TicketTreeView({
     restedLineRef.current = null;
   };
 
-  /** Lines are thin and lie under the cards, so the nearest one is found by its place, not by an element under the pointer. */
   const restOnLine = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const vp = event.currentTarget;
-    const onField = event.buttons === 0 && !(event.target instanceof Element && event.target.closest(`${partSelector('tree-card')}, ${partSelector('tree-zoom-bar')}`));
-    const rect = vp.getBoundingClientRect();
-    const point = { x: (event.clientX - rect.left - vp.clientLeft - view.x) / view.scale, y: (event.clientY - rect.top - vp.clientTop - view.y) / view.scale };
-    const line = onField ? nearestEdge(linkLines, point, LINE_REACH / view.scale) : undefined;
+    const found = event.buttons === 0 ? findLine(event, event.target, LINE_REACH) : undefined;
     const rested = restedLineRef.current;
-    if (rested && !(rested.kind === 'link' && rested.from === line?.from && rested.to === line.to)) leaveLine();
-    if (!line) return;
-    const subject: BalloonSubject = { kind: 'link', from: line.from, to: line.to, hidden: hiddenByLine.get(line.id) };
-    restedLineRef.current = subject;
-    // The balloon keeps off what the field shows of the line.
-    const [left, top] = [rect.left + vp.clientLeft, rect.top + vp.clientTop];
-    const field = { left: Math.max(0, left), top: Math.max(0, top), right: Math.min(window.innerWidth, left + vp.clientWidth), bottom: Math.min(window.innerHeight, top + vp.clientHeight) };
-    const inSight = () => lineInSight(pathPoints(line.path), { x: left + view.x, y: top + view.y, scale: view.scale }, field);
-    balloon.rest(subject, { x: event.clientX, y: event.clientY, line: inSight }, (shown) => setToldLine(shown ? line.id : null));
+    if (rested && !(rested.kind === 'link' && rested.from === found?.line.from && rested.to === found.line.to)) leaveLine();
+    if (!found) return;
+    restedLineRef.current = found.subject;
+    balloon.rest(found.subject, found.target, found.onShown);
   };
 
   const endCardDrag = () => {
@@ -542,6 +568,7 @@ export function TicketTreeView({
         onPointerLeave={leaveLine}
         onTouchEnd={fingers.onTouchEnd}
         onDoubleClickCapture={fingers.onDoubleClickCapture}
+        onContextMenu={fingers.onContextMenu}
       >
         <div
           className={mini ? 'tree-stage mini' : 'tree-stage'}

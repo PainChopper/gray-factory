@@ -16,7 +16,7 @@ import { createPortal } from 'react-dom';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
 import { findMentions, reportSection, type DocumentMemory } from '../ticketTexts';
 import { useTicketTexts } from '../useTicketTexts';
-import { placeBalloon, type BalloonMark, type BalloonPlace } from './balloonPlace';
+import { fingerMark, placeBalloon, type BalloonMark, type BalloonPlace } from './balloonPlace';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Markdown, type DocumentTab } from './Markdown';
 import { RolePlate } from './RolePlate';
@@ -40,13 +40,16 @@ export type BalloonSubject =
   | { kind: 'section'; ticketId: string; section: 'OUT_OF_SCOPE' | 'BLOCKED' };
 
 /** An element, or a place of the pointer on a line with the points of that line in sight. */
-type BalloonTarget = Element | { x: number; y: number; line?: () => readonly number[] };
+type BalloonTarget = Element | { x: number; y: number; line?: () => readonly number[]; byFinger?: boolean };
 
 interface BalloonApi {
   /** The pointer is on the mark; `onShown` tells when its balloon comes up and goes. */
   rest: (subject: BalloonSubject, target: BalloonTarget, onShown?: (shown: boolean) => void) => void;
   /** The pointer has left the mark. */
   leave: (subject: BalloonSubject) => void;
+  /** Opens the balloon at once. A finger has no place where it rests after that: only a press elsewhere, a key, a scroll or `hide` closes it. */
+  tell: (subject: BalloonSubject, target: BalloonTarget, onShown?: (shown: boolean) => void) => void;
+  hide: () => void;
   /** The handlers of an element that has a balloon; with the keyboard it comes up on focus. */
   mark: (subject: BalloonSubject) => {
     onPointerEnter: (event: ReactPointerEvent) => void;
@@ -56,10 +59,16 @@ interface BalloonApi {
   };
 }
 
-function balloonApi(rest: (subject: BalloonSubject, target: BalloonTarget, onShown?: (shown: boolean) => void, focused?: boolean) => void, leave: (subject: BalloonSubject) => void): BalloonApi {
+type BalloonActions = Omit<BalloonApi, 'mark' | 'rest'> & {
+  rest: (subject: BalloonSubject, target: BalloonTarget, onShown?: (shown: boolean) => void, focused?: boolean) => void;
+};
+
+function balloonApi({ rest, leave, tell, hide }: BalloonActions): BalloonApi {
   return {
     rest,
     leave,
+    tell,
+    hide,
     mark: (subject) => ({
       onPointerEnter: (event) => {
         if (event.buttons === 0) rest(subject, event.currentTarget);
@@ -73,7 +82,7 @@ function balloonApi(rest: (subject: BalloonSubject, target: BalloonTarget, onSho
   };
 }
 
-const BalloonContext = createContext<BalloonApi>(balloonApi(() => {}, () => {}));
+const BalloonContext = createContext<BalloonApi>(balloonApi({ rest: () => {}, leave: () => {}, tell: () => {}, hide: () => {} }));
 
 export function useBalloon(): BalloonApi {
   return useContext(BalloonContext);
@@ -84,6 +93,7 @@ const keyOf = (subject: BalloonSubject) =>
 
 function markOf(target: BalloonTarget): BalloonMark {
   if (target instanceof Element) return target.getBoundingClientRect();
+  if (target.byFinger) return fingerMark(target);
   return { left: target.x, right: target.x, top: target.y - POINTER_ROOM, bottom: target.y + POINTER_ROOM };
 }
 
@@ -112,6 +122,8 @@ interface Asked {
   onShown?: (shown: boolean) => void;
   /** Asked for by the keyboard. */
   focused: boolean;
+  /** Stays when the pointer goes. */
+  pinned: boolean;
 }
 
 interface Open {
@@ -157,7 +169,7 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
       close();
     };
     const closeSoon = () => {
-      if (shown && !over) closing ??= window.setTimeout(close, grace);
+      if (shown && !over && !shown.pinned) closing ??= window.setTimeout(close, grace);
     };
     const show = () => {
       const asked = waiting!;
@@ -185,7 +197,12 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
       }
       forget();
       closeSoon();
-      waiting = { subject, key, target, onShown, focused, timer: window.setTimeout(show, DELAY) };
+      waiting = { subject, key, target, onShown, focused, pinned: false, timer: window.setTimeout(show, DELAY) };
+    };
+    const tell = (subject: BalloonSubject, target: BalloonTarget, onShown?: (shown: boolean) => void) => {
+      forget();
+      waiting = { subject, key: keyOf(subject), target, onShown, focused: false, pinned: true, timer: 0 };
+      show();
     };
     const leave = (subject: BalloonSubject) => {
       const key = keyOf(subject);
@@ -193,7 +210,7 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
       if (shown?.key === key) closeSoon();
     };
     return {
-      api: balloonApi(rest, leave),
+      api: balloonApi({ rest, leave, tell, hide }),
       hide,
       enter: () => {
         over = true;
