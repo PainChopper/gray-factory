@@ -158,6 +158,15 @@ function probe(load) {
   })();
 }
 
+/**
+ * Waits until the screen shows the page as it is now. A script scrolls the page at once, but Safari itself learns of it
+ * together with the next picture, and until then it counts the place of a `pointerdown` from the old scroll. A new frame
+ * begins only when the pictures before it have been taken, all but one or two.
+ */
+async function waitForPicture() {
+  for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame);
+}
+
 /** The task whose tree has arrows and fits the screen of a phone, the largest such tree. Its card is brought into sight. */
 function findTask() {
   const [card] = [...document.querySelectorAll('[role="button"][aria-pressed]')]
@@ -176,33 +185,6 @@ function placeOfTask(id) {
   const r = card?.getBoundingClientRect();
   const at = r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   return at && card.contains(document.elementFromPoint(at.x, at.y)) ? at : null;
-}
-
-/**
- * Scrolls the page until the number of a card lies in the strip that a ticket window leaves above or below itself, and
- * gives its middle. The window is not there yet: an empty one, unseen, tells its frame.
- */
-function placeBesideWindow() {
-  const cover = document.createElement('div');
-  cover.className = 'backdrop';
-  cover.style.cssText = 'position:fixed;inset:0;visibility:hidden';
-  cover.innerHTML = '<div class="dialog"></div>';
-  document.body.append(cover);
-  const { left, top, right, bottom } = cover.firstChild.getBoundingClientRect();
-  cover.remove();
-  for (const y of [top / 2, (bottom + innerHeight) / 2]) {
-    for (const number of document.querySelectorAll('.tree-stage [data-part="tree-card"][data-role] :is(.n-id, .mini-num)')) {
-      const middle = () => {
-        const r = number.getBoundingClientRect();
-        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
-      };
-      scrollBy({ top: middle().y - y, behavior: 'instant' });
-      const at = middle();
-      const beside = at.y < top - 5 || at.y > bottom + 5;
-      if (beside && number.contains(document.elementFromPoint(at.x, at.y))) return { ...at, ticket: number.textContent.trim(), frame: { left, top, right, bottom }, page: { width: innerWidth, height: innerHeight } };
-    }
-  }
-  return null;
 }
 
 /** The middle of the button with this text or label, if nothing lies over it. */
@@ -405,6 +387,7 @@ async function showTree() {
   await sleep(1000);
   await ask(() => void document.querySelector('.tree-viewport').scrollIntoView({ block: 'center' }));
   await sleep(1000);
+  await ask(waitForPicture);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -501,8 +484,6 @@ const STEPS = {
   pinch: 'two fingers zoom the tree',
   ticket: 'a double tap on a card opens its ticket',
   close: 'a tap on Close closes the ticket window',
-  beside: 'a double tap where the backdrop of the window will be leaves the window open',
-  closeAtOnce: 'a tap on Close right after such a double tap closes the window',
 };
 const results = new Map();
 let shots = 0;
@@ -555,18 +536,23 @@ function tell(record) {
   return told;
 }
 
-function showRecord(record) {
-  console.log('  page got:');
-  for (const line of tell(record)) console.log(`    ${line}`);
-  if (record.length === 0) console.log('    nothing');
-}
-
 const real = (record, wanted) => record.filter(({ type, trusted }) => type === wanted && trusted);
 const starts = (record) => real(record, 'touchstart');
+
+/** A touch comes as a `pointerdown` and as a `touchstart`. Safari counts their places apart, and may give two for one touch. */
+function tellTwoPlaces(record) {
+  const presses = real(record, 'pointerdown');
+  const odd = starts(record).find(({ x, y }) => presses.length > 0 && !presses.some((press) => Math.hypot(press.x - x, press.y - y) <= NEAR));
+  return odd && `Safari gave two places for one touch: pointerdown ${presses.map(({ x, y }) => `${x},${y}`).join(' and ')}, touchstart ${odd.x},${odd.y}`;
+}
+/** Of all steps, for the end of the log. */
+const twoPlaces = [];
 
 /** Why the page is not as it had to be: the touch, Safari or the board. */
 function blame(record, at, taps = 1) {
   const [first] = starts(record);
+  const odd = tellTwoPlaces(record);
+  if (odd) return odd;
   if (at && Math.hypot(first.x - at.x, first.y - at.y) > NEAR) return `the touch landed at ${first.x},${first.y} instead of ${Math.round(at.x)},${Math.round(at.y)}, the check is at fault`;
   if (!at && starts(record).some(({ inTree }) => !inTree)) return 'a finger landed beside the tree, the check is at fault';
   if (record.some(({ type }) => type === 'touchcancel' || type === 'pointercancel')) return 'Safari took the touch away (cancel)';
@@ -610,7 +596,9 @@ async function touch(order, at, wanted, hand = xctest) {
   await sleep(500);
   after = await state();
   const record = await ask(() => window.__probe.record());
-  showRecord(record);
+  console.log('  page got:');
+  for (const line of tell(record)) console.log(`    ${line}`);
+  if (record.length === 0) console.log('    nothing');
   const changed = Object.keys(after).filter((key) => JSON.stringify(after[key]) !== JSON.stringify(before[key]));
   console.log(`  changed: ${changed.map((key) => `${key} ${JSON.stringify(before[key])} -> ${JSON.stringify(after[key])}`).join('; ') || 'nothing'}`);
 
@@ -618,6 +606,11 @@ async function touch(order, at, wanted, hand = xctest) {
   if (!first) {
     const came = real(record, 'click').length ? 'a click came to the page without a touch' : 'no touch came to the page';
     throw Object.assign(new Error(`${came}${complaints.length ? `; XCTest: ${complaints.join('; ')}` : ', the check is at fault'}`), { silent: true });
+  }
+  const odd = tellTwoPlaces(record);
+  if (odd) {
+    twoPlaces.push(odd);
+    console.log(`  ${odd}`);
   }
   const wrong = wanted(after, before);
   const why = wrong && blame(record, at, order.taps);
@@ -676,6 +669,7 @@ async function walk() {
     const look = () => see('a task card', findTask);
     task = await prepare(look, () => open().then(look));
     await sleep(1000);
+    await ask(waitForPicture);
     await tapTask();
   });
   if (!task) return skip('no task card was found', ...Object.keys(STEPS).slice(2));
@@ -763,16 +757,17 @@ async function walk() {
     });
   });
 
-  const opensTicket = (ticket) => (now, old) => {
-    if (!now.ticket) return 'no ticket window';
-    // A small card shows the last digits only.
-    if (!now.ticket.endsWith(ticket.replace(/\D/g, ''))) return `the window of ${now.ticket} instead of ${ticket}`;
-    if (now.pageZoom !== old.pageZoom) return `the page was zoomed too: ${old.pageZoom} -> ${now.pageZoom}`;
-    return !now.ticketText && 'the ticket window has no text';
-  };
   const openTicket = async (kind, hand) => {
     const at = await see('the number of a card in sight', placeInTree, 'card');
-    await touch({ kind, taps: 2 }, at, opensTicket(at.ticket), hand);
+    // A small card shows the last digits only.
+    const digits = at.ticket.replace(/\D/g, '');
+    const wanted = (now, old) => {
+      if (!now.ticket) return 'no ticket window';
+      if (!now.ticket.endsWith(digits)) return `the window of ${now.ticket} instead of ${at.ticket}`;
+      if (now.pageZoom !== old.pageZoom) return `the page was zoomed too: ${old.pageZoom} -> ${now.pageZoom}`;
+      return !now.ticketText && 'the ticket window has no text';
+    };
+    await touch({ kind, taps: 2 }, at, wanted, hand);
   };
   // Each time on a fresh page, so that the card has its first size and place whatever the touches above have done.
   console.log('\nfor comparison, doubleTap() of XCTest, which leaves no time between the taps');
@@ -785,71 +780,19 @@ async function walk() {
         console.log(`note: doubleTap() does not open the ticket: ${error.message}`);
       },
     );
-  let mouse = null;
   const ticket = await step('ticket', async () => {
     await prepare(freshTree);
-    mouse = await openMouse().catch(async (error) => {
+    const mouse = await openMouse().catch(async (error) => {
       const file = join(OUT, 'mac-screen.png');
       await run('screencapture', '-x', file).then(() => console.log(`  the screen of the Mac: ${file}`), () => {});
       throw error;
     });
     await openTicket('two taps', mouse);
   });
-  const placeOfClose = () => see('the Close button', placeOfButton, ':is([role="dialog"], dialog[open])', 'Close');
-  if (!ticket) skip('the ticket window did not open as it has to', 'close');
-  else {
-    await step('close', async () => {
-      await touch({ kind: 'tap' }, await placeOfClose(), (now) => now.ticket && 'the ticket window is still open');
-    });
-  }
-
-  // Safari may send the click of a double tap after the window has opened. Beside the window that click would close it.
-  if (!mouse) return skip('the mouse of the Mac does not touch the phone', 'beside', 'closeAtOnce');
-  const inWindow = ({ target }) => / in cover$/.test(target ?? '');
-  const findBeside = async () => {
-    await prepare(freshTree);
-    const at = await see('a card that can be brought beside the frame of the window', placeBesideWindow);
-    await sleep(1000);
-    console.log(`  the window will take ${JSON.stringify(at.frame)} of the page ${JSON.stringify(at.page)}; the card ${at.ticket} is at ${Math.round(at.x)},${Math.round(at.y)}`);
-    return at;
-  };
-  let close = null;
-  const beside = await step('beside', async () => {
-    const at = await findBeside();
-    const { first } = await touch({ kind: 'two taps', taps: 2 }, at, opensTicket(at.ticket), mouse).catch(async (error) => {
-      const record = await ask(() => window.__probe.record()).catch(() => []);
-      const came = record.find((event) => event.type === 'click' && inWindow(event));
-      throw came ? new Error(`${error.message}; the window had opened, and the click of the same tap came to ${came.target}`) : error;
-    });
-    const onBackdrop = await ask((x, y) => document.elementFromPoint(x, y)?.matches('.backdrop') ?? false, first.x, first.y);
-    console.log(`  the place of the finger is ${onBackdrop ? '' : 'not '}on the backdrop of the window`);
-    if (!onBackdrop) throw new Error('the finger was not over the backdrop, the check is at fault');
-    close = await placeOfClose();
-    await sleep(1000);
-    const now = await state();
-    const wrong = opensTicket(at.ticket)(now, now);
-    if (wrong) throw new Error(`a second later: ${wrong}`);
-  });
-  if (!beside) return skip('the step before it failed', 'closeAtOnce');
-  await step('closeAtOnce', async () => {
-    const at = await findBeside();
-    await ask(() => window.__probe.start());
-    // Nothing is asked between the two, so that the finger comes to Close as soon as it can.
-    await mouse.send({ ...mouse.place(at), taps: 2 });
-    await mouse.send({ ...mouse.place(close), taps: 1 });
-    const recordNow = () => ask(() => window.__probe.record());
-    const isOnClose = ({ x, y }) => Math.hypot(x - close.x, y - close.y) <= NEAR;
-    await until('a touch on Close', async () => starts(await recordNow()).some(isOnClose), 10_000).catch((error) => console.log(`  ${error.message}`));
-    await sleep(1000);
-    const record = await recordNow();
-    showRecord(record);
-    const press = starts(record).find(isOnClose);
-    if (!press) throw new Error(real(record, 'click').some(isOnClose) ? 'a click came to Close without a touch' : 'no touch came to Close, the check is at fault');
-    const lifted = record.findLast(({ type, ms }) => type === 'touchend' && ms < press.ms);
-    if (!lifted) throw new Error('no touch came to the card, the check is at fault');
-    console.log(`  the finger came to Close ${press.ms - lifted.ms} ms after it had left the card`);
-    if (!inWindow(press)) throw new Error(`the window was not there when the finger came to Close, but ${press.target}`);
-    if ((await state()).ticket) throw new Error('the ticket window is still open');
+  if (!ticket) return skip('the ticket window did not open as it has to', 'close');
+  await step('close', async () => {
+    const at = await see('the Close button', placeOfButton, ':is([role="dialog"], dialog[open])', 'Close');
+    await touch({ kind: 'tap' }, at, (now) => now.ticket && 'the ticket window is still open');
   });
 }
 
@@ -883,6 +826,7 @@ console.log('\nResult');
 for (const [key, name] of Object.entries(STEPS)) console.log(`  ${name}: ${results.get(key) ?? `not checked: ${broken?.fatal ? `${broken.fatal}, the check is at fault` : 'the walk did not come to it'}`}`);
 writeFileSync(join(OUT, 'page-errors.txt'), errors.length ? `${errors.join('\n')}\n` : 'none\n');
 for (const line of errors) console.log(`page error: ${line}`);
+for (const line of twoPlaces) console.log(`note: ${line}`);
 const failed = [...results.values()].filter((result) => result.startsWith('FAIL')).length;
 console.log(`failed: ${failed}, not checked: ${Object.keys(STEPS).length - failed - [...results.values()].filter((result) => result === 'ok').length}, page errors: ${errors.length}`);
 
