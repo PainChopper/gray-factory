@@ -251,6 +251,8 @@ jobs:
       - name: Safari in the iPhone simulator, with a finger
         run: |
           xcrun simctl bootstatus "$SIMULATOR" > "$LOGS/06-simulator.log" 2>&1
+          # A tip of Safari over the page takes the tap beside it. The setting is read when Safari starts.
+          xcrun simctl spawn "$SIMULATOR" defaults write com.apple.mobilesafari com.apple.TipKit.HideAllTips -bool true || echo "the tips of Safari stay on"
           xcodebuild test-without-building -project .github/workflows/macos-install-finger/Finger.xcodeproj -scheme Finger \
             -destination "platform=iOS Simulator,id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/finger" -parallel-testing-enabled NO > "$LOGS/07-finger-test.log" 2>&1 &
           finger=$!

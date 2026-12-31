@@ -43,7 +43,7 @@ final class FingerTests: XCTestCase {
     let screen = safari.frame
     try send(["inFront": inFront, "width": Double(screen.width), "height": Double(screen.height), "complaints": complaints], to: output)
 
-    while let line = nextLine(of: input) {
+    while let line = try nextLine(of: input) {
       let order = try JSONDecoder().decode(Order.self, from: line)
       complaints = []
       let seen = obey(order, in: safari)
@@ -76,14 +76,21 @@ final class FingerTests: XCTestCase {
     return ""
   }
 
-  private func nextLine(of input: InputStream) -> Data? {
+  /// The next order, or `nil` when the script has closed the connection. A read ends with an error after 75 seconds of
+  /// silence, so the script sends an empty line now and then.
+  private func nextLine(of input: InputStream) throws -> Data? {
     var line = Data()
     var byte: UInt8 = 0
-    while input.read(&byte, maxLength: 1) == 1 {
-      if byte == UInt8(ascii: "\n") { return line }
-      line.append(byte)
+    while true {
+      let count = input.read(&byte, maxLength: 1)
+      if count < 0 { throw input.streamError ?? CocoaError(.fileReadUnknown) }
+      if count == 0 { return nil }
+      if byte != UInt8(ascii: "\n") {
+        line.append(byte)
+      } else if !line.isEmpty {
+        return line
+      }
     }
-    return nil
   }
 
   private func send(_ answer: [String: Any], to output: OutputStream) throws {

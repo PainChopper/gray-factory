@@ -321,7 +321,7 @@ const connected = new Promise((resolve) => socketServer.once('connection', resol
 let finger = null;
 
 /** Without the finger, or with its answers no longer matching the orders, the walk cannot go on. */
-const lost = (message) => Object.assign(new Error(message), { fatal: true });
+const lost = (message) => Object.assign(new Error(`${message}, the check is at fault`), { fatal: true });
 
 async function nextAnswer(time, what) {
   const late = new AbortController();
@@ -668,19 +668,25 @@ await new Promise((done) => mirror.listen(PAGE_PORT, '127.0.0.1', done));
 await new Promise((done) => socketServer.listen(FINGER_PORT, '127.0.0.1', done));
 
 let broken = null;
+let awake;
 try {
   const socket = await Promise.race([connected, sleep(300_000, null, { ref: false })]);
   if (!socket) throw new Error('the finger has not come in 5 minutes, see the log of its test');
   // An end of the connection is told by the lines.
   socket.on('error', () => {});
   finger = { socket, lines: createInterface({ input: socket })[Symbol.asyncIterator]() };
+  // The finger gives up after 75 seconds of silence; an empty line is no order.
+  awake = setInterval(() => socket.write('\n'), 15_000);
   const screen = await nextAnswer(180_000, 'Safari in front');
   console.log(`the finger is ready: ${JSON.stringify(screen)}`);
-  // A simulator that has just booted sometimes does not open the first address.
+  // A simulator that has just booted may take more than a minute to open an address, or not open it at all.
   for (let attempt = 1; !page && attempt <= 3; attempt++) {
     await simctl('openurl', SIMULATOR, `http://127.0.0.1:${PAGE_PORT}/`).catch((error) => console.log(`openurl, attempt ${attempt}: ${error.message}`));
-    await until('the page in Safari', () => page, 40_000).catch((error) => console.log(error.message));
+    await until('the page in Safari', () => page, 90_000).catch((error) => console.log(error.message));
   }
+  await loaded(0);
+  // An address that was asked for twice may open one more tab late.
+  await sleep(3000);
   await loaded(0);
   console.log(`the page: ${JSON.stringify(await ask(() => ({ width: innerWidth, height: innerHeight, browser: navigator.userAgent })))}`);
   await walk(screen);
@@ -692,13 +698,14 @@ try {
 }
 
 console.log('\nResult');
-for (const [key, name] of Object.entries(STEPS)) console.log(`  ${name}: ${results.get(key) ?? 'not checked: the walk did not come to it'}`);
+for (const [key, name] of Object.entries(STEPS)) console.log(`  ${name}: ${results.get(key) ?? `not checked: ${broken?.fatal ? 'the finger was gone, the check is at fault' : 'the walk did not come to it'}`}`);
 writeFileSync(join(OUT, 'page-errors.txt'), errors.length ? `${errors.join('\n')}\n` : 'none\n');
 for (const line of errors) console.log(`page error: ${line}`);
 const failed = [...results.values()].filter((result) => result.startsWith('FAIL')).length;
 console.log(`failed: ${failed}, not checked: ${Object.keys(STEPS).length - failed - [...results.values()].filter((result) => result === 'ok').length}, page errors: ${errors.length}`);
 
 // The finger ends its test when the connection is closed.
+clearInterval(awake);
 finger?.socket.destroy();
 socketServer.close();
 mirror.closeAllConnections();
