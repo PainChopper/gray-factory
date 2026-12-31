@@ -17,6 +17,7 @@ import { TaskLanes } from './components/TaskLanes';
 import { TASK_GRAPH, useSwitch } from './experiments/useSwitch';
 import { VisualSettings } from './experiments/VisualSettings';
 import { formatMoment } from './age';
+import type { GraphMemory } from './task-graph/carry';
 import type { Drags } from './layout/regrow';
 import { isOpenTicket, ROLES, type BoardSnapshot, type BoardTicket } from './model';
 import { NewYear } from './new-year/NewYear';
@@ -49,6 +50,8 @@ export function App() {
   // The window of the board's own that is open, one at a time.
   const [panel, setPanel] = useState<'settings' | 'graph' | null>(null);
   const closePanel = useCallback(() => setPanel(null), []);
+  // Where the circles of the graph were left: its next opening shows them there.
+  const [graphMemory] = useState<GraphMemory>(() => new Map());
   // Switched off in another tab while open.
   if (panel === 'graph' && !taskGraph) setPanel(null);
 
@@ -260,7 +263,7 @@ export function App() {
       )}
       {panel === 'graph' && snapshot && (
         <ErrorBoundary part="the graph window" resetKeys={[snapshot]} onClose={closePanel}>
-          <GraphWindow board={snapshot} onOpen={openFromGraph} onClose={closePanel} />
+          <GraphWindow board={snapshot} memory={graphMemory} onOpen={openFromGraph} onClose={closePanel} />
         </ErrorBoundary>
       )}
       {ticketWindow ? createPortal(addressMiss, ticketWindow) : addressMiss}

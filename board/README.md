@@ -100,6 +100,7 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 | Ticket texts already read | A memory made by `createDocumentMemory` (`src/ticketTexts.ts`), held by `App` |
 | Review drafts of all tasks | `useReviews`, called by `App` |
 | Which of the two windows is open, the settings or the graph | `App` |
+| Where the circles of the graph were left | A map held by `App`; `graph.ts` reads and writes it |
 | Whether the task graph is switched on | `useSwitch`, called by `App`; kept in the cookie `gf-task-graph` |
 | The choice about the New Year look | `useNewYear`, called by `App`; kept in the cookie `gf-new-year` |
 | Tree or kanban, full screen, `Show all links` | `TaskDetail`; `Show all links` is kept in `localStorage` |
@@ -121,8 +122,12 @@ in the season, `New Year look` with `Decorate everything` under it, see [New Yea
 
 The `Graph` button beside `Tasks by state` opens the graph in a window over the whole page. Its code comes with the first
 opening; if the file is not there, the window offers to reload the page. `graphData` makes the tasks, tickets and links of
-the graph out of the answer of the board; a ticket whose task is not on the board is left out. The graph is made when the
-window opens and does not follow the board after that.
+the graph out of the answer of the board; a ticket whose task is not on the board is left out.
+
+The open graph follows the polling. With the same circles and links only their looks change and nothing moves; a new one
+comes in beside its neighbours and the graph is warmed a little. Where the circles were left is kept by `App` for both
+views while the page is open (`carry.ts`): the next opening shows them there. The camera is not kept. A failure in a frame
+or in a handler stops the graph and goes to the error boundary around it.
 
 `TaskGraph.tsx` draws the window around a canvas. `graph.ts` runs the frames, which stop when nothing moves, and takes the
 mouse and the fingers; `forces.ts` places the circles, `camera.ts` scales and frames them, `labels.ts` places the names,

@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BoardAddress } from '../boardAddress';
 import { StatePill } from '../components/StatePill';
 import type { BoardSnapshot } from '../model';
+import type { GraphMemory } from './carry';
 import { createGraphView, type GraphView } from './graph';
 import { graphData } from './graphData';
 import { ROLE_COLORS } from './stateShapes';
@@ -9,6 +10,8 @@ import { countLine, type Counts, type TipInfo } from './tip';
 
 interface TaskGraphProps {
   board: BoardSnapshot;
+  /** Where the circles were left, kept by the page. */
+  memory: GraphMemory;
   /** A double click or a double tap on a circle. */
   onOpen: (address: BoardAddress) => void;
 }
@@ -18,9 +21,13 @@ const MODES = [
   { mode: 'tickets', label: 'Tasks and tickets' },
 ] as const;
 
-/** The graph of the tasks as the board was when the window opened. */
-export function TaskGraph({ board, onOpen }: TaskGraphProps) {
-  const [data] = useState(() => graphData(board));
+/** The graph of the tasks of the board, as the board is now. */
+export function TaskGraph({ board, memory, onOpen }: TaskGraphProps) {
+  const { tasks, tickets, links, taskLinks } = board;
+  const data = useMemo(() => graphData({ tasks, tickets, links, taskLinks }), [tasks, tickets, links, taskLinks]);
+  // The graph is made once, of the first data; the later ones are given to `update`.
+  const [first] = useState(data);
+  const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<GraphView | null>(null);
@@ -35,18 +42,28 @@ export function TaskGraph({ board, onOpen }: TaskGraphProps) {
 
   useEffect(() => {
     // Both elements are drawn at every render.
-    const view = createGraphView({ canvas: canvasRef.current!, tip: tipRef.current!, data, onTip: setTip, onCounts: setCounts, onOpen: (address) => openRef.current(address) });
+    const view = createGraphView({
+      canvas: canvasRef.current!, tip: tipRef.current!, data: first, memory,
+      onTip: setTip, onCounts: setCounts, onOpen: (address) => openRef.current(address), onError: (error) => setFailure({ error }),
+    });
     viewRef.current = view;
     return () => {
       view.destroy();
       viewRef.current = null;
     };
+  }, [first, memory]);
+
+  useEffect(() => {
+    viewRef.current?.update(data);
   }, [data]);
 
   // Before the paint: a tooltip with new words must not show at the place of the old ones.
   useLayoutEffect(() => {
     viewRef.current?.placeTip();
   }, [tip]);
+
+  // To the error boundary around the graph.
+  if (failure) throw failure.error;
 
   return (
     <>

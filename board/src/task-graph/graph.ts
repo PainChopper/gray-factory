@@ -1,8 +1,9 @@
 // The living graph on a canvas: the frames, the mouse and the fingers. A frame is asked for only while something moves.
 import type { BoardAddress } from '../boardAddress.ts';
 import { createTaps, dropRestOfTap } from '../components/treeTouch.ts';
+import { carryOver, layoutOf, recall, type GraphMemory } from './carry.ts';
 import { clampK, ease, frameOf, worldAt, zoomAt, type Camera } from './camera.ts';
-import { createGraph, dragTo, foldIn, isHot, light, otherEnd, setOptions, startLayout, tick, type GraphNode, type GraphOptions } from './forces.ts';
+import { createGraph, dragTo, foldIn, isHot, light, otherEnd, setOptions, settle, startLayout, tick, type GraphNode, type GraphOptions } from './forces.ts';
 import type { GraphData } from './graphData.ts';
 import { placeLabels } from './labels.ts';
 import { clamp } from './numbers.ts';
@@ -18,6 +19,10 @@ export interface GraphViewParts {
   /** The element of the tooltip, in the same box as the canvas: the graph only moves it. */
   tip: HTMLElement;
   data: GraphData;
+  /** Where the circles were left: read when a mode is shown, written when it is left. */
+  memory: GraphMemory;
+  /** The graph has failed and stopped: it is to be taken away. */
+  onError: (error: unknown) => void;
   /** The circle the tooltip is about, or nothing. */
   onTip: (info: TipInfo | null) => void;
   onCounts: (counts: Counts) => void;
@@ -26,6 +31,8 @@ export interface GraphViewParts {
 }
 
 export interface GraphView {
+  /** Takes what the board holds now. The circles stay where they are; new ones come in beside their neighbours. */
+  update: (data: GraphData) => void;
   setMode: (mode: GraphOptions['mode']) => void;
   /** Shows everything and keeps it in view. */
   fit: () => void;
@@ -40,10 +47,11 @@ type Grab = { node: GraphNode; dx: number; dy: number; moved: boolean } | { node
 
 const addressOfNode = (n: GraphNode): BoardAddress => (n.kind === 'task' ? { kind: 'task', taskId: n.id } : { kind: 'ticket', ticketId: n.id, tab: null });
 
-export function createGraphView({ canvas, tip, data, onTip, onCounts, onOpen }: GraphViewParts): GraphView {
+export function createGraphView({ canvas, tip, data: first, memory, onError, onTip, onCounts, onOpen }: GraphViewParts): GraphView {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No 2d context for the graph');
-  const graph = createGraph(data);
+  let data = first, dataText = JSON.stringify(first);
+  let graph = createGraph(data);
   const painter = createPainter(context, 1, () => document.createElement('canvas'));
   const cam: Camera = { x: 0, y: 0, k: 1 };
   const size = { w: 0, h: 0 };
@@ -59,13 +67,30 @@ export function createGraphView({ canvas, tip, data, onTip, onCounts, onOpen }: 
   let zoom: { k: number; sx: number; sy: number } | null = null;
   let tipNode: GraphNode | null = null;
 
+  /** A failure in a frame or a handler would leave a graph that stands still without a word: it stops and tells. */
+  const guard = <A extends unknown[]>(run: (...args: A) => void) => (...args: A) => {
+    try {
+      run(...args);
+    } catch (error) {
+      stop();
+      onError(error);
+    }
+  };
+
+  function stop() {
+    listening.abort();
+    observer.disconnect();
+    window.cancelAnimationFrame(frameAsked);
+    frameAsked = 0;
+  }
+
   const narrow = () => size.w <= PHONE;
   const view = () => ({ x: 0, y: 0, w: size.w, h: size.h });
 
   function wake() {
     if (frameAsked || !started || signal.aborted) return;
     last = 0;
-    frameAsked = window.requestAnimationFrame(frame);
+    frameAsked = window.requestAnimationFrame(guarded);
   }
 
   function showCounts() {
@@ -145,16 +170,74 @@ export function createGraphView({ canvas, tip, data, onTip, onCounts, onOpen }: 
       labelsDue = moving ? now + 100 : Infinity;
       busy = true;
     } else if (!moving && labelsDue !== Infinity) { labelsDue = 0; busy = true; }
-    if (moving || busy) frameAsked = window.requestAnimationFrame(frame);
+    if (moving || busy) frameAsked = window.requestAnimationFrame(guarded);
   }
+  const guarded = guard(frame);
 
-  /** The layout of a graph just opened is worked out in advance, folded to the centre and let go. */
+  /**
+   * A graph just opened stands where it was left. One seen for the first time is worked out in advance, folded to the
+   * centre and let go.
+   */
   function start() {
     started = true;
+    const left = memory.get(graph.options.mode);
+    if (left && recall(graph, left)) Object.assign(cam, frameOf(graph.liveNodes, view(), narrow()));
+    else layOut();
+    showCounts();
+  }
+
+  function layOut() {
     startLayout(graph, size);
     Object.assign(cam, frameOf(graph.liveNodes, view(), narrow()));
-    if (!lessMotion.matches) foldIn(graph);
+    // With less motion too: the first frame settles the forces unseen, so that a later warming moves the circles as little.
+    foldIn(graph);
+  }
+
+  /** Keeps where the circles stand, or, while they are on the way, where they would come to rest. */
+  function remember() {
+    if (!started || !graph.liveNodes.length) return;
+    let kept = graph;
+    if (isHot(graph)) {
+      kept = carryOver(graph, data).graph;
+      kept.heatTo = 0;
+      for (const n of kept.nodes) n.held = false;
+      settle(kept, size);
+    }
+    memory.set(graph.options.mode, layoutOf(kept));
+  }
+
+  function update(next: GraphData) {
+    const text = JSON.stringify(next);
+    if (text === dataText) return;
+    data = next; dataText = text;
+    const { graph: carried, find, isNew } = carryOver(graph, next);
+    graph = carried;
+    const node = (n: GraphNode | null) => n && find(n);
+    if (grab?.node) {
+      const held = find(grab.node);
+      // The dragged circle has left the board: the gesture ends, and the finger that is still down does nothing.
+      if (held?.on) grab.node = held;
+      else {
+        if (held) held.held = false;
+        grab = null; press = null; graph.heatTo = 0;
+        canvas.classList.remove('moving');
+      }
+    }
+    if (press?.node) {
+      press.node = node(press.node);
+      if (!press.node) press = null;
+    }
+    tapped = node(tapped);
+    if (tipNode) {
+      const told = find(tipNode);
+      showTip(told?.on ? told : null);
+    }
+    if (!started) return;
+    // Nothing to lay out in a graph without links: it would only ask for empty frames.
+    if (isNew && graph.liveNodes.length) layOut();
     showCounts();
+    labelsDue = 0;
+    wake();
   }
 
   /** Takes the size of the canvas and the density of the screen. A window that is not shown yet measures nothing. */
@@ -169,7 +252,7 @@ export function createGraphView({ canvas, tip, data, onTip, onCounts, onOpen }: 
     labelsDue = 0;
     wake();
   }
-  const observer = new ResizeObserver(resize);
+  const observer = new ResizeObserver(guard(resize));
   observer.observe(canvas);
   // The observer is silent when only the density changes: a window moved to another screen.
   let density: MediaQueryList | null = null;
@@ -179,7 +262,7 @@ export function createGraphView({ canvas, tip, data, onTip, onCounts, onOpen }: 
     density.addEventListener('change', onDensity, { signal });
   }
   function onDensity() {
-    resize();
+    guard(resize)();
     watchDensity();
   }
   watchDensity();
@@ -233,7 +316,7 @@ export function createGraphView({ canvas, tip, data, onTip, onCounts, onOpen }: 
     onOpen(addressOfNode(n));
   }
 
-  canvas.addEventListener('pointerdown', (event) => {
+  canvas.addEventListener('pointerdown', guard((event: PointerEvent) => {
     if (event.button !== 0) return;
     canvas.setPointerCapture(event.pointerId);
     const place = at(event);
@@ -253,9 +336,9 @@ export function createGraphView({ canvas, tip, data, onTip, onCounts, onOpen }: 
       const [x, y] = worldAt(cam, place.x, place.y);
       grab = { node, dx: node.x - x, dy: node.y - y, moved: false };
     } else grab = { node: null, x: place.x - cam.x, y: place.y - cam.y, moved: false };
-  }, { signal });
+  }), { signal });
 
-  canvas.addEventListener('pointermove', (event) => {
+  canvas.addEventListener('pointermove', guard((event: PointerEvent) => {
     const place = at(event);
     if (!pointers.has(event.pointerId)) {
       if (event.pointerType === 'touch') return;
@@ -289,7 +372,7 @@ export function createGraphView({ canvas, tip, data, onTip, onCounts, onOpen }: 
     } else { cam.x = place.x - grab.x; cam.y = place.y - grab.y; }
     soon();
     wake();
-  }, { signal });
+  }), { signal });
 
   function release(event: PointerEvent) {
     if (!pointers.delete(event.pointerId)) return;
@@ -318,30 +401,31 @@ export function createGraphView({ canvas, tip, data, onTip, onCounts, onOpen }: 
     }
     setFocus(node); showTip(node);
   }
-  canvas.addEventListener('pointerup', release, { signal });
-  canvas.addEventListener('pointercancel', release, { signal });
-  canvas.addEventListener('lostpointercapture', release, { signal }); // the browser may take the pointer away without a pointerup
+  const released = guard(release);
+  canvas.addEventListener('pointerup', released, { signal });
+  canvas.addEventListener('pointercancel', released, { signal });
+  canvas.addEventListener('lostpointercapture', released, { signal }); // the browser may take the pointer away without a pointerup
 
-  canvas.addEventListener('touchend', (event) => {
+  canvas.addEventListener('touchend', guard((event: TouchEvent) => {
     const n = tapped;
     tapped = null;
     if (!n) return;
     if (event.cancelable) event.preventDefault();
     open(n);
-  }, { signal });
+  }), { signal });
   // Safari on an iPhone gives the page only the first of two taps, and then a `dblclick`: see `createTaps`.
-  canvas.addEventListener('dblclick', (event) => {
+  canvas.addEventListener('dblclick', guard((event: MouseEvent) => {
     if (!byFinger) return;
     const id = taps.doubleClick(), n = nodeAt(at(event), true);
     if (n && id === String(n.id)) open(n);
-  }, { signal });
+  }), { signal });
 
-  canvas.addEventListener('pointerleave', (event) => {
+  canvas.addEventListener('pointerleave', guard((event: PointerEvent) => {
     if (pointers.size || event.pointerType === 'touch') return;
     setFocus(null); showTip(null); wake();
-  }, { signal });
+  }), { signal });
 
-  canvas.addEventListener('wheel', (event) => {
+  canvas.addEventListener('wheel', guard((event: WheelEvent) => {
     event.preventDefault();
     follow = false; glide = null;
     const step = event.deltaY * (event.deltaMode === 1 ? 33 : 1) * (event.ctrlKey ? .01 : .0016);
@@ -349,28 +433,32 @@ export function createGraphView({ canvas, tip, data, onTip, onCounts, onOpen }: 
     zoom = { k: clampK((zoom?.k ?? cam.k) * Math.exp(-step)), sx: x, sy: y };
     soon();
     wake();
-  }, { passive: false, signal });
+  }), { passive: false, signal });
 
   return {
-    setMode(mode) {
+    update: guard(update),
+    setMode: guard((mode: GraphOptions['mode']) => {
       if (!started || mode === graph.options.mode) return;
       showTip(null);
+      remember();
       setOptions(graph, { mode });
+      const left = memory.get(mode);
+      if (left) recall(graph, left);
       showCounts();
       labelsDue = 0;
       wake();
-    },
-    fit() {
+    }),
+    fit: guard(() => {
       follow = true; zoom = null;
       labelsDue = 0;
       wake();
-    },
-    placeTip,
+    }),
+    placeTip: guard(placeTip),
     destroy() {
-      listening.abort();
-      observer.disconnect();
-      window.cancelAnimationFrame(frameAsked);
-      frameAsked = 0;
+      // A graph that has failed has stopped already, and its places are not worth keeping.
+      if (signal.aborted) return;
+      stop();
+      guard(remember)();
     },
   };
 }

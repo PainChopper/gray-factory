@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BoardAddress } from '../boardAddress.ts';
+import type { GraphMemory } from './carry.ts';
 import { createGraphView } from './graph.ts';
+import type { GraphData } from './graphData.ts';
 
 // The window of the browser, as much of it as the graph asks for. Less motion, so a frame puts everything at its goal.
 const frames = new Map<number, (now: number) => void>();
 let asked = 0, now = 0, observers = 0;
 let observed = () => {};
+/** The reader has asked for less motion. */
+let lessMotion = true;
 
 /** A 2d context that draws nothing and notes where the pictures of the names, those with outlined text, are put. */
 function createContext(drawn: string[], canvas: { isName?: boolean } = {}) {
@@ -18,13 +22,13 @@ function createContext(drawn: string[], canvas: { isName?: boolean } = {}) {
     clearRect: () => { drawn.length = 0; },
     fillRect: () => { drawn.length = 0; },
   };
-  return new Proxy(own, { get: (o, key) => (key in o ? o[key] : () => {}), set: () => true });
+  return new Proxy(own, { get: (o, key) => (key in o ? o[key] : () => {}) });
 }
 
 Object.assign(globalThis, {
   window: Object.assign(new EventTarget(), {
     devicePixelRatio: 1,
-    matchMedia: () => Object.assign(new EventTarget(), { matches: true }),
+    matchMedia: () => Object.assign(new EventTarget(), { matches: lessMotion }),
     requestAnimationFrame: (f: (now: number) => void) => { frames.set(++asked, f); return asked; },
     cancelAnimationFrame: (id: number) => { frames.delete(id); },
   }),
@@ -52,9 +56,17 @@ const W = 800, H = 600;
 /** Takes a stand-in of the test for the element whose `member` it has. */
 const standsFor = <T,>(value: object, member: keyof T & string): value is T & object => member in value;
 
+/** Tasks, each linked to the first one. */
+const linked = (ids: number[], state: 'NEW' | 'DONE' = 'NEW'): GraphData => ({
+  tasks: ids.map((id) => ({ id, title: `Task ${id}`, state })),
+  tickets: [],
+  taskEdges: ids.slice(1).map((id) => ({ kind: 'blocks', from: ids[0], to: id, weight: 0 })),
+  ticketEdges: [],
+});
+
 /** A view of two linked tasks, at rest. */
-function open() {
-  const drawn: string[] = [], opened: BoardAddress[] = [];
+function open(memory: GraphMemory = new Map()) {
+  const drawn: string[] = [], opened: BoardAddress[] = [], failures: unknown[] = [];
   const context = createContext(drawn);
   // As much of an element as the graph asks for.
   const canvas = Object.assign(new EventTarget(), {
@@ -66,17 +78,14 @@ function open() {
   });
   const tip = { offsetWidth: 0, offsetHeight: 0, style: {} };
   assert.ok(standsFor<HTMLCanvasElement>(canvas, 'getContext') && standsFor<HTMLElement>(tip, 'style'));
-  let about: string | null = null;
+  let about: string | null = null, said = '';
   const view = createGraphView({
     canvas,
     tip,
-    data: {
-      tasks: [1, 2].map((id) => ({ id, title: `Task ${id}`, state: 'NEW' })),
-      tickets: [],
-      taskEdges: [{ kind: 'blocks', from: 1, to: 2, weight: 0 }],
-      ticketEdges: [],
-    },
-    onTip: (info) => { about = info?.number ?? null; },
+    data: linked([1, 2]),
+    memory,
+    onError: (error) => failures.push(error),
+    onTip: (info) => { about = info?.number ?? null; said = info?.title ?? ''; },
     onCounts: () => {},
     onOpen: (address) => opened.push(address),
   });
@@ -93,14 +102,14 @@ function open() {
     send(type, { clientX: x, clientY: y, pointerId, pointerType });
 
   /** The middle of the circle of a task in the window, found as a reader does: by the tooltip under the mouse. */
-  function find(number: string): number[] {
+  function find(number: string, atRest = true): number[] {
     const hits: number[][] = [];
     for (let y = 2; y < H; y += 4) for (let x = 2; x < W; x += 4) {
       pointer('pointermove', [x, y], 9);
       if (about === number) hits.push([x, y]);
     }
     send('pointerleave', { pointerId: 9 });
-    rest();
+    if (atRest) rest();
     assert.ok(hits.length, `no circle of ${number}`);
     return [0, 1].map((i) => hits.reduce((sum, p) => sum + p[i], 0) / hits.length);
   }
@@ -109,7 +118,7 @@ function open() {
   const tap = (at: number[]) => { pointer('pointerdown', at, 1, 'touch'); pointer('pointerup', at, 1, 'touch'); send('touchend'); rest(); };
   const isNear = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 8;
 
-  return { view, drawn, opened, send, pointer, find, wheel, tap, isNear, tip: () => about };
+  return { view, canvas, context, drawn, opened, failures, send, pointer, find, wheel, tap, isNear, tip: () => about, title: () => said };
 }
 
 test('Fit shows everything again and places the names for the new scale', () => {
@@ -135,11 +144,10 @@ test('a double tap on a circle opens it, one tap only picks it', () => {
   view.destroy();
 });
 
-test('a gesture that the browser breaks off lets the circle go and is no tap', () => {
+test('a gesture that the browser breaks off lets the circle go', () => {
   for (const broken of ['pointercancel', 'lostpointercapture']) {
-    const { view, opened, pointer, find, tap, isNear } = open();
+    const { view, pointer, find, isNear } = open();
     const at = find('#1'), to = [at[0] + 100, at[1] + 60];
-    tap(at);
     pointer('pointerdown', at, 1, 'touch');
     pointer('pointermove', to, 1, 'touch');
     pointer(broken, to, 1, 'touch');
@@ -148,10 +156,136 @@ test('a gesture that the browser breaks off lets the circle go and is no tap', (
     pointer('pointermove', [20, 20], 1, 'touch');
     rest();
     assert.ok(isNear(find('#1'), left), 'the circle still follows the finger');
-    tap(left);
-    assert.deepStrictEqual(opened, []);
     view.destroy();
   }
+});
+
+test('a press that the browser breaks off is not the first tap of a pair', () => {
+  for (const broken of ['pointercancel', 'lostpointercapture']) {
+    const { view, opened, pointer, find, tap } = open();
+    const at = find('#1');
+    // Nothing that takes time between the three: only the break keeps the last one from completing a double tap.
+    tap(at);
+    pointer('pointerdown', at, 1, 'touch');
+    pointer(broken, at, 1, 'touch');
+    tap(at);
+    assert.deepStrictEqual(opened, []);
+    tap(at);
+    assert.equal(opened.length, 1);
+    view.destroy();
+  }
+});
+
+test('a new size is drawn before the next frame', () => {
+  const { view, canvas, drawn } = open();
+  drawn.length = 0;
+  canvas.clientWidth = 700;
+  observed();
+  assert.equal(drawn.length, 2);
+  view.destroy();
+});
+
+test('new data with the same circles and links moves nothing, and the frames stop', () => {
+  const { view, drawn, find, tip } = open();
+  const before = find('#2'), names = drawn.slice();
+  view.update(linked([1, 2], 'DONE'));
+  rest();
+  assert.deepStrictEqual(find('#2'), before);
+  assert.deepStrictEqual(drawn, names);
+  assert.equal(tip(), null);
+  view.destroy();
+});
+
+test('a new linked task comes in, a task that is gone goes, and the hover follows', () => {
+  const { view, pointer, find, tip, title } = open();
+  const at = find('#2');
+  pointer('pointermove', at, 9);
+  const grown = linked([1, 2, 3]);
+  grown.tasks[1].title = 'Renamed';
+  view.update(grown);
+  rest();
+  assert.equal(tip(), '#2');
+  assert.equal(title(), 'Renamed');
+  find('#3');
+  pointer('pointermove', find('#2'), 9);
+  view.update(linked([1, 3]));
+  rest();
+  assert.equal(tip(), null);
+  view.destroy();
+});
+
+test('new data does not break off a drag, and a drag of a task that is gone ends', () => {
+  const { view, opened, pointer, find, isNear } = open();
+  const at = find('#2'), to = [at[0] + 80, at[1] + 50], further = [to[0] + 40, to[1]];
+  pointer('pointerdown', at);
+  pointer('pointermove', to);
+  view.update(linked([1, 2, 3]));
+  pointer('pointermove', further);
+  // Still held, so the forces go on and the graph does not come to rest.
+  assert.ok(isNear(find('#2', false), further), 'the circle is not under the pointer');
+  pointer('pointerup', further);
+  rest();
+  const held = find('#2');
+  pointer('pointerdown', held);
+  pointer('pointermove', to);
+  view.update(linked([1, 3]));
+  // The pointer is still down: the gesture has ended without it, or the forces would go on.
+  rest();
+  pointer('pointermove', at);
+  pointer('pointerup', at);
+  rest();
+  assert.deepStrictEqual(opened, []);
+  view.destroy();
+});
+
+test('a graph without links asks for no empty frames after a change on the board', () => {
+  lessMotion = false;
+  const { view } = open();
+  lessMotion = true;
+  // The last link goes: the circles fade out, which takes frames.
+  view.update(linked([1]));
+  rest();
+  view.update(linked([1], 'DONE'));
+  let count = 0;
+  for (const [id, f] of frames) {
+    frames.delete(id);
+    f((now += 1000 / 60));
+    assert.ok(++count < 3, 'empty frames go on');
+  }
+  view.destroy();
+});
+
+test('the next view shows the circles where the last one has left them', () => {
+  const memory: GraphMemory = new Map();
+  const first = open(memory);
+  const at = first.find('#2');
+  first.pointer('pointerdown', at);
+  first.pointer('pointermove', [at[0] - 90, at[1] + 70]);
+  first.pointer('pointerup', [at[0] - 90, at[1] + 70]);
+  rest();
+  first.view.fit();
+  rest();
+  const left = [first.find('#1'), first.find('#2')];
+  first.view.setMode('tickets');
+  rest();
+  first.view.setMode('tasks');
+  rest();
+  assert.deepStrictEqual([first.find('#1'), first.find('#2')], left);
+  first.view.destroy();
+  const second = open(memory);
+  assert.deepStrictEqual([second.find('#1'), second.find('#2')], left);
+  second.view.destroy();
+});
+
+test('a failure in a frame stops the graph and is told', () => {
+  const { view, context, failures, wheel } = open();
+  context.setTransform = () => { throw new Error('no canvas'); };
+  wheel(-100);
+  assert.equal(failures.length, 1);
+  assert.equal(frames.size, 0);
+  view.fit();
+  assert.equal(frames.size, 0);
+  view.destroy();
 });
 
 test('lifting one of the first two of three fingers moves nothing', () => {
