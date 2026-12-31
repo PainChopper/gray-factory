@@ -249,6 +249,26 @@ test('a block does not get into the fan of a parent', () => {
   assertNoNodeOverlaps(nodes);
 });
 
+test('tickets with a block as their only child wrap into a fan over it', () => {
+  const upper = ['T0011', 'T0012', 'T0013', 'T0014', 'T0015'];
+  const lower = ['T0021', 'T0022', 'T0023', 'T0024', 'T0025'];
+  const links = [...upper.flatMap((id) => [edge('T0001', id), ...lower.map((to) => edge(id, to))]), ...lower.map((id) => edge(id, 'T0031'))];
+  const { nodes } = layoutTicketGraph(['T0001', ...upper, ...lower, 'T0031'].map(node), links);
+  const map = byIdMap(nodes);
+  /** The column and the row of every card, counted from the first one. */
+  const grid = (ids: readonly string[]) => {
+    const cards = ids.map((id) => map.get(id)!);
+    const xs = [...new Set(cards.map((n) => n.x))].sort((a, b) => a - b);
+    const ys = [...new Set(cards.map((n) => n.y))].sort((a, b) => a - b);
+    return cards.map((n) => `${xs.indexOf(n.x)}:${ys.indexOf(n.y)}`);
+  };
+  const threeAndTwo = ['0:0', '1:0', '2:0', '0:1', '1:1'];
+
+  assert.deepStrictEqual([grid(upper), grid(lower)], [threeAndTwo, threeAndTwo]);
+  assert.ok(Math.max(...upper.map((id) => map.get(id)!.y + CARD_H)) < Math.min(...lower.map((id) => map.get(id)!.y)), 'the block is under the fan');
+  assertNoNodeOverlaps(nodes);
+});
+
 /** What keeps the tickets between two others in one row. */
 const oneRow: { name: string; ids: string[]; more?: TicketLink[] }[] = [
   { name: 'four of them', ids: nine.slice(0, 4) },

@@ -56,7 +56,7 @@ export function wrapFans(cards: readonly RowItem[], { rankOf, childrenOf, linksI
   const groups: FanGroup[] = [];
   for (const parent of cards) {
     const rank = rankOf.get(parent.id)! + 1;
-    // A child of several parents stays out of the grid, and so does one with several children.
+    // A child of several parents stays out of the grid, and so does one with several children; a block counts as one child.
     const kids = childrenOf
       .get(parent.id)!
       .map((id) => byId.get(id)!)

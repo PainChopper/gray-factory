@@ -5,7 +5,7 @@ interface CloseWatcher {
 }
 
 export interface CloseTarget extends EventTarget {
-  /** Missing in Safari and in older browsers. */
+  /** Missing in older browsers. */
   CloseWatcher?: new () => CloseWatcher;
 }
 

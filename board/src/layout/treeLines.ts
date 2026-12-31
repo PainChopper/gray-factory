@@ -9,6 +9,8 @@ const FAN_CLEAR = 12;
 /** How far under its card a line goes aside to a lane between the columns. */
 const LANE_TURN = 6;
 
+export type TreeLine = Pick<LayoutRoutedEdge, 'from' | 'to' | 'path'>;
+
 /** The way out of a card of a fan, down to where only the lane or the free room under the card lies ahead. */
 interface FanExit {
   way: [Point, ...Point[]];
@@ -25,12 +27,12 @@ const topOf = (n: RowItem): Point => ({ x: n.x + n.w / 2, y: n.y });
  * through the dummies everywhere else. `rowTops` are the heights at which the rows begin. A line that leaves an item of
  * `freeBelow` goes straight down to the height given there before it turns.
  */
-export function routeTreeLines({ chains }: Rows, fans: Fans, rowTops: readonly number[], freeBelow: ReadonlyMap<RowItem, number>): LayoutRoutedEdge[] {
-  return chains.map(({ link: { from, to, kind }, items }) => {
+export function routeTreeLines({ chains }: Rows, fans: Fans, rowTops: readonly number[], freeBelow: ReadonlyMap<RowItem, number>): TreeLine[] {
+  return chains.map(({ link: { from, to }, items }) => {
     const exit = fanExit(items[0], fans, rowTops);
     const into = fans.placeOf.get(to);
     const path = into?.fg.parent.id === from ? intoFan(items[0], items[1], into, exit, rowTops) : throughRows(items, exit, freeBelow);
-    return { id: `${from}->${to}:${kind}`, from, to, kind, path };
+    return { from, to, path };
   });
 }
 

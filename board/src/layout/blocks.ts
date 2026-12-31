@@ -5,6 +5,7 @@ import type { RankedTree } from './ranks.ts';
 import type { RowItem, Rows } from './rowOrder.ts';
 import { DIRECT_GAP } from './sideArcs.ts';
 import { ticketNumber, type CanvasLink } from './ticketLinks.ts';
+import type { TreeLine } from './treeLines.ts';
 
 /** Between two rows of a block go two lines, not one as in a fan: under the upper cards out of them, and over the lower ones into them. */
 const ROW_GAP = 40;
@@ -18,7 +19,7 @@ const EDGE = 28;
 const EDGE_LINE = 22;
 
 type Size = Pick<RowItem, 'w' | 'h'>;
-type Box = Pick<RowItem, 'id' | 'x' | 'y' | 'w' | 'h'>;
+type Box = Pick<RowItem, 'x' | 'y' | 'w' | 'h'>;
 
 /** Cards with the same links, in rows of `FAN_COLUMNS`. `w` and `h` hold the room for their lines too. */
 interface Block extends Size {
@@ -108,7 +109,7 @@ interface Place {
 }
 
 /** Puts the cards of the blocks in their places, and gives each its own arrows: they share the way to the block and out of it. */
-export function openBlocks({ blockOf }: BlockTree, items: readonly RowItem[], lines: readonly LayoutRoutedEdge[], links: readonly CanvasLink[]): { boxes: ReadonlyMap<string, Box>; edges: LayoutRoutedEdge[] } {
+export function openBlocks({ blockOf }: BlockTree, items: readonly RowItem[], lines: readonly TreeLine[], links: readonly CanvasLink[]): { boxes: ReadonlyMap<string, Box>; edges: LayoutRoutedEdge[] } {
   const boxes = new Map<string, Box>(items.map((item) => [item.id, item]));
   const placeOf = new Map<string, Place>();
   for (const block of items) {
@@ -116,7 +117,7 @@ export function openBlocks({ blockOf }: BlockTree, items: readonly RowItem[], li
     cards.forEach((id, idx) => {
       const row = Math.floor(idx / FAN_COLUMNS);
       const x = block.x + colLefts[idx % FAN_COLUMNS];
-      const box = { id, x, y: block.y + EDGE + row * (CARD_H + ROW_GAP), w: CARD_W, h: CARD_H };
+      const box = { x, y: block.y + EDGE + row * (CARD_H + ROW_GAP), w: CARD_W, h: CARD_H };
       boxes.set(id, box);
       placeOf.set(id, { block, row, isLastRow: idx + FAN_COLUMNS - (idx % FAN_COLUMNS) >= cards.length, box });
     });
@@ -125,6 +126,7 @@ export function openBlocks({ blockOf }: BlockTree, items: readonly RowItem[], li
   const itemOf = (id: string) => placeOf.get(id)?.block.id ?? id;
   const edges = links.map(({ from, to, kind }): LayoutRoutedEdge => {
     const [out, into] = [placeOf.get(from), placeOf.get(to)];
+    // The cards of a block have the same links, so its first card, which stands for it in the rows, has this one too.
     let path = pathOf.get(`${itemOf(from)} ${itemOf(to)}`)!;
     if (out) path = join(wayOut(out), path);
     if (into) path = join(path, wayIn(into));
