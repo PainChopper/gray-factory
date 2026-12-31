@@ -5,6 +5,13 @@ import { DEFAULT_GAP_X, type LayoutPositionedNode } from './picture.ts';
 export const GAP_X = DEFAULT_GAP_X;
 export const GAP_Y = 36;
 const EPSILON = 0.01;
+/** The field is about twice as wide as it is high: a canvas that grows in height is made smaller sooner. */
+export const TALL_COST = 2;
+
+/** How far apart two cards stand, sideways and up and down together. */
+export function wayBetween(a: LayoutPositionedNode, b: LayoutPositionedNode): number {
+  return Math.max(a.x - b.x - b.width, b.x - a.x - a.width, 0) + Math.max(a.y - b.y - b.height, b.y - a.y - a.height, 0);
+}
 
 export interface Search {
   /** Never above the wanted place. */

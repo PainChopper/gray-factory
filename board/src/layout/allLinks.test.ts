@@ -60,6 +60,15 @@ test('every link gets an arrow of its own, clear of the cards and of the other a
   assert.equal(hiddenLinks(all, LINKS).size, 0);
 });
 
+test('an added arrow is kept off every straight stretch of a curve, a short one as well', () => {
+  const links = [link(1, 2), link(2, 3), link(3, 5), link(4, 5), link(2, 5)];
+  const tree = layoutTicketGraph([1, 2, 3, 4, 5].map((n) => ({ id: idOf(n) })), links);
+  // The one link with no arrow in the tree. It ends going down a column; by the long stretches of the curves alone that
+  // column would be 28 px to the left of this one.
+  const column = Number(/ L (\S+) \S+$/.exec(lineOf(drawAnew(tree, links), 'T0002->T0005:tree'))?.[1]);
+  assert.ok(Math.abs(column - 383.5) < 14, `the arrow goes down at x = ${column}`);
+});
+
 test('the added arrows are looked for anew when an arrow of the tree goes another way between the same cards', () => {
   const { added } = drawAllLinks(chain, LINKS);
   const other = { ...chain, edges: chain.edges.map((e) => ({ ...e, path: movePath(e.path, 7, 0) })) };

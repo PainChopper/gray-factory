@@ -22,7 +22,8 @@ const WRONG_SIDE_HARM = 2;
 /** In the search of a place a line that crosses another one counts too, but less. */
 export const CROSS_HARM = 0.25;
 
-// The search of a place measures thousands of lines for one click: in the loops over their points no arrays are made.
+// The search of a place measures thousands of lines for one click: `piecesIn` makes no array per point and `crosses`
+// none per pair of pieces, and `runsUnder` makes none for a piece that does not come near the card.
 
 /** The line goes under the card or along its very edge. */
 export function runsUnder(line: readonly number[], n: LayoutPositionedNode): boolean {

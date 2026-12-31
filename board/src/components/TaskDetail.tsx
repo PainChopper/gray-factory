@@ -101,9 +101,10 @@ export function TaskDetail({
     });
   }, [fullScreen, ticketDialogOpen, reviewOpen, updateDraft, taskId]);
 
-  // A balloon tells about what is on the screen: it goes with the full screen and with the task.
+  // A balloon tells about what is on the screen: it goes with the full screen, with the task and when the confirmation or
+  // the note form opens or closes.
   const { hide: hideBalloon } = useBalloon();
-  useEffect(() => hideBalloon, [hideBalloon, fullScreen, taskId]);
+  useEffect(() => hideBalloon, [hideBalloon, fullScreen, taskId, reviewOpen]);
 
   // The expanded panel leaves the flow, the page gets shorter and the browser clamps its scroll: the position is put back on the way out.
   const savedScrollRef = useRef<number | null>(null);

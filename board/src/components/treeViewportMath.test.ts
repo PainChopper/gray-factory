@@ -44,14 +44,13 @@ test('the top row is that of the own layout, each card at its drawn place', () =
 
 test('the first view moves sideways only when no card of the top row is whole in it', () => {
   // At 0.7 the canvas is 700 wide in a viewport of 390: the plain view is x = -155.
-  const metrics = { viewportWidth: 390, viewportHeight: 560, canvasLeft: 0, canvasTop: 0, canvasWidth: 1000, canvasHeight: 500 };
   const card = (x: number) => ({ x, width: 220 });
   // Of the two cut cards the nearer one goes to the middle.
-  assert.deepStrictEqual(computeInitialView(metrics, [card(16), card(700)]), { x: -372, y: 0, scale: 0.7 });
+  assert.deepStrictEqual(computeInitialView(narrow, [card(16), card(700)]), { x: -372, y: 0, scale: 0.7 });
   // A top card that is whole keeps the plain view, at either edge; one cut by a pixel does not.
-  for (const x of [222, 558]) assert.strictEqual(computeInitialView(metrics, [card(16), card(x)]).x, -155);
-  assert.notStrictEqual(computeInitialView(metrics, [card(220)]).x, -155);
-  assert.notStrictEqual(computeInitialView(metrics, [card(560)]).x, -155);
+  for (const x of [222, 558]) assert.strictEqual(computeInitialView(narrow, [card(16), card(x)]).x, -155);
+  assert.notStrictEqual(computeInitialView(narrow, [card(220)]).x, -155);
+  assert.notStrictEqual(computeInitialView(narrow, [card(560)]).x, -155);
 });
 
 test('computeFitView scales below 0.25 so a 20-level chain fits completely in viewport', () => {

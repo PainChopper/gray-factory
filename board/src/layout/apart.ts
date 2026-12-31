@@ -1,4 +1,4 @@
-import { GAP_X, GAP_Y } from './freePlace.ts';
+import { GAP_X, GAP_Y, TALL_COST, wayBetween } from './freePlace.ts';
 import type { Point } from './linePath.ts';
 import { openWay, TREE_PORT } from './openWay.ts';
 import { CARD_H, CARD_W, type LayoutPositionedNode } from './picture.ts';
@@ -16,8 +16,6 @@ const MOST_PLACES = 40;
 /** So much higher or lower than the card at its other end a card has its arrow go between two rows. */
 const BETWEEN_ROWS = [-(CARD_H * TREE_PORT + GAP_Y / 2), CARD_H * (1 - TREE_PORT) + GAP_Y / 2];
 const EPSILON = 0.01;
-/** The field is about twice as wide as it is high: a canvas that grows in height is made smaller sooner. */
-export const TALL_COST = 2;
 
 interface Area {
   left: number;
@@ -33,11 +31,6 @@ function areaOf(nodes: readonly LayoutPositionedNode[]): Area {
     right: Math.max(...nodes.map((n) => n.x + n.width)),
     bottom: Math.max(...nodes.map((n) => n.y + n.height)),
   };
-}
-
-/** How far apart two cards stand, sideways and up and down together. */
-export function wayBetween(a: LayoutPositionedNode, b: LayoutPositionedNode): number {
-  return Math.max(a.x - b.x - b.width, b.x - a.x - a.width, 0) + Math.max(a.y - b.y - b.height, b.y - a.y - a.height, 0);
 }
 
 const moved = (n: LayoutPositionedNode, { x, y }: Point): LayoutPositionedNode => ({ ...n, x: n.x + x, y: n.y + y });

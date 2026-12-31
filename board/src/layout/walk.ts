@@ -1,10 +1,10 @@
-import { keepApart, standApart, TALL_COST, wayBetween, type Push } from './apart.ts';
+import { keepApart, standApart, type Push } from './apart.ts';
 import { applyCardOffsets, isShifted, type CardOffsets } from './cardDrags.ts';
 import { ARC_PORT, CARD_HARM, comesNear, CROSS_HARM, crosses, drawnLine, linkCurve, openWay, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
 import { CARD_H, CARD_W, moveLayout, PAD_X, PAD_Y, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './picture.ts';
 import { DIRECT_GAP } from './sideArcs.ts';
 import { pathRepeatTest, splitLinks, ticketNumber, type CanvasLink, type LayoutTicketEdgeInput } from './ticketLinks.ts';
-import { findOpenPlace, findPlace, overlap } from './freePlace.ts';
+import { findOpenPlace, findPlace, overlap, TALL_COST, wayBetween } from './freePlace.ts';
 import { stayShift } from './regrow.ts';
 import { pathPoints, type Point } from './linePath.ts';
 
@@ -115,7 +115,7 @@ export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Poi
     const drawn = [...lines, ...fromFolder];
     let sum = 0;
     for (const line of lines) for (const n of block) if (comesNear(line, n) && runsUnder(line.points, n)) sum += CARD_HARM;
-    const others = drawn.length;
+    const firstOwn = drawn.length;
     for (const { from, to, kind } of ends) {
       if (sum >= limit) return sum;
       const [u, v] = [from === card.id ? card : byId.get(from)!, to === card.id ? card : byId.get(to)!];
@@ -124,7 +124,7 @@ export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Poi
       drawn.push(line);
     }
     // The crossings weigh least and take long to count, so they come last: many places are out by now.
-    for (let i = others; i < drawn.length; i++) {
+    for (let i = firstOwn; i < drawn.length; i++) {
       for (let k = 0; k < i; k++) {
         if (sum >= limit) return sum;
         if (crosses(drawn[i], drawn[k])) sum += CROSS_HARM;
