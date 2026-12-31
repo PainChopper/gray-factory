@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHold, createTaps, followFingers, HOLD_TIME, startPinch, type Point } from './treeTouch.ts';
+import { createHold, createTaps, dropRestOfTap, followFingers, HOLD_TIME, startPinch, type Point } from './treeTouch.ts';
 import { MAX_SCALE, MIN_SCALE, type ViewTransform } from './treeViewportMath.ts';
 
 const view: ViewTransform = { x: 40, y: -30, scale: 1 };
@@ -80,6 +80,7 @@ for (const [name, events, expected] of [
   ['nor do they after a long first press, with the `dblclick` of Chromium', [[1000, 'A', 1300], [1550, 'A'], 'dblclick'], []],
   ['nor does a card beside it open by one tap after a long press', [[1000, 'A', 1300], [1550, 'B'], 'dblclick'], []],
   ['two taps with a drag between them open nothing', [[1000, 'A'], { drag: 1200 }, [1300, 'A']], []],
+  ['nor do a tap, a drag and a `dblclick`', [[1000, 'A'], { drag: 1200 }, 'dblclick'], []],
   // Chromium counts a short drag as the first tap of a pair and sends a `dblclick` after the next one.
   ['nor do a drag and one tap soon after it, with the `dblclick` of Chromium', [{ drag: 1000 }, [1200, 'A'], 'dblclick'], []],
   ['two taps soon after a drag open the card', [{ drag: 1000 }, [1100, 'A'], [1300, 'A']], ['A']],
@@ -113,4 +114,16 @@ test('a finger that stands still opens what is under it once: when it has stood 
   assert.deepStrictEqual(opened, ['tapped', 'held']);
   held.end();
   assert.deepStrictEqual(opened, ['tapped', 'held']);
+});
+
+test('after a tap that has opened something, a click and a dblclick are dropped until the next press', () => {
+  for (const press of ['pointerdown', 'keydown']) {
+    const page = new EventTarget();
+    // `false` tells that the event was dropped.
+    const send = (type: string) => page.dispatchEvent(new Event(type, { cancelable: true }));
+    dropRestOfTap(page);
+    assert.deepStrictEqual([send('click'), send('dblclick')], [false, false]);
+    send(press);
+    assert.deepStrictEqual([send('click'), send('dblclick')], [true, true]);
+  }
 });

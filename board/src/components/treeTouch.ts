@@ -59,6 +59,22 @@ export function createTaps() {
   return { tap, doubleClick, forget };
 }
 
+/**
+ * A tap has opened something under the finger, and the browser may still send it the `click` and the `dblclick` of that
+ * tap: Safari on an iPhone does. Until the next press of a finger, a mouse or a key, `page` hears neither, so nothing is
+ * pressed in the window or in the tree that has come there. It outlives the component, which the opening may take away.
+ */
+export function dropRestOfTap(page: EventTarget): void {
+  const next = new AbortController();
+  const options = { capture: true, signal: next.signal };
+  const drop = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  for (const type of ['click', 'dblclick']) page.addEventListener(type, drop, options);
+  for (const type of ['pointerdown', 'keydown']) page.addEventListener(type, () => next.abort(), options);
+}
+
 /** Opens what is under a finger that stands still, once: after `HOLD_TIME`, or as soon as the finger is lifted. */
 export function createHold() {
   let timer: ReturnType<typeof setTimeout> | undefined;

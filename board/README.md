@@ -114,13 +114,15 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
   rest of the canvas is carried over: it stands beside the tree in the order it had (`src/layout/apart.ts`). A tree that
   grows up to it later pushes on all that stands on that side, by as much as it needs. Otherwise the tree stays the same
   object, and nothing is computed again.
-- **Fingers.** `TicketTreeView` tells a finger from a mouse by `pointerType` at each press and gives it to `useTreeTouch`.
-  One finger moves the whole tree, also from a card, two fingers zoom it (`followFingers` in `treeTouch.ts`), and a double tap
-  opens what a double click does: `createTaps` tells it by two touches, or by one touch and a `dblclick`, which is all that
-  Safari on an iPhone gives (seen in the iOS 26.5 simulator, not on a real iPhone). A finger never moves a card. One that
-  stands on an arrow for 0.4 seconds, or taps it, opens its balloon (`createHold`); the arrow is searched for in a wider
-  strip than for a mouse, and the balloon stays until the next touch outside it, "back", leaving full screen or another
-  task. `touch-action: none` on `.tree-viewport` keeps the browser from scrolling or zooming the page instead.
+- **Fingers.** `TicketTreeView` tells a finger from a mouse by `pointerType` at each press and gives it to
+  `useTreeTouch`. One finger moves the whole tree, also from a card, two fingers zoom it (`followFingers` in
+  `treeTouch.ts`), and a double tap opens what a double click does: `createTaps` tells it by two touches, or by one
+  touch and a `dblclick`, which is all that Safari on an iPhone gives (seen in the iOS 26.5 simulator, not on a real
+  iPhone). A tap that opens drops the `click` and the `dblclick` still to come, which Safari sends to the window just
+  opened (`dropRestOfTap`). A finger never moves a card. One that stands on an arrow for 0.4 seconds, or taps it, opens
+  its balloon (`createHold`); the arrow is searched for in a wider strip than for a mouse, and the balloon stays until
+  the next touch outside it, "back", leaving full screen, another task, or the confirmation or the note form opening or
+  closing. `touch-action: none` on `.tree-viewport` keeps the browser from scrolling or zooming the page instead.
 - **Ticket texts.** `TicketWindow` and the balloon get the texts through `useTicketTexts`: known texts are shown at once and
   read again. A ticket number in a text becomes a link (`src/markdown/remarkTicketLinks.ts`).
 - **Review.** `ReviewBar`, then `useReviews`, then `postReview`; after the answer the board is read again.

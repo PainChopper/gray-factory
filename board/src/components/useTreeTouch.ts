@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction, type TouchEvent as ReactTouchEvent } from 'react';
 import { partSelector } from './pageParts';
-import { createHold, createTaps, followFingers, startPinch, TAP_REACH, type Pinch, type Point } from './treeTouch';
+import { createHold, createTaps, dropRestOfTap, followFingers, startPinch, TAP_REACH, type Pinch, type Point } from './treeTouch';
 import type { ViewTransform } from './treeViewportMath';
 
 /** The place of a pointer in the viewport. */
@@ -107,9 +107,15 @@ export function useTreeTouch(
     hold.drop();
   };
 
+  const openByTaps = (cardId: string) => {
+    dropRestOfTap(window);
+    onDoubleTap(cardId);
+  };
+
   /**
-   * A browser that gives the page both taps opens the card here, before any `dblclick`. It is a touch event because only
-   * this one can keep back the click that would follow, on the window that has just opened.
+   * A browser that gives the page both taps opens the card here, before any `dblclick`. `preventDefault` of a touch event
+   * keeps back the click that would follow, on the window that has just opened, in Chromium. Safari (seen in the iOS 26.5
+   * simulator) sent that `click` and a `dblclick` all the same, why is not established: `openByTaps` drops them.
    */
   const onTouchEnd = (event: ReactTouchEvent<HTMLDivElement>) => {
     const touch = touchRef.current;
@@ -118,7 +124,7 @@ export function useTreeTouch(
     const opens = touch.tap ? taps.tap({ cardId: touch.cardId, time: touch.time, lifted: event.timeStamp }) : null;
     if (!touch.tap) taps.forget(event.timeStamp);
     if ((!touch.tap || opens !== null) && event.cancelable) event.preventDefault();
-    if (opens !== null) onDoubleTap(opens);
+    if (opens !== null) openByTaps(opens);
   };
 
   /**
@@ -132,7 +138,7 @@ export function useTreeTouch(
     event.stopPropagation();
     const cardId = taps.doubleClick();
     const onSameCard = closest(event.target, partSelector('tree-card')) === pressedCardRef.current && !closest(event.target, 'button');
-    if (cardId !== null && onSameCard) onDoubleTap(cardId);
+    if (cardId !== null && onSameCard) openByTaps(cardId);
   };
 
   /** A long press of a finger is for the tree, not for the menu of the browser. */
