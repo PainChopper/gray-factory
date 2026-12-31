@@ -1,5 +1,5 @@
-import { useRef, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction, type TouchEvent as ReactTouchEvent } from 'react';
-import { followFingers, isDoubleTap, startPinch, TAP_REACH, type Pinch, type Point, type Tap } from './treeTouch';
+import { useEffect, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction, type TouchEvent as ReactTouchEvent } from 'react';
+import { createHold, followFingers, isDoubleTap, startPinch, TAP_REACH, type Pinch, type Point, type Tap } from './treeTouch';
 import type { ViewTransform } from './treeViewportMath';
 
 /** The place of a pointer in the viewport. */
@@ -11,9 +11,15 @@ function placeOf(event: ReactPointerEvent<HTMLDivElement>): Point {
 
 /**
  * The tree under fingers: one moves it, two zoom it, a double tap opens a card or a folder. Fingers never move a card.
+ * `findUnder` tells what one finger opens at the place it has pressed, by standing there or by a tap.
  * The handlers are for the events of the viewport; those of a mouse and a pen stay with the caller.
  */
-export function useTreeTouch(scale: number, setView: Dispatch<SetStateAction<ViewTransform>>, onDoubleTap: (cardId: string) => void) {
+export function useTreeTouch(
+  scale: number,
+  setView: Dispatch<SetStateAction<ViewTransform>>,
+  onDoubleTap: (cardId: string) => void,
+  findUnder: (event: ReactPointerEvent<HTMLDivElement>) => (() => void) | undefined,
+) {
   /** The fingers on the tree, at most two, by their pointers. */
   const touchRef = useRef<{
     fingers: Map<number, Point>;
@@ -29,6 +35,8 @@ export function useTreeTouch(scale: number, setView: Dispatch<SetStateAction<Vie
   const tappedRef = useRef<Tap | null>(null);
   /** The last press was that of a finger, not of a mouse or a pen. */
   const byFingerRef = useRef(false);
+  const [hold] = useState(createHold);
+  useEffect(() => hold.drop, [hold]);
 
   /** A finger has pressed a card; the same event then comes to `press`. */
   const pressCard = (cardId: string) => {
@@ -41,6 +49,7 @@ export function useTreeTouch(scale: number, setView: Dispatch<SetStateAction<Vie
     if (!byFingerRef.current) return false;
     const cardId = touchedCardRef.current;
     touchedCardRef.current = null;
+    hold.drop();
     let touch = touchRef.current;
     // A primary finger is the only one on the screen: whatever was here before is over.
     if (!touch || touch.fingers.size === 0 || event.isPrimary) {
@@ -54,6 +63,9 @@ export function useTreeTouch(scale: number, setView: Dispatch<SetStateAction<Vie
       touch.pinch = startPinch(scale, [...touch.fingers.values()]);
       // A zoom may take away the element a finger has pressed, and its events would go with it.
       for (const id of touch.fingers.keys()) event.currentTarget.setPointerCapture(id);
+    } else if (touch.tap) {
+      const open = findUnder(event);
+      if (open) hold.start(open);
     }
     return true;
   };
@@ -66,6 +78,7 @@ export function useTreeTouch(scale: number, setView: Dispatch<SetStateAction<Vie
     if (touch.tap) {
       if (Math.hypot(to.x - from.x, to.y - from.y) <= TAP_REACH) return;
       touch.tap = false;
+      hold.drop();
       event.currentTarget.setPointerCapture(event.pointerId);
       // The tree sets off from here, without a step.
       touch.fingers.set(event.pointerId, to);
@@ -80,11 +93,13 @@ export function useTreeTouch(scale: number, setView: Dispatch<SetStateAction<Vie
 
   const release = (event: ReactPointerEvent<HTMLDivElement>) => {
     touchRef.current?.fingers.delete(event.pointerId);
+    hold.end();
   };
 
   /** No `touchend` follows: the browser or the system has taken the fingers. */
   const cancel = () => {
     touchRef.current = null;
+    hold.drop();
   };
 
   /**
@@ -110,5 +125,10 @@ export function useTreeTouch(scale: number, setView: Dispatch<SetStateAction<Vie
     if (byFingerRef.current) event.stopPropagation();
   };
 
-  return { pressCard, press, move, release, cancel, onTouchEnd, onDoubleClickCapture };
+  /** A long press of a finger is for the tree, not for the menu of the browser. */
+  const onContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (byFingerRef.current) event.preventDefault();
+  };
+
+  return { pressCard, press, move, release, cancel, onTouchEnd, onDoubleClickCapture, onContextMenu };
 }
