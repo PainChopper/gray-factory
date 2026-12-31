@@ -1,23 +1,26 @@
 // The names of the circles: ready pictures, placed so that they cover neither circles nor each other.
-import type { View } from './camera.ts';
+import type { Camera, View } from './camera.ts';
 import { figureOf, nearnessOf, type Figure, type GraphLook } from './figure.ts';
-import type { Graph, GraphNode } from './forces.ts';
-import { smooth } from './numbers.ts';
+import type { Field } from './field.ts';
+import { familyOf, type Graph, type GraphNode } from './forces.ts';
+import { clamp, smooth } from './numbers.ts';
 import { rolePalette, type ColorMode } from './roles.ts';
 import { BG } from './stateShapes.ts';
 
-const FONT = 'system-ui,"Segoe UI",sans-serif', MONO = 'Consolas,"Cascadia Mono",monospace';
+export const FONT = 'system-ui,"Segoe UI",sans-serif', MONO = 'Consolas,"Cascadia Mono",monospace';
 
 export interface LabelSize { w: number; h: number }
 /** The size of a name; `short`: the number alone. */
 export type SizeOfLabel = (n: GraphNode, short: boolean) => LabelSize;
-/** `ink`: the colour of the number. */
-export interface LabelPicture extends LabelSize { canvas: HTMLCanvasElement; dpr: number; ink: string }
+/** `ink`: the colour of the number; `wide`: the width the lines are broken at. */
+export interface LabelPicture extends LabelSize { canvas: HTMLCanvasElement; dpr: number; ink: string; wide: number }
 /** What a name needs to be drawn: a source of canvases, the pixel ratio and a cache. */
 export interface LabelSurface {
   dpr: number;
   /** The colouring of the circles: the number of a ticket has the colour of its dot. */
   color: ColorMode;
+  /** The regions of the view: a name is as wide as its region has room for. */
+  field: Field | null;
   createCanvas: () => HTMLCanvasElement;
   labels: WeakMap<GraphNode, { full?: LabelPicture; short?: LabelPicture }>;
 }
@@ -26,11 +29,12 @@ export function labelPicture(surface: LabelSurface, n: GraphNode, short: boolean
   const { dpr } = surface, kept = surface.labels.get(n) ?? {}, key = short ? 'short' : 'full';
   const ready = kept[key];
   const ink = n.kind === 'task' ? '#7fdcd5' : rolePalette(surface.color)[n.role];
-  if (ready && ready.dpr === dpr && ready.ink === ink) return ready;
+  const wide = short ? 0 : surface.field?.regionOf(familyOf(n)).wide ?? 156;
+  if (ready && ready.dpr === dpr && ready.ink === ink && ready.wide === wide) return ready;
   const canvas = surface.createCanvas(), t = canvas.getContext('2d');
   if (!t) throw new Error('No 2d context for a label');
   const isTask = n.kind === 'task', size = isTask ? 12 : 11, number = isTask ? '#' + n.id : n.id;
-  const wide = short ? 0 : 156, most = short ? 3 : 2;
+  const most = wide < 130 ? 3 : 2;
   const numberFont = `700 ${size}px ${MONO}`, textFont = `${isTask ? 500 : 400} ${size}px ${FONT}`;
   t.font = numberFont;
   const indent = t.measureText(number + ' ').width;
@@ -62,7 +66,7 @@ export function labelPicture(surface: LabelSurface, n: GraphNode, short: boolean
     }
     t.font = textFont; t.fillStyle = '#e4e9e9'; t[paint](s, x, y);
   });
-  const picture = { canvas, w, h, dpr, ink };
+  const picture = { canvas, w, h, dpr, ink, wide };
   surface.labels.set(n, { ...kept, [key]: picture });
   return picture;
 }
@@ -81,11 +85,27 @@ export function labelBox(n: GraphNode, place: number, { top, bottom, side }: Pic
   }
 }
 
+/** The part of the window that a name keeps to: the region of its task. Nothing in `graph` and on the way. */
+function roomOf(graph: Graph, n: GraphNode, cam: Camera) {
+  const t = familyOf(n);
+  if (!graph.field || t.trip) return null;
+  const { left, right, top, bottom } = graph.field.nameRoomOf(t);
+  return { left: left * cam.k + cam.x, right: right * cam.k + cam.x, top: top * cam.k + cam.y, bottom: bottom * cam.k + cam.y };
+}
+
+/** `labelBox` for a name above or below its circle that would leave the region at the side: it is moved back in. */
+export function labelBoxIn(graph: Graph, n: GraphNode, place: number, figure: Figure, cam: Camera, sizeOf: SizeOfLabel): Box {
+  const box = labelBox(n, place, figure, sizeOf), room = place % 4 < 2 ? roomOf(graph, n, cam) : null;
+  if (!room) return box;
+  const from = room.left + 1, to = room.right - box[2] - 1;
+  if (to > from) box[0] = clamp(box[0], from, to);
+  return box;
+}
+
 const hits = ([x, y, w, h]: Box, [a, b, c, d]: Box, slack: number) => x + slack < a + c && a < x + w - slack && y + slack < b + d && b < y + h - slack;
 
 export interface LabelFrame {
-  /** The scale of the camera. */
-  k: number;
+  cam: Camera;
   width: number;
   height: number;
   view: View;
@@ -102,8 +122,8 @@ function snowmanPlace(n: GraphNode, i: number): number {
 }
 
 /** Decides which names are shown and where (`labelTo`, `side`, `next`), by the places of the circles in the window. */
-export function placeLabels(graph: Graph, { k, width, height, view, look }: LabelFrame, sizeOf: SizeOfLabel) {
-  const { focus } = graph;
+export function placeLabels(graph: Graph, { cam, width, height, view, look }: LabelFrame, sizeOf: SizeOfLabel) {
+  const { focus, field } = graph, { k } = cam;
   const seen: { n: GraphNode; r: number; figure: Figure; strength: number; rank: number }[] = [];
   const figures: { n: GraphNode; box: Box }[] = [];
   for (const n of graph.nodes) {
@@ -113,6 +133,8 @@ export function placeLabels(graph: Graph, { k, width, height, view, look }: Labe
     const figure = figureOf(n.kind, r, look, nearnessOf(n.sy, height));
     if (isTask || r > 5) figures.push({ n, box: [n.sx - figure.side, n.sy - figure.top, 2 * figure.side, figure.top + figure.bottom] });
     let strength = smooth(6.5, 7.6, isTask ? r : r * .8);
+    // Where a region has room, small circles are named too.
+    if (field && isTask) strength = Math.max(strength, smooth(44, 50, field.regionOf(n).cell * k));
     if (n === focus || (near && (isTask || focus.kind === 'ticket'))) strength = 1;
     const rank = (n === focus ? 1e6 : 0) + (near ? 1e3 : 0) + n.rTo + (n.labelA > .3 ? 3 : 0);
     if (strength > .02 && n.litTo) seen.push({ n, r, figure, strength, rank });
@@ -120,14 +142,16 @@ export function placeLabels(graph: Graph, { k, width, height, view, look }: Labe
   seen.sort((a, b) => b.rank - a.rank);
   const taken: Box[] = [];
   for (const { n, r, figure, strength } of seen) {
+    const room = roomOf(graph, n, cam);
     let placed = false;
     const snowman = look !== null && n.kind === 'task';
     for (let i = 0; i < 8; i++) {
-      const side = snowman ? snowmanPlace(n, i) : (n.side + i) % 4 + (i > 3 ? 4 : 0), box = labelBox(n, side, figure, sizeOf);
+      const side = snowman ? snowmanPlace(n, i) : (n.side + i) % 4 + (i > 3 ? 4 : 0), box = labelBoxIn(graph, n, side, figure, cam, sizeOf);
       const slack = side === n.side && n.labelA > .3 ? 3 : 0; // a name that is already here gives way a little later
       if (n !== focus) {
         if (box[0] < view.w && box[0] + box[2] > view.w - 2) continue; // half under the panels or outside the window
         if (box[0] < 2 && box[0] + box[2] > 0) continue;
+        if (room && (box[0] < room.left || box[0] + box[2] > room.right || box[1] < room.top || box[1] + box[3] > room.bottom + 1)) continue;
         if (taken.some((t) => hits(box, t, slack)) || figures.some((c) => c.n !== n && c.n.litTo && hits(box, c.box, slack))) continue;
       }
       taken.push(box);
@@ -137,6 +161,6 @@ export function placeLabels(graph: Graph, { k, width, height, view, look }: Labe
       break;
     }
     const hub = snowman ? 5 : 4; // the number alone: of a snowman above it, of a circle below
-    if (!placed && r > 16) { n.side = hub; n.labelTo = strength; taken.push(labelBox(n, hub, figure, sizeOf)); } // a hub always has its number
+    if (!placed && r > 16) { n.side = hub; n.labelTo = strength; taken.push(labelBoxIn(graph, n, hub, figure, cam, sizeOf)); } // a hub always has its number
   }
 }

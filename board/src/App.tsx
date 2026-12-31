@@ -17,7 +17,7 @@ import { TaskLanes } from './components/TaskLanes';
 import { TASK_GRAPH, useSwitch } from './experiments/useSwitch';
 import { VisualSettings } from './experiments/VisualSettings';
 import { formatMoment } from './age';
-import type { GraphMemory } from './task-graph/carry';
+import { createGraphMemory } from './task-graph/memory';
 import { createPanelMemory } from './task-graph/panels';
 import type { Drags } from './layout/regrow';
 import { isOpenTicket, ROLES, type BoardSnapshot, type BoardTicket } from './model';
@@ -53,7 +53,7 @@ export function App() {
   const [panel, setPanel] = useState<'settings' | 'graph' | null>(null);
   const closePanel = useCallback(() => setPanel(null), []);
   // Where the circles of the graph were left: its next opening shows them there.
-  const [graphMemory] = useState<GraphMemory>(() => new Map());
+  const [graphMemory] = useState(createGraphMemory);
   // The search and the sliders of the graph, kept beside the places for the same reason.
   const [graphPanels] = useState(createPanelMemory);
   // Switched off in another tab while open.

@@ -100,8 +100,8 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 | Ticket texts already read | A memory made by `createDocumentMemory` (`src/ticketTexts.ts`), held by `App` |
 | Review drafts of all tasks | `useReviews`, called by `App` |
 | Which of the two windows is open, the settings or the graph | `App` |
-| Where the circles of the graph were left | A map held by `App`; `graph.ts` reads and writes it |
-| The search and the sliders of the graph | A memory made by `createPanelMemory`, held by `App`; `TaskGraph` reads and writes it |
+| Where the circles of the graph were left, the order of the tiles and the tasks placed in them | A memory made by `createGraphMemory`, held by `App`; `graph.ts` reads and writes it |
+| The view, the search and the sliders of the graph | A memory made by `createPanelMemory`, held by `App`; `TaskGraph` reads and writes it |
 | Whether the task graph is switched on | `useSwitch`, called by `App`; kept in the cookie `gf-task-graph` |
 | The choice about the New Year look | `useNewYear`, called by `App`; kept in the cookie `gf-new-year` |
 | Tree or kanban, full screen, `Show all links` | `TaskDetail`; `Show all links` is kept in `localStorage` |
@@ -127,9 +127,9 @@ opening; if the file is not there, the window offers to reload the page. `graphD
 the graph out of the answer of the board; a ticket whose task is not on the board is left out.
 
 The open graph follows the polling. With the same circles and links only their looks change and nothing moves; a new one
-comes in beside its neighbours and the graph is warmed a little. Where the circles were left is kept by `App` for both
-views while the page is open (`carry.ts`): the next opening shows them there. The camera is not kept. A failure in a frame
-or in a handler stops the graph and goes to the error boundary around it.
+comes in beside its neighbours and the graph is warmed a little. Where the circles were left is kept by `App` for
+`Tasks` and `Tasks and tickets` while the page is open (`carry.ts`): the next opening shows them there. The camera is not
+kept. A failure in a frame or in a handler stops the graph and goes to the error boundary around it.
 
 Beside the graph stand two panels (`TaskGraphPanels.tsx`). `Settings` has the search by number and title, the sliders
 of the forces and of the threshold of the links through tickets, `Show tasks without links` and the legend of the lines.
@@ -141,6 +141,36 @@ once a slider has rested. `App` keeps the values of the panels while the page is
 
 The canvas takes what the panels leave, so the camera and `Fit` keep clear of them. In a window up to 1190 px wide they
 stand under the graph, folded, and open one at a time over its lower part.
+
+### Graph, Kanban and Tiles
+
+The first buttons of the window choose where the circles stand. `Graph`, the default, places them by the forces alone.
+`Kanban` has a column for each state, on a phone a row; an empty one is thin. `Tiles` has a tile for each state in three
+layers: `Start`, `In work`, which is never narrower than a third of the window, and `Finished`. Both show every task, so
+`Show tasks without links` waits for `Graph`; everything else works in all three. In the regions all links are dim, those
+within one region too, until the circle at one of their ends is pointed at or its tile is dragged; only the line from a
+ticket to its own task keeps its strength.
+
+The circles fly from one view to another, also when the last flight is not over, and the regions fade in and out; with
+less motion it all happens at once. In a region the forces go on, but no circle leaves it. A task that has changed its
+state on the board flies to its new region, a new one comes to the emptiest place of its own, and the others give way only
+where they have to.
+
+Back in `Graph` every circle returns exactly to where it stood, those moved by hand included. The places are kept when the
+graph has come to rest, not while a change is worked in: the reader may take it back in another view. Circles that would
+lie on one another there are moved apart for the show, the kept places stay.
+
+A tile is dragged by its head within its layer, a task anywhere in its tile, with the mouse or a finger. The tile stays in
+its new place, the task as long as it keeps its state; in `Kanban` a dragged task is let go of. `Reset` puts all of it
+back. Until then the order is the one that brings the tiles with linked tasks the closest, chosen when the view opens or
+the window gets another size, not at every answer of the board. The view is kept with the values of the panels, what was
+moved in the tiles with the places, both while the page is open.
+
+What any view with regions needs stands apart from the shape of the regions: `field.ts` has the forces inside a region and
+says what a view must tell about its regions, `flight.ts` moves a task, `places.ts` finds free places, `home.ts` changes
+the view, keeps the places of `Graph` and brings the circles back; `memory.ts` is what outlives the window. The rectangles
+are `boxes.ts` for the columns, `tiles.ts` for the tiles and their order, `grid.ts` for the regions of both on the screen
+and `gridPaint.ts` for their picture.
 
 ### Colouring by role
 

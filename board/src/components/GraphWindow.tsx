@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { BoardAddress } from '../boardAddress';
 import type { BoardSnapshot } from '../model';
-import type { GraphMemory } from '../task-graph/carry';
+import type { GraphMemory } from '../task-graph/memory';
 import type { GraphLook } from '../task-graph/figure';
 import type { PanelMemory } from '../task-graph/panels';
 import { ErrorBoundary } from './ErrorBoundary';

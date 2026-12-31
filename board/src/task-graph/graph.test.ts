@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BoardAddress } from '../boardAddress.ts';
 import { frameOf } from './camera.ts';
-import { layoutOf, type GraphMemory } from './carry.ts';
+import { layoutOf } from './carry.ts';
 import { figureOf, type GraphLook } from './figure.ts';
 import { createGraph, type GraphOptions } from './forces.ts';
 import { createGraphView } from './graph.ts';
 import type { GraphData } from './graphData.ts';
+import { createGraphMemory } from './memory.ts';
 import { DEFAULT_VALUES, type PanelValues, type TaskRow } from './panels.ts';
 
 // The window of the browser, as much of it as the graph asks for. Less motion, so a frame puts everything at its goal.
@@ -82,7 +83,7 @@ const linked = (ids: number[], state: 'NEW' | 'DONE' = 'NEW'): GraphData => ({
 });
 
 /** A view of two linked tasks, at rest. */
-function open(memory: GraphMemory = new Map(), values: PanelValues = DEFAULT_VALUES, data: GraphData = linked([1, 2]), look: GraphLook = null) {
+function open(memory = createGraphMemory(), values: PanelValues = DEFAULT_VALUES, data: GraphData = linked([1, 2]), look: GraphLook = null) {
   const drawn: string[] = [], opened: BoardAddress[] = [], failures: unknown[] = [];
   const context = createContext(drawn);
   // As much of an element as the graph asks for.
@@ -96,6 +97,7 @@ function open(memory: GraphMemory = new Map(), values: PanelValues = DEFAULT_VAL
   const tip = { offsetWidth: 0, offsetHeight: 0, style: {} };
   assert.ok(standsFor<HTMLCanvasElement>(canvas, 'getContext') && standsFor<HTMLElement>(tip, 'style'));
   let about: string | null = null, said = '', rows: TaskRow[] = [];
+  let arranged = false;
   const lit: (number | null)[] = [];
   const view = createGraphView({
     canvas,
@@ -111,6 +113,7 @@ function open(memory: GraphMemory = new Map(), values: PanelValues = DEFAULT_VAL
     onCounts: () => {},
     onOpen: (address) => opened.push(address),
     onEmptyPress: () => {},
+    onArranged: (is) => { arranged = is; },
   });
   observed();
   rest();
@@ -141,7 +144,7 @@ function open(memory: GraphMemory = new Map(), values: PanelValues = DEFAULT_VAL
   const tap = (at: number[]) => { pointer('pointerdown', at, 1, 'touch'); pointer('pointerup', at, 1, 'touch'); send('touchend'); rest(); };
   const isNear = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 8;
 
-  return { view, canvas, context, drawn, opened, failures, send, pointer, find, wheel, tap, isNear, tip: () => about, title: () => said, rows: () => rows, lit };
+  return { view, canvas, context, drawn, opened, failures, send, pointer, find, wheel, tap, isNear, tip: () => about, title: () => said, rows: () => rows, lit, arranged: () => arranged };
 }
 
 test('Fit shows everything again and places the names for the new scale', () => {
@@ -279,7 +282,7 @@ test('a graph without links asks for no empty frames after a change on the board
 });
 
 test('the next view shows the circles where the last one has left them', () => {
-  const memory: GraphMemory = new Map();
+  const memory = createGraphMemory();
   const first = open(memory);
   const at = first.find('#2');
   first.pointer('pointerdown', at);
@@ -354,14 +357,14 @@ test('a graph without links is opened without a single empty frame', () => {
   const lonely: GraphData = { ...linked([1]), tasks: [1, 2].map((id) => ({ id, title: `Task ${id}`, state: 'NEW' })) };
   const before = asked;
   lessMotion = false;
-  const { view } = open(new Map(), DEFAULT_VALUES, lonely);
+  const { view } = open(createGraphMemory(), DEFAULT_VALUES, lonely);
   lessMotion = true;
   assert.ok(asked - before < 5, `${asked - before} frames`);
   view.destroy();
 });
 
 test('the settings of the panels change what is shown and are told to the table', () => {
-  const { view, rows } = open(new Map(), DEFAULT_VALUES, withLonely());
+  const { view, rows } = open(createGraphMemory(), DEFAULT_VALUES, withLonely());
   const shown = () => rows().filter((row) => row.on).map((row) => row.id);
   assert.deepStrictEqual(shown(), [1, 2, 3]);
   view.setValues({ ...DEFAULT_VALUES, alone: true });
@@ -388,12 +391,12 @@ test('with less motion the forces wait for the slider to stop, the search does n
 });
 
 test('a slider that has just moved counts when the graph is closed', () => {
-  const memory: GraphMemory = new Map();
+  const memory = createGraphMemory();
   const first = open(memory);
   const values = { ...DEFAULT_VALUES, length: 200 };
   first.view.setValues(values);
   first.view.destroy();
-  const kept = memory.get('tasks')!;
+  const kept = memory.layouts.get('tasks')!;
   const [a, b] = [...kept.places.values()];
   assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 150, 'the places are those of the former length');
 });
@@ -451,7 +454,9 @@ function standing(data: GraphData, options: Partial<GraphOptions>, places: Recor
   const graph = createGraph(data, options);
   for (const n of graph.liveNodes) [n.x, n.y] = places[n.kind === 'task' ? `#${n.id}` : n.id];
   const cam = frameOf(graph.liveNodes, { x: 0, y: 0, w: W, h: H }, false, (n) => figureOf(n.kind, n.rTo, 'snow'))!;
-  return { memory: new Map([[graph.options.mode, layoutOf(graph)]]), inWindow: (x: number, y: number) => [x * cam.k + cam.x, y * cam.k + cam.y] };
+  const memory = createGraphMemory();
+  memory.layouts.set(graph.options.mode, layoutOf(graph));
+  return { memory, inWindow: (x: number, y: number) => [x * cam.k + cam.x, y * cam.k + cam.y] };
 }
 
 test('where two snowmen overlap, the pointer and the finger take the one that is drawn on top', () => {
@@ -509,13 +514,101 @@ test('the layout of a graph just opened does not depend on how often the frames 
   // One step of the forces in a frame, two, and three or four.
   const [often, seldom, rarely] = [60, 30, 15].map((perSecond) => {
     frameTime = 1000 / perSecond;
-    const memory: GraphMemory = new Map();
+    const memory = createGraphMemory();
     open(memory).view.destroy();
-    return memory.get('tasks');
+    return memory.layouts.get('tasks');
   });
   frameTime = 1000 / 60;
   lessMotion = true;
   assert.ok(often);
   assert.deepStrictEqual(seldom, often);
   assert.deepStrictEqual(rarely, often);
+});
+
+test('the circles go to the columns and back to where they stood, and the next opening shows the same view', () => {
+  const memory = createGraphMemory(), columns: PanelValues = { ...DEFAULT_VALUES, view: 'kanban' };
+  const { view, find, isNear, failures } = open(memory);
+  const stood = find('#2');
+  view.setValues(columns); rest();
+  const column = find('#2');
+  assert.ok(!isNear(column, stood));
+  view.setValues(DEFAULT_VALUES); rest();
+  assert.deepStrictEqual(find('#2'), stood);
+  view.setValues(columns); rest();
+  view.destroy();
+  const next = open(memory, columns);
+  assert.ok(isNear(next.find('#2'), column));
+  next.view.setValues(DEFAULT_VALUES); rest();
+  assert.deepStrictEqual(next.find('#2'), stood);
+  assert.deepStrictEqual([...failures, ...next.failures], []);
+  next.view.destroy();
+});
+
+test('a circle put elsewhere in its tile stays there, also after new data, until Reset', () => {
+  const { view, find, isNear, pointer, arranged, failures } = open(createGraphMemory(), { ...DEFAULT_VALUES, view: 'tiles' });
+  const from = find('#2'), to = [from[0], from[1] + 60];
+  assert.equal(arranged(), false);
+  pointer('pointerdown', from); pointer('pointermove', to); pointer('pointerup', to); rest();
+  assert.ok(isNear(find('#2'), to));
+  assert.equal(arranged(), true);
+  view.update(linked([1, 2, 3])); rest();
+  assert.ok(isNear(find('#2'), to));
+  view.reset(); rest();
+  assert.ok(!isNear(find('#2'), to));
+  assert.equal(arranged(), false);
+  assert.deepStrictEqual(failures, []);
+  view.destroy();
+});
+
+/** Runs so many frames, or fewer when no more are asked for. */
+function pace(count: number) {
+  for (let i = 0; i < count && frames.size; i++) {
+    const [id, f] = frames.entries().next().value!;
+    frames.delete(id);
+    f((now += 1000 / 60));
+  }
+}
+
+test('a way back to `graph` broken off for another view takes the circles into its regions', () => {
+  // Three linked tasks and one without links, each in a state of its own.
+  const states = ['NEW', 'IN_PROGRESS', 'DONE', 'BLOCKED'] as const;
+  const mixed: GraphData = { ...linked([1, 2, 3]), tasks: states.map((state, i) => ({ id: i + 1, title: `Task ${i + 1}`, state })) };
+  for (const shown of ['kanban', 'tiles'] as const) {
+    for (const alone of [false, true]) {
+      const values: PanelValues = { ...DEFAULT_VALUES, alone };
+      lessMotion = false;
+      const { view, find, failures } = open(createGraphMemory(), values, mixed);
+      lessMotion = true;
+      const numbers = alone ? ['#1', '#2', '#3', '#4'] : ['#1', '#2', '#3'];
+      view.setValues({ ...values, view: shown }); rest();
+      const stood = numbers.map((n) => find(n));
+      view.setValues(values); pace(10);
+      view.setValues({ ...values, view: shown }); rest();
+      for (const [i, n] of numbers.entries()) {
+        const at = find(n);
+        assert.ok(Math.hypot(at[0] - stood[i][0], at[1] - stood[i][1]) < 25, `${shown}, alone ${alone}: ${n} at ${at}, was ${stood[i]}`);
+      }
+      assert.deepStrictEqual(failures, []);
+      view.destroy();
+    }
+  }
+});
+
+test('the flights to the regions and the way back end however often the frames come', () => {
+  for (const perSecond of [60, 30, 15]) {
+    for (const shown of ['kanban', 'tiles'] as const) {
+      lessMotion = false;
+      const { view, find, isNear, failures } = open();
+      lessMotion = true;
+      const stood = find('#2');
+      frameTime = 1000 / perSecond;
+      view.setValues({ ...DEFAULT_VALUES, view: shown }); rest();
+      assert.ok(!isNear(find('#2'), stood), `${perSecond} frames a second: not in ${shown}`);
+      view.setValues(DEFAULT_VALUES); rest();
+      assert.deepStrictEqual(find('#2'), stood, `${perSecond} frames a second: the way back from ${shown}`);
+      assert.deepStrictEqual(failures, []);
+      view.destroy();
+      frameTime = 1000 / 60;
+    }
+  }
 });

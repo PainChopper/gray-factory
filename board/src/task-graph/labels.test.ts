@@ -11,7 +11,7 @@ test('names cover neither each other nor circles', () => {
   const ids = [1, 2, 3, 4, 5, 6];
   const graph = createGraph({ tasks: ids.map((id) => ({ id, title: 'Task', state: 'NEW' })), tickets: [], taskEdges: [], ticketEdges: [] }, { alone: true });
   graph.tasks.forEach((t, i) => { t.sx = 300 + 50 * i; t.sy = 300; });
-  placeLabels(graph, { k: 1, width: 1000, height: 600, view: { x: 0, y: 0, w: 1000, h: 600 }, look: null }, sizeOf);
+  placeLabels(graph, { cam: { x: 0, y: 0, k: 1 }, width: 1000, height: 600, view: { x: 0, y: 0, w: 1000, h: 600 }, look: null }, sizeOf);
   const names = graph.tasks.filter((t) => t.labelTo > 0).map((t) => labelBox(t, t.side, figureOf(t.kind, t.rTo, null), sizeOf));
   const circles = graph.tasks.map((t) => [t.sx - t.rTo, t.sy - t.rTo, 2 * t.rTo, 2 * t.rTo]);
   assert.ok(names.length >= 4);
@@ -37,7 +37,7 @@ test('the number of a ticket has the colour of its dot, also after a change of t
   };
   const canvas = { getContext: () => context };
   assert.ok(standsFor<HTMLCanvasElement>(canvas, 'getContext'));
-  const surface: LabelSurface = { dpr: 1, color: 'role', labels: new WeakMap(), createCanvas: () => canvas };
+  const surface: LabelSurface = { dpr: 1, color: 'role', field: null, labels: new WeakMap(), createCanvas: () => canvas };
   for (const color of ['role', 'blend', 'state'] as const) {
     surface.color = color;
     labelPicture(surface, graph.tickets[0], false);
@@ -52,7 +52,7 @@ test('the name of a snowman stands clear of its whole figure, above its head too
   const figure = figureOf('task', task.rTo, 'snow', .5);
   assert.equal(labelBox(task, 1, figure, sizeOf)[1], 300 - figure.top - 2 - 35);
   task.side = 1;
-  placeLabels(graph, { k: 1, width: 1000, height: 600, view: { x: 0, y: 0, w: 1000, h: 600 }, look: 'snow' }, sizeOf);
+  placeLabels(graph, { cam: { x: 0, y: 0, k: 1 }, width: 1000, height: 600, view: { x: 0, y: 0, w: 1000, h: 600 }, look: 'snow' }, sizeOf);
   assert.deepStrictEqual([task.side, task.labelTo], [1, 1]);
 });
 
@@ -61,7 +61,7 @@ test('the name of a snowman is put clear of its shadow: above, at a side, below 
   const [task] = graph.tasks;
   const sideAt = (look: 'snow' | null, x: number, y: number, side = 0, labelA = 0) => {
     Object.assign(task, { sx: x, sy: y, side, labelA });
-    placeLabels(graph, { k: 1, width: 1000, height: 600, view: { x: 0, y: 0, w: 1000, h: 600 }, look }, sizeOf);
+    placeLabels(graph, { cam: { x: 0, y: 0, k: 1 }, width: 1000, height: 600, view: { x: 0, y: 0, w: 1000, h: 600 }, look }, sizeOf);
     return task.side;
   };
   assert.equal(sideAt(null, 300, 300), 0);
