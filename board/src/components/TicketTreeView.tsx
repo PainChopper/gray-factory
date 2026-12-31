@@ -34,6 +34,7 @@ import {
   computeInitialView,
   computeZoomScale,
   isMiniScale,
+  pickTopRow,
   revealRect,
   scrollToCenter,
   type TreeViewMetrics,
@@ -252,10 +253,11 @@ export function TicketTreeView({
   // Fit on mount and when entering or leaving full screen. Graph updates keep the current view.
   useLayoutEffect(() => {
     if (fittedFullScreenRef.current === fullScreen) return;
-    if (applyViewportFit(fullScreen ? computeFitView : computeInitialView)) {
+    const initialView = (metrics: TreeViewMetrics) => computeInitialView(metrics, pickTopRow(autoLayout.nodes, layout.nodes, drags.byOwner));
+    if (applyViewportFit(fullScreen ? computeFitView : initialView)) {
       fittedFullScreenRef.current = fullScreen;
     }
-  }, [fullScreen, applyViewportFit]);
+  }, [fullScreen, applyViewportFit, autoLayout.nodes, layout.nodes, drags.byOwner]);
 
   /** Set by a double click on a folder: where the viewport stood in the window, and a called card of that task. */
   const enteredRef = useRef<{ top: number; cardId: string } | null>(null);

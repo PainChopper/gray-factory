@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { computeCardView, computeFitView, computeInitialView, computeZoomScale, isInSight, isMiniScale, MIN_SCALE, MAX_SCALE, revealRect, scrollToCenter, VIEW_PAD } from './treeViewportMath.ts';
+import { computeCardView, computeFitView, computeInitialView, computeZoomScale, isInSight, isMiniScale, pickTopRow, MIN_SCALE, MAX_SCALE, revealRect, scrollToCenter, VIEW_PAD } from './treeViewportMath.ts';
 
 test('computeInitialView preserves minimum 0.7 scale on deep graphs', () => {
   const view = computeInitialView({
@@ -10,10 +10,48 @@ test('computeInitialView preserves minimum 0.7 scale on deep graphs', () => {
     canvasTop: 0,
     canvasWidth: 600,
     canvasHeight: 3888,
-  });
+  }, []);
 
   assert.strictEqual(view.scale, 0.7);
   assert.strictEqual(view.y, 0);
+});
+
+// At 0.7 the plain view of this canvas is x = -155: the root at 390 is whole in it, the one at 16 is not.
+const narrow = { viewportWidth: 390, viewportHeight: 560, canvasLeft: 0, canvasTop: 0, canvasWidth: 1000, canvasHeight: 500 };
+const root = (id: string, x: number, y = 16) => ({ id, x, y, width: 220, height: 96 });
+const own = [root('a', 390), root('b', 16), root('child', 390, 200)];
+
+test('a root the owner has lifted does not take the first view from a whole root', () => {
+  const drawn = [own[0]!, { ...own[1]!, y: 15 }, own[2]!];
+  assert.strictEqual(computeInitialView(narrow, pickTopRow(own, drawn, new Set(['b']))).x, -155);
+  // With every root moved by the owner there is nothing to move to.
+  assert.strictEqual(computeInitialView(narrow, pickTopRow(own, [root('a', 700, 15), drawn[1]!, own[2]!], new Set(['a', 'b']))).x, -155);
+});
+
+test('a folder of another task above the roots does not take the first view from a whole root', () => {
+  const drawn = [...own, root('folder', 16, -124)];
+  assert.strictEqual(computeInitialView(narrow, pickTopRow(own, drawn, new Set())).x, -155);
+  // With no whole root the view still moves to a root, not to the folder.
+  const cut = [root('b', 16), root('c', 700)];
+  assert.strictEqual(computeInitialView(narrow, pickTopRow(cut, [...cut, root('folder', 16, -124)], new Set())).x, -372);
+});
+
+test('the top row is that of the own layout, each card at its drawn place', () => {
+  // A card of the row drawn elsewhere than the layout put it, though not by the owner, counts where it stands.
+  const drawn = [root('a', 700, 30), root('b', 16), root('child', 390, 200)];
+  assert.deepStrictEqual(pickTopRow(own, drawn, new Set()), drawn.slice(0, 2));
+});
+
+test('the first view moves sideways only when no card of the top row is whole in it', () => {
+  // At 0.7 the canvas is 700 wide in a viewport of 390: the plain view is x = -155.
+  const metrics = { viewportWidth: 390, viewportHeight: 560, canvasLeft: 0, canvasTop: 0, canvasWidth: 1000, canvasHeight: 500 };
+  const card = (x: number) => ({ x, width: 220 });
+  // Of the two cut cards the nearer one goes to the middle.
+  assert.deepStrictEqual(computeInitialView(metrics, [card(16), card(700)]), { x: -372, y: 0, scale: 0.7 });
+  // A top card that is whole keeps the plain view, at either edge; one cut by a pixel does not.
+  for (const x of [222, 558]) assert.strictEqual(computeInitialView(metrics, [card(16), card(x)]).x, -155);
+  assert.notStrictEqual(computeInitialView(metrics, [card(220)]).x, -155);
+  assert.notStrictEqual(computeInitialView(metrics, [card(560)]).x, -155);
 });
 
 test('computeFitView scales below 0.25 so a 20-level chain fits completely in viewport', () => {
@@ -34,13 +72,13 @@ test('computeFitView scales below 0.25 so a 20-level chain fits completely in vi
 
 test('a canvas that reaches left of and above zero is fitted whole', () => {
   const metrics = { viewportWidth: 1200, viewportHeight: 560, canvasLeft: -900, canvasTop: -400, canvasWidth: 1800, canvasHeight: 1000 };
-  for (const view of [computeFitView(metrics), computeInitialView(metrics)]) {
+  for (const view of [computeFitView(metrics), computeInitialView(metrics, [])]) {
     const middle = view.x + (metrics.canvasLeft + metrics.canvasWidth / 2) * view.scale;
     assert.ok(Math.abs(middle - metrics.viewportWidth / 2) <= 1);
   }
   const fit = computeFitView(metrics);
   assert.ok(Math.abs(fit.y + metrics.canvasTop * fit.scale - VIEW_PAD) <= 1);
-  assert.ok(Math.abs(computeInitialView(metrics).y + metrics.canvasTop * computeInitialView(metrics).scale) <= 1);
+  assert.ok(Math.abs(computeInitialView(metrics, []).y + metrics.canvasTop * computeInitialView(metrics, []).scale) <= 1);
 });
 
 test('computeFitView guards against zero or invalid dimensions', () => {

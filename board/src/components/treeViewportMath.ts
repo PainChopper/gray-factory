@@ -38,9 +38,31 @@ function computeTreeViewTransform(metrics: TreeViewMetrics, minScale: number, to
   return { x, y, scale };
 }
 
-/** Opens at the top of the forest at a readable scale (>= 70%). */
-export function computeInitialView(metrics: TreeViewMetrics): ViewTransform {
-  return computeTreeViewTransform(metrics, INITIAL_MIN_SCALE, 0);
+/**
+ * The cards the first view may move to: the top row of the task's own layout without the cards the owner has moved, each
+ * at its drawn place. A moved card and the folder of another task above the roots do not stand for the top of the tree.
+ */
+export function pickTopRow<C extends { id: string; y: number }>(own: readonly C[], drawn: readonly C[], byOwner: ReadonlySet<string>): C[] {
+  const top = Math.min(...own.map((card) => card.y));
+  const ids = new Set(own.filter((card) => card.y === top && !byOwner.has(card.id)).map((card) => card.id));
+  return drawn.filter((card) => ids.has(card.id));
+}
+
+/**
+ * Opens at the top of the forest at a readable scale (>= 70%), in the middle of the canvas. A canvas wider than the
+ * viewport may show no card of its top row whole there: the view then moves sideways to the nearest one.
+ */
+export function computeInitialView(metrics: TreeViewMetrics, row: readonly { x: number; width: number }[]): ViewTransform {
+  const view = computeTreeViewTransform(metrics, INITIAL_MIN_SCALE, 0);
+  const isWhole = (card: { x: number; width: number }) => {
+    const left = view.x + card.x * view.scale;
+    return left >= 0 && left + card.width * view.scale <= metrics.viewportWidth;
+  };
+  if (row.length === 0 || row.some(isWhole)) return view;
+  // Where the view puts each card in the middle; the nearest of these places is the smallest move.
+  const centred = row.map((card) => metrics.viewportWidth / 2 - (card.x + card.width / 2) * view.scale);
+  const x = centred.reduce((best, next) => (Math.abs(next - view.x) < Math.abs(best - view.x) ? next : best));
+  return { ...view, x: Math.round(x) };
 }
 
 /** Computes the full-tree Fit camera transform (scales down without MIN_SCALE floor so the entire graph fits). */
