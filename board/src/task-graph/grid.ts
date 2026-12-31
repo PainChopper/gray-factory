@@ -245,10 +245,12 @@ export function createGrid(arrangement: Arrangement): Grid {
     // In a tile the task stays right where it was put.
     putDown(graph, t, from) {
       const { out: o, in: r } = regionOf(t), m = t.room + 1;
-      if (t.x < o.x || t.x > o.x + o.w || t.y < o.y || t.y > o.y + o.h) {
-        // It flies back. `from` is outside too when the task was caught on its way: the walls hold it then, and a pin does.
-        const { x, y } = grid.inside(t, spot(r, from), m, 5);
-        t.goal = t.pin ?? { u: (x - r.x) / r.w, v: (y - r.y) / r.h };
+      const isOut = t.x < o.x || t.x > o.x + o.w || t.y < o.y || t.y > o.y + o.h;
+      if (isOut) {
+        // It flies back to its pin or to `from`, which is outside too when the task was caught on its way. The walls hold it
+        // at the goal as they will when it has come.
+        const { x, y } = grid.inside(t, spot(r, t.pin ?? from), m, t.pin ? 0 : 5);
+        t.goal = { u: (x - r.x) / r.w, v: (y - r.y) / r.h };
       } else {
         const { x, y } = grid.inside(t, t, m, 0);
         t.goal = { u: (x - r.x) / r.w, v: (y - r.y) / r.h };
@@ -259,6 +261,7 @@ export function createGrid(arrangement: Arrangement): Grid {
         }
       }
       t.trip = 1;
+      t.byHand = !isOut;
       graph.tripHeat = VIEW_TRIP_HEAT;
     },
     tileAt({ x, y }) {

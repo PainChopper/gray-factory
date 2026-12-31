@@ -7,6 +7,7 @@ import type { GraphData } from './graphData.ts';
 import { createGrid, type Grid } from './grid.ts';
 import { changeOptions, flyHome, keepMoved, keepPlaces } from './home.ts';
 import { createGraphMemory, type GraphMemory } from './memory.ts';
+import { moveRuns } from './run.ts';
 
 const size = { w: 1204, h: 798 };
 const STATES: TaskState[] = ['DONE', 'DONE', 'DONE', 'IN_PROGRESS', 'DONE', 'NEW', 'IN_REVIEW', 'DONE'];
@@ -243,6 +244,20 @@ test('a circle moved while its mode is shown for the first time and the others f
   assert.ok(far < 30, `a ticket is ${far} away from the room of its task`);
 });
 
+test('a pinned task dropped outside its tile flies back to its pin, as near to the walls as they let it be', () => {
+  const on = stage();
+  show(on, 'tiles'); rest(on);
+  const t = taskOf(on.graph, 1);
+  // In the corner, where a tile that has got smaller since would leave a pin too near to the walls.
+  t.pin = { u: 0, v: 0 };
+  Object.assign(t, { x: -4000, y: -4000 });
+  on.grid.putDown(on.graph, t, { u: .5, v: .5 });
+  assert.deepStrictEqual(t.pin, { u: 0, v: 0 });
+  assert.ok(t.goal);
+  const goal = on.grid.placeOf(t, t.goal), held = on.grid.inside(t, on.grid.placeOf(t, t.pin), t.room + 1, 0);
+  assert.ok(Math.hypot(held.x - goal.x, held.y - goal.y) < 1e-6, `${goal.x}, ${goal.y} and not ${held.x}, ${held.y}`);
+});
+
 test('a task caught on its way and dropped outside flies to a place where the walls let it stay', () => {
   for (const view of ['kanban', 'tiles'] as const) {
     const on = stage();
@@ -254,5 +269,27 @@ test('a task caught on its way and dropped outside flies to a place where the wa
     assert.ok(t.goal);
     const goal = on.grid.placeOf(t, t.goal), held = on.grid.inside(t, goal, t.room + 1, 5);
     assert.ok(Math.hypot(held.x - goal.x, held.y - goal.y) < 1e-6, `${view}: the walls move it from its goal by ${Math.hypot(held.x - goal.x, held.y - goal.y)}`);
+  }
+});
+
+/** The steps of the forces after a drop, with the runs looked at before each, as by frames that come more often; true if one has run. */
+function runsAfterDrop(stage: Stage, task: number) {
+  let ran = false;
+  for (let i = 0; i < 100; i++) {
+    moveRuns(stage.graph, 1, 7, true);
+    ran ||= taskOf(stage.graph, task).run !== null;
+    frame(stage);
+  }
+  return ran;
+}
+
+test('a task left by the hand over a wall of its region slides in without a run; one dropped outside runs back', () => {
+  for (const view of ['kanban', 'tiles'] as const) for (const [isInside, expected] of [[true, false], [false, true]]) {
+    const on = stage();
+    show(on, view); rest(on);
+    const t = taskOf(on.graph, 1), from = on.grid.shareAt(t), { in: r } = on.grid.regions.get(t.state)!;
+    Object.assign(t, isInside ? { x: r.x + 1, y: r.y + 1 } : { x: -4000, y: -4000 });
+    on.grid.putDown(on.graph, t, from); warm(on.graph, .3);
+    assert.equal(runsAfterDrop(on, 1), expected, `${view}, ${isInside ? 'inside' : 'outside'}`);
   }
 });

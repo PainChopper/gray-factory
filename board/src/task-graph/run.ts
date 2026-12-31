@@ -3,7 +3,6 @@
 import type { Ball, Figure } from './figure.ts';
 import { seenAt } from './flight.ts';
 import type { Graph, GraphNode, TaskNode } from './forces.ts';
-import { clamp } from './numbers.ts';
 import type { Place } from './places.ts';
 
 /** The way of a snowman that flies (`TaskNode.trip`) and is then pushed to its place by the others, and its landing. */
@@ -40,9 +39,10 @@ const PUFF_BALLS = 16;
 export function moveRuns(graph: Graph, part: number, ms: number, runs: boolean): boolean {
   let busy = false;
   for (const t of graph.tasks) {
+    if (!t.trip) t.byHand = false;
     if (!runs || !t.on || t.held) { t.run = null; continue; }
     const { x, y } = seenAt(t, part);
-    if (t.trip && t.run?.landed !== null) t.run = { x, y, steps: 0, calm: 0, landed: null };
+    if (t.trip && !t.byHand && t.run?.landed !== null) t.run = { x, y, steps: 0, calm: 0, landed: null };
     const { run } = t;
     if (!run) continue;
     if (!t.trip) busy = true;
@@ -106,7 +106,7 @@ export const figureNow = (n: GraphNode, figure: Figure): Figure =>
 /** The balls of the puff around a snowman that has just come, measured from its node, and how thick it still is, from 0 to 1. */
 export function puffOf(n: TaskNode, { r, bottom }: Figure): { balls: Ball[]; alpha: number } | null {
   if (!n.run || n.run.landed === null) return null;
-  const at = clamp(n.run.landed / PUFF, 0, 1), out = 1 - (1 - at) ** 3;
+  const at = n.run.landed / PUFF, out = 1 - (1 - at) ** 3;
   const balls = Array.from({ length: PUFF_BALLS }, (_, i): Ball => {
     // To the left and to the right by turns, scattered evenly; the farther, the lower and the smaller.
     const side = i % 2 ? 1 : -1, far = (i * .618) % 1, up = (i * .37) % 1;

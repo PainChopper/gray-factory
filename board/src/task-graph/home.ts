@@ -116,6 +116,7 @@ export function changeOptions(graph: Graph, next: Partial<GraphOptions>, { memor
 function sendTask(t: TaskNode, goal: Place) {
   if (t.held) return;
   t.trip = Math.max(1, t.trip);
+  t.byHand = false;
   if (t.placed && t.vis > .02) return;
   shift(t, goal.x - t.x, goal.y - t.y, true);
   t.vx = t.vy = 0; t.trip = 0; t.placed = true;

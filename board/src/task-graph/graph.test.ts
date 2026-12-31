@@ -667,3 +667,30 @@ test('a snowman on its way is caught where it is drawn, leans as long as it goes
     view.destroy();
   }
 });
+
+test('a snowman moved by hand within its column does not run, however often the frames come', () => {
+  // At 144 frames a second a step of the forces falls into 4 frames of 10: the release is tried at different moments.
+  for (const perSecond of [144, 60]) for (const frameCount of [20, 21, 22]) {
+    lessMotion = false;
+    const { view, context, pointer, find, failures } = open(createGraphMemory(), { ...DEFAULT_VALUES, view: 'kanban' }, linked([1, 2]), 'snow');
+    frameTime = 1000 / perSecond;
+    const from = find('#2'), to = [from[0] + 12, from[1] + 40];
+    let poses = 0;
+    // Only a pose turns the canvas like this.
+    context.transform = () => { poses++; };
+    pointer('pointerdown', from); pointer('pointermove', to);
+    // The frames go on while it is held, so the one after the release comes too soon for a step of the forces.
+    for (let i = 0; i < frameCount; i++) {
+      const [id, f] = frames.entries().next().value!;
+      frames.delete(id);
+      f((now += frameTime));
+    }
+    pointer('pointerup', to);
+    rest();
+    frameTime = 1000 / 60;
+    lessMotion = true;
+    assert.equal(poses, 0, `${perSecond} frames a second, let go after ${frameCount} frames`);
+    assert.deepStrictEqual(failures, []);
+    view.destroy();
+  }
+});

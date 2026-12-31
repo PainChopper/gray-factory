@@ -71,7 +71,7 @@ export function carryOver(from: Graph, data: GraphData): { graph: Graph; find: (
     if (n.kind === 'ticket' || was.kind === 'ticket') continue;
     n.trip = was.trip; n.run = was.run;
     // In a field, no goal: it is given one in its new region, and flies there.
-    if (regionIn?.(n) === field?.regionOf(was)) { n.goal = was.goal; n.pin = was.pin; }
+    if (regionIn?.(n) === field?.regionOf(was)) { n.goal = was.goal; n.pin = was.pin; n.byHand = was.byHand; }
     else if (n.placed && !n.held) n.trip = 1;
   }
   const edges = new Map(from.edges.map((e) => [ends(e.a, e.b), e]));

@@ -186,6 +186,7 @@ export function createPie({ slices, nameIn }: Cut): Pie {
       const isOut = u < 0 || u > 1 || v > 1;
       t.goal = shareIn(now, isOut ? pie.inside(t, placeIn(now, from), t.room + 1, 5) : holdIn(now, t, t.room + 1));
       t.trip = 1;
+      t.byHand = !isOut;
       graph.tripHeat = FIELD_JOIN_HEAT; // it alone flies: nobody else has a reason to move
     },
     draw: (painter, cam) => drawPie(painter, pie, cam),

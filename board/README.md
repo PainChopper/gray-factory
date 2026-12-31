@@ -257,8 +257,8 @@ that still shows everything is fitted to the new figures. The box needs both `Ne
 A snowman that flies to its place in another view, or to another region after a change on the board, waddles there like a
 penguin: it leans from side to side, hops a little and shows the black toes of its galoshes by turns. When it hardly moves
 any more, it plumps down, and a puff of snow or sand flies out from under it. The steps come from the way it has gone, not
-from the time; a flight broken off by another one goes on without a landing. The settling of the forces and a drag are no
-run, and with less motion there is none. `run.ts` keeps the run of a task (`TaskNode.run`) and is the only place that says
+from the time; a flight broken off by another one goes on without a landing. The settling of the forces, a drag and the
+last slide of a task let go of inside its region are no run, and with less motion there is none. `run.ts` keeps the run of a task (`TaskNode.run`) and is the only place that says
 how a figure differs from a standing one: the body with its badge, the toes, the shadow, the pointer and the arrows ask
 there. The names and the tooltip keep to the place of the node and do not sway. No pose is a picture of its own: the canvas
 is turned.

@@ -64,6 +64,8 @@ export interface TaskNode extends NodeBase {
   kind: 'task'; id: number; state: TaskState; tickets: TicketNode[];
   /** The ticks on the way to its place in another view; 0: not on the way. */
   trip: number;
+  /** Its flight is only the end of a move by hand within its region: it does not run. */
+  byHand: boolean;
   /** How its snowman waddles there and sits down; nothing: it stands. Only what is drawn. */
   run: Run | null;
   /** Its place in its region: where it flies to, or where it has come to. Nothing: `Field.arrange` is to give one. */
@@ -140,7 +142,7 @@ const newNode = (title: string): NodeBase => ({
 
 /** All circles and links exist from the start: `on` says what is shown. A ticket or link with a missing end is left out. */
 export function createGraph(data: GraphData, options: Partial<GraphOptions> = {}): Graph {
-  const tasks = data.tasks.map(({ id, title, state }): TaskNode => ({ ...newNode(title), kind: 'task', id, state, tickets: [], trip: 0, run: null, goal: null, pin: null }));
+  const tasks = data.tasks.map(({ id, title, state }): TaskNode => ({ ...newNode(title), kind: 'task', id, state, tickets: [], trip: 0, byHand: false, run: null, goal: null, pin: null }));
   const taskById = new Map(tasks.map((t) => [t.id, t]));
   const tickets: TicketNode[] = [];
   for (const { id, taskId, role, title, state } of data.tickets) {
@@ -268,7 +270,10 @@ export function setOptions(graph: Graph, change: Partial<GraphOptions>) {
 
 /** The tasks fly from where they stand to their goals in the field; the others are kept at the warmth `heat` meanwhile. */
 export function sendOff(graph: Graph, heat: number) {
-  for (const t of graph.tasks) t.trip = t.on && t.placed && !t.held ? 1 : 0;
+  for (const t of graph.tasks) {
+    t.trip = t.on && t.placed && !t.held ? 1 : 0;
+    t.byHand = false;
+  }
   graph.tripHeat = heat;
 }
 

@@ -8,6 +8,7 @@ import { changeOptions, flyHome, keepPlaces } from './home.ts';
 import { createGraphMemory } from './memory.ts';
 import { BY_ROLE, BY_STATE, createPie } from './pie.ts';
 import { headingsOf, headingText, widthOf } from './piePaint.ts';
+import { moveRuns } from './run.ts';
 import { canPart, HEADING, shareIn } from './sectors.ts';
 
 const size = { w: 1204, h: 798 };
@@ -152,13 +153,14 @@ test('a task dropped outside of its sector goes back into it, near to where it w
 });
 
 test('on a phone every heading is in the window and on no other, also with most sectors empty', () => {
-  const at = { w: 390, h: 610 };
   const boards: [string, TaskState[]][] = [
     ['two states of seven', ['NEW', 'NEW', 'NEW', 'NEW', 'NEW', 'IN_PROGRESS', 'IN_PROGRESS', 'IN_PROGRESS']],
     ['one full sector', Array<TaskState>(12).fill('NEW')],
     ['no task', []],
   ];
-  for (const [name, states] of boards) for (const view of ['states', 'roles'] as const) {
+  // A high window, where the width limits the circle, and a low one, where the height does.
+  for (const at of [{ w: 390, h: 610 }, { w: 390, h: 430 }]) for (const [board, states] of boards) for (const view of ['states', 'roles'] as const) {
+    const name = `${board}, ${at.h} high`;
     const on = stage(at), pie = on.views[view];
     on.show(view);
     on.update({ tasks: states.map((state, i) => ({ id: i + 1, title: 'Task', state })), tickets: [], taskEdges: [], ticketEdges: [] });
@@ -201,4 +203,22 @@ test('a change of the board does not send the circles of a sector too tight for 
   assert.equal(canPart(tight.to, tight.members.map((t) => ({ x: t.x, y: t.y, r: t.room }))), false, 'the sector is no longer too tight for this test');
   on.update(board('Renamed'));
   assert.deepStrictEqual(on.graph.tasks.filter((t) => t.trip).map((t) => t.id), []);
+});
+
+test('a task left by the hand inside its sector slides to its place without a run; one dropped outside runs back', () => {
+  for (const [isInside, expected] of [[true, false], [false, true]]) {
+    const on = stage(), pie = on.views.states;
+    on.show('states'); on.rest();
+    const t = taskOf(on.graph, 40), from = pie.shareAt(t);
+    // Inside, but with its circle over a side of the sector.
+    Object.assign(t, isInside ? pie.placeOf(t, { u: .01, v: .8 }) : { x: 380, y: 60 });
+    pie.putDown(on.graph, t, from); warm(on.graph, .3);
+    let ran = false;
+    for (let i = 0; i < 100; i++) {
+      moveRuns(on.graph, 1, 7, true);
+      ran ||= t.run !== null;
+      if (isHot(on.graph)) tick(on.graph, size);
+    }
+    assert.equal(ran, expected, isInside ? 'inside' : 'outside');
+  }
 });
