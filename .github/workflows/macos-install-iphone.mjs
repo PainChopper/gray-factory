@@ -2,7 +2,8 @@
 // changed on the page. No dependencies. Used by macos-install.yml.
 //
 // Three sides take part. The finger is an Xcode test (macos-install-finger) that touches the screen as told: safaridriver
-// sends touches that never come to the page. The page is opened in the ordinary Safari through a local mirror that puts
+// sends touches that never come to the page. Two taps in a row are made by the mouse of the Mac over the window of
+// Simulator, see Mouse.swift there. The page is opened in the ordinary Safari through a local mirror that puts
 // `probe` before its scripts; the probe answers questions about the page and records what comes to it. This script says
 // where to touch, and judges by the page alone: `ok` needs a touch that came to the page and a change that was not there
 // before it.
@@ -18,13 +19,16 @@ import { promisify } from 'node:util';
 const DEMO = process.env.DEMO_URL ?? 'http://127.0.0.1:5181';
 const OUT = process.env.OUT ?? 'safari-iphone';
 const SIMULATOR = process.env.SIMULATOR;
+/** The program built from Mouse.swift. */
+const MOUSE = process.env.MOUSE;
 const PAGE_PORT = 5183;
 /** The same number is in Finger.swift. */
 const FINGER_PORT = 5184;
 /** How far from its aim, in pixels of the page, a touch may land. */
 const NEAR = 3;
 
-const simctl = (...args) => promisify(execFile)('xcrun', ['simctl', ...args], { timeout: 120_000 });
+const run = (file, ...args) => promisify(execFile)(file, args.map(String), { timeout: 120_000 });
+const simctl = (...args) => run('xcrun', 'simctl', ...args);
 
 async function until(what, probe, time = 30_000) {
   const end = Date.now() + time;
@@ -338,6 +342,54 @@ async function command(order) {
 let corner = null;
 const onScreen = ({ x, y }) => ({ x: Math.round(x + corner.x), y: Math.round(y + corner.y) });
 
+// Two hands make the touches: `place` turns a point of the page into one of theirs, `landed` learns from where the touch came.
+const xctest = {
+  screen: 'the screen',
+  place: onScreen,
+  send: command,
+  // Safari may have moved the page on the screen; the next touch goes by the place of this one.
+  landed: (place, first) => {
+    corner = { x: place.x - first.x, y: place.y - first.y };
+  },
+};
+
+/** The mouse over the window of Simulator. The window opens here, so that it does not slow down what goes before. */
+async function openMouse() {
+  const { stdout } = await run('xcode-select', '-p');
+  await run('open', `${stdout.trim()}/Applications/Simulator.app`, '--args', '-CurrentDeviceUDID', SIMULATOR);
+  let told = '';
+  const found = await until(
+    'a window of Simulator',
+    async () => {
+      told = (await run(MOUSE, 'window')).stdout.trim();
+      return JSON.parse(told).windows.find(({ Width, Height }) => Width > 150 && Height > 300);
+    },
+    90_000,
+  ).finally(() => console.log(`  Simulator: ${told}`));
+  await sleep(5000);
+
+  // Where the phone is in the window and how large is told by two taps under the veil.
+  const middle = { x: Math.round(found.X + found.Width / 2), y: Math.round(found.Y + found.Height / 2) };
+  const other = { x: Math.round(middle.x - found.Width / 5), y: Math.round(middle.y - found.Height / 5) };
+  const seen = [];
+  for (const at of [middle, other]) {
+    const first = await tapUnderVeil(() => run(MOUSE, 'tap', at.x, at.y, 1), `mouse: tap at ${at.x},${at.y} of the Mac`);
+    if (!first) throw new Error('3 taps of the mouse in the window of Simulator, none came to the page, the check is at fault');
+    seen.push(first);
+  }
+  const scale = { x: (middle.x - other.x) / (seen[0].x - seen[1].x), y: (middle.y - other.y) / (seen[0].y - seen[1].y) };
+  if (!(scale.x > 0.1 && Math.abs(scale.x - scale.y) < 0.1)) throw new Error(`the taps of the mouse do not tell where the phone is: ${JSON.stringify({ middle, other, seen })}`);
+  return {
+    screen: "the Mac's screen",
+    place: ({ x, y }) => ({ x: Math.round(middle.x + (x - seen[0].x) * scale.x), y: Math.round(middle.y + (y - seen[0].y) * scale.y) }),
+    send: async ({ x, y, taps }) => {
+      await run(MOUSE, 'tap', x, y, taps);
+      return { complaints: [] };
+    },
+    landed: () => {},
+  };
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // The walk.
 
@@ -408,8 +460,9 @@ function tell(record) {
 const starts = (record) => record.filter((event) => event.type === 'touchstart' && event.trusted);
 
 /** Why the page is not as it had to be: the touch, Safari or the board. */
-function blame(record, at) {
+function blame(record, at, taps = 1) {
   const [first] = starts(record);
+  if (starts(record).length < taps) return `the page got ${starts(record).length} of ${taps} touches, the check is at fault`;
   if (at && Math.hypot(first.x - at.x, first.y - at.y) > NEAR) return `the touch landed at ${first.x},${first.y} instead of ${Math.round(at.x)},${Math.round(at.y)}, the check is at fault`;
   if (!at && starts(record).some(({ inTree }) => !inTree)) return 'a finger landed beside the tree, the check is at fault';
   if (record.some(({ type }) => type === 'touchcancel' || type === 'pointercancel')) return 'Safari took the touch away (cancel)';
@@ -420,12 +473,14 @@ function blame(record, at) {
  * Makes one touch and judges it by the page. `wanted` looks at the page after the touch and before it, and says what is
  * wrong, or nothing. It has to say something before the touch: what is already there proves nothing.
  */
-async function touch(order, at, wanted) {
+async function touch(order, at, wanted, hand = xctest) {
   const before = await ask(() => window.__probe.start());
   if (!wanted(before, before)) throw new Error('the page was already so before the touch, it would prove nothing');
-  const place = at ? onScreen(at) : {};
-  console.log(`  finger: ${order.kind}${at ? ` at ${Math.round(at.x)},${Math.round(at.y)} of the page, ${place.x},${place.y} of the screen` : ''}${Object.entries(order).map(([key, value]) => (key === 'kind' ? '' : `, ${key} ${value}`)).join('')}`);
-  const { complaints } = await command({ ...order, ...place });
+  const place = at ? hand.place(at) : {};
+  console.log(`  finger: ${order.kind}${at ? ` at ${Math.round(at.x)},${Math.round(at.y)} of the page, ${place.x},${place.y} of ${hand.screen}` : ''}${Object.entries(order).map(([key, value]) => (key === 'kind' ? '' : `, ${key} ${value}`)).join('')}`);
+  const from = Date.now();
+  const { complaints } = await hand.send({ ...order, ...place });
+  console.log(`  it took ${((Date.now() - from) / 1000).toFixed(1)} s with the waits`);
   for (const complaint of complaints) console.log(`  XCTest: ${complaint}`);
 
   let after = await state();
@@ -450,16 +505,14 @@ async function touch(order, at, wanted) {
     throw Object.assign(new Error(`${came}${complaints.length ? `; XCTest: ${complaints.join('; ')}` : ', the check is at fault'}`), { silent: true });
   }
   const wrong = wanted(after, before);
-  const why = wrong && blame(record, at);
-  // Safari may have moved the page on the screen; the next touch goes by the place of this one.
-  if (at) corner = { x: place.x - first.x, y: place.y - first.y };
+  const why = wrong && blame(record, at, order.taps);
+  if (at) hand.landed(place, first);
   if (wrong) throw new Error(`${wrong}; ${why}`);
   return { record, first, before, after };
 }
 
-/** The first touch: under a veil, so that the board gets nothing. It proves the way and tells where the page is on the screen. */
-async function findCorner({ width, height }) {
-  const at = { x: width / 2, y: height / 2 };
+/** A tap under a veil, so that the board gets nothing. Gives the touch that came to the page, if one did in three attempts. */
+async function tapUnderVeil(tap, name) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     await ask(() => {
       const veil = document.createElement('div');
@@ -469,23 +522,30 @@ async function findCorner({ width, height }) {
       document.documentElement.append(veil);
       window.__probe.start();
     });
-    const { complaints } = await command({ kind: 'tap', ...at });
+    await tap();
     await sleep(1000);
     const record = await ask(() => {
       document.getElementById('__veil').remove();
       return window.__probe.record();
     });
-    console.log(`  finger: tap at ${at.x},${at.y} of the screen; page got: ${tell(record).join(' | ') || 'nothing'}`);
-    for (const complaint of complaints) console.log(`  XCTest: ${complaint}`);
+    console.log(`  ${name}; page got: ${tell(record).join(' | ') || 'nothing'}`);
     const [first] = starts(record);
-    if (first) {
-      corner = { x: at.x - first.x, y: at.y - first.y };
-      console.log(`  the page begins at ${corner.x},${corner.y} of the screen`);
-      return;
-    }
+    if (first) return first;
     await sleep(3000);
   }
-  throw Object.assign(new Error('3 taps in the middle of the screen, none came to the page'), { silent: true });
+  return null;
+}
+
+/** The first touch: it proves the way and tells where the page is on the screen. */
+async function findCorner({ width, height }) {
+  const at = { x: width / 2, y: height / 2 };
+  const tap = async () => {
+    for (const complaint of (await command({ kind: 'tap', ...at })).complaints) console.log(`  XCTest: ${complaint}`);
+  };
+  const first = await tapUnderVeil(tap, `finger: tap at ${at.x},${at.y} of the screen`);
+  if (!first) throw Object.assign(new Error('3 taps in the middle of the screen, none came to the page'), { silent: true });
+  xctest.landed(at, first);
+  console.log(`  the page begins at ${corner.x},${corner.y} of the screen`);
 }
 
 async function walk(screen) {
@@ -565,18 +625,36 @@ async function walk(screen) {
     });
   });
 
-  // On a fresh page, so that the card has its first size and place whatever the touches above have done.
-  await openByAddress(task);
-  const ticket = await step('ticket', async () => {
+  const openTicket = async (kind, hand) => {
     const at = await see('the number of a card in sight', placeInTree, 'card');
     // A small card shows the last digits only.
     const digits = at.ticket.replace(/\D/g, '');
-    await touch({ kind: 'doubleTap' }, at, (now, old) => {
+    const wanted = (now, old) => {
       if (!now.ticket) return 'no ticket window';
       if (!now.ticket.endsWith(digits)) return `the window of ${now.ticket} instead of ${at.ticket}`;
       if (now.pageZoom !== old.pageZoom) return `the page was zoomed too: ${old.pageZoom} -> ${now.pageZoom}`;
       return !now.ticketText && 'the ticket window has no text';
+    };
+    await touch({ kind, taps: 2 }, at, wanted, hand);
+  };
+  // Each time on a fresh page, so that the card has its first size and place whatever the touches above have done.
+  await openByAddress(task);
+  console.log('\nfor comparison, doubleTap() of XCTest, which leaves no time between the taps');
+  await openTicket('doubleTap', xctest).then(
+    () => console.log('note: doubleTap() opens the ticket'),
+    (error) => {
+      if (error.fatal) throw error;
+      console.log(`note: doubleTap() does not open the ticket: ${error.message}`);
+    },
+  );
+  await openByAddress(task);
+  const ticket = await step('ticket', async () => {
+    const mouse = await openMouse().catch(async (error) => {
+      const file = join(OUT, 'mac-screen.png');
+      await run('screencapture', '-x', file).then(() => console.log(`  the screen of the Mac: ${file}`), () => {});
+      throw error;
     });
+    await openTicket('two taps', mouse);
   });
   if (!ticket) return skip('the ticket window did not open as it has to', 'close');
   await step('close', async () => {

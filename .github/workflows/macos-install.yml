@@ -194,7 +194,8 @@ jobs:
           path: logs
           if-no-files-found: warn
 
-  # The page of this branch under a finger. The touches come from an Xcode test, macos-install-finger, that the script leads.
+  # The page of this branch under a finger. The touches come from macos-install-finger, an Xcode test and a small program for
+  # the mouse, that the script leads.
   iphone:
     runs-on: macos-latest
     timeout-minutes: 30
@@ -234,6 +235,7 @@ jobs:
         run: |
           xcodebuild build-for-testing -project .github/workflows/macos-install-finger/Finger.xcodeproj -scheme Finger \
             -destination "platform=iOS Simulator,id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/finger" 2>&1 | tee "$LOGS/02-finger-build.log"
+          swiftc -o "$RUNNER_TEMP/mouse" .github/workflows/macos-install-finger/Mouse.swift 2>&1 | tee -a "$LOGS/02-finger-build.log"
 
       - name: Build the demo of this branch
         run: |
@@ -253,7 +255,7 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR" -derivedDataPath "$RUNNER_TEMP/finger" -parallel-testing-enabled NO > "$LOGS/07-finger-test.log" 2>&1 &
           finger=$!
           trap 'kill "$finger" 2>/dev/null || true' EXIT
-          OUT="$LOGS/safari-iphone" node .github/workflows/macos-install-iphone.mjs 2>&1 | tee "$LOGS/08-iphone.log"
+          MOUSE="$RUNNER_TEMP/mouse" OUT="$LOGS/safari-iphone" node .github/workflows/macos-install-iphone.mjs 2>&1 | tee "$LOGS/08-iphone.log"
 
       - uses: actions/upload-artifact@v7
         if: ${{ always() }}
