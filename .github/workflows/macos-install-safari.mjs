@@ -145,9 +145,17 @@ const failures = [];
 const errors = [];
 let shots = 0;
 
+async function picture(name, suffix = '') {
+  const file = `${String(++shots).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-')}${suffix}`;
+  try {
+    writeFileSync(join(OUT, `${file}.png`), await call('GET', `${session}/screenshot`), 'base64');
+  } catch (error) {
+    console.log(`no screenshot of ${name}: ${error.message}`);
+  }
+}
+
 /** One gesture and what it has to bring. A failed one is named, pictured and does not stop the walk. */
 async function step(name, gesture) {
-  const file = `${String(++shots).padStart(2, '0')}-${name.replace(/[^a-z0-9]+/gi, '-')}`;
   let passed = true;
   try {
     await gesture();
@@ -157,26 +165,28 @@ async function step(name, gesture) {
     failures.push(name);
     console.log(`FAIL: ${name}: ${error.message}`);
   }
-  try {
-    writeFileSync(join(OUT, `${file}${passed ? '' : '-failed'}.png`), await call('GET', `${session}/screenshot`), 'base64');
-  } catch (error) {
-    console.log(`no screenshot of ${name}: ${error.message}`);
-  }
+  await picture(name, passed ? '' : '-failed');
   return passed;
+}
+
+/** The errors of the page go with the page: they are read before it is left. */
+async function collectErrors(target) {
+  const seen = await run('return window.__errors ?? ["the recorder did not run"]').catch((error) => [error.message]);
+  errors.push(...seen.map((text) => `${target}: ${text}`));
 }
 
 async function visit(target, walk) {
   const server = await mirror(target);
+  const origin = `http://127.0.0.1:${server.address().port}`;
   try {
-    await call('POST', `${session}/url`, { url: `http://127.0.0.1:${server.address().port}/` });
-    await walk();
+    await call('POST', `${session}/url`, { url: `${origin}/` });
+    await walk(origin);
     if ((await count('.error')) > 0) throw new Error('the page shows an error message');
   } catch (error) {
     failures.push(target);
     console.log(`FAIL: ${target}: ${error.message}`);
   } finally {
-    const seen = await run('return window.__errors ?? ["the recorder did not run"]').catch((error) => [error.message]);
-    errors.push(...seen.map((text) => `${target}: ${text}`));
+    await collectErrors(target);
     server.closeAllConnections();
     server.close();
   }
@@ -188,21 +198,25 @@ const windowClosed = () => see('the ticket window closed', `return document.quer
 const balloonOpen = () => see('the balloon of the arrow', `return document.querySelector('.balloon:not([style*="hidden"])') !== null`);
 const balloonClosed = () => see('the balloon closed', `return document.querySelector('.balloon') === null`);
 
-async function openTree() {
-  await loaded();
-  // A tree of a few tickets: it has arrows and it fits the screen of a phone.
-  const task = await see(
-    'a task card',
-    `const count = (card) => Number(card.querySelector('.tcount b')?.textContent ?? 0);
-     return [...document.querySelectorAll('[role="button"][aria-pressed]')]
-       .filter((card) => count(card) > 1 && count(card) <= 12)
-       .sort((a, b) => count(b) - count(a))[0] ?? null`,
-  );
-  await call('POST', `${session}/element/${task[ELEMENT]}/click`, {});
+// The cards of the tasks whose trees have arrows and fit the screen of a phone, the largest tree first.
+const TASK_CARDS = `[...document.querySelectorAll('[role="button"][aria-pressed]')]
+  .map((card) => ({ card, tickets: Number(card.querySelector('.tcount b')?.textContent ?? 0) }))
+  .filter(({ tickets }) => tickets > 1 && tickets <= 12)
+  .sort((a, b) => b.tickets - a.tickets)
+  .map(({ card }) => card)`;
+
+async function showTree() {
   await see('the tree of the task', `return document.querySelector('.tree-stage path.edge-path') !== null`);
   await sleep(1000);
   await run(`document.querySelector('.tree-viewport').scrollIntoView({ block: 'center' })`);
   await sleep(1000);
+}
+
+async function openTree() {
+  await loaded();
+  const task = await see('a task card', `return ${TASK_CARDS}[0] ?? null`);
+  await call('POST', `${session}/element/${task[ELEMENT]}/click`, {});
+  await showTree();
 }
 
 /** The place of the middle of a button. */
@@ -213,6 +227,101 @@ const button = (selector) =>
      return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null`,
     selector,
   );
+
+// A task is opened on the phone as a person does it, by a finger on its card, and the log tells what the card got.
+
+/** Brings the card into sight, starts to record what the page gets and tells where the middle of the card is. */
+async function arm(id) {
+  const find = `const card = ${TASK_CARDS}.find((found) => found.querySelector('.num').textContent === '#' + arguments[0]);`;
+  await run(`${find} card.scrollIntoView({ block: 'center', inline: 'center' })`, id);
+  await sleep(1000);
+  return run(
+    `${find}
+     const name = (element) => element ? element.tagName.toLowerCase() + '.' + (element.getAttribute('class') ?? '').split(' ')[0] : 'nothing';
+     // One set of listeners for a page; a second tap on it only takes the card anew.
+     if (!window.__events) {
+       for (const type of ['touchstart', 'touchend', 'pointerdown', 'pointerup', 'pointercancel', 'mouseover', 'click']) {
+         document.addEventListener(type, (event) => {
+           const at = event.changedTouches?.[0] ?? event;
+           const { card, box } = window.__aimed;
+           window.__events.push({ type, inside: card.contains(event.target), target: name(event.target), x: Math.round(at.clientX - box.x), y: Math.round(at.clientY - box.y) });
+         }, { capture: true, passive: true });
+       }
+     }
+     const box = card.getBoundingClientRect();
+     const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+     const under = document.elementFromPoint(point.x, point.y);
+     window.__aimed = { card, box };
+     window.__events = [];
+     return { ...point, width: Math.round(box.width), height: Math.round(box.height), under: name(under) + (card.contains(under) ? ' of the card' : ' NOT of the card'), scale: visualViewport.scale }`,
+    id,
+  );
+}
+
+async function tapCard(id, name, quickTwice) {
+  const at = await arm(id);
+  await act(quickTwice ? [to(at), down, up, pause(100), down, up] : [to(at), down, up]);
+  const end = Date.now() + 5000;
+  let opened = false;
+  while (!opened && Date.now() < end) {
+    await sleep(250);
+    opened = (await run(`return document.querySelector('[data-part="selected-card"] .num')?.textContent ?? null`)) === `#${id}`;
+  }
+  await sleep(1000);
+  const { events, scale } = await run('return { events: window.__events, scale: visualViewport.scale }');
+  console.log(`${name} on #${id}: point ${Math.round(at.width / 2)},${Math.round(at.height / 2)} in a card ${at.width}x${at.height}, under it ${at.under}`);
+  const told = events.map((e) => `${e.type}@${e.x},${e.y}${e.inside ? '' : `(outside: ${e.target})`}`);
+  console.log(`  events: ${told.join(' ') || 'none'}`);
+  return { opened, events, before: at.scale, after: scale };
+}
+
+function whyNot(events) {
+  if (events.length === 0) return 'no event reached the page, the touch of the script is at fault';
+  if (!events.some((event) => event.inside)) return 'the touch landed outside the card, the script is at fault';
+  if (events.some((event) => event.type === 'pointercancel')) return 'Safari took the touch away (pointercancel)';
+  if (!events.some((event) => event.inside && event.type === 'click')) return 'the card got the touch and no click, the point of the script is not at fault';
+  return 'the card got the click and did not open, the board is at fault';
+}
+
+let loads = 0;
+/** A fresh page: nothing is selected, unless the address names a task, and nothing is zoomed. */
+async function reload(origin, hash = '') {
+  await collectErrors(DEMO);
+  await call('POST', `${session}/url`, { url: `${origin}/?load=${++loads}${hash}` });
+  await loaded();
+}
+
+async function openTreeWithFinger(origin) {
+  await loaded();
+  const [first, second] = await see(
+    'two task cards',
+    `const found = ${TASK_CARDS};
+     return found.length > 1 ? found.slice(0, 2).map((card) => card.querySelector('.num').textContent.slice(1)) : null`,
+  );
+
+  await step('one tap on a task card opens the task', async () => {
+    const one = await tapCard(first, 'tap 1', false);
+    if (one.opened) return console.log(`taps needed to open #${first}: 1`);
+    const two = await tapCard(first, 'tap 2', false);
+    if (two.opened) throw new Error(`taps needed to open #${first}: 2; after the first, ${whyNot(one.events)}`);
+    throw new Error(`#${first} is not opened by 2 taps; ${whyNot(two.events)}`);
+  });
+
+  // What two quick taps do is only told: it does not fail the walk.
+  await reload(origin);
+  try {
+    const quick = await tapCard(second, 'quick double tap (100 ms)', true);
+    console.log(`note: quick double tap on #${second}: task opened: ${quick.opened ? 'yes' : 'no'}; page scale ${quick.before} before, ${quick.after} after`);
+  } catch (error) {
+    console.log(`not checked: quick double tap: ${error.message}`);
+  }
+  await picture('quick double tap on a task card');
+
+  // The other gestures do not depend on the taps above.
+  console.log(`the tree of #${first} is opened by its address for the other gestures`);
+  await reload(origin, `#${first}`);
+  await showTree();
+}
 
 async function mouseWalk() {
   if (!(await step('the tree of a task', openTree))) return;
@@ -239,8 +348,8 @@ async function mouseWalk() {
 
 const view = () => run(`return document.querySelector('.tree-stage').style.transform`);
 
-async function fingerWalk() {
-  if (!(await step('the tree of a task', openTree))) return;
+async function fingerWalk(origin) {
+  if (!(await step('the tree of a task', () => openTreeWithFinger(origin)))) return;
   // On a narrow screen the tree may start out of sight.
   await step('a tap on Fit brings the tree into sight', async () => {
     const fit = await see(
