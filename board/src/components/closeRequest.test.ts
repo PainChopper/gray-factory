@@ -43,11 +43,11 @@ test('`Esc` closes one level and is taken from the browser, which would ask the 
   }
 });
 
-test('without `CloseWatcher` `Esc` closes one level and stays with the browser', () => {
+test('without `CloseWatcher` `Esc` closes one level and is taken from the browser, which would close a dialog with it', () => {
   const page = new EventTarget();
   let closed = 0;
   onCloseRequest(page, () => closed++);
-  assert.strictEqual(press(page, 'Escape').defaultPrevented, false);
+  assert.strictEqual(press(page, 'Escape').defaultPrevented, true);
   assert.strictEqual(closed, 1);
 });
 

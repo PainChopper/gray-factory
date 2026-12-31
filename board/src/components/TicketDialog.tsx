@@ -4,6 +4,7 @@ import { ticketNumber } from '../layout/ticketLinks';
 import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
 import type { TicketHistoryEntry } from '../ticketNav';
 import { ClientTrail } from './ClientTrail';
+import { onCloseRequest } from './closeRequest';
 import { Markdown, type DocumentTab } from './Markdown';
 import { partMark } from './pageParts';
 import { RolePlate } from './RolePlate';
@@ -75,6 +76,13 @@ export function TicketDialog({
     return () => dialog.close();
   }, []);
   useImperativeHandle(ref, () => dialogRef.current!, []);
+
+  // `Esc` or "back" on Android first gives the expanded window its usual size: this takes the request before the dialog,
+  // which would close the window.
+  useEffect(() => {
+    if (!fullScreen) return;
+    return onCloseRequest(window, () => setFullScreen(false));
+  }, [fullScreen]);
 
   useEffect(() => {
     if (bodyRef.current) {
@@ -194,12 +202,12 @@ export function TicketDialog({
             type="button"
             className="btn ghost dlg-btn"
             aria-pressed={fullScreen}
-            title={fullScreen ? 'Back to the window' : 'Full screen'}
+            title={fullScreen ? 'Back to the window (Esc)' : 'Full screen'}
             onClick={() => setFullScreen(!fullScreen)}
           >
             {fullScreen ? 'Exit full screen' : 'Full screen'}
           </button>
-          <button type="button" className="btn ghost dlg-btn" aria-label="Close" title="Close (Esc)" onClick={onClose}>
+          <button type="button" className="btn ghost dlg-btn" aria-label="Close" title={fullScreen ? 'Close' : 'Close (Esc)'} onClick={onClose}>
             &times;
           </button>
         </header>

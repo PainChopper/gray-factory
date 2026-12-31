@@ -32,11 +32,11 @@ tickets, or shows the `BLOCKED` or `OUT_OF_SCOPE` section of a report.
 The ticket window is a `<dialog>` opened with `showModal()`: the browser keeps the focus inside, closes the window by `Esc`
 and gives the focus back. It lies above every `z-index`, and nothing outside it takes a click, so `App` holds its element,
 and the balloon and `AddressMiss` are drawn inside it while it is open. `Esc` closes one layer at a time: a balloon or a
-tooltip, the window, the review form, the full screen of the task. On Android "back" closes the balloon a finger has
-opened, the window, the form and the full screen in the same way, but not a tooltip or the balloon of a mouse. A balloon
-also goes with the full screen, with the selected task and when the confirmation or the note form opens or closes. The
-balloon takes the key with `preventDefault`, or else the browser would close the window as well; the task panel does not
-listen while a window is open.
+tooltip, the full screen of the window, the window, the review form, the full screen of the task. On Android "back" closes
+the balloon a finger has opened, the full screen of the window, the window, the form and the full screen of the task in the
+same way, but not a tooltip or the balloon of a mouse. A balloon also goes with the full screen, with the selected task and
+when the confirmation or the note form opens or closes. The balloon takes the key with `preventDefault`, or else the
+browser would close the window as well; the task panel does not listen while a window is open.
 
 Error boundaries stand around the whole page, each role box, each task column, the task panel, the tickets inside that
 panel, the ticket window and the content of the balloon. A part that fails to render leaves the others on the screen. The

@@ -19,21 +19,18 @@ export function onCloseRequest(page: CloseTarget, close: () => void): () => void
   const onKey = (event: Event) => {
     if (isEscape(event) && !('isComposing' in event && event.isComposing)) close();
   };
-  page.addEventListener('keydown', onKey);
-  const stopListening = () => page.removeEventListener('keydown', onKey);
-  if (!page.CloseWatcher) return stopListening;
-
-  // `Esc` stays with the listeners of the key: the browser would ask the watcher to close as well. Capture phase: a tooltip
-  // stops the key before it gets to the listener above, and would leave it to the watcher.
+  // `Esc` stays with the listeners of the key: the browser would close an open dialog with it, or ask the watcher to close
+  // as well. Capture phase: a tooltip stops the key before it gets to the listener above, and would leave it to the browser.
   const claim = (event: Event) => {
     if (isEscape(event)) event.preventDefault();
   };
+  page.addEventListener('keydown', onKey);
   page.addEventListener('keydown', claim, { capture: true });
-  const watcher = new page.CloseWatcher();
-  watcher.onclose = close;
+  const watcher = page.CloseWatcher ? new page.CloseWatcher() : null;
+  if (watcher) watcher.onclose = close;
   return () => {
-    stopListening();
+    page.removeEventListener('keydown', onKey);
     page.removeEventListener('keydown', claim, { capture: true });
-    watcher.destroy();
+    watcher?.destroy();
   };
 }
