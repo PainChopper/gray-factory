@@ -1,0 +1,213 @@
+name: Install from the README on macOS
+
+# Two independent jobs. `install` runs the Quick start of README.md on a clean Mac against the published main, then the
+# tests and Safari. `page` walks through the board of this branch in Safari on the Mac and in an iPhone simulator.
+# Nothing is published and the repository is not changed.
+on:
+  push:
+    branches: [ci/macos-install]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env:
+      LOGS: ${{ github.workspace }}/logs
+    defaults:
+      run:
+        # bash with -e and -o pipefail: a failure before `| tee` fails the step.
+        shell: bash
+    steps:
+      # This branch: the Safari script and global.json. The product is cloned below, as the README says.
+      - uses: actions/checkout@v7
+        with:
+          path: ci
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: ci/global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Record the machine and the tools
+        run: |
+          mkdir -p "$LOGS"
+          {
+            sw_vers
+            uname -m
+            sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+            git --version
+            node --version
+            npm --version
+            dotnet --info
+            defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString
+            safaridriver --version
+          } 2>&1 | tee "$LOGS/01-versions.log"
+
+      # Quick start: the commands and their order are those of README.md.
+      # Added here: a log of each command; the board is started in the background.
+      - name: git clone
+        run: |
+          git clone https://github.com/PainChopper/gray-factory.git 2>&1 | tee "$LOGS/02-clone.log"
+          git -C gray-factory log -1 --oneline 2>&1 | tee -a "$LOGS/02-clone.log"
+
+      - name: npm --prefix board ci
+        id: npm_ci
+        working-directory: gray-factory
+        run: npm --prefix board ci 2>&1 | tee "$LOGS/03-npm-ci.log"
+
+      - name: npm --prefix board run build
+        working-directory: gray-factory
+        run: npm --prefix board run build 2>&1 | tee "$LOGS/04-npm-build.log"
+
+      - name: dotnet build
+        id: dotnet_build
+        working-directory: gray-factory
+        run: dotnet build GrayFactory.Mcp.slnx -c Release 2>&1 | tee "$LOGS/05-dotnet-build.log"
+
+      - name: Create the empty database
+        working-directory: gray-factory
+        run: |
+          {
+            mkdir ../gray-factory-runtime
+            echo "" | dotnet src/GrayFactory.Mcp.Server/bin/Release/net10.0/GrayFactory.Mcp.Server.dll --runtime-root ../gray-factory-runtime
+            ls -l ../gray-factory-runtime/state.db
+          } 2>&1 | tee "$LOGS/06-database.log"
+
+      - name: Start the board
+        working-directory: gray-factory
+        run: |
+          nohup dotnet src/GrayFactory.Board/bin/Release/net10.0/GrayFactory.Board.dll --runtime-root ../gray-factory-runtime > "$LOGS/07-board.log" 2>&1 &
+
+      - name: The page, its script, its style and /api/board answer 200
+        id: answers
+        run: |
+          base=http://127.0.0.1:5180
+          get() {
+            code=$(curl -sS --retry 60 --retry-delay 1 --retry-connrefused -o "$2" -w '%{http_code}' "$base$1")
+            echo "$code $1"
+            test "$code" = 200
+          }
+          {
+            get / "$LOGS/page.html"
+            script=$(grep -oE '/assets/[^"]+\.js' "$LOGS/page.html")
+            style=$(grep -oE '/assets/[^"]+\.css' "$LOGS/page.html")
+            get "$script" /dev/null
+            get "$style" /dev/null
+            get /api/board "$LOGS/api-board.json"
+          } 2>&1 | tee "$LOGS/08-answers.log"
+
+      # The empty board shows almost nothing, so the ticket tree is looked at in the demo. Not a part of Quick start.
+      - name: Build the demo
+        id: demo
+        working-directory: gray-factory
+        run: npm --prefix board run build:demo 2>&1 | tee "$LOGS/09-demo-build.log"
+
+      - name: Serve the demo
+        if: ${{ !cancelled() && steps.demo.outcome == 'success' }}
+        working-directory: gray-factory/board
+        run: |
+          nohup npx vite preview --config vite.demo.config.ts --host 127.0.0.1 --port 5181 --strictPort > "$LOGS/10-demo-server.log" 2>&1 &
+          curl -fsS --retry 60 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:5181/
+
+      - name: Open the board and the demo in Safari
+        if: ${{ !cancelled() && steps.answers.outcome == 'success' }}
+        run: |
+          safaridriver -p 4444 > "$LOGS/11-safaridriver.log" 2>&1 &
+          driver=$!
+          trap 'kill "$driver"' EXIT
+          BOARD_URL=http://127.0.0.1:5180 OUT="$LOGS/safari" node ci/.github/workflows/macos-install-safari.mjs 2>&1 | tee "$LOGS/12-safari.log"
+
+      # The two test runs do not depend on each other or on Safari; a failed one still turns the run red.
+      - name: dotnet test
+        if: ${{ !cancelled() && steps.dotnet_build.outcome == 'success' }}
+        working-directory: gray-factory
+        run: dotnet test GrayFactory.Mcp.slnx -c Release --no-build 2>&1 | tee "$LOGS/13-dotnet-test.log"
+
+      - name: npm --prefix board test
+        if: ${{ !cancelled() && steps.npm_ci.outcome == 'success' }}
+        working-directory: gray-factory
+        run: npm --prefix board test 2>&1 | tee "$LOGS/14-npm-test.log"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: macos-install
+          path: logs
+          if-no-files-found: warn
+
+  # The page of this branch, not of the published main.
+  page:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    env:
+      LOGS: ${{ github.workspace }}/logs
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Build the demo of this branch
+        run: |
+          mkdir -p "$LOGS"
+          {
+            git log -1 --oneline
+            sw_vers
+            uname -m
+            node --version
+            safaridriver --version
+            xcodebuild -version
+          } 2>&1 | tee "$LOGS/01-versions.log"
+          npm --prefix board ci 2>&1 | tee "$LOGS/02-npm-ci.log"
+          npm --prefix board run build:demo 2>&1 | tee "$LOGS/03-demo-build.log"
+
+      - name: Serve the demo
+        working-directory: board
+        run: |
+          nohup npx vite preview --config vite.demo.config.ts --host 127.0.0.1 --port 5181 --strictPort > "$LOGS/04-demo-server.log" 2>&1 &
+          curl -fsS --retry 60 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:5181/
+
+      - name: Safari on the Mac, with a mouse
+        id: mac
+        run: |
+          safaridriver -p 4444 > "$LOGS/05-safaridriver-mac.log" 2>&1 &
+          driver=$!
+          trap 'kill "$driver"' EXIT
+          OUT="$LOGS/safari-mac" node .github/workflows/macos-install-safari.mjs 2>&1 | tee "$LOGS/06-safari-mac.log"
+
+      - name: Safari in an iPhone simulator, with a finger
+        if: ${{ !cancelled() && (steps.mac.outcome == 'success' || steps.mac.outcome == 'failure') }}
+        run: |
+          # The iPhone 17 of the newest iOS of the image.
+          udid=$(xcrun simctl list devices available -j | node -e '
+            const { devices } = JSON.parse(require("fs").readFileSync(0));
+            const ios = Object.keys(devices).filter((name) => name.includes(".iOS-")).sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+            console.log(ios.flatMap((name) => devices[name]).find((device) => device.name === "iPhone 17").udid);
+          ')
+          xcrun simctl bootstatus "$udid" -b 2>&1 | tee "$LOGS/07-simulator.log"
+          xcrun simctl list devices booted | tee -a "$LOGS/07-simulator.log"
+          safaridriver -p 4445 > "$LOGS/08-safaridriver-iphone.log" 2>&1 &
+          driver=$!
+          trap 'kill "$driver"' EXIT
+          WEBDRIVER_URL=http://127.0.0.1:4445 SIMULATOR="$udid" OUT="$LOGS/safari-iphone" node .github/workflows/macos-install-safari.mjs 2>&1 | tee "$LOGS/09-safari-iphone.log"
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() }}
+        with:
+          name: macos-page
+          path: logs
+          if-no-files-found: warn
