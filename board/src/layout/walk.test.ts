@@ -60,6 +60,11 @@ function nodeOf(nodes: readonly LayoutPositionedNode[], id: string): LayoutPosit
   return nodes.find((n) => n.id === id)!;
 }
 
+/** How far apart two cards stand, sideways and up and down together. */
+function gapOf(a: LayoutPositionedNode, b: LayoutPositionedNode): number {
+  return Math.max(a.x - b.x - b.width, b.x - a.x - a.width, 0) + Math.max(a.y - b.y - b.height, b.y - a.y - a.height, 0);
+}
+
 /** Drags the branch of `id`, or the card alone. */
 function dragBy(nodes: readonly LayoutPositionedNode[], offsets: CardOffsets, id: string, dx: number, dy: number, withBranch = true): CardOffsets {
   const { x, y } = nodeOf(nodes, id);
@@ -127,10 +132,12 @@ test('the arrow of a called ticket is in sight from end to end: past the neighbo
 });
 
 test('an arrow that turns leaves a card at its bottom and comes in at its top, as all links of a tree do', () => {
-  for (const step of [['T0050', 7, 'T0102', 'in'], ['T0200', 7, 'T0103', 'out']] as const) {
-    const { nodes, edges } = callAll([step]).picture;
-    const [, , callerId, way] = step;
-    const { from, to } = linkOf(step);
+  // The second case: the room above its caller is left to an earlier ticket, so the arrow has to turn.
+  const cases: Step[][] = [[['T0050', 7, 'T0102', 'in']], [['T0050', 7, 'T0101', 'in'], ['T0200', 7, 'T0103', 'out']]];
+  for (const steps of cases) {
+    const { nodes, edges } = callAll(steps).picture;
+    const [, , callerId, way] = steps.at(-1)!;
+    const { from, to } = linkOf(steps.at(-1)!);
     const line = pathPoints(edges.find((e) => e.from === from && e.to === to)!.path);
     const card = nodeOf(nodes, callerId);
     const [x, y] = way === 'in' ? line.slice(-2) : line;
@@ -149,6 +156,62 @@ test('the second ticket of a task joins its folder: right under the first one, a
   // Its caller stands above the first ticket.
   const higher = callAll([['T0050', 7, 'T0101', 'in'], ['T0051', 7, 'T0090', 'in']]).picture.nodes;
   assert.ok(nodeOf(higher, 'T0051').y >= nodeOf(higher, 'T0050').y);
+});
+
+/** A chain of tickets, one right under another, with `leaves` under its last one: much higher than it is wide. */
+function tallTree(leaves: string[] = []) {
+  const chain = ['T0090', 'T0101', 'T0102', 'T0103', 'T0104', 'T0105', 'T0106', 'T0107'];
+  const ids = [...chain, ...leaves];
+  const links = [...chain.slice(1).map((id, i) => link(chain[i], id)), ...leaves.map((id) => link('T0107', id))];
+  return { ids, links, own: layoutTicketGraph(ids.map((id) => ({ id })), links) };
+}
+
+test('a place for a called ticket is looked for far along a tall tree', () => {
+  const tree = tallTree();
+  const links = [...tree.links, link('T0050', 'T0090'), link('T0050', 'T0101'), link('T0050', 'T0107')];
+  const walk = callTicket(NO_WALK, { own: tree.own, links }, { id: 'T0050', taskId: 7, callerId: 'T0107' });
+  // Two of its three links are at the top, and there it stands, though the chip is at the bottom.
+  const rise = nodeOf(tree.own.nodes, 'T0107').y - walk.tickets[0].y;
+  assert.ok(rise > 900, `${rise} px above its caller`);
+});
+
+test('a second ticket of a task stands next to the first one, not where its own arrows are shorter', () => {
+  // The first ticket is called from the top of a tall tree, the second one is linked to two cards at its bottom.
+  const leaves = ['T0120', 'T0121'];
+  const tree = tallTree(leaves);
+  const links = [...tree.links, link('T0050', 'T0090'), ...leaves.map((id) => link('T0051', id))];
+  const ground: Ground = { own: tree.own, links };
+  const first = callTicket(NO_WALK, ground, { id: 'T0050', taskId: 7, callerId: 'T0090' });
+  const walk = callTicket(first, ground, { id: 'T0051', taskId: 7, callerId: 'T0120' });
+  const { nodes } = addWalk(tree.own, walk, walkLinks(tree.ids, walk.tickets, links));
+  const [a, b] = ['T0050', 'T0051'].map((id) => nodeOf(nodes, id));
+  assert.ok(gapOf(a, b) <= 100, `${gapOf(a, b)} px apart`);
+  assertApart(nodes);
+});
+
+test('a third ticket of a task stands next to the second one, which is far from the folder of the task', () => {
+  const leaves = ['T0120', 'T0121'];
+  const tree = tallTree(leaves);
+  const links = [...tree.links, link('T0050', 'T0090'), link('T0051', 'T0090'), ...leaves.map((id) => link('T0052', id))];
+  const ground: Ground = { own: tree.own, links };
+  const two = ['T0050', 'T0051'].reduce((cur, id) => callTicket(cur, ground, { id, taskId: 7, callerId: 'T0090' }), NO_WALK);
+  // The owner has dragged the second ticket down, to where the arrows of the third one go.
+  const dragged = { ...two, offsets: new Map([['T0051', { dx: -300, dy: 900 }]]) };
+  const walk = callTicket(dragged, ground, { id: 'T0052', taskId: 7, callerId: 'T0120' });
+  const { nodes } = addWalk(tree.own, walk, walkLinks(tree.ids, walk.tickets, links));
+  const gap = gapOf(nodeOf(nodes, 'T0052'), nodeOf(nodes, 'T0051'));
+  assert.ok(gap <= 100, `${gap} px apart`);
+  assertApart(nodes);
+});
+
+test('a ticket linked to the bottom and to the top of a tall tree stands at the card whose chip has called it', () => {
+  const tree = tallTree();
+  const links = [...tree.links, link('T0090', 'T0050'), link('T0107', 'T0050')];
+  const walk = callTicket(NO_WALK, { own: tree.own, links }, { id: 'T0050', taskId: 7, callerId: 'T0107' });
+  const { nodes } = addWalk(tree.own, walk, walkLinks(tree.ids, walk.tickets, links));
+  const gap = gapOf(nodeOf(nodes, 'T0050'), nodeOf(nodes, 'T0107'));
+  assert.ok(gap <= 100, `${gap} px from its caller`);
+  assertApart(nodes);
 });
 
 test('a second ticket does not go close under a folder or a ticket of another task', () => {

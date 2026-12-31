@@ -15,11 +15,11 @@ export interface Search {
 const HARM_COST = 1600;
 /** The room beside a card in that search: lines that go round a card pass 22 px from it, and the place keeps clear of them. */
 const OPEN_GAP_X = GAP_X + 8;
-/** The steps up and down from the wanted height in the search of a place with its arrows in sight. */
+/** The steps up and down from the wanted height in the search of a place with its arrows in sight: 2880 px each way, so that it reaches along a tall tree. */
 const SEARCH_STEP = 48;
-const SEARCH_STEPS = 15;
+const SEARCH_STEPS = 60;
 /** So many of the cheapest places are looked at. */
-const MOST_PLACES = 400;
+const MOST_PLACES = 800;
 
 export interface OpenSearch {
   /** Beside any card, or at one of these x. */

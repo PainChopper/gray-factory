@@ -84,6 +84,9 @@ export function shownNodes(walk: Walk): LayoutPositionedNode[] {
 /** Nearer than this under something of another task a ticket is taken for one of that task. */
 const STRAY_GAP = 200;
 
+/** A pixel between a ticket and the nearest card of its task costs as much as so many pixels of its arrows. */
+const TASK_COST = 10;
+
 type Call = Pick<CalledTicket, 'id' | 'taskId' | 'callerId'>;
 
 /** The tree of the selected task as it is shown, and the links between all tickets. */
@@ -94,8 +97,8 @@ export interface Ground {
 
 /**
  * Puts a ticket of another task on the canvas, on any side of what stands there. The first one brings the folder of its
- * task with it, right above; the next ones join that folder. Nothing already standing moves. `fallback` stands for the
- * place of the caller when it is not on the canvas.
+ * task with it, right above; the next ones join that folder, near the tickets of the task. Nothing already standing moves.
+ * `fallback` stands for the place of the caller when it is not on the canvas.
  */
 export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Point = { x: 0, y: 0 }): Walk {
   const { own, links } = ground;
@@ -121,19 +124,22 @@ export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Poi
     }
     return sum;
   };
-  /** The ways of the arrows of the ticket at `card`, and what the canvas grows by with `block`. */
+  /** The ways of the arrows of the ticket at `card`, the way to its caller, and what the canvas grows by with `block`. */
   const costWith = (card: LayoutPositionedNode, block: readonly LayoutPositionedNode[]) => {
     const ways = ends.reduce((sum, { from, to }) => sum + wayBetween(card, byId.get(from === card.id ? to : from)!), 0);
     const width = Math.max(shown.left + shown.width, ...block.map((n) => n.x + n.width + PAD_X)) - Math.min(shown.left, ...block.map((n) => n.x - PAD_X));
     const height = Math.max(shown.top + shown.height, ...block.map((n) => n.y + n.height + PAD_Y)) - Math.min(shown.top, ...block.map((n) => n.y - PAD_Y));
-    return ways + width - shown.width + TALL_COST * (height - shown.height);
+    // It comes up where the owner looks: the way to the card with the chip counts once more.
+    const from = byId.get(call.callerId);
+    return ways + (from ? wayBetween(card, from) : 0) + width - shown.width + TALL_COST * (height - shown.height);
   };
 
   const standing = walk.folders.get(call.taskId);
   if (standing) {
     const folder = byId.get(folderIdOf(call.taskId))!;
     // The line of a folder may run under a ticket of the same task: it belongs there as well.
-    const same = new Set(taskNodes(walk, call.taskId).map((n) => n.id));
+    const ofTask = taskNodes(walk, call.taskId);
+    const same = new Set(ofTask.map((n) => n.id));
     const foreign = taken.filter((n) => !same.has(n.id));
     const tied = !added.parents.has(call.id);
     // Right under a folder or a ticket of another task it would be taken for one of that task.
@@ -146,8 +152,8 @@ export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Poi
     };
     const costOf = (place: Point) => {
       const card = nodeAt(call.id, place, CARD_H, NO_OFFSETS);
-      // Rather a longer arrow than a ticket far from the folder of its task.
-      return costWith(card, [card]) + 2 * wayBetween(card, folder);
+      // Rather a longer arrow than a ticket far from the folder and the other tickets of its task.
+      return costWith(card, [card]) + TASK_COST * Math.min(...ofTask.map((n) => wayBetween(card, n)));
     };
     const place = findOpenPlace(CARD_W, CARD_H, taken, { columns: [folder.x], y: folder.y + FOLDER_H + FOLDER_GAP, down: true, costOf, harmAt });
     return { ...walk, tickets: [...walk.tickets, { ...call, ...place }] };
