@@ -116,7 +116,7 @@ export function useTreeTouch(
     if (!touch) return;
     if (event.touches.length === 0) touchRef.current = null;
     const opens = touch.tap ? taps.tap({ cardId: touch.cardId, time: touch.time, lifted: event.timeStamp }) : null;
-    if (!touch.tap) taps.forget();
+    if (!touch.tap) taps.forget(event.timeStamp);
     if ((!touch.tap || opens !== null) && event.cancelable) event.preventDefault();
     if (opens !== null) onDoubleTap(opens);
   };

@@ -34,7 +34,7 @@ interface Tap {
  */
 export function createTaps() {
   let last: Tap | null = null;
-  /** No other finger was lifted shortly before the last tap. */
+  /** No finger was lifted shortly before the last tap: neither that of a tap, nor one told to `forget`. */
   let isSingle = false;
   const tap = (next: Tap): string | null => {
     isSingle = last === null || next.time - last.lifted > DOUBLE_TAP_TIME;
@@ -49,9 +49,12 @@ export function createTaps() {
     last = { ...last, cardId: null };
     return cardId;
   };
-  /** The finger has moved the tree, or was not alone. */
-  const forget = () => {
-    last = null;
+  /**
+   * A finger that has moved the tree, or was not alone, is lifted. It opens nothing with the next tap, but that tap is
+   * not a single one shortly after it: Chromium may take a short move for the first tap of a pair.
+   */
+  const forget = (lifted: number) => {
+    last = { cardId: null, time: -Infinity, lifted };
   };
   return { tap, doubleClick, forget };
 }
