@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createGraph, isHot, light, placeNewcomers, setOptions, tick, type Graph } from './forces.ts';
+import { createGraph, dragTo, isHot, light, placeNewcomers, setOptions, tick, type Graph } from './forces.ts';
 import type { GraphData } from './graphData.ts';
 
 const size = { w: 1200, h: 800 };
@@ -137,4 +137,24 @@ test('with the tickets shown, a task under the pointer lights its tickets, their
   light(graph, task);
   assert.ok(task.tickets.every((ticket) => ticket.litTo === 1 && ticket.edges.every((e) => !e.on || (e.hiTo === 1 && e.a.litTo === 1 && e.b.litTo === 1))));
   assert.equal(graph.tasks[2].tickets[2].litTo, 0);
+});
+
+test('a dragged circle stays where it is put while the others give way, and a task brings its tickets', () => {
+  for (const pick of ['task', 'ticket'] as const) {
+    const graph = createGraph({
+      tasks: [1, 2, 3].map((id) => ({ id, title: `Task ${id}`, state: 'NEW' })),
+      tickets: [{ id: 'T0001', taskId: 1, role: 'CODER', title: 'Ticket', state: 'DONE' }],
+      taskEdges: [{ kind: 'blocks', from: 1, to: 2, weight: 0 }, { kind: 'via', from: 1, to: 3, weight: 5 }],
+      ticketEdges: [],
+    }, { mode: 'tickets' });
+    startLayout(graph, { w: 800, h: 600 });
+    const node = pick === 'task' ? graph.tasks[0] : graph.tickets[0];
+    const offset = graph.tickets[0].x - graph.tasks[0].x;
+    node.held = true;
+    graph.heatTo = .3;
+    dragTo(node, 400, -200);
+    if (pick === 'task') assert.ok(Math.abs(graph.tickets[0].x - 400 - offset) < 1e-9);
+    for (let i = 0; i < 30; i++) tick(graph, { w: 800, h: 600 });
+    assert.deepStrictEqual([node.x, node.y], [400, -200]);
+  }
 });

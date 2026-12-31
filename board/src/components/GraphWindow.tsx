@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import type { BoardAddress } from '../boardAddress';
 import type { BoardSnapshot } from '../model';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useModalDialog } from './useModalDialog';
@@ -8,7 +9,7 @@ import { useModalDialog } from './useModalDialog';
 const loadGraph = () => import('../task-graph/TaskGraph');
 
 /** The task graph in a window over the whole page. */
-export function GraphWindow({ board, onClose }: { board: BoardSnapshot; onClose: () => void }) {
+export function GraphWindow({ board, onOpen, onClose }: { board: BoardSnapshot; onOpen: (address: BoardAddress) => void; onClose: () => void }) {
   const dialog = useModalDialog(onClose);
   const title = useId();
   const [code, setCode] = useState<Awaited<ReturnType<typeof loadGraph>> | 'loading' | 'failed'>('loading');
@@ -42,7 +43,7 @@ export function GraphWindow({ board, onClose }: { board: BoardSnapshot; onClose:
   } else {
     content = (
       <ErrorBoundary part="the graph" resetKeys={[board]}>
-        <code.TaskGraph board={board} />
+        <code.TaskGraph board={board} onOpen={onOpen} />
       </ErrorBoundary>
     );
   }

@@ -54,7 +54,7 @@ tickets of the panel have two: the outer one takes a tree that cannot be laid ou
 | `src/layout/` | Layout of the ticket tree and routing of its arrows: functions without React |
 | `src/markdown/` | Links and images inside ticket texts |
 | `src/experiments/` | The visual settings: the window and the check box kept in a cookie |
-| `src/task-graph/` | The task graph: what it is drawn from, the forces, the camera, the names and the painting; the window shows a placeholder for now |
+| `src/task-graph/` | The task graph: what it is drawn from, the forces, the camera, the names, the painting, the mouse and the fingers |
 | `demo/` | The public demo: `api.ts` in place of `src/api.ts`, the data, a check of the built demo |
 | `.storybook/` | Storybook settings; the stories are next to the components |
 
@@ -116,9 +116,14 @@ constant in `src/experiments/useSwitch.ts`. The window has one unit, the task gr
 
 The `Graph` button beside `Tasks by state` opens the graph in a window over the whole page. Its code comes with the first
 opening; if the file is not there, the window offers to reload the page. `graphData` makes the tasks, tickets and links of
-the graph out of the answer of the board; a ticket whose task is not on the board is left out. The drawing is a
-placeholder (`TaskGraph.tsx`, `stubGraph.ts`): the linked tasks around a circle, a pair of tasks with no link of their own
-being joined from four links between their tickets.
+the graph out of the answer of the board; a ticket whose task is not on the board is left out. The graph is made when the
+window opens and does not follow the board after that.
+
+`TaskGraph.tsx` draws the window around a canvas. `graph.ts` runs the frames, which stop when nothing moves, and takes the
+mouse and the fingers; `forces.ts` places the circles, `camera.ts` scales and frames them, `labels.ts` places the names,
+`paint.ts` draws, `tip.ts` holds the words and the place of the tooltip. A circle shows its links and a tooltip under the
+pointer or after a tap, and can be dragged; the wheel and two fingers zoom; `Fit` shows everything again. A double click or
+a double tap closes the window and shows the task, and for a ticket the ticket in the tree, as its address does.
 
 Both windows are a `<dialog>` opened with `useModalDialog`: the browser closes it by `Esc` and by "back" on Android and
 gives the focus back to the button. An address typed into the open tab closes them.

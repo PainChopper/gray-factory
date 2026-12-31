@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchDocuments, postReview } from './api';
-import { addressOf, findOnBoard } from './boardAddress';
+import { addressOf, findOnBoard, type BoardAddress, type FoundOnBoard } from './boardAddress';
 import { AddressMiss } from './components/AddressMiss';
 import { AgeLegend } from './components/AgeLegend';
 import { BalloonProvider } from './components/Balloon';
@@ -127,17 +127,27 @@ export function App() {
   const openedTicket = currentNav && (ticketsByNumber.get(currentNav.ticketId) ?? null);
   const { waiting, settle } = useBoardAddress(addressOf(selection.taskId, selection.pointed?.ticketId ?? null, openedTicket && currentNav), dropTicket, closePanel);
   const found = snapshot && waiting ? findOnBoard(waiting, tasksById, ticketsByNumber) : null;
-  // During the render, so that the board is not drawn without it first; `settle` makes the condition false.
-  if (found) {
-    const { taskId, ticket } = found;
-    settle();
+  /** Shows what an address names: the task with its tree, the ticket in it or in its window. */
+  const show = ({ taskId, ticket }: FoundOnBoard) => {
     setNav(ticket?.tab ? openAt(ticket.ticketId, ticket.tab) : NO_TICKET);
     if (taskId !== null) {
       setSelection((prev) => openLink(prev, taskId, ticket?.ticketId ?? null));
       setPicks((count) => count + 1);
       setMoves((count) => count + 1);
     }
+  };
+  // During the render, so that the board is not drawn without it first; `settle` makes the condition false.
+  if (found) {
+    settle();
+    show(found);
   }
+
+  /** A double click in the graph: the window goes, and the board shows what was clicked as by its address. */
+  const openFromGraph = (address: BoardAddress) => {
+    closePanel();
+    const asked = findOnBoard(address, tasksById, ticketsByNumber); // it may have left the board since the graph was made
+    if (asked) show(asked);
+  };
 
   const now = snapshot?.generatedAt ?? new Date().toISOString();
   const selectedTask = selection.taskId === null ? null : (tasksById.get(selection.taskId) ?? null);
@@ -231,7 +241,7 @@ export function App() {
       )}
       {panel === 'graph' && snapshot && (
         <ErrorBoundary part="the graph window" resetKeys={[snapshot]} onClose={closePanel}>
-          <GraphWindow board={snapshot} onClose={closePanel} />
+          <GraphWindow board={snapshot} onOpen={openFromGraph} onClose={closePanel} />
         </ErrorBoundary>
       )}
       {ticketWindow ? createPortal(addressMiss, ticketWindow) : addressMiss}

@@ -732,13 +732,23 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 .graph-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:14px 20px}
 .graph-head h2{margin:0;font-size:1.2em;font-weight:500;color:var(--accent)}
 .graph-window>.empty,.graph-window>.error,.graph-window>.part-error{margin:0 20px;align-self:stretch}
-.graph-picture{flex:1;min-height:0;width:100%}
-.graph-count{padding:8px 20px 14px;color:var(--muted);font-size:.85em}
-.graph-edge{stroke:var(--edge-tree);stroke-width:1.5}
-.graph-edge[data-kind=blocks]{stroke:var(--branch)}
-.graph-edge[data-kind=related]{stroke:var(--edge-forward)}
-.graph-task circle{fill:var(--sc)}
-.graph-task text{fill:var(--ink);font:600 14px var(--mono);text-anchor:middle;dominant-baseline:middle}
-.graph-task[data-st=NEW]{--sc:var(--s-new)}.graph-task[data-st=IN_PROGRESS]{--sc:var(--s-prog)}.graph-task[data-st=PAUSED]{--sc:var(--s-paus)}
-.graph-task[data-st=BLOCKED]{--sc:var(--s-blk)}.graph-task[data-st=IN_REVIEW]{--sc:var(--s-rev)}.graph-task[data-st=DONE]{--sc:var(--s-done)}
-.graph-task[data-st=CANCELLED]{--sc:var(--s-canc)}
+.graph-tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:0 20px 10px}
+.graph-modes{display:flex;gap:6px}
+.graph-modes [aria-pressed=true]{background:#1c514e;border-color:#1c514e;color:#b5f0ea}
+.graph-stage{position:relative;flex:1;min-height:0;overflow:hidden}
+.graph-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.graph-stage canvas.over{cursor:pointer}
+.graph-stage canvas.moving{cursor:grabbing}
+.graph-none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;color:var(--muted);text-align:center;pointer-events:none}
+.graph-tip{position:absolute;left:0;top:0;width:max-content;max-width:min(320px,calc(100% - 16px));background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 28px #0008;padding:10px 12px;pointer-events:none;visibility:hidden;opacity:0;transition:opacity .12s}
+.graph-tip.on{visibility:visible;opacity:1}
+.graph-tip-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.graph-tip-head b{font-family:var(--mono)}
+.graph-tip-role{color:#10201f;border-radius:6px;padding:1px 7px;font-size:.78em;font-weight:600}
+.graph-tip-title{margin-top:6px;overflow-wrap:anywhere}
+.graph-tip-more{margin-top:6px;color:var(--muted);font-size:.85em;overflow-wrap:anywhere}
+.graph-count{padding:8px 20px 14px;color:var(--muted);font-size:.85em;min-height:40px}
+/* neither a wheel nor a finger over the graph window moves the board under it */
+:root:has(.graph-window[open]){overflow:hidden}
+.graph-window{overscroll-behavior:none;touch-action:none}
+@media (prefers-reduced-motion:reduce){.graph-tip{transition:none}}

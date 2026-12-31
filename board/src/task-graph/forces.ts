@@ -245,10 +245,18 @@ export function placeNewcomers(graph: Graph) {
 export const isHot = (graph: Graph) => graph.heat > 0 || graph.heatTo > 0;
 export function warm(graph: Graph, heat: number) { graph.heat = Math.max(graph.heat, heat); }
 
-/** Moves a task and takes its tickets along. */
+/** Moves a task and takes its tickets along, but not one that is held: it stays under the pointer. */
 function shift(t: TaskNode, dx: number, dy: number) {
   t.x += dx; t.y += dy;
-  for (const k of t.tickets) { k.x += dx; k.y += dy; }
+  for (const k of t.tickets) if (!k.held) { k.x += dx; k.y += dy; }
+}
+
+/** Puts a dragged circle at (x, y); a task brings its tickets. */
+export function dragTo(n: GraphNode, x: number, y: number) {
+  const dx = x - n.x, dy = y - n.y;
+  for (const moved of n.kind === 'task' ? [n, ...n.tickets] : [n]) {
+    moved.x += dx; moved.y += dy; moved.px = moved.x; moved.py = moved.y;
+  }
 }
 
 /** One step of the forces. `size` is the free part of the window: the graph takes its shape. */
