@@ -4,7 +4,7 @@ import { applyCardOffsets, isShifted } from './cardDrags.ts';
 import type { LayoutPositionedNode, TicketLayoutResult } from './picture.ts';
 import { computeLayoutStructuralKey, layoutTicketGraph } from './ticketLayout.ts';
 import { splitLinks } from './ticketLinks.ts';
-import { enterTask, NO_WALK, shownNodes, stepAside, withoutStrays, type Walk } from './walk.ts';
+import { enterTask, NO_WALK, pushCalled, pushFrom, shownNodes, stepAside, withoutStrays, type Walk } from './walk.ts';
 
 /** What the board says about the selected task, as far as its tree is laid out from it. */
 export interface TreeSource {
@@ -50,11 +50,14 @@ export function openTree(source: TreeSource, savedDrags: Drags): TaskTree {
   return { taskId: source.taskId, key: source.key, layout: layOut(source), drags: savedDrags, walk: NO_WALK };
 }
 
+/** The owner has dragged the card, or it stays with a dragged parent. */
+const isDragged = ({ byOwner, byParent }: Drags, { id }: LayoutPositionedNode) => byOwner.has(id) || byParent.has(id);
+
 /**
  * The tree that goes with what the board says now. A poll has changed the tickets of the task or their links: it is laid
  * out anew, and the cards stay where they are as far as they can. The folder of another task has been double-clicked:
- * that task becomes the tree, and what stands on the canvas stays. Otherwise it is the same object: the arrows and the
- * cards are drawn anew only for another one.
+ * that task becomes the tree, and the rest of the canvas stands beside it. Otherwise it is the same object: the arrows
+ * and the cards are drawn anew only for another one.
  */
 export function followBoard(tree: TaskTree, source: TreeSource, { savedDrags, taskOf, isSeen }: TreeSurroundings): TaskTree {
   const { taskId, key, links } = source;
@@ -67,8 +70,19 @@ export function followBoard(tree: TaskTree, source: TreeSource, { savedDrags, ta
   }
   const called = shownNodes(tree.walk);
   const next = regrowTree(tree, layout, called, (n) => isShifted(tree.walk.offsets, n.id), isSeen);
-  const walk = stepAside(tree.walk, { own: applyCardOffsets(next.layout, next.drags.offsets), links }, [...own.nodes, ...called]);
-  return { taskId, key, layout: next.layout, drags: next.drags, walk };
+  const nextOwn = applyCardOffsets(next.layout, next.drags.offsets);
+  // A card that has stood by a dragged one may be back in the tree now: each time counts with its own drags.
+  const push = pushFrom(tree.walk, own.nodes.filter((n) => !isDragged(tree.drags, n)), nextOwn.nodes.filter((n) => !isDragged(next.drags, n)));
+  const before = [...own.nodes, ...called];
+  if (!push) return { taskId, key, layout: next.layout, drags: next.drags, walk: stepAside(tree.walk, { own: nextOwn, links }, before) };
+  // A card of the tree that the owner has put on that side goes along: his drag of it gets longer.
+  const offsets = new Map(next.drags.offsets);
+  for (const { id } of nextOwn.nodes.filter((n) => isDragged(next.drags, n) && push.takes(n))) {
+    const { dx, dy } = offsets.get(id) ?? { dx: 0, dy: 0 };
+    offsets.set(id, { dx: dx + push.by.x, dy: dy + push.by.y });
+  }
+  const walk = stepAside(pushCalled(tree.walk, push), { own: applyCardOffsets(next.layout, offsets), links }, before);
+  return { taskId, key, layout: next.layout, drags: { ...next.drags, offsets }, walk };
 }
 
 /** The owner has called, closed or moved tickets of other tasks. Closing one may leave cards with no line to the tree: they go along. */

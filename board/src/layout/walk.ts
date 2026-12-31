@@ -1,9 +1,10 @@
+import { keepApart, standApart, TALL_COST, wayBetween, type Push } from './apart.ts';
 import { applyCardOffsets, isShifted, type CardOffsets } from './cardDrags.ts';
 import { ARC_PORT, CARD_HARM, comesNear, CROSS_HARM, crosses, drawnLine, linkCurve, openWay, runsUnder, TREE_PORT, type DrawnLine } from './openWay.ts';
 import { CARD_H, CARD_W, moveLayout, PAD_X, PAD_Y, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './picture.ts';
 import { DIRECT_GAP } from './sideArcs.ts';
 import { pathRepeatTest, splitLinks, ticketNumber, type CanvasLink, type LayoutTicketEdgeInput } from './ticketLinks.ts';
-import { findOpenPlace, findPlace, GAP_X, GAP_Y, overlap } from './freePlace.ts';
+import { findOpenPlace, findPlace, overlap } from './freePlace.ts';
 import { stayShift } from './regrow.ts';
 import { pathPoints, type Point } from './linePath.ts';
 
@@ -27,11 +28,16 @@ export interface Walk {
   lit: ReadonlySet<string>;
   /** The drags of these cards and folders; the drags of the task's own cards are kept apart. */
   offsets: CardOffsets;
+  /**
+   * The tickets carried over from the former canvas: those that stood there when the folder of the selected task was
+   * double-clicked. The board keeps them and their folders beside the tree, and never calls one of them again.
+   */
+  carried: ReadonlySet<string>;
 }
 
 const NO_OFFSETS: CardOffsets = new Map();
 
-export const NO_WALK: Walk = { tickets: [], folders: new Map(), lit: new Set(), offsets: new Map() };
+export const NO_WALK: Walk = { tickets: [], folders: new Map(), lit: new Set(), offsets: NO_OFFSETS, carried: new Set() };
 
 const chipKey = (cardId: string, ticketId: string) => `${cardId}>${ticketId}`;
 
@@ -75,15 +81,8 @@ export function shownNodes(walk: Walk): LayoutPositionedNode[] {
   return [...walk.folders.keys()].flatMap((taskId) => taskNodes(walk, taskId));
 }
 
-/** The field is about twice as wide as it is high: a canvas that grows in height is made smaller sooner. */
-const TALL_COST = 2;
 /** Nearer than this under something of another task a ticket is taken for one of that task. */
 const STRAY_GAP = 200;
-
-/** How far apart two cards stand, sideways and up and down together. */
-function wayBetween(a: LayoutPositionedNode, b: LayoutPositionedNode): number {
-  return Math.max(a.x - b.x - b.width, b.x - a.x - a.width, 0) + Math.max(a.y - b.y - b.height, b.y - a.y - a.height, 0);
-}
 
 type Call = Pick<CalledTicket, 'id' | 'taskId' | 'callerId'>;
 
@@ -179,7 +178,8 @@ function closeWhere(walk: Walk, closes: (ticket: CalledTicket) => boolean): Walk
   const tickets = walk.tickets.filter((ticket) => !closes(ticket));
   const folders = new Map([...walk.folders].filter(([taskId]) => tickets.some((ticket) => ticket.taskId === taskId)));
   const gone = new Set(walk.tickets.filter(closes).map((ticket) => ticket.id));
-  const next = { ...walk, tickets, folders, lit: litWhere(walk.lit, (id) => !gone.has(id)) };
+  const carried = new Set([...walk.carried].filter((id) => !gone.has(id)));
+  const next = { ...walk, tickets, folders, lit: litWhere(walk.lit, (id) => !gone.has(id)), carried };
   const kept = new Set(shownNodes(next).map((n) => n.id));
   return { ...next, offsets: new Map([...walk.offsets].filter(([id]) => kept.has(id))) };
 }
@@ -244,11 +244,67 @@ export function pressChip(walk: Walk, ground: Ground, call: Call): Walk {
   return holdsCaller(closed) && !holdsCaller(closeStrays(closed, ownIds, ground.links)) ? closeTicket(out, call.callerId) : closed;
 }
 
-/** `Reset Layout`: everything called is placed anew, in the order of the calls. */
+/** The carried cards and their folders where they are shown. */
+function carriedNodes(walk: Walk): LayoutPositionedNode[] {
+  const ids = new Set(walk.tickets.filter(({ id }) => walk.carried.has(id)).flatMap(({ id, taskId }) => [id, folderIdOf(taskId)]));
+  return shownNodes(walk).filter((n) => ids.has(n.id));
+}
+
+/** Moves the given cards and folders together with their drags. */
+function moveCalled(walk: Walk, ids: ReadonlySet<string>, { x, y }: Point): Walk {
+  const move = <T extends Point>(id: string, place: T): T => (ids.has(id) ? { ...place, x: place.x + x, y: place.y + y } : place);
+  return {
+    ...walk,
+    tickets: walk.tickets.map((ticket) => move(ticket.id, ticket)),
+    folders: new Map([...walk.folders].map(([taskId, place]) => [taskId, move(folderIdOf(taskId), place)])),
+  };
+}
+
+/** Moves the carried cards beside the tree unless they stand there. */
+function setCarriedApart(walk: Walk, { own, links }: Ground): Walk {
+  const carried = carriedNodes(walk);
+  const [ownById, carriedById] = [own.nodes, carried].map((nodes) => new Map(nodes.map((n) => [n.id, n])));
+  const arrows = walkLinks([...ownById.keys()], walk.tickets, links).links.flatMap(({ from, to }) => {
+    const card = ownById.get(from) ?? ownById.get(to);
+    const called = carriedById.get(from) ?? carriedById.get(to);
+    return card && called ? [[card, called] as const] : [];
+  });
+  return moveCalled(walk, new Set(carriedById.keys()), standApart(own.nodes, carried, arrows));
+}
+
+/**
+ * How a tree that a poll has changed from `before` pushes on the carried cards it has grown up to. The dragged ones do not
+ * tell the side where the rest stands, unless all of them have been dragged. The dragged cards of the tree are not given.
+ */
+export function pushFrom(walk: Walk, before: readonly LayoutPositionedNode[], own: readonly LayoutPositionedNode[]): Push | null {
+  const carried = carriedNodes(walk);
+  const undragged = carried.filter((n) => !isShifted(walk.offsets, n.id));
+  return keepApart(before, own, carried, undragged.length > 0 ? undragged : carried);
+}
+
+/**
+ * Pushes on all that `takes` tells of. The place of a carried card that stays goes on too, and its drag makes up for that:
+ * it is shown where it was, and the places keep the order that `Reset Layout` goes back to.
+ */
+export function pushCalled(walk: Walk, { by, takes }: Push): Walk {
+  const stays = carriedNodes(walk).filter((n) => !takes(n));
+  const offsets = new Map(walk.offsets);
+  for (const { id } of stays) {
+    const { dx, dy } = offsets.get(id) ?? { dx: 0, dy: 0 };
+    offsets.set(id, { dx: dx - by.x, dy: dy - by.y });
+  }
+  return moveCalled({ ...walk, offsets }, new Set([...shownNodes(walk).filter(takes), ...stays].map((n) => n.id)), by);
+}
+
+/** `Reset Layout`: everything called is placed anew, in the order of the calls. The carried cards go back to their order, beside the tree. */
 export function placeAnew(walk: Walk, ground: Ground): Walk {
+  const { carried, lit } = walk;
+  const kept = closeWhere({ ...walk, offsets: NO_OFFSETS }, ({ id }) => !carried.has(id));
   // A caller may be closed by now: then the ticket stays about where it was.
-  const placed = walk.tickets.reduce((next, { x, y, ...call }) => callTicket(next, ground, call, { x, y }), NO_WALK);
-  return { ...placed, lit: walk.lit };
+  const placed = walk.tickets
+    .filter(({ id }) => !carried.has(id))
+    .reduce((next, { x, y, ...call }) => callTicket(next, ground, call, { x, y }), setCarriedApart(kept, ground));
+  return { ...placed, lit };
 }
 
 export function hasShift(walk: Walk): boolean {
@@ -278,10 +334,11 @@ function countHidden({ nodes, edges }: TicketLayoutResult, ids: ReadonlySet<stri
   return hidden;
 }
 
-/** Calls the tickets of a task once more, each from its chip. What the owner has dragged stays, and then the folder stays too. */
+/** Calls the tickets of a task once more, each from its chip. What the owner has dragged and the carried ones stay, and then the folder stays too. */
 function callAgain(walk: Walk, ground: Ground, taskId: number): Walk {
-  const stays = taskNodes(walk, taskId).some((n) => isShifted(walk.offsets, n.id));
-  const again = walk.tickets.filter((ticket) => ticket.taskId === taskId && !isShifted(walk.offsets, ticket.id));
+  const isHeld = (id: string) => isShifted(walk.offsets, id) || walk.carried.has(id);
+  const stays = taskNodes(walk, taskId).some((n) => isHeld(n.id));
+  const again = walk.tickets.filter((ticket) => ticket.taskId === taskId && !isHeld(ticket.id));
   const rest: Walk = {
     ...walk,
     tickets: walk.tickets.filter((ticket) => !again.includes(ticket)),
@@ -299,7 +356,7 @@ function callAgain(walk: Walk, ground: Ground, taskId: number): Walk {
 
 /**
  * After a change of the tree. A called task is called again when it is covered, or when a line runs under a card there and fewer do so at
- * the new place. What the owner has dragged stays. What he had laid over a card in `before` does not drive it away.
+ * the new place. What the owner has dragged stays, and so do the carried cards. What he had laid over a card in `before` does not drive it away.
  */
 export function stepAside(walk: Walk, ground: Ground, before: readonly LayoutPositionedNode[] = []): Walk {
   const own = ground.own.nodes;
@@ -307,10 +364,12 @@ export function stepAside(walk: Walk, ground: Ground, before: readonly LayoutPos
   const was = new Map(before.map((n) => [n.id, n]));
   const lay = (a?: LayoutPositionedNode, b?: LayoutPositionedNode) => a !== undefined && b !== undefined && overlap(a, b);
   const laidOver = (n: LayoutPositionedNode) => own.some((o) => overlap(o, n) && lay(was.get(o.id), was.get(n.id)));
-  const covered = (n: LayoutPositionedNode) => !isShifted(walk.offsets, n.id) && own.some((o) => overlap(o, n) && !lay(was.get(o.id), was.get(n.id)));
+  const carried = new Set(carriedNodes(walk).map((n) => n.id));
+  const covered = (n: LayoutPositionedNode) => !isShifted(walk.offsets, n.id) && !carried.has(n.id) && own.some((o) => overlap(o, n) && !lay(was.get(o.id), was.get(n.id)));
   let next = walk;
   for (const taskId of walk.folders.keys()) {
     const nodes = taskNodes(next, taskId);
+    if (nodes.every((n) => carried.has(n.id))) continue;
     const ids = new Set(nodes.map((n) => n.id));
     const hiddenIn = (cur: Walk) => countHidden(addWalk(ground.own, cur, walkLinks(ownIds, cur.tickets, ground.links)), ids);
     const isCovered = nodes.some(covered);
@@ -419,31 +478,10 @@ function crossLinks(links: readonly LayoutTicketEdgeInput[], taskOf: TaskOf): Ma
   return ends;
 }
 
-/** The step of the search for the room of a whole tree. */
-const TREE_STEP = 24;
-
-/** The shortest way to move a tree so that none of its cards comes onto `taken`. */
-function clearShift(tree: readonly LayoutPositionedNode[], taken: readonly LayoutPositionedNode[]): Point {
-  const isFree = (dx: number, dy: number) =>
-    !tree.some((n) =>
-      taken.some((o) => n.x + dx < o.x + o.width + GAP_X && o.x < n.x + dx + n.width + GAP_X && n.y + dy < o.y + o.height + GAP_Y && o.y < n.y + dy + n.height + GAP_Y),
-    );
-  for (let ring = 0; ; ring++) {
-    let best: Point | undefined;
-    for (let i = -ring; i <= ring; i++) {
-      for (const [x, y] of [[i, -ring], [i, ring], [-ring, i], [ring, i]]) {
-        const place = { x: x * TREE_STEP, y: y * TREE_STEP };
-        if ((!best || Math.hypot(place.x, place.y) < Math.hypot(best.x, best.y)) && isFree(place.x, place.y)) best = place;
-      }
-    }
-    if (best) return best;
-  }
-}
-
 /**
  * The folder of `taskId` has been double-clicked: its task becomes the tree, and the former one a folder like any other.
- * Everything called stays, and of the former task the tickets with a link to anything on the canvas. All of it keeps its
- * place; the new tree opens round its called cards, or as near to them as it finds room.
+ * Everything called stays, and of the former task the tickets with a link to anything on the canvas. The new tree opens
+ * round its called cards. All the rest is carried over in the order it was shown in, and stands beside the tree.
  */
 export function enterTask(
   { taskId: formerId, own, walk }: Leaving,
@@ -455,27 +493,29 @@ export function enterTask(
 ): { layout: TicketLayoutResult; walk: Walk } {
   const cards = taskNodes(walk, taskId).slice(1);
   const ends = crossLinks(links, taskOf);
+  const others = [...walk.folders.keys()].filter((id) => id !== taskId).flatMap((id) => taskNodes(walk, id));
+  // The drags become the places: the carried cards have no other order to go back to.
+  const places = new Map<string, Point>(others.map(({ id, x, y }) => [id, { x, y }]));
   const called = walk.tickets.filter((ticket) => ticket.taskId !== taskId);
   const onCanvas = new Set([...called.map((ticket) => ticket.id), ...layout.nodes.map((n) => n.id)]);
   const former = own.nodes.filter((n) => ends.get(n.id)?.some((id) => onCanvas.has(id)));
+  for (const { id, x, y } of former) places.set(id, { x, y });
 
   // The former task gets its folder over the ticket nearest to the clicked task.
   const centre = cards[0];
   const away = (n: Point) => Math.hypot(n.x - centre.x, n.y - centre.y);
-  const folders = new Map([...walk.folders].filter(([id]) => id !== taskId));
+  const folders = new Map([...walk.folders.keys()].filter((id) => id !== taskId).map((id) => [id, places.get(folderIdOf(id))!]));
   // A poll may have taken away the last link of the former task.
   if (former.length > 0) {
-    const others = [...folders.keys()].flatMap((id) => taskNodes(walk, id));
     const nearest = former.reduce((a, b) => (away(b) < away(a) ? b : a));
     const above = { x: nearest.x, y: nearest.y - FOLDER_GAP - FOLDER_H };
     folders.set(formerId, findPlace(above, CARD_W, FOLDER_H, [...former, ...others, ...cards]));
   }
 
   // The calls now start from the new tree, so that `Reset Layout` can lay them out from there.
-  const places = new Map<string, Point>([...called, ...former].map(({ id, x, y }) => [id, { x, y }]));
   const tickets: CalledTicket[] = [];
   const front = [...cards, ...layout.nodes].map((n) => n.id);
-  const left = new Set(places.keys());
+  const left = new Set([...called, ...former].map((n) => n.id));
   for (const cur of front) {
     for (const id of [...left]) {
       if (!ends.get(id)?.includes(cur) && taskOf(id) !== taskOf(cur)) continue;
@@ -485,9 +525,10 @@ export function enterTask(
     }
   }
   const onField = new Set([...layout.nodes, ...tickets].map((n) => n.id));
-  // Drops what a poll has left without a link, an empty folder and the drags of what is no longer foreign.
-  const next = closeWhere({ tickets, folders, lit: litWhere(walk.lit, (id) => onField.has(id)), offsets: walk.offsets }, () => false);
+  const lit = litWhere(walk.lit, (id) => onField.has(id));
+  // Drops the folders a poll has left without a ticket.
+  const next = closeWhere({ tickets, folders, lit, offsets: NO_OFFSETS, carried: new Set(tickets.map((ticket) => ticket.id)) }, () => false);
 
-  const wanted = moveLayout(layout, stayShift(cards, applyCardOffsets(layout, offsets).nodes, isSeen));
-  return { layout: moveLayout(wanted, clearShift(applyCardOffsets(wanted, offsets).nodes, shownNodes(next))), walk: next };
+  const placed = moveLayout(layout, stayShift(cards, applyCardOffsets(layout, offsets).nodes, isSeen));
+  return { layout: placed, walk: setCarriedApart(next, { own: applyCardOffsets(placed, offsets), links }) };
 }

@@ -66,7 +66,8 @@ tickets of the panel have two: the outer one takes a tree that cannot be laid ou
 | `picture.ts`, `linePath.ts` | What a laid out tree and the way of a line consist of |
 
 What changes a picture afterwards: `cardDrags.ts` for the dragged cards, `straightTips.ts` for the ends of the arrows,
-`allLinks.ts` for `Show all links`, `walk.ts` for the tickets of other tasks, `regrow.ts` for a changed board.
+`allLinks.ts` for `Show all links`, `walk.ts` for the tickets of other tasks, `apart.ts` for their place beside a tree
+entered by a double click, `regrow.ts` for a changed board.
 
 `src/styles.css` holds the styles of the whole page. `src/sample.ts` holds sample data for the stories.
 
@@ -108,8 +109,10 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
   The way of an arrow is kept in numbers (`src/layout/linePath.ts`); the text for SVG is made of them only when it is drawn.
 - **Changes on the canvas.** A drag with the mouse or a pen moves cards with `dragCards`. `TaskTickets` passes every reading
   through `followBoard`, a pure function. When the task has other tickets or other links, `regrowTree` puts the new layout
-  where most of the cards have stayed. After a double click on a folder, `enterTask` makes its task the tree. Otherwise the
-  tree stays the same object, and nothing is computed again.
+  where most of the cards have stayed. After a double click on a folder, `enterTask` makes its task the tree, and all the
+  rest of the canvas is carried over: it stands beside the tree in the order it had (`src/layout/apart.ts`). A tree that
+  grows up to it later pushes on all that stands on that side, by as much as it needs. Otherwise the tree stays the same
+  object, and nothing is computed again.
 - **Fingers.** `TicketTreeView` tells a finger from a mouse by `pointerType` at each press and gives it to `useTreeTouch`.
   One finger moves the whole tree, also from a card, two fingers zoom it (`followFingers` in `treeTouch.ts`), and a double tap
   opens what a double click does. A finger never moves a card. One that stands on an arrow for 0.4 seconds, or taps it,
