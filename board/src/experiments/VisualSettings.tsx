@@ -1,14 +1,18 @@
 import { useId } from 'react';
 import { useModalDialog } from '../components/useModalDialog';
+import type { NewYearSetting } from '../new-year/useNewYear';
+import { NewYearUnits } from './NewYearUnits';
 
 interface VisualSettingsProps {
   taskGraph: boolean;
   onTaskGraph: (on: boolean) => void;
+  /** `null` outside the season: there is nothing to switch then. */
+  newYear: NewYearSetting | null;
   onClose: () => void;
 }
 
 /** The window with the experimental units of the page: a check box and a small example for each. */
-export function VisualSettings({ taskGraph, onTaskGraph, onClose }: VisualSettingsProps) {
+export function VisualSettings({ taskGraph, onTaskGraph, newYear, onClose }: VisualSettingsProps) {
   const dialog = useModalDialog(onClose);
   const title = useId();
 
@@ -44,6 +48,7 @@ export function VisualSettings({ taskGraph, onTaskGraph, onClose }: VisualSettin
             <circle cx="40" cy="40" r="5" fill="var(--s-blk)" />
           </svg>
         </label>
+        {newYear && <NewYearUnits {...newYear} />}
       </div>
     </dialog>
   );

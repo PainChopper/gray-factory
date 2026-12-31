@@ -101,6 +101,7 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 | Review drafts of all tasks | `useReviews`, called by `App` |
 | Which of the two windows is open, the settings or the graph | `App` |
 | Whether the task graph is switched on | `useSwitch`, called by `App`; kept in the cookie `gf-task-graph` |
+| The choice about the New Year look | `useNewYear`, called by `App`; kept in the cookie `gf-new-year` |
 | Tree or kanban, full screen, `Show all links` | `TaskDetail`; `Show all links` is kept in `localStorage` |
 | The tree on the canvas: the placed cards, their drags, the tickets called from other tasks | `TaskTickets`, as one state; the transitions are in `src/layout/taskTree.ts`. Reset when another task is opened, except by a double click on its folder in the tree |
 | Card drags of all tasks | A map held by `App`; `TaskTickets` writes the drags of its task there |
@@ -112,8 +113,11 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 
 The gear in the header opens `Visual settings`, the list of the experimental units of the page. A unit is on until the
 reader unticks it. Only what the reader has switched is written, to a cookie (`src/cookies.ts`), so that the choice holds
-on every board of one computer; it is read again when the reader comes back to the tab. The default of a unit is a
-constant in `src/experiments/useSwitch.ts`. The window has one unit, the task graph.
+on every board of one computer; it is read again when the reader comes back to the tab. The window has `Task graph` and,
+in the season, `New Year look` with `Decorate everything` under it, see [New Year look](#new-year-look). The default of
+`Task graph` is `TASK_GRAPH` in `src/experiments/useSwitch.ts`, that of `New Year look` is `NO_CHOICE` in
+`src/new-year/choice.ts`, and that of `Decorate everything` is `choice.all ?? true` in `src/new-year/Look.tsx` and
+`src/experiments/NewYearUnits.tsx`.
 
 The `Graph` button beside `Tasks by state` opens the graph in a window over the whole page. Its code comes with the first
 opening; if the file is not there, the window offers to reload the page. `graphData` makes the tasks, tickets and links of
@@ -161,10 +165,24 @@ gives the focus back to the button. An address typed into the open tab closes th
 ## New Year look
 
 From 1 December to 6 January the page is dressed for the New Year: snow, or Santa among palms where the time zone of the
-browser is a warm one. The balloon at the top right has a check box that takes the look off; with the box off, a cross
-closes the balloon until the next season, and with the box on, two buttons switch between snow and palms. The choice is
-kept in the cookie `gf-new-year` for 60 days. Outside the season and after the cross, the styles and the pictures are
-not loaded. To remove the look, delete `src/new-year/`, `<NewYear />` with its import in `App.tsx`, and what this file says about it.
+browser is a warm one. It is switched in two places that show one state, kept by `useNewYear` in `App`:
+
+| What the reader does | State | Balloon at the top right | `New Year look` in the settings |
+| --- | --- | --- | --- |
+| unticks the box of the balloon | `off` | stays, with a cross | unticked |
+| presses the cross, or unticks in the settings | `closed` | leaves until the next season | unticked |
+| ticks in either place | `on` | is there, with two buttons for snow and palms | ticked |
+
+The blue link `Visual settings` of the balloon opens the settings, and the focus returns to it. Under `New Year look`
+stands `Decorate everything`, on by default: while it and the look are on, `html` has the attribute `data-ny-all` beside
+`data-ny`, for the decorations of the task and ticket cards. No style reads the attribute yet, so the box changes nothing
+to be seen. Outside the season the settings have neither of the two rows.
+
+The choice is kept in the cookie `gf-new-year` for 60 days: `<season>.<state>`, then `snow` or `warm` for a picked
+weather, then `all` or `plain` once `Decorate everything` has been switched; nothing is written until the reader switches
+something. Outside the season and while the state is `closed`, the styles and the pictures of the look are not loaded. To
+remove the look, delete `src/new-year/` and `src/experiments/NewYearUnits.tsx`, their use in `App.tsx` and
+`VisualSettings.tsx`, and what this file says about them.
 
 ## Run and check
 

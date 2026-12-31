@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Choice } from './choice';
+import { SettingsLink } from './SettingsLink';
 import { startSnow } from './snow';
 import { guessWeather } from './weather';
 import { WeatherSwitch } from './WeatherSwitch';
@@ -7,34 +8,42 @@ import './look.css';
 
 interface LookProps {
   choice: Choice;
-  onChange: (next: Choice) => void;
+  onChange: (patch: Partial<Choice>) => void;
+  onSettings: () => void;
 }
 
 /** The balloon with the check box and, while the box is ticked, the decorations: they stand under `html[data-ny]`. */
-export function Look({ choice, onChange }: LookProps) {
+export function Look({ choice, onChange, onSettings }: LookProps) {
   const [guess] = useState(() => guessWeather(Intl.DateTimeFormat().resolvedOptions().timeZone));
   const weather = choice.weather ?? guess;
   const on = choice.state === 'on';
+  const all = choice.all ?? true;
 
   useLayoutEffect(() => {
-    if (on) document.documentElement.dataset.ny = weather;
+    const { dataset } = document.documentElement;
+    if (on) {
+      dataset.ny = weather;
+      if (all) dataset.nyAll = ''; // the decorations of the cards
+    }
     return () => {
-      delete document.documentElement.dataset.ny;
+      delete dataset.ny;
+      delete dataset.nyAll;
     };
-  }, [on, weather]);
+  }, [on, weather, all]);
 
   return (
     <>
       {on && weather === 'snow' && <Snow />}
       <div className="ny-balloon" role="group" aria-label="New Year look">
         <label>
-          <input type="checkbox" checked={on} onChange={(event) => onChange({ ...choice, state: event.target.checked ? 'on' : 'off' })} />
+          <input type="checkbox" checked={on} onChange={(event) => onChange({ state: event.target.checked ? 'on' : 'off' })} />
           New Year look
         </label>
+        <SettingsLink onClick={onSettings} />
         {/* One place of one width at the right end, so that the balloon does not move. */}
         <span className="ny-end">
           {on ? (
-            <WeatherSwitch weather={weather} onPick={(picked) => onChange({ ...choice, weather: picked })} />
+            <WeatherSwitch weather={weather} onPick={(picked) => onChange({ weather: picked })} />
           ) : (
             <button
               type="button"
@@ -43,7 +52,7 @@ export function Look({ choice, onChange }: LookProps) {
               title="Close until the next New Year"
               onClick={(event) => {
                 focusRefresh(event.currentTarget);
-                onChange({ ...choice, state: 'closed' });
+                onChange({ state: 'closed' });
               }}
             >
               &times;

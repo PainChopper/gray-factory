@@ -1,0 +1,3 @@
+/* Over the square buttons of the balloon in `look.css`, which come after these rules. */
+.ny-balloon button.ny-link{width:auto;height:28px;padding:0 4px;font:inherit;color:#7db4ff;text-decoration:underline;text-underline-offset:3px}
+.ny-balloon button.ny-link:hover{color:#b3d2ff}

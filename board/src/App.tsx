@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchDocuments, postReview } from './api';
 import { addressOf, findOnBoard, type BoardAddress, type FoundOnBoard } from './boardAddress';
@@ -20,6 +20,7 @@ import { formatMoment } from './age';
 import type { Drags } from './layout/regrow';
 import { isOpenTicket, ROLES, type BoardSnapshot, type BoardTicket } from './model';
 import { NewYear } from './new-year/NewYear';
+import { useNewYear } from './new-year/useNewYear';
 import { NO_SELECTION, dropPointed, enterFolder, followLink, goBack, markCentred, openBlockers, openLink, pickTask, type TaskSelection } from './taskLinks';
 import { followTicket, jumpBack, NO_TICKET, openAt, shownEntry, stepBack, switchTab, trailOf } from './ticketNav';
 import { createDocumentMemory } from './ticketTexts';
@@ -50,6 +51,22 @@ export function App() {
   const closePanel = useCallback(() => setPanel(null), []);
   // Switched off in another tab while open.
   if (panel === 'graph' && !taskGraph) setPanel(null);
+
+  const newYear = useNewYear();
+  const gear = useRef<HTMLButtonElement>(null);
+  // The settings were opened by the link of the New Year balloon: the focus goes back to it.
+  const fromBalloon = useRef(false);
+  const openSettingsFromBalloon = () => {
+    fromBalloon.current = true;
+    setPanel('settings');
+  };
+  // After the window has gone. Not left to the browser: the balloon may have left and come back while the window was open,
+  // and then it has a new link; without a balloon the focus goes to the gear.
+  useLayoutEffect(() => {
+    if (panel !== null || !fromBalloon.current) return;
+    fromBalloon.current = false;
+    (document.querySelector<HTMLElement>('header .ny-link') ?? gear.current)?.focus({ preventScroll: true });
+  }, [panel]);
 
   const reviews = useReviews(postReview, () => void refresh(true));
   const { leave } = reviews;
@@ -170,14 +187,14 @@ export function App() {
         <button type="button" className="btn ghost" disabled={loading} onClick={() => void refresh()}>
           {loading ? 'Loading\u2026' : 'Refresh'}
         </button>
-        <button type="button" className="btn ghost icon-btn" aria-label="Visual settings" title="Visual settings" onClick={() => setPanel('settings')}>
+        <button ref={gear} type="button" className="btn ghost icon-btn" aria-label="Visual settings" title="Visual settings" onClick={() => setPanel('settings')}>
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M18.9 10.1L21.3 10.5V13.5L18.9 13.9L18.3 15.5L19.6 17.5L17.5 19.6L15.5 18.3L13.9 18.9L13.5 21.3H10.5L10.1 18.9L8.5 18.3L6.5 19.6L4.4 17.5L5.7 15.5L5.1 13.9L2.7 13.5V10.5L5.1 10.1L5.7 8.5L4.4 6.5L6.5 4.4L8.5 5.7L10.1 5.1L10.5 2.7H13.5L13.9 5.1L15.5 5.7L17.5 4.4L19.6 6.5L18.3 8.5Z" />
             <circle cx="12" cy="12" r="3" />
           </svg>
         </button>
         <AgeLegend />
-        <NewYear />
+        {newYear && <NewYear {...newYear} onSettings={openSettingsFromBalloon} />}
       </header>
       <main>
         {error !== null && <div className="error">Cannot read the board: {error}</div>}
@@ -238,7 +255,7 @@ export function App() {
       <ScrollButtons />
       {panel === 'settings' && (
         <ErrorBoundary part="the settings" resetKeys={[snapshot]} onClose={closePanel}>
-          <VisualSettings taskGraph={taskGraph} onTaskGraph={setTaskGraph} onClose={closePanel} />
+          <VisualSettings taskGraph={taskGraph} onTaskGraph={setTaskGraph} newYear={newYear} onClose={closePanel} />
         </ErrorBoundary>
       )}
       {panel === 'graph' && snapshot && (

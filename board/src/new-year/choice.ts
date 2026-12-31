@@ -5,27 +5,31 @@ export interface Choice {
   state: 'on' | 'off' | 'closed';
   /** The weather the reader has picked; `null` leaves it to the time zone. */
   weather: Weather | null;
+  /** Whether the cards are decorated too; `null`: the reader has not touched this, and they are. */
+  all: boolean | null;
 }
 
 /** The choice of a reader who has made none: the look is on. */
-export const NO_CHOICE: Choice = { state: 'on', weather: null };
+export const NO_CHOICE: Choice = { state: 'on', weather: null, all: null };
 
 /**
- * Reads what is kept: `2027.off`, or `2027.on.snow` with a picked weather, where 2027 is the season. A choice of another
- * season, or a spoilt one, is no choice: `null`.
+ * Reads what is kept: `2027.off`, where 2027 is the season, then `snow` or `warm` for a picked weather, then `all` or
+ * `plain` for the decorations of the cards. A choice of another season, or a spoilt one, is no choice: `null`.
  */
 export function parseChoice(text: string | null, season: number): Choice | null {
-  const [year, state, weather] = (text ?? '').split('.');
+  const [year, state, ...words] = (text ?? '').split('.');
   if (year !== String(season) || (state !== 'on' && state !== 'off' && state !== 'closed')) return null;
-  return { state, weather: weather === 'snow' || weather === 'warm' ? weather : null };
+  const decorations = words.find((word) => word === 'all' || word === 'plain');
+  return {
+    state,
+    weather: words.find((word) => word === 'snow' || word === 'warm') ?? null,
+    all: decorations === undefined ? null : decorations === 'all',
+  };
 }
 
-export function formatChoice(season: number, { state, weather }: Choice): string {
-  return weather === null ? `${season}.${state}` : `${season}.${state}.${weather}`;
-}
-
-/** The value of the cookie `name` in the text of `document.cookie`. */
-export function cookieValue(cookies: string, name: string): string | null {
-  const prefix = `${name}=`;
-  return cookies.split('; ').find((cookie) => cookie.startsWith(prefix))?.slice(prefix.length) ?? null;
+export function formatChoice(season: number, { state, weather, all }: Choice): string {
+  const words: (string | number)[] = [season, state];
+  if (weather !== null) words.push(weather);
+  if (all !== null) words.push(all ? 'all' : 'plain');
+  return words.join('.');
 }

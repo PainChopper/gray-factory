@@ -725,6 +725,10 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 .unit input{width:17px;height:17px;margin:2px 0 0;accent-color:var(--accent);cursor:pointer}
 .unit b,.unit span>.muted{display:block}
 .unit-example{width:72px;height:48px}
+/* a unit that is a part of the one above it: pale and dead while that one is off */
+.unit-nested{margin-left:29px;border-top-style:dashed}
+.unit:has(input:disabled){opacity:.45;cursor:default}
+.unit input:disabled{cursor:default}
 @media(max-width:600px){.backdrop:has(.settings){padding:14px}}
 
 /* task graph: a window over the whole page */
