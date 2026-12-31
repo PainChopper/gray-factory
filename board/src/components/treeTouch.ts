@@ -6,7 +6,11 @@ export const TAP_REACH = 10;
 /** How long a finger stands still to open what is under it: sooner than the long press of a phone, which is half a second. */
 export const HOLD_TIME = 400;
 
-/** The longest time between the two presses of a double tap. */
+/**
+ * The longest time between the two presses of a double tap. A tap is a single one, which a `dblclick` may complete, only
+ * if the finger before it had been lifted longer ago than this: Chromium counts the pause for its `dblclick` from the
+ * lift, so after a long first press it sends one also for presses that are farther apart.
+ */
 const DOUBLE_TAP_TIME = 500;
 
 export interface Point {
@@ -14,14 +18,42 @@ export interface Point {
   y: number;
 }
 
-/** A tap on a card or a folder, and when the finger went down. */
-export interface Tap {
-  cardId: string;
+/**
+ * A tap: when the finger went down and up, and the card or the folder under it; `null` for any other place, a button on a
+ * card too.
+ */
+interface Tap {
+  cardId: string | null;
   time: number;
+  lifted: number;
 }
 
-export function isDoubleTap(first: Tap | null, second: Tap): boolean {
-  return first !== null && first.cardId === second.cardId && second.time - first.time <= DOUBLE_TAP_TIME;
+/**
+ * Tells what a double tap opens. A browser may give the page both taps, or, as Safari on an iPhone does, only the first
+ * one and then a `dblclick`. After two taps a `dblclick` tells nothing new: Chromium sends one also for two cards side by side.
+ */
+export function createTaps() {
+  let last: Tap | null = null;
+  /** No other finger was lifted shortly before the last tap. */
+  let isSingle = false;
+  const tap = (next: Tap): string | null => {
+    isSingle = last === null || next.time - last.lifted > DOUBLE_TAP_TIME;
+    const opens = last !== null && next.time - last.time <= DOUBLE_TAP_TIME && last.cardId === next.cardId ? next.cardId : null;
+    // The next tap begins anew, but is not a single one.
+    last = opens === null ? next : { ...next, cardId: null };
+    return opens;
+  };
+  const doubleClick = (): string | null => {
+    if (last === null || !isSingle) return null;
+    const { cardId } = last;
+    last = { ...last, cardId: null };
+    return cardId;
+  };
+  /** The finger has moved the tree, or was not alone. */
+  const forget = () => {
+    last = null;
+  };
+  return { tap, doubleClick, forget };
 }
 
 /** Opens what is under a finger that stands still, once: after `HOLD_TIME`, or as soon as the finger is lifted. */

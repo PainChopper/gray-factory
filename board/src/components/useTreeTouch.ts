@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type SetStateAction, type TouchEvent as ReactTouchEvent } from 'react';
-import { createHold, followFingers, isDoubleTap, startPinch, TAP_REACH, type Pinch, type Point, type Tap } from './treeTouch';
+import { partSelector } from './pageParts';
+import { createHold, createTaps, followFingers, startPinch, TAP_REACH, type Pinch, type Point } from './treeTouch';
 import type { ViewTransform } from './treeViewportMath';
 
 /** The place of a pointer in the viewport. */
@@ -8,6 +9,8 @@ function placeOf(event: ReactPointerEvent<HTMLDivElement>): Point {
   const rect = vp.getBoundingClientRect();
   return { x: event.clientX - rect.left - vp.clientLeft, y: event.clientY - rect.top - vp.clientTop };
 }
+
+const closest = (target: EventTarget, selector: string) => (target instanceof Element ? target.closest(selector) : null);
 
 /**
  * The tree under fingers: one moves it, two zoom it, a double tap opens a card or a folder. Fingers never move a card.
@@ -31,8 +34,9 @@ export function useTreeTouch(
     pinch: Pinch | null;
   } | null>(null);
   const touchedCardRef = useRef<string | null>(null);
-  /** The last tap, while a second one may follow. */
-  const tappedRef = useRef<Tap | null>(null);
+  const [taps] = useState(createTaps);
+  /** The card or the folder that the last finger alone on the tree has pressed. */
+  const pressedCardRef = useRef<Element | null>(null);
   /** The last press was that of a finger, not of a mouse or a pen. */
   const byFingerRef = useRef(false);
   const [hold] = useState(createHold);
@@ -55,6 +59,7 @@ export function useTreeTouch(
     if (!touch || touch.fingers.size === 0 || event.isPrimary) {
       touch = { fingers: new Map(), cardId, time: event.timeStamp, tap: true, pinch: null };
       touchRef.current = touch;
+      pressedCardRef.current = closest(event.target, partSelector('tree-card'));
     }
     if (touch.fingers.size === 2) return true;
     touch.fingers.set(event.pointerId, placeOf(event));
@@ -103,26 +108,31 @@ export function useTreeTouch(
   };
 
   /**
-   * A double tap is told here, not by `dblclick`: that Safari on an iPhone sends one under `touch-action` is not checked.
-   * It is a touch event because only this one can keep back the click that would follow, on the window that has just opened.
+   * A browser that gives the page both taps opens the card here, before any `dblclick`. It is a touch event because only
+   * this one can keep back the click that would follow, on the window that has just opened.
    */
   const onTouchEnd = (event: ReactTouchEvent<HTMLDivElement>) => {
     const touch = touchRef.current;
     if (!touch) return;
     if (event.touches.length === 0) touchRef.current = null;
-    const tap = touch.tap && touch.cardId !== null ? { cardId: touch.cardId, time: touch.time } : null;
-    const opens = tap !== null && isDoubleTap(tappedRef.current, tap);
-    tappedRef.current = opens ? null : tap;
-    if ((!touch.tap || opens) && event.cancelable) event.preventDefault();
-    if (opens) onDoubleTap(tap.cardId);
+    const opens = touch.tap ? taps.tap({ cardId: touch.cardId, time: touch.time, lifted: event.timeStamp }) : null;
+    if (!touch.tap) taps.forget();
+    if ((!touch.tap || opens !== null) && event.cancelable) event.preventDefault();
+    if (opens !== null) onDoubleTap(opens);
   };
 
   /**
-   * Keeps a `dblclick` that follows a finger from the cards: `onTouchEnd` alone tells its double tap. The browser may see
-   * one where the tree does not, as in two taps on two cards side by side.
+   * Safari on an iPhone gives the page only the first of two taps: `pointerdown`, `touchend`, `click`, and then `dblclick`
+   * for the second one (seen in the iOS 26.5 simulator, not on an iPhone). That second tap may have come to another card,
+   * or to a button. The cards themselves do not hear a `dblclick` that follows a finger: `createTaps` tells whether it
+   * opens anything.
    */
   const onDoubleClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
-    if (byFingerRef.current) event.stopPropagation();
+    if (!byFingerRef.current) return;
+    event.stopPropagation();
+    const cardId = taps.doubleClick();
+    const onSameCard = closest(event.target, partSelector('tree-card')) === pressedCardRef.current && !closest(event.target, 'button');
+    if (cardId !== null && onSameCard) onDoubleTap(cardId);
   };
 
   /** A long press of a finger is for the tree, not for the menu of the browser. */
