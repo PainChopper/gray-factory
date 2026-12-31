@@ -11,6 +11,7 @@ import { execFile } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createServer as createSocketServer } from 'node:net';
+import { availableParallelism, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -29,6 +30,9 @@ const NEAR = 3;
 
 const run = (file, ...args) => promisify(execFile)(file, args.map(String), { timeout: 120_000 });
 const simctl = (...args) => run('xcrun', 'simctl', ...args);
+const seconds = (ms) => `${(ms / 1000).toFixed(1)} s`;
+/** Tells a slow machine from a slow page. */
+const loadOfMac = () => `the load of the Mac is ${loadavg()[0].toFixed(1)} on ${availableParallelism()} cores`;
 
 async function until(what, probe, time = 30_000) {
   const end = Date.now() + time;
@@ -85,6 +89,8 @@ function probe(load) {
 
   const record = { from: 0, list: [] };
   const add = (entry) => record.list.push({ ms: Math.round(performance.now() - record.from), ...entry });
+  /** When the board was drawn, and when the page was too busy to run its timers. */
+  const pace = { drawn: null, stalls: [] };
   const name = (target) => {
     if (!target?.tagName) return 'the document';
     const part = target.closest('[data-part]')?.dataset.part;
@@ -95,7 +101,7 @@ function probe(load) {
       type,
       (event) => {
         for (const at of event.changedTouches ?? [event]) {
-          add({ type, trusted: event.isTrusted, x: round(at.clientX), y: round(at.clientY), target: name(event.target), inTree: !!event.target.closest?.('.tree-viewport'), fingers: event.touches?.length });
+          add({ type, trusted: event.isTrusted, late: Math.round(performance.now() - event.timeStamp), x: round(at.clientX), y: round(at.clientY), target: name(event.target), inTree: !!event.target.closest?.('.tree-viewport'), fingers: event.touches?.length });
         }
       },
       { capture: true, passive: true },
@@ -103,7 +109,12 @@ function probe(load) {
   }
   // When a change came: a balloon has to open while the finger is still down.
   let last = {};
+  let tick = performance.now();
   setInterval(() => {
+    const late = performance.now() - tick - 50;
+    if (late > 100) pace.stalls.push({ at: tick, late });
+    tick = performance.now();
+    if (!pace.drawn && document.querySelector('[data-part="lanes"]')) pace.drawn = tick;
     const now = { task: openTask(), balloon: shownBalloon() !== undefined, ticket: openTicket() };
     for (const key of Object.keys(now)) if (key in last && now[key] !== last[key]) add({ type: 'change', what: `${key}: ${last[key]} -> ${now[key]}` });
     last = now;
@@ -118,21 +129,27 @@ function probe(load) {
       return state();
     },
     record: () => record.list,
+    pace: () => ({ ...pace, from: record.from, ready: document.readyState }),
   };
 
   (async () => {
     let answer = {};
     for (;;) {
       try {
-        const response = await fetch(`/__probe?load=${load}`, { method: 'POST', body: JSON.stringify(answer) });
+        // An answer that is lost on the way, or whose request hangs, is sent again.
+        answer.sent = (answer.sent ?? 0) + 1;
+        const response = await fetch(`/__probe?load=${load}`, { method: 'POST', body: JSON.stringify(answer), signal: AbortSignal.timeout(20_000) });
+        const question = response.status === 200 ? await response.json() : null;
         answer = {};
-        if (response.status !== 200) continue;
-        const { id, source, args } = await response.json();
+        if (!question) continue;
+        const { id, source, args } = question;
+        const from = performance.now();
         try {
           answer = { id, value: (await (0, eval)(`(${source})`)(...args)) ?? null };
         } catch (error) {
           answer = { id, error: String(error) };
         }
+        answer.took = Math.round(performance.now() - from);
       } catch {
         await new Promise((resolve) => setTimeout(resolve, 500));
       }
@@ -221,32 +238,42 @@ function placeInTree(kind) {
 // ---------------------------------------------------------------------------------------------------------------------
 // The page, asked through the mirror.
 
-/** The page opened last: its question awaited by it, the questions not taken yet and those not answered yet. */
+/** The page opened last: its request that waits for a question, and the question it has not answered yet. */
 let page = null;
+/** The page the walk is on. Another one means that the page was loaded anew or that Safari has opened one more tab. */
+let current = 0;
 let loads = 0;
 
 function flush() {
-  if (!page?.waiting || page.questions.length === 0) return;
+  if (!page?.waiting || !page.question) return;
   const response = page.waiting;
   page.waiting = null;
-  response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(page.questions.shift()));
+  const { id, source, args } = page.question;
+  response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id, source, args }));
 }
 
 async function answerProbe(request, response, load) {
   let body = '';
   for await (const chunk of request) body += chunk;
-  if (!page || load > page.load) page = { load, waiting: null, questions: [], asked: new Map(), last: 0 };
+  if (!page || load > page.load) {
+    page?.question?.done({ error: 'the page was loaded anew before it answered' });
+    page = { load, waiting: null, question: null, last: 0 };
+  }
   if (load < page.load) return; // A page that was left: it is never answered.
-  const { id, value, error } = JSON.parse(body);
-  page.asked.get(id)?.({ value, error });
-  page.asked.delete(id);
+  page.silent = false;
+  const answer = JSON.parse(body);
+  if (page.question && answer.id === page.question.id) {
+    page.question.done(answer);
+    page.question = null;
+  }
   page.waiting = response;
-  // Safari drops a request that is not answered for a minute.
+  // The page gives a request up in 20 seconds.
   setTimeout(() => {
     if (page?.waiting !== response) return;
     page.waiting = null;
     response.writeHead(204).end();
-  }, 25_000).unref();
+  }, 10_000).unref();
+  // A question still without an answer has not come to the page: it is put again.
   flush();
 }
 
@@ -264,20 +291,27 @@ const mirror = createServer(async (request, response) => {
   }
 });
 
-/** Runs a function in the page. */
+/** Runs a function in the page, once, however long the way there and back. */
 async function ask(source, ...args) {
   if (!page) throw new Error('no page is open');
-  const id = ++page.last;
-  const { asked, questions } = page;
-  const answer = new Promise((resolve) => asked.set(id, resolve));
-  questions.push({ id, source: String(source), args });
+  if (page.load !== current) throw new Error('the page was loaded anew by itself, or another tab of Safari came to the front');
+  if (page.silent) throw new Error('the page does not answer');
+  const asked = page;
+  const from = Date.now();
+  const answer = new Promise((done) => (asked.question = { id: ++asked.last, source: String(source), args, done }));
   flush();
   const late = new AbortController();
-  const { value, error } = await Promise.race([
+  const { value, error, took, sent } = await Promise.race([
     answer,
-    sleep(15_000, { error: 'the page has not answered in 15 s' }, { signal: late.signal }).catch(() => ({})),
+    sleep(60_000, { error: `the page has not answered in 60 s, ${loadOfMac()}` }, { signal: late.signal }).catch(() => ({})),
   ]);
   late.abort();
+  if (took === undefined) {
+    asked.question = null;
+    asked.silent = true;
+  } else if (Date.now() - from > 5000) {
+    console.log(`  the page took ${seconds(Date.now() - from)} to answer, ${seconds(took)} of them for the work itself; the answer was sent ${sent} times; ${loadOfMac()}`);
+  }
   if (error) throw new Error(error);
   return value;
 }
@@ -286,24 +320,56 @@ const state = () => ask(() => window.__probe.state());
 const see = (what, source, ...args) => until(what, () => ask(source, ...args));
 
 const errors = [];
-/** The errors of a page go with it: they are read before it is left. */
+/** The errors of a page go with it: they are read before it is left. Gives whether the page is alive and in sight. */
 async function collectErrors() {
-  const seen = await ask(() => window.__probe.errors).catch((error) => [error.message]);
-  errors.push(...seen);
+  if (page.load !== current) errors.push(`page ${current} was left not by the walk: its errors are not known`);
+  current = page.load;
+  try {
+    const seen = await ask(() => ({ errors: window.__probe.errors, hidden: document.hidden }));
+    errors.push(...seen.errors);
+    if (seen.hidden) console.log('  the page is hidden: something else is in front');
+    return !seen.hidden;
+  } catch (error) {
+    errors.push(`the errors of page ${current} are not known: ${error.message}`);
+    return false;
+  }
 }
 
-async function loaded(after) {
-  await until('the page in Safari', () => page && page.load > after, 60_000);
+/** Opens the board, or the tree of a task by its hash, on a fresh page: in the page itself if it answers, otherwise by the simulator, in a new tab. */
+async function open(hash = '') {
+  const before = page?.load ?? 0;
+  const address = `/?fresh=${before}${hash}`;
+  const opened = (time) => until('the page in Safari', () => page && page.load > before, time).catch((error) => console.log(`  ${error.message}`));
+  if (page && (await collectErrors())) {
+    // The page may be gone before its answer comes.
+    await ask((url) => void setTimeout(() => location.assign(url), 300), address).catch(() => {});
+    await opened(60_000);
+  }
+  const anew = !page || page.load === before;
+  // A simulator that has just booted may take more than a minute to open an address, or not open it at all.
+  for (let attempt = 1; (!page || page.load === before) && attempt <= 3; attempt++) {
+    console.log(`  the simulator opens the page, attempt ${attempt}`);
+    await simctl('openurl', SIMULATOR, `http://127.0.0.1:${PAGE_PORT}${address}`).catch((error) => console.log(`  openurl: ${error.message}`));
+    await opened(90_000);
+  }
+  if (!page || page.load === before) throw Object.assign(new Error('Safari does not open the page, the check is at fault'), { fatal: 'Safari did not open the page' });
+  // An address that was asked for twice may open one more tab late.
+  if (anew) await sleep(3000);
+  current = page.load;
   await see('the lanes of the tasks', () => document.querySelector('[data-part="lanes"]') !== null);
+  // The bars of Safari in a new tab may be of another height.
+  if (anew && corner) await findCorner();
 }
 
-/** Opens the tree of a task by its address on a fresh page, for the touches that do not depend on the way there. */
-async function openByAddress(id) {
-  await collectErrors();
-  const before = page.load;
-  await ask((url) => void setTimeout(() => location.assign(url), 300), `/?fresh=${before}${id}`);
-  await loaded(before);
-  await showTree();
+/** What goes before a touch proves nothing by itself: if it fails, it is made once more. `again` begins with a fresh page. */
+async function prepare(act, again = act) {
+  try {
+    return await act();
+  } catch (error) {
+    if (error.fatal) throw error;
+    console.log(`  ${error.message}; once more on a fresh page`);
+    return again();
+  }
 }
 
 async function showTree() {
@@ -319,9 +385,11 @@ async function showTree() {
 const socketServer = createSocketServer();
 const connected = new Promise((resolve) => socketServer.once('connection', resolve));
 let finger = null;
+/** The size of the screen, told by the finger. */
+let screen = null;
 
 /** Without the finger, or with its answers no longer matching the orders, the walk cannot go on. */
-const lost = (message) => Object.assign(new Error(`${message}, the check is at fault`), { fatal: true });
+const lost = (message) => Object.assign(new Error(`${message}, the check is at fault`), { fatal: 'the finger was gone' });
 
 async function nextAnswer(time, what) {
   const late = new AbortController();
@@ -415,9 +483,9 @@ async function picture(name) {
   return file;
 }
 
-/** One step of the walk. A failed one is named, pictured and does not stop the walk. */
+/** One step of the walk. A failed one is named, pictured and does not stop the walk, unless there is nothing to walk with. */
 async function step(key, act) {
-  console.log(`\n${STEPS[key]}`);
+  console.log(`\n${STEPS[key]} (${Math.round(performance.now() / 1000)} s from the start)`);
   let failure = null;
   try {
     await act();
@@ -444,29 +512,42 @@ function skip(why, ...keys) {
 function tell(record) {
   const told = [];
   let moves = 0;
-  for (const { ms, type, x, y, target, fingers, what, trusted } of record) {
+  for (const { ms, type, x, y, target, fingers, what, trusted, late } of record) {
     if (type === 'touchmove') {
       moves++;
       continue;
     }
     if (moves) told.push(`touchmove x${moves}`);
     moves = 0;
-    told.push(type === 'change' ? `${ms} ms [${what}]` : `${ms} ms ${type}${trusted ? '' : ' (made by a script)'} ${x},${y} on ${target}${fingers > 1 ? `, ${fingers} fingers` : ''}`);
+    told.push(type === 'change' ? `${ms} ms [${what}]` : `${ms} ms ${type}${trusted ? '' : ' (made by a script)'} ${x},${y} on ${target}${fingers > 1 ? `, ${fingers} fingers` : ''}${late > 100 ? `, came to the page ${late} ms late` : ''}`);
   }
   if (moves) told.push(`touchmove x${moves}`);
   return told;
 }
 
-const starts = (record) => record.filter((event) => event.type === 'touchstart' && event.trusted);
+const real = (record, wanted) => record.filter(({ type, trusted }) => type === wanted && trusted);
+const starts = (record) => real(record, 'touchstart');
 
 /** Why the page is not as it had to be: the touch, Safari or the board. */
 function blame(record, at, taps = 1) {
   const [first] = starts(record);
-  if (starts(record).length < taps) return `the page got ${starts(record).length} of ${taps} touches, the check is at fault`;
   if (at && Math.hypot(first.x - at.x, first.y - at.y) > NEAR) return `the touch landed at ${first.x},${first.y} instead of ${Math.round(at.x)},${Math.round(at.y)}, the check is at fault`;
   if (!at && starts(record).some(({ inTree }) => !inTree)) return 'a finger landed beside the tree, the check is at fault';
   if (record.some(({ type }) => type === 'touchcancel' || type === 'pointercancel')) return 'Safari took the touch away (cancel)';
-  return 'the page got the touch and did not answer it so';
+  if (taps === 1) return 'the page got the touch and did not answer it so';
+  // Safari may keep the second touch of a double tap to itself and send only the clicks.
+  const [touches, clicks, doubles] = ['touchstart', 'click', 'dblclick'].map((type) => real(record, type).length);
+  const came = touches >= taps || clicks >= taps || doubles > 0;
+  return `for ${taps} taps the page got ${touches} touchstart, ${clicks} click, ${doubles} dblclick: ${came ? 'both taps came and it did not answer them so' : 'a tap was lost, the check is at fault'}`;
+}
+
+/** Why a touch may have stayed without a click: did it come too early, or to a busy page? */
+async function tellPace(first) {
+  const { drawn, stalls, from, ready } = await ask(() => window.__probe.pace());
+  const at = from + first.ms;
+  const longest = (some) => (some.length ? `${some.length} times, the longest ${seconds(Math.max(...some.map(({ late }) => late)))}` : 'never');
+  console.log(`  no click after the touch: it came ${seconds(at)} after the page began to load and ${seconds(at - drawn)} after the board was drawn; the page is ${ready}`);
+  console.log(`  the page was busy for more than 0.1 s: in the 5 s before the touch ${longest(stalls.filter((stall) => stall.at < at && stall.at + stall.late > at - 5000))}, after it ${longest(stalls.filter((stall) => stall.at + stall.late > at))}, since the load ${longest(stalls)}; ${loadOfMac()}`);
 }
 
 /**
@@ -501,11 +582,12 @@ async function touch(order, at, wanted, hand = xctest) {
 
   const [first] = starts(record);
   if (!first) {
-    const came = record.some(({ type, trusted }) => type === 'click' && trusted) ? 'a click came to the page without a touch' : 'no touch came to the page';
+    const came = real(record, 'click').length ? 'a click came to the page without a touch' : 'no touch came to the page';
     throw Object.assign(new Error(`${came}${complaints.length ? `; XCTest: ${complaints.join('; ')}` : ', the check is at fault'}`), { silent: true });
   }
   const wrong = wanted(after, before);
   const why = wrong && blame(record, at, order.taps);
+  if (wrong && order.kind === 'tap' && real(record, 'click').length === 0) await tellPace(first).catch((error) => console.log(`  how busy the page was is not known: ${error.message}`));
   if (at) hand.landed(place, first);
   if (wrong) throw new Error(`${wrong}; ${why}`);
   return { record, first, before, after };
@@ -537,8 +619,8 @@ async function tapUnderVeil(tap, name) {
 }
 
 /** The first touch: it proves the way and tells where the page is on the screen. */
-async function findCorner({ width, height }) {
-  const at = { x: width / 2, y: height / 2 };
+async function findCorner() {
+  const at = { x: screen.width / 2, y: screen.height / 2 };
   const tap = async () => {
     for (const complaint of (await command({ kind: 'tap', ...at })).complaints) console.log(`  XCTest: ${complaint}`);
   };
@@ -548,40 +630,62 @@ async function findCorner({ width, height }) {
   console.log(`  the page begins at ${corner.x},${corner.y} of the screen`);
 }
 
-async function walk(screen) {
-  if (!(await step('touch', () => findCorner(screen)))) {
+async function walk() {
+  if (!(await step('touch', () => prepare(findCorner, () => open().then(findCorner))))) {
     return skip('no touch comes to the page', ...Object.keys(STEPS).slice(1));
   }
 
-  const task = await see('a task card', findTask);
-  await sleep(1000);
+  let task = null;
   const opens = ({ task: open }) => open !== task && `the open task is ${open ?? 'none'}, not ${task}`;
+  const tapTask = async () => touch({ kind: 'tap' }, await see(`the card of ${task}`, placeOfTask, task), opens);
   const opened = await step('task', async () => {
-    await touch({ kind: 'tap' }, await see(`the card of ${task}`, placeOfTask, task), opens);
+    const look = () => see('a task card', findTask);
+    task = await prepare(look, () => open().then(look));
+    await sleep(1000);
+    await tapTask();
   });
+  if (!task) return skip('no task card was found', ...Object.keys(STEPS).slice(2));
   if (!opened) {
     // Told to the reader only: is it the first tap alone that is lost?
-    const second = await (async () => touch({ kind: 'tap' }, await see(`the card of ${task}`, placeOfTask, task), opens))().then(
+    const second = await tapTask().then(
       () => 'opens the task',
       (error) => error.message,
     );
     console.log(`  note: the second tap: ${second}`);
   }
-  if (opened) await showTree();
-  else await openByAddress(task);
+
+  // A step goes on where the one before it ended, and after a failed one on a fresh page.
+  const freshTree = () => open(task).then(showTree);
+  let ready =
+    opened &&
+    (await showTree().then(
+      () => true,
+      (error) => console.log(`  ${error.message}`),
+    ));
+  const treeStep = async (key, act) => {
+    ready = await step(key, async () => {
+      if (!ready) await prepare(freshTree);
+      await act();
+    });
+    return ready;
+  };
 
   let held;
-  const balloon = await step('hold', async () => {
+  const opensBalloon = await treeStep('hold', async () => {
     held = await touch({ kind: 'hold', seconds: 1.5 }, await see('an arrow in sight', placeInTree, 'arrow'), (now) => !now.balloon && 'no balloon');
     const shown = held.record.findIndex(({ type, what }) => type === 'change' && what === 'balloon: false -> true');
     const lifted = held.record.findIndex(({ type }) => type === 'touchend');
     if (shown === -1 || (lifted !== -1 && shown > lifted)) throw new Error('the balloon came only after the finger was lifted');
   });
-  if (balloon) {
-    await step('stays', async () => {
+  const stays =
+    opensBalloon &&
+    (await treeStep('stays', async () => {
       await sleep(2000);
       if (!(await state()).balloon) throw new Error('the balloon is gone in 2 s');
-    });
+    }));
+  if (!opensBalloon) skip('there was no balloon', 'stays', 'placed', 'away');
+  else if (!stays) skip('the balloon did not stay', 'placed', 'away');
+  else {
     await step('placed', async () => {
       const { balloon: place } = await state();
       if (!place) throw new Error('there is no balloon any more');
@@ -591,12 +695,12 @@ async function walk(screen) {
       if (place.left < 0 || place.top < 0 || place.right > width || place.bottom > height) throw new Error('the balloon goes over the edge of the screen');
       if (x >= place.left && x <= place.right && y >= place.top && y <= place.bottom) throw new Error('the balloon lies under the finger');
     });
-    await step('away', async () => {
+    await treeStep('away', async () => {
       await touch({ kind: 'tap' }, await see('an empty spot of the tree', placeInTree, 'empty'), (now) => now.balloon && 'the balloon is still there');
     });
-  } else skip('there was no balloon', 'stays', 'placed', 'away');
+  }
 
-  await step('drag', async () => {
+  await treeStep('drag', async () => {
     const from = await see('an empty spot of the tree', placeInTree, 'empty');
     // Towards the middle of the screen: at its edges a finger belongs to Safari.
     const by = { x: from.x > screen.width / 2 ? -80 : 80, y: from.y > screen.height / 2 ? -60 : 60 };
@@ -610,7 +714,7 @@ async function walk(screen) {
     });
   });
 
-  await step('fit', async () => {
+  await treeStep('fit', async () => {
     const at = await see('the Fit button', placeOfButton, '[data-part="tree-zoom-bar"]', 'Fit');
     await touch({ kind: 'tap' }, at, (now, old) => {
       if (JSON.stringify(now.tree) === JSON.stringify(old.tree)) return `the tree stayed as it was, zoom ${now.tree.zoom}`;
@@ -618,7 +722,7 @@ async function walk(screen) {
     });
   });
 
-  await step('pinch', async () => {
+  await treeStep('pinch', async () => {
     await touch({ kind: 'pinch', scale: 1.6, velocity: 1 }, null, (now, old) => {
       if (now.pageZoom !== old.pageZoom) return `the page was zoomed instead of the tree: ${old.pageZoom} -> ${now.pageZoom}`;
       return now.tree.zoom < old.tree.zoom * 1.15 && `the zoom of the tree was ${old.tree.zoom}, now ${now.tree.zoom}`;
@@ -638,17 +742,18 @@ async function walk(screen) {
     await touch({ kind, taps: 2 }, at, wanted, hand);
   };
   // Each time on a fresh page, so that the card has its first size and place whatever the touches above have done.
-  await openByAddress(task);
   console.log('\nfor comparison, doubleTap() of XCTest, which leaves no time between the taps');
-  await openTicket('doubleTap', xctest).then(
-    () => console.log('note: doubleTap() opens the ticket'),
-    (error) => {
-      if (error.fatal) throw error;
-      console.log(`note: doubleTap() does not open the ticket: ${error.message}`);
-    },
-  );
-  await openByAddress(task);
+  await prepare(freshTree)
+    .then(() => openTicket('doubleTap', xctest))
+    .then(
+      () => console.log('note: doubleTap() opens the ticket'),
+      (error) => {
+        if (error.fatal) throw error;
+        console.log(`note: doubleTap() does not open the ticket: ${error.message}`);
+      },
+    );
   const ticket = await step('ticket', async () => {
+    await prepare(freshTree);
     const mouse = await openMouse().catch(async (error) => {
       const file = join(OUT, 'mac-screen.png');
       await run('screencapture', '-x', file).then(() => console.log(`  the screen of the Mac: ${file}`), () => {});
@@ -677,19 +782,11 @@ try {
   finger = { socket, lines: createInterface({ input: socket })[Symbol.asyncIterator]() };
   // The finger gives up after 75 seconds of silence; an empty line is no order.
   awake = setInterval(() => socket.write('\n'), 15_000);
-  const screen = await nextAnswer(180_000, 'Safari in front');
+  screen = await nextAnswer(180_000, 'Safari in front');
   console.log(`the finger is ready: ${JSON.stringify(screen)}`);
-  // A simulator that has just booted may take more than a minute to open an address, or not open it at all.
-  for (let attempt = 1; !page && attempt <= 3; attempt++) {
-    await simctl('openurl', SIMULATOR, `http://127.0.0.1:${PAGE_PORT}/`).catch((error) => console.log(`openurl, attempt ${attempt}: ${error.message}`));
-    await until('the page in Safari', () => page, 90_000).catch((error) => console.log(error.message));
-  }
-  await loaded(0);
-  // An address that was asked for twice may open one more tab late.
-  await sleep(3000);
-  await loaded(0);
+  await prepare(open);
   console.log(`the page: ${JSON.stringify(await ask(() => ({ width: innerWidth, height: innerHeight, browser: navigator.userAgent })))}`);
-  await walk(screen);
+  await walk();
   await collectErrors();
 } catch (error) {
   broken = error;
@@ -698,7 +795,7 @@ try {
 }
 
 console.log('\nResult');
-for (const [key, name] of Object.entries(STEPS)) console.log(`  ${name}: ${results.get(key) ?? `not checked: ${broken?.fatal ? 'the finger was gone, the check is at fault' : 'the walk did not come to it'}`}`);
+for (const [key, name] of Object.entries(STEPS)) console.log(`  ${name}: ${results.get(key) ?? `not checked: ${broken?.fatal ? `${broken.fatal}, the check is at fault` : 'the walk did not come to it'}`}`);
 writeFileSync(join(OUT, 'page-errors.txt'), errors.length ? `${errors.join('\n')}\n` : 'none\n');
 for (const line of errors) console.log(`page error: ${line}`);
 const failed = [...results.values()].filter((result) => result.startsWith('FAIL')).length;
