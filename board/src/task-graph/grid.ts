@@ -245,8 +245,11 @@ export function createGrid(arrangement: Arrangement): Grid {
     // In a tile the task stays right where it was put.
     putDown(graph, t, from) {
       const { out: o, in: r } = regionOf(t), m = t.room + 1;
-      if (t.x < o.x || t.x > o.x + o.w || t.y < o.y || t.y > o.y + o.h) t.goal = from;
-      else {
+      if (t.x < o.x || t.x > o.x + o.w || t.y < o.y || t.y > o.y + o.h) {
+        // It flies back. `from` is outside too when the task was caught on its way: the walls hold it then, and a pin does.
+        const { x, y } = grid.inside(t, spot(r, from), m, 5);
+        t.goal = t.pin ?? { u: (x - r.x) / r.w, v: (y - r.y) / r.h };
+      } else {
         const { x, y } = grid.inside(t, t, m, 0);
         t.goal = { u: (x - r.x) / r.w, v: (y - r.y) / r.h };
         if (graph.options.view === 'tiles') {

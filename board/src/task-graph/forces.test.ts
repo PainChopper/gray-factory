@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGraph, dragTo, isHot, light, placeNewcomers, setOptions, tick, type Graph, lightRole } from './forces.ts';
 import type { GraphData } from './graphData.ts';
+import { createGrid } from './grid.ts';
+import { createGraphMemory } from './memory.ts';
 
 const size = { w: 1200, h: 800 };
 /** A graph cools down in about 300 ticks. With a limit, a graph that does not fails the test instead of hanging it. */
@@ -205,4 +207,21 @@ test('a chosen role lights its tasks and tickets, with the search only those tha
   light(graph, null);
   lightRole(graph, null);
   assert.deepStrictEqual(lit(), [2]);
+});
+
+test('a graph in regions cools for longer while its tasks lie on each other', () => {
+  // The heat falls by 3 % a tick from 1: below .004 after 182 ticks, below a twentieth of it after 280.
+  for (const [apart, ticks] of [[0, 280], [.5, 182]]) {
+    const graph = createGraph({ tasks: [1, 2].map((id) => ({ id, title: 'Task', state: 'NEW' })), tickets: [], taskEdges: [], ticketEdges: [] }, { view: 'tiles' });
+    const grid = createGrid(createGraphMemory().tiles);
+    grid.resize(size, false);
+    graph.field = grid;
+    grid.arrange(graph);
+    for (const [i, t] of graph.tasks.entries()) t.pin = { u: .25 + apart * i, v: .5 };
+    placeNewcomers(graph);
+    graph.heat = 1;
+    let passed = 0;
+    while (isHot(graph) && passed < MOST_TICKS) { tick(graph, size); passed++; }
+    assert.equal(passed, ticks);
+  }
 });

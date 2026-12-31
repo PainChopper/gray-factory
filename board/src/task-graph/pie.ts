@@ -6,7 +6,7 @@ import { FIELD_JOIN_HEAT, type Field, type Region } from './field.ts';
 import { shift } from './flight.ts';
 import { familyOf, sizeTask, warm, type Graph, type TaskNode } from './forces.ts';
 import { clamp } from './numbers.ts';
-import { drawPie } from './piePaint.ts';
+import { drawPie, headingsOf, headingText, widthOf } from './piePaint.ts';
 import { mainRole, NO_TICKETS, ROLE_COLORS, roleShares } from './roles.ts';
 import { canPart, dealInSector, freeInSector, HEADING, holdIn, largestIn, placeIn, roomIn, sectorAngles, shareIn, type Heading, type Sector } from './sectors.ts';
 import { STATE_LOOKS } from './stateShapes.ts';
@@ -52,6 +52,8 @@ export interface Pie extends Field {
 const SIDES = ['from', 'to', 'r'] as const;
 /** A sector of a larger angle is wide: an eighth of the circle. */
 const WIDE = Math.PI / 4;
+/** The room above the circle of a phone for one line of headings. */
+const ABOVE = 34;
 
 export function createPie({ slices, nameIn }: Cut): Pie {
   const sector = (): Sector => ({ from: 0, to: 0, r: 1 });
@@ -60,6 +62,8 @@ export function createPie({ slices, nameIn }: Cut): Pie {
   const regionOfTask = new WeakMap<TaskNode, PieRegion>();
   const regionOf = (t: TaskNode) => regionOfTask.get(t) ?? regions[0]; // `arrange` has given one to every task
   let zTo = 1;
+  /** The room that the circle of a phone leaves above, beside `ABOVE`: headings of empty sectors stand there one over another. */
+  let head = 0;
 
   function regionsIn(graph: Graph) {
     const nameOf = nameIn(graph);
@@ -69,15 +73,26 @@ export function createPie({ slices, nameIn }: Cut): Pie {
   /** The radius of the circle in pixels: on a phone the width of the window, else its height with room for the headings at both sides. */
   function radius() {
     const { w, h, narrow } = pie.size;
-    return Math.max(20, narrow ? Math.min(w / 2 - 6, (h - 34 - 5 * HEADING) / 2) : Math.min(h / 2 - 12, w / 2 - 150));
+    return Math.max(20, narrow ? Math.min(w / 2 - 6, (h - ABOVE - Math.max(5 * HEADING, head + 2 * HEADING)) / 2) : Math.min(h / 2 - 12, w / 2 - 150));
+  }
+
+  /** How much farther down the circle of a phone is to stand, so that no heading goes over the upper edge of the window. */
+  function headroom(angles: readonly { from: number; to: number }[]) {
+    head = 0;
+    if (!pie.size.narrow) return 0;
+    const r = radius(), disc = { x: pie.size.w / 2, y: ABOVE + r, r };
+    const list = headingsOf(angles.map((a) => ({ ...a, r })), regions.map((region) => widthOf(headingText(region))), disc, 1, pie.size);
+    return Math.max(0, HEADING / 2 - Math.min(...list.map((h) => h.y)));
   }
 
   /** Works out where the sectors go and how large the circles in them are. The sectors move there by themselves, and the circles ride with them. */
   function layOut(graph: Graph) {
-    const withTickets = graph.options.mode === 'tickets', px = radius();
+    const withTickets = graph.options.mode === 'tickets';
     for (const t of graph.tasks) sizeTask(t, withTickets);
     // The first sector is the large one: it lies at the left, on a phone at the top, and the names of the others have room beside it.
     const angles = sectorAngles(regions.map((r) => r.members.length), pie.size.narrow ? -Math.PI / 2 : -Math.PI);
+    head = headroom(angles);
+    const px = radius();
     /** The room that each task of the sector can have, and the one the largest of them wants. */
     const roomOf = (i: number) => { const rooms = regions[i].members.map((t) => t.room); return { has: roomIn({ ...angles[i], r: px * zTo }, rooms), wants: Math.max(...rooms) }; };
     // For the wide sectors, and one of the seven always is, the whole circle grows; in a thin one only its own tasks get smaller.
@@ -103,10 +118,14 @@ export function createPie({ slices, nameIn }: Cut): Pie {
     const circle = (t: TaskNode) => ({ ...(t.goal ? placeIn(r.to, t.trip || !t.placed || t.held ? t.goal : shareIn(r.now, t)) : t), r: t.room });
     if (lost.length < r.members.length) {
       for (const t of lost) t.goal = freeInSector(r.to, r.members.filter((o) => o.goal).map(circle), t.room);
-      if (canPart(r.to, r.members.map(circle))) return;
+      const stand = r.members.map(circle);
+      if (canPart(r.to, stand)) return;
+      const dealt = dealInSector(r.to, stand);
+      // In a sector too tight even for dealt places, a new deal would only send all its circles flying at every change.
+      if (!canPart(r.to, dealt.map((share, i) => ({ ...placeIn(r.to, share), r: stand[i].r })))) return;
       for (const t of r.members) if (t.placed && !t.held) t.trip ||= 1;
-    }
-    dealInSector(r.to, r.members.map(circle)).forEach((share, i) => { r.members[i].goal = share; });
+      dealt.forEach((share, i) => { r.members[i].goal = share; });
+    } else dealInSector(r.to, r.members.map(circle)).forEach((share, i) => { r.members[i].goal = share; });
   }
 
   const pie: Pie = {
@@ -142,7 +161,7 @@ export function createPie({ slices, nameIn }: Cut): Pie {
       for (const r of regions) if (r.members.length) giveGoals(r);
     },
     resize: ({ w, h }, narrow) => { pie.size = { w, h, narrow }; },
-    frame: ({ w, h }) => ({ k: 1 / zTo, x: w / 2, y: pie.size.narrow ? 34 + radius() : h / 2 }),
+    frame: ({ w, h }) => ({ k: 1 / zTo, x: w / 2, y: pie.size.narrow ? ABOVE + head + radius() : h / 2 }),
     move(graph, part) {
       let moving = ease(pie, 'z', zTo, part, .001);
       const shown = graph.field === pie;
@@ -163,7 +182,9 @@ export function createPie({ slices, nameIn }: Cut): Pie {
     shareAt: (t) => shareIn(regionOf(t).now, t),
     putDown(graph, t, from) {
       const { now } = regionOf(t), { u, v } = shareIn(now, t);
-      t.goal = u < 0 || u > 1 || v > 1 ? from : shareIn(now, holdIn(now, t, t.room + 1));
+      // One dropped outside flies back. `from` is outside too when the task was caught on its way: the walls hold it then.
+      const isOut = u < 0 || u > 1 || v > 1;
+      t.goal = shareIn(now, isOut ? pie.inside(t, placeIn(now, from), t.room + 1, 5) : holdIn(now, t, t.room + 1));
       t.trip = 1;
       graph.tripHeat = FIELD_JOIN_HEAT; // it alone flies: nobody else has a reason to move
     },

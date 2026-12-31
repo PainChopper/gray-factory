@@ -7,7 +7,8 @@ import type { GraphData } from './graphData.ts';
 import { changeOptions, flyHome, keepPlaces } from './home.ts';
 import { createGraphMemory } from './memory.ts';
 import { BY_ROLE, BY_STATE, createPie } from './pie.ts';
-import { shareIn } from './sectors.ts';
+import { headingsOf, headingText, widthOf } from './piePaint.ts';
+import { canPart, HEADING, shareIn } from './sectors.ts';
 
 const size = { w: 1204, h: 798 };
 const STATES: TaskState[] = ['DONE', 'DONE', 'DONE', 'IN_PROGRESS', 'DONE', 'NEW', 'IN_REVIEW', 'DONE'];
@@ -148,4 +149,56 @@ test('a task dropped outside of its sector goes back into it, near to where it w
   Object.assign(t, { x: 380, y: 60 });
   pie.putDown(on.graph, t, from); warm(on.graph, .3); on.rest(); assertTidy(on, 'states');
   assert.ok(Math.hypot(t.x - at.x, t.y - at.y) < 60);
+});
+
+test('on a phone every heading is in the window and on no other, also with most sectors empty', () => {
+  const at = { w: 390, h: 610 };
+  const boards: [string, TaskState[]][] = [
+    ['two states of seven', ['NEW', 'NEW', 'NEW', 'NEW', 'NEW', 'IN_PROGRESS', 'IN_PROGRESS', 'IN_PROGRESS']],
+    ['one full sector', Array<TaskState>(12).fill('NEW')],
+    ['no task', []],
+  ];
+  for (const [name, states] of boards) for (const view of ['states', 'roles'] as const) {
+    const on = stage(at), pie = on.views[view];
+    on.show(view);
+    on.update({ tasks: states.map((state, i) => ({ id: i + 1, title: 'Task', state })), tickets: [], taskEdges: [], ticketEdges: [] });
+    on.rest();
+    const cam = pie.frame(at), disc = { x: cam.x, y: cam.y, r: pie.regions[0].now.r * cam.k };
+    const list = headingsOf(pie.regions.map((r) => r.now), pie.regions.map((r) => widthOf(headingText(r))), disc, pie.z * cam.k, pie.size);
+    for (const [i, a] of list.entries()) {
+      const what = `${name}, ${view}: the heading of ${pie.regions[i].name}`;
+      assert.ok(a.x >= 0 && a.x + a.w <= at.w && a.y >= HEADING / 2 && a.y <= at.h - HEADING / 2, `${what} is cut off at ${a.x.toFixed(0)}, ${a.y.toFixed(0)}`);
+      assert.ok(!list.slice(i + 1).some((b) => a.x < b.x + b.w && b.x < a.x + a.w && Math.abs(a.y - b.y) < HEADING - .5), `${what} lies on another`);
+    }
+    assert.ok(disc.y + disc.r <= at.h, `${name}, ${view}: the circle is cut off`);
+  }
+});
+
+test('a task caught on its way and dropped outside flies to a place where the walls let it stay', () => {
+  const on = stage(), pie = on.views.states;
+  on.show('states'); on.rest();
+  const t = taskOf(on.graph, 40);
+  Object.assign(t, { x: 380, y: 60 });
+  // The share of a place outside the sector: it was taken there on its way.
+  pie.putDown(on.graph, t, { u: 1.6, v: .5 });
+  assert.ok(t.goal);
+  const goal = pie.placeOf(t, t.goal), held = pie.inside(t, goal, t.room + 1, 5);
+  assert.ok(Math.hypot(held.x - goal.x, held.y - goal.y) < 1e-6, `the walls move it from its goal by ${Math.hypot(held.x - goal.x, held.y - goal.y)}`);
+});
+
+test('a change of the board does not send the circles of a sector too tight for them flying', () => {
+  const on = stage({ w: 390, h: 610 }), ids = Array.from({ length: 43 }, (_, i) => i + 1);
+  // Three tasks with six tickets each in a fourteenth of the circle: they have no room to part.
+  const board = (title: string): GraphData => ({
+    tasks: ids.map((id) => ({ id, title, state: id > 40 ? 'NEW' : 'DONE' })),
+    tickets: ids.slice(40).flatMap((id) => Array.from({ length: 6 }, (_, i) => ({ id: `T${id}-${i}`, taskId: id, role: 'CODER', title: 'Ticket', state: 'DONE' }))),
+    taskEdges: [], ticketEdges: [],
+  });
+  setOptions(on.graph, { mode: 'tickets' });
+  on.update(board('Task'));
+  on.show('states'); on.rest();
+  const tight = regionNamed(on, 'states', 'NEW');
+  assert.equal(canPart(tight.to, tight.members.map((t) => ({ x: t.x, y: t.y, r: t.room }))), false, 'the sector is no longer too tight for this test');
+  on.update(board('Renamed'));
+  assert.deepStrictEqual(on.graph.tasks.filter((t) => t.trip).map((t) => t.id), []);
 });

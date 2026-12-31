@@ -180,12 +180,14 @@ it, so a new ticket may move other tasks with equal roles too.
 
 The angle of a sector is its share of the tasks, however thin; an empty one is a line with `0` in its heading. The first
 sector lies at the left, on a phone at the top, and the headings of the thin ones have the room opposite to it. Headings
-give way to each other at the rim, names of tasks to the headings. When the numbers change, the angles go over smoothly
-and the circles ride with their sector.
+give way to each other at the rim, names of tasks to the headings. On a phone the circle stands lower when headings of
+empty sectors are stacked above it. When the numbers change, the angles go over smoothly and the circles ride with their
+sector.
 
 If a wide sector is too small for its circles, the whole picture gets larger and is shown from farther away, as in the
 tiles. In a sector up to an eighth of the turn only its own circles get smaller, as far as they need to stand side by
-side: zoom in to read them.
+side: zoom in to read them. Circles that not even a new deal of places would part stay where they are when the board
+changes.
 
 ### Colouring by role
 

@@ -242,3 +242,17 @@ test('a circle moved while its mode is shown for the first time and the others f
   const far = Math.max(...graph.tickets.map((k) => Math.hypot(k.x - k.task.x, k.y - k.task.y) - k.task.room));
   assert.ok(far < 30, `a ticket is ${far} away from the room of its task`);
 });
+
+test('a task caught on its way and dropped outside flies to a place where the walls let it stay', () => {
+  for (const view of ['kanban', 'tiles'] as const) {
+    const on = stage();
+    show(on, view); rest(on);
+    const t = taskOf(on.graph, 1);
+    Object.assign(t, { x: -4000, y: -4000 });
+    // The share of a place outside the region: it was taken there on its way.
+    on.grid.putDown(on.graph, t, { u: -.7, v: .5 });
+    assert.ok(t.goal);
+    const goal = on.grid.placeOf(t, t.goal), held = on.grid.inside(t, goal, t.room + 1, 5);
+    assert.ok(Math.hypot(held.x - goal.x, held.y - goal.y) < 1e-6, `${view}: the walls move it from its goal by ${Math.hypot(held.x - goal.x, held.y - goal.y)}`);
+  }
+});

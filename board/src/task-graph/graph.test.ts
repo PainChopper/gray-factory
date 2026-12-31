@@ -436,6 +436,19 @@ test('the table takes away only its own light: a tap or the mouse on the canvas 
   }
 });
 
+test('the pointer goes from a circle right to a row: the light of the row stays; from a circle to nowhere it goes', () => {
+  for (const [row, stays] of [[2, 2], [1, 1], [null, null]] as const) {
+    const { view, find, pointer, send, lit } = open();
+    pointer('pointermove', find('#2'));
+    // React tells the row of the pointer at `pointerout`, so before the canvas hears `pointerleave`.
+    if (row !== null) view.point(row);
+    send('pointerleave');
+    rest();
+    assert.equal(lit.at(-1), stays);
+    view.destroy();
+  }
+});
+
 test('the light of the table goes with it, also after new data of the board', () => {
   const { view, lit } = open();
   view.point(2);

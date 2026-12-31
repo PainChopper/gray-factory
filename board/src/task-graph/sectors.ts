@@ -11,6 +11,8 @@ const TURN = Math.PI * 2;
 const APART = 6;
 /** No circle is made smaller than this, even where there is no room at all. */
 const SMALLEST = 2;
+/** A smaller move is no move: it is what the rounding of numbers leaves. */
+const STILL = 1e-9;
 
 /** Shares the full turn in proportion to `counts`, clockwise; the middle of the first sector is at `first`. */
 export function sectorAngles(counts: readonly number[], first: number): { from: number; to: number }[] {
@@ -99,15 +101,23 @@ function spread(sector: Sector, spots: (Place & { r: number })[], cell: number) 
   const STEPS = 160;
   for (let step = 0; step < STEPS; step++) {
     const even = .06 * Math.max(0, 1 - step / STEPS * 1.5);
+    let moved = false;
     for (const [k, p] of spots.entries()) for (const q of spots.slice(k + 1)) {
       const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy), gap = p.r + q.r + APART;
       const move = Math.max(0, gap - d) * .5 + Math.max(0, cell * 1.05 - d) * even;
       if (!move) continue;
+      if (move > STILL) moved = true;
       // Two on one spot part along the radius: a thin sector has no other way.
       const [ux, uy] = d > .01 ? [dx / d, dy / d] : [Math.cos(sector.from), Math.sin(sector.from)];
       p.x -= ux * move; p.y -= uy * move; q.x += ux * move; q.y += uy * move;
     }
-    for (const p of spots) Object.assign(p, holdIn(sector, p, p.r + 1));
+    for (const p of spots) {
+      const held = holdIn(sector, p, p.r + 1);
+      if (Math.hypot(held.x - p.x, held.y - p.y) > STILL) moved = true;
+      Object.assign(p, held);
+    }
+    // Who has not moved now will not in a later step either: the pull to the even places only gets weaker.
+    if (!moved) return;
   }
 }
 

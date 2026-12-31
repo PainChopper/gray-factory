@@ -633,7 +633,9 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
   canvas.addEventListener('pointerleave', guard((event: PointerEvent) => {
     if (pointers.size || event.pointerType === 'touch') return;
     grid.hot = null;
-    setFocus(null); showTip(null); wake();
+    // The table lights its row before the canvas hears that the pointer has gone there: that light stays.
+    if (!pointed) setFocus(null);
+    showTip(null); wake();
   }), { signal });
 
   canvas.addEventListener('wheel', guard((event: WheelEvent) => {
