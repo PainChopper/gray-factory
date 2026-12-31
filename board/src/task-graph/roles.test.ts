@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ROLES, type Role } from '../model.ts';
-import { BLEND_COLORS, blendOf, legendOf, NO_TICKETS, ringArcs, ROLE_COLORS, ROLE_PAIRS, roleShares } from './roles.ts';
+import { BLEND_COLORS, NO_TICKETS, ROLE_COLORS, ROLE_PAIRS, blendOf, legendOf, ringArcs, roleShares, shadowStops } from './roles.ts';
 
 const tickets = (...roles: Role[]) => roles.map((role) => ({ role }));
 const turns = (angle: number) => Math.round((angle / (2 * Math.PI) + .25) * 1000) / 1000; // 0 is the top
@@ -30,4 +30,12 @@ test('the legend has the roles in the colours of the colouring, with the ramps b
   assert.deepStrictEqual(legendOf('blend').map((e) => [e.role, e.color, e.ramp]), ROLES.map((role, i) => [role, BLEND_COLORS[role], i ? [ROLES[i - 1], role] : null]));
   assert.ok(NO_TICKETS.role !== NO_TICKETS.blend);
   assert.deepStrictEqual(ROLE_PAIRS.map(([a, b]) => `${a[0]}${b[0]}`), ['AC', 'AT', 'AR', 'CT', 'CR', 'TR']);
+});
+
+test('the colours of a shadow follow the order of the roles, each in the middle of its share', () => {
+  const shares = roleShares([{ role: 'REVIEWER' }, { role: 'CODER' }, { role: 'CODER' }, { role: 'ANALYST' }]);
+  assert.deepStrictEqual(shadowStops(shares, 'blend'), [[.125, BLEND_COLORS.ANALYST], [.5, BLEND_COLORS.CODER], [.875, BLEND_COLORS.REVIEWER]]);
+  // The colouring by state has no colours of roles of its own: it takes those of the ring.
+  assert.deepStrictEqual(shadowStops(shares, 'state').map(([, color]) => color), [ROLE_COLORS.ANALYST, ROLE_COLORS.CODER, ROLE_COLORS.REVIEWER]);
+  assert.deepStrictEqual(shadowStops([], 'role'), []);
 });

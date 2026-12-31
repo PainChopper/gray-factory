@@ -21,6 +21,7 @@ import type { GraphMemory } from './task-graph/carry';
 import { createPanelMemory } from './task-graph/panels';
 import type { Drags } from './layout/regrow';
 import { isOpenTicket, ROLES, type BoardSnapshot, type BoardTicket } from './model';
+import { graphLookOf } from './new-year/choice';
 import { NewYear } from './new-year/NewYear';
 import { useNewYear } from './new-year/useNewYear';
 import { NO_SELECTION, dropPointed, enterFolder, followLink, goBack, markCentred, openBlockers, openLink, pickTask, type TaskSelection } from './taskLinks';
@@ -200,7 +201,7 @@ export function App() {
           </svg>
         </button>
         <AgeLegend />
-        {newYear && <NewYear {...newYear} onSettings={openSettingsFromBalloon} />}
+        {newYear && <NewYear {...newYear} onSettings={openSettingsFromBalloon} covered={panel === 'graph'} />}
       </header>
       <main>
         {error !== null && <div className="error">Cannot read the board: {error}</div>}
@@ -266,7 +267,7 @@ export function App() {
       )}
       {panel === 'graph' && snapshot && (
         <ErrorBoundary part="the graph window" resetKeys={[snapshot]} onClose={closePanel}>
-          <GraphWindow board={snapshot} memory={graphMemory} panels={graphPanels} onOpen={openFromGraph} onClose={closePanel} />
+          <GraphWindow board={snapshot} memory={graphMemory} panels={graphPanels} look={graphLookOf(newYear)} onOpen={openFromGraph} onClose={closePanel} />
         </ErrorBoundary>
       )}
       {ticketWindow ? createPortal(addressMiss, ticketWindow) : addressMiss}

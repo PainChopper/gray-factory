@@ -48,7 +48,7 @@ export function VisualSettings({ taskGraph, onTaskGraph, newYear, onClose }: Vis
             <circle cx="40" cy="40" r="5" fill="var(--s-blk)" />
           </svg>
         </label>
-        {newYear && <NewYearUnits {...newYear} />}
+        {newYear && <NewYearUnits {...newYear} taskGraph={taskGraph} />}
       </div>
     </dialog>
   );

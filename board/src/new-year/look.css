@@ -1,8 +1,9 @@
 /*
  * The New Year look. The decorations stand under `html[data-ny]`, `snow` or `warm`: without the attribute the page is as
  * it was. Those that sit on the cards of tasks and of tickets of the tree stand under `html[data-ny-all]`, which comes with
- * it. The other rules are for the elements the look adds itself, and one for the board: on a phone, while there is a
- * balloon, ticked or not, the legend of ages moves after it.
+ * it while `Decorate everything` is ticked. The other rules are for the elements the look adds itself, and one for the
+ * board: on a phone, while there is a balloon, ticked or not, the legend of ages moves after it. The snowmen of the task
+ * graph are not here: a canvas reads no styles, `App` gives the graph their look.
  */
 html[data-ny]{
   --ny-cap-1:url('./art/cap-1.svg?inline');--ny-cap-2:url('./art/cap-2.svg?inline');--ny-cap-3:url('./art/cap-3.svg?inline');
@@ -44,6 +45,7 @@ html[data-ny]{--ny-ground:#191f24}
 html[data-ny] .lane{background:#1b232a80}
 html[data-ny] .lane-head,html[data-ny] .lane .empty{background:var(--ny-ground)}
 html[data-ny] h2.h{width:fit-content;background:var(--bg)}
+html[data-ny=snow] .h-row>.btn{background:var(--bg)}
 html[data-ny] .under:not(.full){background:#1d232790}
 html[data-ny] .under>.empty{width:fit-content;background:#1a1f23}
 /* A pale card is pale by its contents, not as a whole, or the flakes would shine through it. A card the board shows bright,

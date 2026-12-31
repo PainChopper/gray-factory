@@ -3,6 +3,7 @@ import type { BoardAddress } from '../boardAddress';
 import { StatePill } from '../components/StatePill';
 import type { BoardSnapshot } from '../model';
 import type { GraphMemory } from './carry';
+import type { GraphLook } from './figure';
 import { createGraphView, type GraphView } from './graph';
 import { graphData } from './graphData';
 import { TaskGraphPanels } from './TaskGraphPanels';
@@ -18,6 +19,8 @@ interface TaskGraphProps {
   memory: GraphMemory;
   /** The search and the sliders, kept by the page too. */
   panels: PanelMemory;
+  /** What the tasks are drawn as. */
+  look: GraphLook;
   /** A double click or a double tap on a circle. */
   onOpen: (address: BoardAddress) => void;
 }
@@ -34,11 +37,12 @@ const COLORS: { color: ColorMode; label: string; title?: string }[] = [
 ];
 
 /** The graph of the tasks of the board, as the board is now. */
-export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
+export function TaskGraph({ board, memory, panels, look, onOpen }: TaskGraphProps) {
   const { tasks, tickets, links, taskLinks } = board;
   const data = useMemo(() => graphData({ tasks, tickets, links, taskLinks }), [tasks, tickets, links, taskLinks]);
   // The graph is made once, of the first data; the later ones are given to `update`.
   const [first] = useState(data);
+  const [firstLook] = useState(look);
   const [failure, setFailure] = useState<{ error: unknown } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -55,7 +59,9 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
   // A role of the legend: the one chosen by a tap or a key, and the one under the mouse, which comes first.
   const [picked, setPicked] = useState<Role | null>(null);
   const [over, setOver] = useState<Role | null>(null);
-  const role = over ?? picked;
+  // The legend explains the colours of the circles, or those of the shadows of the snowmen.
+  const legend = values.color !== 'state' || look !== null;
+  const role = legend ? over ?? picked : null;
   /** The row button that had the focus before new rows: moving a row takes the focus off it. */
   const focused = useRef<HTMLElement | null>(null);
 
@@ -66,7 +72,7 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
   useEffect(() => {
     // Both elements are drawn at every render.
     const view = createGraphView({
-      canvas: canvasRef.current!, tip: tipRef.current!, data: first, memory, values: panels.read(),
+      canvas: canvasRef.current!, tip: tipRef.current!, data: first, memory, values: panels.read(), look: firstLook,
       onTip: setTip, onCounts: setCounts, onFocus: (taskId, reveal) => setHot({ taskId, reveal }),
       onRows: (next) => {
         const active = document.activeElement;
@@ -80,12 +86,16 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
       view.destroy();
       viewRef.current = null;
     };
-  }, [first, memory, panels]);
+  }, [first, firstLook, memory, panels]);
 
   useEffect(() => {
     panels.write(values);
     viewRef.current?.setValues(values);
   }, [panels, values]);
+
+  useEffect(() => {
+    viewRef.current?.setLook(look);
+  }, [look]);
 
   useEffect(() => {
     viewRef.current?.setRole(role);
@@ -170,7 +180,7 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
                       <div key={line}>{line}</div>
                     ))}
                   </div>
-                  {values.color !== 'state' && tip.shares.length > 0 && (
+                  {legend && tip.shares.length > 0 && (
                     <div className="graph-tip-shares">
                       {tip.shares.map((share) => (
                         <span key={share.role}>
@@ -186,9 +196,10 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
           </div>
           <div className="graph-foot">
             <div className="graph-count">{counts && countLine(counts)}</div>
-            {values.color !== 'state' && (
+            {legend && (
               <RoleLegend
-                color={values.color}
+                // By state, the shadows have the colours of the ring.
+                color={values.color === 'blend' ? 'blend' : 'role'}
                 picked={picked}
                 onOver={setOver}
                 onPick={(next) => {

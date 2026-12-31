@@ -8,13 +8,15 @@ const loadLook = () => import('./Look');
 interface NewYearProps extends NewYearSetting {
   /** The link of the balloon has been pressed. */
   onSettings: () => void;
+  /** A window covers the whole page: the snow is not drawn then. */
+  covered: boolean;
 }
 
 /**
  * The New Year look of the page, the last child of its header; it is rendered in the season only. After the reader has
  * closed it, it adds nothing to the page and loads neither its styles nor its pictures.
  */
-export function NewYear({ choice, change, onSettings }: NewYearProps) {
+export function NewYear({ choice, weather, change, onSettings, covered }: NewYearProps) {
   const [look, setLook] = useState<Awaited<ReturnType<typeof loadLook>> | null>(null);
   const closed = choice.state === 'closed';
 
@@ -38,7 +40,7 @@ export function NewYear({ choice, change, onSettings }: NewYearProps) {
 
   return (
     <ErrorBoundary part="the New Year look" resetKeys={[]}>
-      <look.Look choice={choice} onChange={change} onSettings={onSettings} />
+      <look.Look choice={choice} weather={weather} onChange={change} onSettings={onSettings} covered={covered} />
     </ErrorBoundary>
   );
 }

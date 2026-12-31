@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BoardAddress } from '../boardAddress.ts';
-import type { GraphMemory } from './carry.ts';
+import { frameOf } from './camera.ts';
+import { layoutOf, type GraphMemory } from './carry.ts';
+import { figureOf, type GraphLook } from './figure.ts';
+import { createGraph, type GraphOptions } from './forces.ts';
 import { createGraphView } from './graph.ts';
 import type { GraphData } from './graphData.ts';
 import { DEFAULT_VALUES, type PanelValues, type TaskRow } from './panels.ts';
@@ -25,6 +28,7 @@ function createContext(drawn: string[], canvas: { isName?: boolean } = {}) {
   const own: Record<string | symbol, unknown> = {
     measureText: (text: string) => ({ width: text.length * 6 }),
     createRadialGradient: () => ({ addColorStop() {} }),
+    createLinearGradient: () => ({ addColorStop() {} }),
     strokeText: () => { canvas.isName = true; },
     drawImage: (picture: { isName?: boolean }, ...box: number[]) => { if (picture.isName) drawn.push(box.map((v) => v.toFixed(1)).join(' ')); },
     clearRect: () => { drawn.length = 0; },
@@ -75,7 +79,7 @@ const linked = (ids: number[], state: 'NEW' | 'DONE' = 'NEW'): GraphData => ({
 });
 
 /** A view of two linked tasks, at rest. */
-function open(memory: GraphMemory = new Map(), values: PanelValues = DEFAULT_VALUES, data: GraphData = linked([1, 2])) {
+function open(memory: GraphMemory = new Map(), values: PanelValues = DEFAULT_VALUES, data: GraphData = linked([1, 2]), look: GraphLook = null) {
   const drawn: string[] = [], opened: BoardAddress[] = [], failures: unknown[] = [];
   const context = createContext(drawn);
   // As much of an element as the graph asks for.
@@ -96,6 +100,7 @@ function open(memory: GraphMemory = new Map(), values: PanelValues = DEFAULT_VAL
     data,
     memory,
     values,
+    look,
     onRows: (next) => { rows = next; },
     onFocus: (taskId) => lit.push(taskId),
     onError: (error) => failures.push(error),
@@ -432,5 +437,66 @@ test('the light of the table goes with it, also after new data of the board', ()
   rest();
   view.point(null);
   assert.equal(lit.at(-1), null);
+  view.destroy();
+});
+
+/**
+ * A memory in which the nodes of `data` stand at `places`, by their names, and the camera that will show them as snowmen:
+ * a graph with such a memory opens with the figures there, at rest.
+ */
+function standing(data: GraphData, options: Partial<GraphOptions>, places: Record<string, [number, number]>) {
+  const graph = createGraph(data, options);
+  for (const n of graph.liveNodes) [n.x, n.y] = places[n.kind === 'task' ? `#${n.id}` : n.id];
+  const cam = frameOf(graph.liveNodes, { x: 0, y: 0, w: W, h: H }, false, (n) => figureOf(n.kind, n.rTo, 'snow'))!;
+  return { memory: new Map([[graph.options.mode, layoutOf(graph)]]), inWindow: (x: number, y: number) => [x * cam.k + cam.x, y * cam.k + cam.y] };
+}
+
+test('where two snowmen overlap, the pointer and the finger take the one that is drawn on top', () => {
+  const data = linked([1, 2]);
+  for (const [query, on] of [['', '#2'], ['Task 1', '#1'], ['Task 2', '#2']]) {
+    const { memory, inWindow } = standing(data, {}, { '#1': [0, 0], '#2': [0, 6] });
+    const { view, pointer, tap, tip } = open(memory, { ...DEFAULT_VALUES, query }, data, 'snow');
+    // Both figures hold the place of the node of the upper one: its own body and the head of the lower one.
+    const shared = inWindow(0, 0);
+    pointer('pointermove', shared);
+    assert.equal(tip(), on, `mouse, search '${query}'`);
+    pointer('pointermove', [2, 2]);
+    rest();
+    tap(shared);
+    assert.equal(tip(), on, `finger, search '${query}'`);
+    view.destroy();
+  }
+});
+
+test('a dot of a ticket on a snowman is caught with a miss of a few pixels, as beside it', () => {
+  const data: GraphData = { ...linked([1]), tickets: [{ id: 'T1', taskId: 1, role: 'CODER', title: 'Ticket', state: 'DONE' }] };
+  const { memory, inWindow } = standing(data, { mode: 'tickets', alone: true }, { '#1': [0, 0], T1: [0, 0] });
+  const { view, pointer, tip } = open(memory, { ...DEFAULT_VALUES, alone: true }, data, 'snow');
+  view.setMode('tickets');
+  rest();
+  const [x, y] = inWindow(0, 0);
+  // The dot has a radius of under 6 px; 8 px from its middle is a miss of a few pixels, 16 px is past the reach.
+  for (const [aside, on] of [[0, 'T1'], [8, 'T1'], [16, '#1']] as const) {
+    pointer('pointermove', [x + aside, y]);
+    assert.equal(tip(), on, `${aside} px aside`);
+  }
+  view.destroy();
+});
+
+test('a dot of a ticket near the middle of a snowman does not take a press that is nearer to the task', () => {
+  const data: GraphData = { ...linked([1]), tickets: [{ id: 'T1', taskId: 1, role: 'CODER', title: 'Ticket', state: 'DONE' }] };
+  const { memory, inWindow } = standing(data, { mode: 'tickets', alone: true }, { '#1': [0, 0], T1: [12, 0] });
+  const { view, pointer, tap, tip } = open(memory, { ...DEFAULT_VALUES, alone: true }, data, 'snow');
+  view.setMode('tickets');
+  rest();
+  const [x, y] = inWindow(0, 0), apart = inWindow(12, 0)[0] - x;
+  // The middle of the snowman is a miss of the dot that is within reach of a mouse, and so of a finger.
+  tap([x, y]);
+  assert.equal(tip(), '#1', 'finger in the middle of the snowman');
+  // The share of the way from the node of the task to the dot.
+  for (const [share, on] of [[0, '#1'], [.4, '#1'], [.6, 'T1'], [1, 'T1'], [1.4, 'T1']] as const) {
+    pointer('pointermove', [x + share * apart, y]);
+    assert.equal(tip(), on, `mouse at ${share} of the way to the dot`);
+  }
   view.destroy();
 });

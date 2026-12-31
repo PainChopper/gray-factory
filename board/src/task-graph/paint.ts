@@ -1,11 +1,13 @@
 // The picture of the graph on a canvas that is given from outside.
 import { ease, type Camera } from './camera.ts';
+import { figureOf, nearnessOf, reachOf, type GraphLook } from './figure.ts';
 import { familyOf, type Graph, type GraphEdge, type GraphNode, type TaskNode, type TicketNode, type Tint } from './forces.ts';
-import { labelBox, labelPicture, type LabelSurface, type SizeOfLabel } from './labels.ts';
+import { labelBox, labelPicture, type SizeOfLabel } from './labels.ts';
 import { clamp, smooth } from './numbers.ts';
 import { BLEND_COLORS, blendOf, NO_TICKETS, ringArcs, ROLE_COLORS, roleShares } from './roles.ts';
+import { paintShadow, paintSnowman, SHADOW_REACH } from './snowman.ts';
+import { drawIcon, glowOf, type Painter } from './sprites.ts';
 import { BG, STATE_LOOKS } from './stateShapes.ts';
-import type { ItemState } from '../model.ts';
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const mixed = new Map<string, string>();
@@ -20,51 +22,11 @@ function mix(a: string, b: string, t: number): string {
   return c;
 }
 
-export interface Painter extends LabelSurface {
-  g: CanvasRenderingContext2D;
-  /** Ready icons and glows. */
-  sprites: Map<string, HTMLCanvasElement>;
-}
-
 export const createPainter = (g: CanvasRenderingContext2D, dpr: number, createCanvas: () => HTMLCanvasElement): Painter =>
   ({ g, dpr, createCanvas, color: 'state', sprites: new Map(), labels: new WeakMap() });
 
 /** The sizes of the names, for `placeLabels`. */
 export const labelSizes = (painter: Painter): SizeOfLabel => (n, short) => labelPicture(painter, n, short);
-
-function sprite(painter: Painter, key: string, size: number, paint: (t: CanvasRenderingContext2D) => void): HTMLCanvasElement {
-  let c = painter.sprites.get(key);
-  if (!c) {
-    c = painter.createCanvas(); c.width = c.height = size;
-    const t = c.getContext('2d');
-    if (!t) throw new Error('No 2d context for a sprite');
-    paint(t);
-    if (painter.sprites.size > 600) painter.sprites.clear();
-    painter.sprites.set(key, c);
-  }
-  return c;
-}
-
-/** `dark`: the shape of the icon in the colour of the background, to lie on a mixture. */
-function drawIcon(painter: Painter, state: ItemState, x: number, y: number, size: number, dark = false) {
-  const px = clamp(Math.round(size * painter.dpr), 4, 512);
-  painter.g.drawImage(sprite(painter, state + px + dark, px, (t) => {
-    t.scale(px / 20, px / 20); t.lineCap = t.lineJoin = 'round';
-    for (const s of STATE_LOOKS[state].icon) {
-      const path = new Path2D(s.d);
-      t.globalAlpha = s.opacity;
-      t.globalCompositeOperation = dark && s.hole ? 'destination-out' : 'source-over';
-      if (s.fill && !(dark && s.glass)) { t.fillStyle = dark ? BG : s.fill; t.fill(path); }
-      if (s.stroke) { t.strokeStyle = dark ? BG : s.stroke; t.lineWidth = s.width ?? 1; t.stroke(path); }
-    }
-  }), x, y, size, size);
-}
-
-const glowOf = (painter: Painter, color: string) => sprite(painter, 'glow' + color, 128, (t) => {
-  const grad = t.createRadialGradient(64, 64, 20, 64, 64, 64);
-  grad.addColorStop(0, color + '80'); grad.addColorStop(.45, color + '30'); grad.addColorStop(1, color + '00');
-  t.fillStyle = grad; t.fillRect(0, 0, 128, 128);
-});
 
 const EDGE_LOOKS: Record<GraphEdge['kind'], { color: string; alpha: number }> = {
   via: { color: '#6d868f', alpha: .5 }, member: { color: '#7d929a', alpha: .3 }, ticket: { color: '#6d868f', alpha: .3 },
@@ -74,15 +36,15 @@ const EDGE_LOOKS: Record<GraphEdge['kind'], { color: string; alpha: number }> = 
 interface LineGroup { color: string; alpha: number; w: number; lines: number[] }
 
 /** Lines of one look are drawn as one path. */
-function drawEdges(painter: Painter, graph: Graph, k: number, width: number, height: number) {
+function drawEdges(painter: Painter, graph: Graph, k: number, width: number, height: number, look: GraphLook) {
   const { g } = painter;
   const groups = new Map<string, LineGroup>(), heads: { x: number; y: number; ux: number; uy: number; size: number; color: string; alpha: number }[] = [];
   const thick = clamp(Math.sqrt(k), .75, 1.7);
   for (const e of graph.edges) {
     if (e.vis < .01) continue;
-    const { a, b } = e, look = EDGE_LOOKS[e.kind];
+    const { a, b } = e, style = EDGE_LOOKS[e.kind];
     if (Math.max(a.sx, b.sx) < 0 || Math.min(a.sx, b.sx) > width || Math.max(a.sy, b.sy) < 0 || Math.min(a.sy, b.sy) > height) continue;
-    let { alpha } = look, line = .7;
+    let { alpha } = style, line = .7;
     if (e.kind === 'via') { line = .7 + .55 * Math.log2(e.weight); alpha = Math.min(.8, .34 + .07 * Math.log2(e.weight)); }
     else if (e.kind === 'related') line = 2.2;
     else if (e.kind === 'blocks') line = 2.4;
@@ -91,14 +53,15 @@ function drawEdges(painter: Painter, graph: Graph, k: number, width: number, hei
       e.vis * (.1 + .9 * e.lit);
     const step = Math.round(alpha * 32), hi = Math.round(e.hi * 4), direct = e.kind === 'related' || e.kind === 'blocks';
     if (!step) continue;
-    const color = direct ? look.color : mix('#4fc9c0', look.color, hi / 4);
+    const color = direct ? style.color : mix('#4fc9c0', style.color, hi / 4);
     const w = Math.round((line + hi / 4 * .7) * thick * 5) / 5;
     const key = `${direct ? 1 : 0}${hi}|${color}|${step}|${w}`;
     let group = groups.get(key);
     if (!group) groups.set(key, group = { color, alpha: step / 32, w, lines: [] });
     let bx = b.sx, by = b.sy;
     if (e.kind === 'blocks') {
-      const dx = bx - a.sx, dy = by - a.sy, d = Math.hypot(dx, dy) || 1, size = 6 + 4 * thick, cut = b.r * k + 2;
+      const dx = bx - a.sx, dy = by - a.sy, d = Math.hypot(dx, dy) || 1, size = 6 + 4 * thick;
+      const cut = reachOf(figureOf(b.kind, b.r * k, look, nearnessOf(b.sy, height)), -dx / d, -dy / d) + 2;
       if (d > cut + size) {
         const tx = bx - dx / d * cut, ty = by - dy / d * cut;
         bx = tx - dx / d * size * .8; by = ty - dy / d * size * .8;
@@ -192,12 +155,35 @@ function paintTask(painter: Painter, n: TaskNode, x: number, y: number, r: numbe
   }
 }
 
-function drawNode(painter: Painter, graph: Graph, n: GraphNode, k: number, width: number, height: number) {
+/** Where a node is drawn and what: here, and only here, a task is chosen to be a circle or a snowman. */
+function drawNode(painter: Painter, graph: Graph, n: GraphNode, k: number, width: number, height: number, look: GraphLook) {
   const r = n.r * n.vis * k, { sx: x, sy: y } = n;
   if (r < .3 || x < -r * 3 || x > width + r * 3 || y < -r * 3 || y > height + r * 3) return;
   const shade = n.vis * (.13 + .87 * n.lit), focused = n === graph.focus;
   if (n.kind === 'ticket') paintTicket(painter, n, x, y, r, shade, focused, graph.tint);
+  else if (look) paintSnowman(painter, n, x, y, figureOf(n.kind, r, look, nearnessOf(y, height)), look, shade, focused);
   else paintTask(painter, n, x, y, r, shade, focused, graph.tint);
+}
+
+/** The shadows lie under the lines and under all snowmen. */
+function drawShadows(painter: Painter, graph: Graph, k: number, width: number, height: number, look: GraphLook) {
+  for (const n of graph.tasks) {
+    const figure = figureOf(n.kind, n.r * n.vis * k, look, nearnessOf(n.sy, height)), reach = figure.r * SHADOW_REACH;
+    // A shadow runs down and to the right of its snowman.
+    if (n.vis < .01 || figure.r < 3 || n.sx + reach < 0 || n.sx - figure.r > width || n.sy + reach < 0 || n.sy - figure.r > height) continue;
+    paintShadow(painter.g, n, n.sx, n.sy, figure, painter.color, n.vis * (.1 + .9 * n.lit) * .62);
+  }
+}
+
+/**
+ * The circles and figures, the bright ones over the dim ones. Among snowmen the near ones, lower on the screen, stand over
+ * the far ones, and the dots of the tickets lie over all of them, so that none is hidden.
+ */
+function drawNodes(painter: Painter, graph: Graph, k: number, width: number, height: number, look: GraphLook) {
+  const layers = look ? [[...graph.tasks].sort((a, b) => a.sy - b.sy), graph.tickets] : [graph.nodes];
+  for (const layer of layers) {
+    for (const bright of [false, true]) for (const n of layer) if (n.vis >= .01 && (n.lit > .5) === bright) drawNode(painter, graph, n, k, width, height, look);
+  }
 }
 
 export interface DrawFrame {
@@ -209,10 +195,12 @@ export interface DrawFrame {
   part: number;
   /** Nothing moves: the names are set on whole pixels. */
   still: boolean;
+  /** What the tasks are drawn as. */
+  look: GraphLook;
 }
 
 /** Draws the whole graph and keeps the places of the circles in the window (`sx`, `sy`). */
-export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, part, still }: DrawFrame) {
+export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, part, still, look }: DrawFrame) {
   const { g, dpr } = painter, sizeOf = labelSizes(painter);
   painter.color = graph.options.color;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -223,12 +211,13 @@ export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, 
     const t = familyOf(n).held ? 1 : part;
     n.sx = (n.px + (n.x - n.px) * t) * cam.k + cam.x; n.sy = (n.py + (n.y - n.py) * t) * cam.k + cam.y;
   }
-  drawEdges(painter, graph, cam.k, width, height);
-  for (const bright of [false, true]) for (const n of graph.nodes) if (n.vis >= .01 && (n.lit > .5) === bright) drawNode(painter, graph, n, cam.k, width, height);
+  if (look) drawShadows(painter, graph, cam.k, width, height, look);
+  drawEdges(painter, graph, cam.k, width, height, look);
+  drawNodes(painter, graph, cam.k, width, height, look);
   for (const n of graph.nodes) {
     if (n.labelA < .02) continue;
     const picture = labelPicture(painter, n, n.side > 3);
-    let [x, y] = labelBox(n, n.side, n.r * cam.k, sizeOf);
+    let [x, y] = labelBox(n, n.side, figureOf(n.kind, n.r * cam.k, look, nearnessOf(n.sy, height)), sizeOf);
     if (still) { x = Math.round(x * dpr) / dpr; y = Math.round(y * dpr) / dpr; }
     g.globalAlpha = n.labelA * n.vis;
     g.drawImage(picture.canvas, x, y, picture.w, picture.h);

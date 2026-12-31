@@ -116,9 +116,11 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 The gear in the header opens `Visual settings`, the list of the experimental units of the page. A unit is on until the
 reader unticks it. Only what the reader has switched is written, to a cookie (`src/cookies.ts`), so that the choice holds
 on every board of one computer; it is read again when the reader comes back to the tab. The window has `Task graph` and,
-in the season, `New Year look` with `Decorate everything` under it, see [New Year look](#new-year-look). The default of
+in the season, `New Year look` with `Decorate everything` and `Snowmen in the graph` under it, see
+[New Year look](#new-year-look). The default of
 `Task graph` is `TASK_GRAPH` in `src/experiments/useSwitch.ts`, that of `New Year look` is `NO_CHOICE` in
-`src/new-year/choice.ts`, and that of `Decorate everything` is `decoratesAll` in the same file.
+`src/new-year/choice.ts`, and those of
+`Decorate everything` and `Snowmen in the graph` are `decoratesAll` and `drawsSnowmen` in the same file.
 
 The `Graph` button beside `Tasks by state` opens the graph in a window over the whole page. Its code comes with the first
 opening; if the file is not there, the window offers to reload the page. `graphData` makes the tasks, tickets and links of
@@ -193,6 +195,18 @@ gives the focus back to the button. An address typed into the open tab closes th
 - **Address.** `useBoardAddress` keeps the part after `#` equal to what is open; `src/boardAddress.ts` parses an address
   that comes from outside and finds what it names.
 
+### Snowmen in the graph
+
+While the New Year look is on and `Snowmen in the graph` is ticked, a task in the graph is a snowman, of snow, or of sand
+with a straw hat and dark glasses where the page is warm. The scarf and the badge have the colour of the state. The lower
+on the screen a snowman stands, the larger it is, and the near ones stand over the far ones. Tickets stay dots and lie over
+the snowmen. The long shadow flows through the colours of the roles of the tickets, in the palette of the chosen colouring
+(`State` takes that of `Role`), and is grey for a task without tickets; it lies under the lines. So the legend of the roles
+is there in `State` too. The pointer, the names, the arrows, the tooltip and the camera take the size of a figure from
+`figure.ts`. The name of a snowman is tried above it and at its sides first, below it, on the shadow, only at last. The
+look is given to the graph as a property: a canvas reads no styles. Switching it moves no node in the graph; the camera
+that still shows everything is fitted to the new figures. The box needs both `New Year look` and `Task graph`.
+
 ## New Year look
 
 From 1 December to 6 January the page is dressed for the New Year: snow, or Santa among palms where the time zone of the
@@ -208,14 +222,18 @@ The blue link `Visual settings` of the balloon opens the settings, and the focus
 stands `Decorate everything`, on by default: while it and the look are on, `html` has the attribute `data-ny-all` beside
 `data-ny`, for the decorations of the task and ticket cards: small things that hang from them or stand on them, such as
 bells, socks, gifts and mandarins, and, where it snows, snow caps, icicles and flakes (`look.css`, `things.css`). Unticked, the cards are clean; the hat, the garland, the decorations of the role boxes and of the balloon,
-the snowman or Santa and the snow or the beach of the page stay. Outside the season the settings have neither of the two
-rows.
+the snowman or Santa and the snow or the beach of the page stay. `Snowmen in the
+graph`, on by default too, is told in [Snowmen in the graph](#snowmen-in-the-graph). Outside the season the settings have none of the three rows.
+
+While the graph is open, the snow of the board under it is not drawn.
 
 The choice is kept in the cookie `gf-new-year` for 60 days: `<season>.<state>`, then `snow` or `warm` for a picked
-weather, then `all` or `plain` once `Decorate everything` has been switched; nothing is written until the reader switches
+weather, then `all` or `plain` once `Decorate everything` has been switched, then `snowmen` or `circles` once `Snowmen in the graph`
+has been; nothing is written until the reader switches
 something. Outside the season and while the state is `closed`, the styles and the pictures of the look are not loaded. To
 remove the look, delete `src/new-year/` and `src/experiments/NewYearUnits.tsx`, their use in `App.tsx` and
-`VisualSettings.tsx`, and what this file says about them.
+`VisualSettings.tsx`, and what this file says about them; the snowmen of the graph are `src/task-graph/snowman.ts` and the
+figure of a snowman in `figure.ts`.
 
 ## Run and check
 

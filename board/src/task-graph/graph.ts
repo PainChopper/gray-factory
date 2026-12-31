@@ -3,6 +3,7 @@ import type { BoardAddress } from '../boardAddress.ts';
 import { createTaps, dropRestOfTap } from '../components/treeTouch.ts';
 import { carryOver, layoutOf, recall, type GraphMemory } from './carry.ts';
 import { clampK, ease, frameOf, worldAt, zoomAt, type Camera } from './camera.ts';
+import { distanceTo, figureOf, nearnessOf, type GraphLook } from './figure.ts';
 import { createGraph, SLIDER_KEYS, dragTo, familyOf, foldIn, isHot, light, lightRole, otherEnd, setOptions, settle, startLayout, tick, type GraphNode, type GraphOptions } from './forces.ts';
 import type { GraphData } from './graphData.ts';
 import { placeLabels } from './labels.ts';
@@ -27,6 +28,8 @@ export interface GraphViewParts {
   memory: GraphMemory;
   /** What the panels are set to when the graph is made; later changes come by `setValues`. */
   values: PanelValues;
+  /** What the tasks are drawn as when the graph is made; later changes come by `setLook`. */
+  look: GraphLook;
   /** The graph has failed and stopped: it is to be taken away. */
   onError: (error: unknown) => void;
   /** The circle the tooltip is about, or nothing. */
@@ -47,6 +50,8 @@ export interface GraphView {
   update: (data: GraphData) => void;
   setMode: (mode: GraphOptions['mode']) => void;
   setValues: (values: PanelValues) => void;
+  /** Draws the tasks as circles or as snowmen. Moves nothing in the graph. */
+  setLook: (look: GraphLook) => void;
   /** Lights a task as the pointer on its circle does, but with no tooltip; nothing takes away only that light. */
   point: (taskId: number | null) => void;
   /** Takes away the light and the tooltip, whoever has put them there. */
@@ -68,11 +73,12 @@ type Grab = { node: GraphNode; dx: number; dy: number; moved: boolean } | { node
 
 const addressOfNode = (n: GraphNode): BoardAddress => (n.kind === 'task' ? { kind: 'task', taskId: n.id } : { kind: 'ticket', ticketId: n.id, tab: null });
 
-export function createGraphView({ canvas, tip, data: first, memory, values, onError, onTip, onCounts, onRows, onFocus, onOpen, onEmptyPress }: GraphViewParts): GraphView {
+export function createGraphView({ canvas, tip, data: first, memory, values, look: firstLook, onError, onTip, onCounts, onRows, onFocus, onOpen, onEmptyPress }: GraphViewParts): GraphView {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No 2d context for the graph');
   let data = first, dataText = JSON.stringify(first);
   let graph = createGraph(data, values);
+  let look = firstLook;
   const painter = createPainter(context, 1, () => document.createElement('canvas'));
   const cam: Camera = { x: 0, y: 0, k: 1 };
   const size = { w: 0, h: 0 };
@@ -112,6 +118,8 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
 
   const narrow = () => size.w <= PHONE;
   const view = () => ({ x: 0, y: 0, w: size.w, h: size.h });
+  /** The camera that shows everything that is drawn. */
+  const framed = () => frameOf(graph.liveNodes, view(), narrow(), (n) => figureOf(n.kind, n.rTo, look));
 
   function wake() {
     if (frameAsked || !started || signal.aborted) return;
@@ -138,8 +146,10 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
     if (!n || n !== graph.focus) return;
     // It stands on the side with fewer of the neighbours.
     const aside = n.edges.filter((e) => e.on && e.hiTo).reduce((s, e) => s + Math.sign(otherEnd(e, n).x - n.x), 0) > 0;
+    const y = n.y * cam.k + cam.y;
     const { left, top } = tipPlace({
-      x: n.x * cam.k + cam.x, y: n.y * cam.k + cam.y, r: n.rTo * cam.k,
+      // The top is the farthest a figure reaches from its node.
+      x: n.x * cam.k + cam.x, y, r: figureOf(n.kind, n.rTo * cam.k, look, nearnessOf(y, size.h)).top,
       tip: { w: tip.offsetWidth, h: tip.offsetHeight }, stage: size, narrow: narrow(), aside,
     });
     tip.style.transform = `translate(${left}px,${top}px)`;
@@ -206,7 +216,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
       if (k === zoom.k) zoom = null;
       return true;
     }
-    if (follow) glide = frameOf(graph.liveNodes, view(), narrow());
+    if (follow) glide = framed();
     if (!glide) return false;
     const share = pace(190);
     const far = [ease(cam, 'x', glide.x, share, .2), ease(cam, 'y', glide.y, share, .2), ease(cam, 'k', glide.k, share, .0005)].some(Boolean);
@@ -233,10 +243,10 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
     let busy = easeLooks(graph, pace(160), pace(70));
     moving = moveCamera(pace) || moving;
     if (moving) placeTip();
-    drawGraph(painter, graph, { cam, width: size.w, height: size.h, part, still: !moving });
+    drawGraph(painter, graph, { cam, width: size.w, height: size.h, part, still: !moving, look });
     // Names look for a free place ten times a second, and once more when everything stands.
     if (now >= labelsDue) {
-      placeLabels(graph, { k: cam.k, width: size.w, height: size.h, view: view() }, labelSizes(painter));
+      placeLabels(graph, { k: cam.k, width: size.w, height: size.h, view: view(), look }, labelSizes(painter));
       labelsDue = moving ? now + 100 : Infinity;
       busy = true;
     } else if (!moving && labelsDue !== Infinity) { labelsDue = 0; busy = true; }
@@ -251,14 +261,14 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
   function start() {
     started = true;
     const left = memory.get(graph.options.mode);
-    if (left && recall(graph, left)) Object.assign(cam, frameOf(graph.liveNodes, view(), narrow()));
+    if (left && recall(graph, left)) Object.assign(cam, framed());
     else layOut();
     showCounts();
   }
 
   function layOut() {
     startLayout(graph, size);
-    Object.assign(cam, frameOf(graph.liveNodes, view(), narrow()));
+    Object.assign(cam, framed());
     // With less motion too: the first frame settles the forces unseen, so that a later warming moves the circles as little.
     if (graph.liveNodes.length) foldIn(graph);
   }
@@ -320,7 +330,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
     if (!started) start();
     // A new size empties the canvas, and the browser paints it before the next frame.
-    else drawGraph(painter, graph, { cam, width: w, height: h, part: isHot(graph) ? spare / TICK : 1, still: !frameAsked });
+    else drawGraph(painter, graph, { cam, width: w, height: h, part: isHot(graph) ? spare / TICK : 1, still: !frameAsked, look });
     labelsDue = 0;
     wake();
   }
@@ -355,13 +365,27 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
 
+  /**
+   * The node under the pointer, or the nearest one within reach. Among snowmen the one drawn on top wins where figures
+   * overlap: a dot of a ticket, then a bright figure, then the lower snowman. A dot that lies on a snowman is caught with
+   * the same miss as beside it, unless it is dim and the snowman is not, or the pointer is nearer to the node of the task.
+   */
   function nodeAt({ x, y }: Place, touch: boolean): GraphNode | null {
-    let best: GraphNode | null = null, least = touch ? 14 : 5;
+    const reach = touch ? 14 : 5;
+    let best: GraphNode | null = null, least = reach;
+    /** The dot of a ticket that the pointer has just missed. */
+    let dot: GraphNode | null = null, missed = reach;
     for (const n of graph.liveNodes) {
-      const d = Math.hypot(n.x * cam.k + cam.x - x, n.y * cam.k + cam.y - y) - n.rTo * cam.k;
+      const nx = n.x * cam.k + cam.x, ny = n.y * cam.k + cam.y;
+      let d = distanceTo(figureOf(n.kind, n.rTo * cam.k, look, nearnessOf(ny, size.h)), x - nx, y - ny);
+      if (look && n.kind === 'ticket' && d > 0 && d < missed) { missed = d; dot = n; }
+      // The order of `drawNodes`: the dim before the bright, the snowmen before the dots.
+      if (look && d <= 0) d = -1e9 * ((n.kind === 'ticket' ? 4 : 1) + (n.lit > .5 ? 2 : 0)) - ny;
       if (d < least) { least = d; best = n; }
     }
-    return best;
+    const onSnowman = best?.kind === 'task' && least <= 0;
+    const far = (n: GraphNode) => Math.hypot(n.x * cam.k + cam.x - x, n.y * cam.k + cam.y - y);
+    return dot && onSnowman && (dot.lit > .5 || best!.lit <= .5) && far(dot) <= far(best!) ? dot : best;
   }
 
   /** Begins a pinch with the first two of the pressed pointers, at the scale the camera has now. */
@@ -524,6 +548,15 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
       wake();
     }),
     setValues: guard(setValues),
+    setLook: guard((next: GraphLook) => {
+      if (next === look) return;
+      look = next;
+      // A snowman and a circle have different places for their names: the names come in anew.
+      for (const n of graph.nodes) { n.labelA = n.labelTo = n.side = 0; n.next = null; }
+      placeTip();
+      labelsDue = 0;
+      wake();
+    }),
     point: guard((taskId: number | null) => {
       if (taskId === null && (!pointed || pointed !== graph.focus)) return;
       const t = graph.tasks.find((task) => task.id === taskId && task.on) ?? null;

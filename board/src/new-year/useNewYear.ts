@@ -2,9 +2,12 @@ import { useEffect, useState } from 'react';
 import { NO_CHOICE, type Choice } from './choice.ts';
 import { readChoice, saveChoice } from './memory.ts';
 import { seasonOf } from './season.ts';
+import { guessWeather, type Weather } from './weather.ts';
 
 export interface NewYearSetting {
   choice: Choice;
+  /** The weather of the page: the picked one, or the one guessed by the time zone. */
+  weather: Weather;
   change: (patch: Partial<Choice>) => void;
 }
 
@@ -26,6 +29,7 @@ function read(before: Kept | null): Kept | null {
  */
 export function useNewYear(): NewYearSetting | null {
   const [kept, setKept] = useState(() => read(null));
+  const [guess] = useState(() => guessWeather(Intl.DateTimeFormat().resolvedOptions().timeZone));
 
   // A tab stays open for days, and another one may have changed the choice: both are asked again when the reader comes back.
   useEffect(() => {
@@ -45,5 +49,5 @@ export function useNewYear(): NewYearSetting | null {
     setKept({ season: kept.season, choice });
   };
 
-  return { choice: kept.choice, change };
+  return { choice: kept.choice, weather: kept.choice.weather ?? guess, change };
 }

@@ -68,6 +68,8 @@ function strictContext() {
   const own: Record<string | symbol, unknown> = {
     arc: (_x: number, _y: number, r: number) => { if (r < 0) throw new Error(`negative radius ${r}`); },
     createRadialGradient: () => ({ addColorStop() {} }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    ellipse: (_x: number, _y: number, rx: number, ry: number) => { if (rx < 0 || ry < 0) throw new Error('negative radius'); },
   };
   const context = new Proxy(own, { get: (o, key) => (key in o ? o[key] : () => {}) });
   assert.ok(standsFor<CanvasRenderingContext2D>(context, 'arc'));
@@ -90,7 +92,7 @@ test('a circle that only begins to show is drawn under the pointer in every colo
         node.x = node.px = node.y = node.py = 100;
         for (let r = .3; r < 3; r += .1) {
           node.r = r; node.vis = 1;
-          drawGraph(createPainter(strictContext(), 1, () => canvas), graph, { cam: { x: 0, y: 0, k: 1 }, width: 200, height: 200, part: 1, still: true });
+          for (const look of [null, 'snow', 'warm'] as const) drawGraph(createPainter(strictContext(), 1, () => canvas), graph, { cam: { x: 0, y: 0, k: 1 }, width: 200, height: 200, part: 1, still: true, look });
         }
       }
     }

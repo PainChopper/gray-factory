@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { decoratesAll, type Choice } from './choice';
 import { SettingsLink } from './SettingsLink';
 import { startSnow } from './snow';
-import { guessWeather } from './weather';
+import type { Weather } from './weather';
 import { WeatherSwitch } from './WeatherSwitch';
 import './look.css';
 import './things.css';
@@ -11,12 +11,15 @@ interface LookProps {
   choice: Choice;
   onChange: (patch: Partial<Choice>) => void;
   onSettings: () => void;
+  weather: Weather;
+  covered: boolean;
 }
 
-/** The balloon with the check box and, while the box is ticked, the decorations: they stand under `html[data-ny]`. */
-export function Look({ choice, onChange, onSettings }: LookProps) {
-  const [guess] = useState(() => guessWeather(Intl.DateTimeFormat().resolvedOptions().timeZone));
-  const weather = choice.weather ?? guess;
+/**
+ * The balloon with the check box and, while the box is ticked, the decorations: they stand under `html[data-ny]`, and
+ * those of the cards under `html[data-ny-all]`.
+ */
+export function Look({ choice, weather, onChange, onSettings, covered }: LookProps) {
   const on = choice.state === 'on';
   const all = decoratesAll(choice);
 
@@ -34,7 +37,7 @@ export function Look({ choice, onChange, onSettings }: LookProps) {
 
   return (
     <>
-      {on && weather === 'snow' && <Snow />}
+      {on && weather === 'snow' && <Snow held={covered} />}
       <div className="ny-balloon" role="group" aria-label="New Year look">
         <label>
           <input type="checkbox" checked={on} onChange={(event) => onChange({ state: event.target.checked ? 'on' : 'off' })} />
@@ -65,10 +68,16 @@ export function Look({ choice, onChange, onSettings }: LookProps) {
   );
 }
 
-function Snow() {
+function Snow({ held }: { held: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const snow = useRef<ReturnType<typeof startSnow> | null>(null);
   // The canvas is rendered below, so the ref is set by the time of the effect.
-  useEffect(() => startSnow(canvas.current!), []);
+  useEffect(() => {
+    const started = startSnow(canvas.current!);
+    snow.current = started;
+    return started.stop;
+  }, []);
+  useEffect(() => snow.current?.hold(held), [held]);
   return <canvas ref={canvas} id="ny-snow" aria-hidden="true" />;
 }
 

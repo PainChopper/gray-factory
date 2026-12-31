@@ -52,11 +52,12 @@ function sprites() {
 
 /**
  * Falling flakes on a canvas behind the page: a snowfall at the start and each time the reader comes back to the tab.
- * With animations turned off in the system nothing falls. Returns the function that stops it.
+ * With animations turned off in the system nothing falls. `hold(true)` leaves the flakes where they are and asks for no
+ * frame until `hold(false)`; `stop` ends it all.
  */
-export function startSnow(canvas: HTMLCanvasElement): () => void {
+export function startSnow(canvas: HTMLCanvasElement): { hold: (held: boolean) => void; stop: () => void } {
   const g = canvas.getContext('2d');
-  if (!g) return () => {};
+  if (!g) return { hold: () => {}, stop: () => {} };
   const { star, dot } = sprites();
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   let width = 0;
@@ -67,6 +68,7 @@ export function startSnow(canvas: HTMLCanvasElement): () => void {
   let request = 0;
   let last = 0;
   let clock = 0;
+  let held = false;
 
   /** A new flake at the height `y`. */
   const make = (y: number): Flake => {
@@ -136,27 +138,40 @@ export function startSnow(canvas: HTMLCanvasElement): () => void {
     if (flakes.length === 0) stop();
   };
 
+  /** Asks for the frames of a snowfall, unless it is held or runs already. */
+  const run = () => {
+    if (held || request) return;
+    request = requestAnimationFrame((now) => {
+      last = now;
+      frame(now);
+    });
+  };
+
+  const hold = (next: boolean) => {
+    held = next;
+    if (held) stop();
+    else if (flakes.length) run();
+  };
+
   const fall = () => {
     if (calm.matches || document.hidden) return;
     clock = 0;
     // An empty sky is filled at once; into a running snowfall the missing flakes come from all heights above the screen.
     const empty = flakes.length === 0;
     while (flakes.length < count) flakes.push(make(empty ? Math.random() * height : -12 - Math.random() * height));
-    if (!request) {
-      request = requestAnimationFrame((now) => {
-        last = now;
-        frame(now);
-      });
-    }
+    run();
   };
 
   size();
   addEventListener('resize', size);
   fall();
   document.addEventListener('visibilitychange', fall);
-  return () => {
-    stop();
-    removeEventListener('resize', size);
-    document.removeEventListener('visibilitychange', fall);
+  return {
+    hold,
+    stop: () => {
+      stop();
+      removeEventListener('resize', size);
+      document.removeEventListener('visibilitychange', fall);
+    },
   };
 }
