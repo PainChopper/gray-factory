@@ -9,8 +9,11 @@ import type { Home } from './home.ts';
 import { clamp } from './numbers.ts';
 import type { Place, Share } from './places.ts';
 
-/** `graph`: the forces alone place the circles; `kanban` and `tiles`: each task stands in the region of its state. */
-export type ViewName = 'graph' | 'kanban' | 'tiles';
+/**
+ * `graph`: the forces alone place the circles; `kanban`, `tiles` and `states`: each task stands in the region of its state;
+ * `roles`: in that of its main role.
+ */
+export type ViewName = 'graph' | 'kanban' | 'tiles' | 'states' | 'roles';
 
 export interface GraphOptions {
   mode: 'tasks' | 'tickets';
@@ -196,23 +199,31 @@ function applyOptions(graph: Graph) {
       if (e.on) { e.a.degree++; e.b.degree++; }
     }
   }
-  for (const n of nodes) {
-    if (n.kind === 'task') {
-      n.rTo = 9 + 3.1 * Math.sqrt(n.degree);
-      // The tickets of a task stand around it: the task keeps that much room for itself.
-      n.room = withTickets && n.tickets.length ? Math.sqrt((n.rTo + 4) ** 2 + n.tickets.length * 44) + 5 : n.rTo;
-      n.q = 1 + n.room / 16;
-    } else {
-      n.rTo = n.room = Math.min(5.5, 2.9 + .35 * Math.sqrt(n.degree));
-      n.q = .12;
-    }
-  }
+  for (const t of tasks) sizeTask(t, withTickets);
   graph.liveNodes = nodes.filter((n) => n.on);
   graph.liveEdges = edges.filter((e) => e.on);
   for (const e of graph.liveEdges) setSpring(e, options.length);
   graph.field?.arrange(graph);
   if (graph.focus && !graph.focus.on) graph.focus = null;
   light(graph, graph.focus);
+}
+
+/**
+ * Sets how large a task and its tickets are, by the number of their links. `fit`: the part of that size which the region of
+ * the task has room for.
+ */
+export function sizeTask(t: TaskNode, withTickets: boolean, fit = 1) {
+  const r = 9 + 3.1 * Math.sqrt(t.degree);
+  // The tickets of a task stand around it: the task keeps that much room for itself.
+  const room = withTickets && t.tickets.length ? Math.sqrt((r + 4) ** 2 + t.tickets.length * 44) + 5 : r;
+  t.rTo = r * fit; t.room = room * fit;
+  // The push goes by the square: it is to balance the springs at a distance that is as many times shorter.
+  t.q = (1 + room / 16) * fit ** 2;
+  for (const n of t.tickets) {
+    n.rTo = n.room = Math.min(5.5, 2.9 + .35 * Math.sqrt(n.degree)) * fit;
+    n.q = .12 * fit ** 2;
+  }
+  for (const e of t.edges) if (e.kind === 'member') setSpring(e, 0);
 }
 
 function setSpring(e: GraphEdge, length: number) {
@@ -363,6 +374,7 @@ export function tick(graph: Graph, size: { w: number; h: number }) {
     R[i] = p.room + (p.kind === 'task' ? taskGap : .8);
   }
   const push = 230 * options.repulsion * heat;
+  let pressed = false;
   for (let i = 0; i < n; i++) {
     const a = list[i], xi = X[i], yi = Y[i], ri = R[i], fa = familyOf(a);
     for (let j = i + 1; j < n; j++) {
@@ -381,6 +393,7 @@ export function tick(graph: Graph, size: { w: number; h: number }) {
       if (a.kind === 'ticket' && a.task === b) { gap = b.rTo + a.rTo + 3; fi *= .3; fj = 0; } // a ticket stands in the room of its own task, not on its circle
       if (d2 < gap * gap) {
         const d = Math.sqrt(d2), over = (gap - d) / d * .45;
+        if (a.kind === 'task' && d < a.rTo + b.rTo - .5) pressed = true;
         // Of a ticket and a task only the ticket, which is first in the list, gives way; a held or a pinned circle never does.
         let part = .5;
         if (a.kind !== b.kind || isFixed(b)) part = 1;
@@ -410,7 +423,8 @@ export function tick(graph: Graph, size: { w: number; h: number }) {
   }
   if (field && graph.tasks.some((t) => t.trip > 0)) { graph.heat = Math.max(graph.heat, graph.tripHeat); return; }
   graph.tripHeat = 0;
-  if (graph.heatTo !== 0 || graph.heat >= COLD) return;
+  // Links press a crowd together as long as there is warmth: circles that still lie on each other get time to part without it.
+  if (graph.heatTo !== 0 || graph.heat >= (field && pressed ? COLD / 20 : COLD)) return;
   graph.heat = 0; graph.unsettled = false;
 }
 

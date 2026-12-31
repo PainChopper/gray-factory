@@ -225,3 +225,20 @@ test('a circle moved by hand before its mode has come to rest is kept where it w
   for (let i = 0; graph.home; i++) { assert.ok(i < 1000); frame(on); }
   assert.deepStrictEqual([t.x, t.y], put);
 });
+
+test('a circle moved while its mode is shown for the first time and the others fly leaves the tickets beside their tasks', () => {
+  const on = stage(), { graph, memory } = on;
+  show(on, 'kanban'); rest(on);
+  setOptions(graph, { mode: 'tickets' }); rest(on);
+  // Only what is seen flies.
+  for (const n of graph.nodes) n.vis = 1;
+  show(on, 'graph'); rest(on, 8);
+  const t = taskOf(graph, 9);
+  t.held = true; t.trip = 0; dragTo(t, t.x + 7, t.y + 100); t.held = false;
+  keepMoved(graph, memory, t);
+  assert.ok(graph.tasks.some((o) => o.trip), 'the others are on the way');
+  show(on, 'kanban'); rest(on); show(on, 'graph');
+  for (let i = 0; graph.home; i++) { assert.ok(i < 1000); frame(on); }
+  const far = Math.max(...graph.tickets.map((k) => Math.hypot(k.x - k.task.x, k.y - k.task.y) - k.task.room));
+  assert.ok(far < 30, `a ticket is ${far} away from the room of its task`);
+});

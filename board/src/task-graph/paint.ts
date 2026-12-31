@@ -1,9 +1,8 @@
 // The picture of the graph on a canvas that is given from outside.
 import { ease, type Camera } from './camera.ts';
 import { figureOf, nearnessOf, reachOf, type GraphLook } from './figure.ts';
+import type { Field } from './field.ts';
 import { familyOf, type Graph, type GraphEdge, type GraphNode, type TaskNode, type TicketNode, type Tint } from './forces.ts';
-import type { Grid } from './grid.ts';
-import { drawGrid } from './gridPaint.ts';
 import { labelBoxIn, labelPicture, type SizeOfLabel } from './labels.ts';
 import { mix } from './mix.ts';
 import { clamp, smooth } from './numbers.ts';
@@ -195,12 +194,12 @@ export interface DrawFrame {
   still: boolean;
   /** What the tasks are drawn as. */
   look: GraphLook;
-  /** The columns or the tiles, also while they fade out. */
-  grid: Grid | null;
+  /** The regions of all views, also of one that fades out. */
+  fields: readonly Field[];
 }
 
 /** Draws the whole graph and keeps the places of the circles in the window (`sx`, `sy`). */
-export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, part, still, look, grid }: DrawFrame) {
+export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, part, still, look, fields }: DrawFrame) {
   const { g, dpr } = painter, sizeOf = labelSizes(painter);
   painter.color = graph.options.color;
   painter.field = graph.field;
@@ -212,9 +211,9 @@ export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, 
     const t = familyOf(n).held ? 1 : part;
     n.sx = (n.px + (n.x - n.px) * t) * cam.k + cam.x; n.sy = (n.py + (n.y - n.py) * t) * cam.k + cam.y;
   }
-  if (grid) drawGrid(painter, grid, cam);
+  for (const field of fields) field.draw(painter, cam);
   if (look) drawShadows(painter, graph, cam.k, width, height, look);
-  drawEdges(painter, graph, cam.k, width, height, look, grid?.alpha ?? 0);
+  drawEdges(painter, graph, cam.k, width, height, look, Math.min(1, fields.reduce((s, { alpha }) => s + alpha, 0)));
   drawNodes(painter, graph, cam.k, width, height, look);
   for (const n of graph.nodes) {
     if (n.labelA < .02) continue;

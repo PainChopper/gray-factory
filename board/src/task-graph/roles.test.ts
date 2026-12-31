@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ROLES, type Role } from '../model.ts';
-import { BLEND_COLORS, NO_TICKETS, ROLE_COLORS, ROLE_PAIRS, blendOf, legendOf, ringArcs, roleShares, shadowStops } from './roles.ts';
+import { BLEND_COLORS, NO_TICKETS, ROLE_COLORS, ROLE_PAIRS, blendOf, legendOf, mainRole, ringArcs, roleShares, shadowStops } from './roles.ts';
 
 const tickets = (...roles: Role[]) => roles.map((role) => ({ role }));
 const turns = (angle: number) => Math.round((angle / (2 * Math.PI) + .25) * 1000) / 1000; // 0 is the top
@@ -11,6 +11,14 @@ test('the shares of a task count its tickets by role, in the order of the roles'
     { role: 'ANALYST', count: 1 }, { role: 'CODER', count: 2 }, { role: 'TESTER', count: 1 },
   ]);
   assert.deepStrictEqual(roleShares([]), []);
+});
+
+test('the main role has the most tickets, of equal ones the rarer on the board, and nobody without tickets', () => {
+  const all = roleShares(tickets('CODER', 'CODER', 'CODER', 'TESTER', 'TESTER', 'ANALYST'));
+  const cases: [Role[], Role | null][] = [
+    [['CODER', 'CODER', 'ANALYST'], 'CODER'], [['CODER', 'TESTER'], 'TESTER'], [['TESTER', 'ANALYST', 'CODER'], 'ANALYST'], [[], null],
+  ];
+  for (const [roles, main] of cases) assert.equal(mainRole(roleShares(tickets(...roles)), all), main, roles.join());
 });
 
 test('the ring goes clockwise from the top, each role with the share of its tickets', () => {

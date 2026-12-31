@@ -32,10 +32,11 @@ export function keepPlaces(graph: Graph, memory: GraphMemory) {
 export function keepMoved(graph: Graph, memory: GraphMemory, n: GraphNode) {
   let layout = memory.layouts.get(graph.options.mode);
   if (!layout) {
-    // A mode that has not come to rest yet has no places: they are made of where the circles are or are going. No shown
-    // circles are named in them, so the graph still warms a little when it comes back to them.
+    // A mode that has not come to rest yet has no places: they are made of where the circles are or, on the way back, are
+    // going; a ticket that has no goal then stays beside its task. No shown circles are named in them, so the graph still
+    // warms a little when it comes back to them.
     layout = { ...layoutOf(graph), shown: '' };
-    for (const [other, goal] of graph.home?.goals ?? []) layout.places.set(keyOf(other), [goal.x, goal.y]);
+    if (graph.home) layout.places = new Map([...graph.home.goals].map(([other, { x, y }]) => [keyOf(other), [x, y]]));
     memory.layouts.set(graph.options.mode, layout);
   }
   for (const moved of n.kind === 'task' ? [n, ...n.tickets] : [n]) {
@@ -51,7 +52,7 @@ export function keepMoved(graph: Graph, memory: GraphMemory, n: GraphNode) {
  * Sends the shown circles to the places they had in `graph`; one without a place goes beside its neighbours. The kept
  * places are not changed, even where circles would lie on one another. False when nothing is known of the shown ones.
  */
-export function goHome(graph: Graph, memory: GraphMemory): boolean {
+function goHome(graph: Graph, memory: GraphMemory): boolean {
   const { mode } = graph.options, shown = graph.tasks.filter((t) => t.on);
   const own = memory.layouts.get(mode), layout = own ?? memory.layouts.get(mode === 'tasks' ? 'tickets' : 'tasks');
   graph.home = null;
@@ -93,8 +94,8 @@ export function flyBack(graph: Graph, memory: GraphMemory, data: GraphData, size
 /** What the change of the view needs beside the graph itself. */
 export interface Surroundings {
   memory: GraphMemory;
-  /** The regions of the views other than `graph`. */
-  field: Field;
+  /** The regions of the view that is to be shown; not looked at in `graph`. */
+  field: Field | null;
   data: GraphData;
   size: { w: number; h: number };
 }

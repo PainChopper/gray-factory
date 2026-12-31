@@ -142,26 +142,26 @@ once a slider has rested. `App` keeps the values of the panels while the page is
 The canvas takes what the panels leave, so the camera and `Fit` keep clear of them. In a window up to 1190 px wide they
 stand under the graph, folded, and open one at a time over its lower part.
 
-### Graph, Kanban and Tiles
+### The views of the graph
 
 The first buttons of the window choose where the circles stand. `Graph`, the default, places them by the forces alone.
 `Kanban` has a column for each state, on a phone a row; an empty one is thin. `Tiles` has a tile for each state in three
-layers: `Start`, `In work`, which is never narrower than a third of the window, and `Finished`. Both show every task, so
-`Show tasks without links` waits for `Graph`; everything else works in all three. In the regions all links are dim, those
-within one region too, until the circle at one of their ends is pointed at or its tile is dragged; only the line from a
-ticket to its own task keeps its strength.
+layers: `Start`, `In work`, which is never narrower than a third of the window, and `Finished`. `By state` and `By role`
+cut a circle into sectors, see below. All four show every task, so `Show tasks without links` waits for `Graph`;
+everything else works in every view. In the regions all links are dim, those within one region too, until the circle at
+one of their ends is pointed at or its tile is dragged; only the line from a ticket to its own task keeps its strength.
 
 The circles fly from one view to another, also when the last flight is not over, and the regions fade in and out; with
-less motion it all happens at once. In a region the forces go on, but no circle leaves it. A task that has changed its
-state on the board flies to its new region, a new one comes to the emptiest place of its own, and the others give way only
-where they have to.
+less motion it all happens at once. In a region the forces go on, but no circle leaves it. A task that belongs to another
+region after a change on the board flies there, a new one comes to the emptiest place of its own, and the others give way
+only where they have to.
 
 Back in `Graph` every circle returns exactly to where it stood, those moved by hand included. The places are kept when the
 graph has come to rest, not while a change is worked in: the reader may take it back in another view. Circles that would
 lie on one another there are moved apart for the show, the kept places stay.
 
 A tile is dragged by its head within its layer, a task anywhere in its tile, with the mouse or a finger. The tile stays in
-its new place, the task as long as it keeps its state; in `Kanban` a dragged task is let go of. `Reset` puts all of it
+its new place, the task as long as it keeps its state; in the other regions a dragged task is let go of. `Reset` puts all of it
 back. Until then the order is the one that brings the tiles with linked tasks the closest, chosen when the view opens or
 the window gets another size, not at every answer of the board. The view is kept with the values of the panels, what was
 moved in the tiles with the places, both while the page is open.
@@ -170,7 +170,22 @@ What any view with regions needs stands apart from the shape of the regions: `fi
 says what a view must tell about its regions, `flight.ts` moves a task, `places.ts` finds free places, `home.ts` changes
 the view, keeps the places of `Graph` and brings the circles back; `memory.ts` is what outlives the window. The rectangles
 are `boxes.ts` for the columns, `tiles.ts` for the tiles and their order, `grid.ts` for the regions of both on the screen
-and `gridPaint.ts` for their picture.
+and `gridPaint.ts` for their picture; the sectors are `sectors.ts` for the geometry, `pie.ts` and `piePaint.ts`.
+
+#### Sectors
+
+`By state` has a sector for each state, `By role` one for each role and `NO TICKETS`. A task stands in the sector of the
+role with the most tickets in it (`mainRole` in `roles.ts`); of equal ones the role that is rarer on the whole board has
+it, so a new ticket may move other tasks with equal roles too.
+
+The angle of a sector is its share of the tasks, however thin; an empty one is a line with `0` in its heading. The first
+sector lies at the left, on a phone at the top, and the headings of the thin ones have the room opposite to it. Headings
+give way to each other at the rim, names of tasks to the headings. When the numbers change, the angles go over smoothly
+and the circles ride with their sector.
+
+If a wide sector is too small for its circles, the whole picture gets larger and is shown from farther away, as in the
+tiles. In a sector up to an eighth of the turn only its own circles get smaller, as far as they need to stand side by
+side: zoom in to read them.
 
 ### Colouring by role
 

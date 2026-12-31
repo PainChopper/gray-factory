@@ -3,9 +3,10 @@
 import { TASK_STATES, type TaskState } from '../model.ts';
 import { HEAD, kanbanBoxes, sum, type Box, type GridBoxes, type GridSize, type StateCounts } from './boxes.ts';
 import { ease, type Camera } from './camera.ts';
-import { VIEW_TRIP_HEAT, wallMargin, type Field, type Region } from './field.ts';
+import { VIEW_TRIP_HEAT, type Field, type Region } from './field.ts';
 import { shift } from './flight.ts';
 import { familyOf, type Graph, type TaskNode } from './forces.ts';
+import { drawGrid } from './gridPaint.ts';
 import { clamp } from './numbers.ts';
 import { dealShares, freeShare, type Place, type Share } from './places.ts';
 import { LAYERS, type Arrangement, type Orders } from './memory.ts';
@@ -31,24 +32,13 @@ export interface Lift {
 export interface Grid extends Field {
   regions: Map<TaskState, GridRegion>;
   layers: { name: string; states: readonly TaskState[]; out: Box; outTo: Box }[];
-  /** How much of the regions and of the layers around them is seen, from 0 to 1. */
-  alpha: number;
+  /** How much of the layers around the tiles is seen, from 0 to 1. */
   layersAlpha: number;
   z: number;
   zTo: number;
   /** The tile under the hand of the reader, and the one whose head is under the mouse. */
   lift: Lift | null;
   hot: TaskState | null;
-  /** Takes the size of the canvas. */
-  resize: (size: { w: number; h: number }, narrow: boolean) => void;
-  /** The camera that shows all regions of a canvas. */
-  frame: (size: { w: number; h: number }) => Camera;
-  /** One step of the regions to where they go, with the circles in them; true while they move. */
-  move: (graph: Graph, part: number) => boolean;
-  /** The place of a task in its region. */
-  shareAt: (t: TaskNode) => Share;
-  /** The task is let go of: it keeps to its region, in a tile right where it was put. `from`: where it was taken. */
-  putDown: (graph: Graph, t: TaskNode, from: Share) => void;
   /** The tile whose head is at the point of the graph. */
   tileAt: (at: Place) => TaskState | null;
   takeTile: (state: TaskState, at: Place) => void;
@@ -67,6 +57,8 @@ function around(list: readonly Box[]): Box {
 }
 const box = (): Box => ({ x: 0, y: 0, w: 0, h: 0 });
 const SIDES = ['x', 'y', 'w', 'h'] as const;
+/** `margin` and as much of `spare` as a wall of the length `size` can give: where more than three circles stand side by side. */
+const wallMargin = (size: number, margin: number, spare: number) => Math.min(margin + clamp((size / margin - 6) * 2, 0, spare), size / 2);
 
 const countStates = (tasks: readonly { state: TaskState }[]): StateCounts => {
   const counts = { NEW: 0, IN_PROGRESS: 0, PAUSED: 0, BLOCKED: 0, IN_REVIEW: 0, DONE: 0, CANCELLED: 0 };
@@ -152,6 +144,12 @@ export function createGrid(arrangement: Arrangement): Grid {
     return { u: (t.x - r.x) / (r.w || 1), v: (t.y - r.y) / (r.h || 1) };
   }
 
+  /** The part of the window that the names of a region keep to. */
+  function nameRoom(t: TaskNode, { x: cx, y: cy, k }: Camera) {
+    const { x, y, w, h } = regionOf(t).out;
+    return { left: x * k + cx, right: (x + w) * k + cx, top: (y + HEAD * .7 * grid.z) * k + cy, bottom: (y + h) * k + cy };
+  }
+
   function giveGoals(r: GridRegion) {
     const { w, h } = r.inTo;
     const pinned = r.members.filter((t) => t.pin), free = r.members.filter((t) => !t.pin), lost = free.filter((t) => !t.goal);
@@ -182,14 +180,23 @@ export function createGrid(arrangement: Arrangement): Grid {
     regions, alpha: 0, layersAlpha: 0, z: 1, zTo: 1, lift: null, hot: null,
     layers: LAYERS.map((layer) => ({ ...layer, out: box(), outTo: box() })),
     regionOf,
+    regionsIn: () => regionOf,
     placeOf: (t, share) => spot(regionOf(t).in, share),
     inside(n, at, margin, spare) {
       const r = regionOf(familyOf(n)).in, mx = wallMargin(r.w, margin, spare), my = wallMargin(r.h, margin, spare);
       return { x: clamp(at.x, r.x + mx, r.x + r.w - mx), y: clamp(at.y, r.y + my, r.y + r.h - my) };
     },
-    nameRoomOf(t) {
-      const { x, y, w, h } = regionOf(t).out;
-      return { left: x, right: x + w, top: y + HEAD * .7 * grid.z, bottom: y + h };
+    slow(n, from, to) {
+      if (to.x !== from.x) n.vx = 0;
+      if (to.y !== from.y) n.vy = 0;
+    },
+    nudgeName(t, box, cam) {
+      const { left, right } = nameRoom(t, cam), from = left + 1, to = right - box[2] - 1;
+      return to > from ? [clamp(box[0], from, to), box[1], box[2], box[3]] : box;
+    },
+    takesName(t, [x, y, w, h], cam) {
+      const { left, right, top, bottom } = nameRoom(t, cam);
+      return x >= left && x + w <= right && y >= top && y + h <= bottom + 1;
     },
     arrange(graph) {
       const byId = new Map(graph.tasks.map((t) => [t.id, t]));
@@ -234,6 +241,8 @@ export function createGrid(arrangement: Arrangement): Grid {
       return moving;
     },
     shareAt,
+    draw: (painter, cam) => drawGrid(painter, grid, cam),
+    // In a tile the task stays right where it was put.
     putDown(graph, t, from) {
       const { out: o, in: r } = regionOf(t), m = t.room + 1;
       if (t.x < o.x || t.x > o.x + o.w || t.y < o.y || t.y > o.y + o.h) t.goal = from;

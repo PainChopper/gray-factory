@@ -744,6 +744,7 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 .graph-modes{display:flex;gap:6px}
 .graph-modes [aria-pressed=true]{background:#1c514e;border-color:#1c514e;color:#b5f0ea}
 .graph-colors{align-items:center}
+.graph-acts{display:contents}
 .graph-colors span{color:var(--muted);font-size:.86em}
 .graph-stage{position:relative;flex:1;min-height:0;overflow:hidden}
 .graph-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -849,11 +850,16 @@ i.graph-ramp{flex:none;width:26px;height:6px;border-radius:4px}
   .graph-window{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
   .graph-window>.graph-head{padding-bottom:10px}
   .graph-window>.graph-tools{grid-column:1;grid-row:2;gap:8px;padding:0 10px 10px}
-  /* The views and the modes share one line of a phone. */
-  .graph-modes:not(.graph-colors){gap:2px}
-  .graph-modes:not(.graph-colors) .btn{padding-inline:8px;font-size:.92em}
+  /* Three lines on a phone: `Reset` and `Fit` in that of the heading, the views, and the modes with the colours. */
+  .graph-acts{position:absolute;top:14px;right:10px;display:flex;gap:2px}
+  .graph-acts .btn{padding-inline:8px}
 }
-/* So `Reset` of the tiles finds room in the line there is. */
+/* So all the buttons find room in the line there is. */
+@media (max-width:1190px){
+  .graph-modes{gap:2px}
+  .graph-modes .btn{padding-inline:8px}
+  .graph-modes:not(.graph-colors) .btn{font-size:.92em}
+}
 @media (max-width:1050px){.graph-colors span{display:none}}
 @media (max-width:600px){.graph-panels{left:10px;width:auto}}
 /* An open panel, which lies at the bottom up to this width, would lie over a part of the legend. */

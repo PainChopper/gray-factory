@@ -114,7 +114,7 @@ export function TaskGraphPanels({ values, onValues, rows, mode, hot, tableRef, o
               );
             })}
             <label className="graph-check">
-              {/* The columns and the tiles show every task anyway. */}
+              {/* The other views show every task anyway. */}
               <input type="checkbox" checked={values.alone} disabled={values.view !== 'graph'} onChange={(event) => onValues({ ...values, alone: event.target.checked })} />
               Show tasks without links
             </label>

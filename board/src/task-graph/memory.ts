@@ -18,7 +18,7 @@ export interface Arrangement {
   /** By the number of the task. A place counts only in the state it was given in. */
   pins: Map<number, { state: TaskState; share: Share }>;
 }
-export const createArrangement = (): Arrangement => ({ orders: LAYERS.map(() => null), pins: new Map() });
+const createArrangement = (): Arrangement => ({ orders: LAYERS.map(() => null), pins: new Map() });
 
 /** Where the shown circles of one mode stood, which circles and links were shown and what the forces were set to. */
 export interface Layout {

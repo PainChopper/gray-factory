@@ -3,7 +3,7 @@ import type { Camera, View } from './camera.ts';
 import { figureOf, nearnessOf, type Figure, type GraphLook } from './figure.ts';
 import type { Field } from './field.ts';
 import { familyOf, type Graph, type GraphNode } from './forces.ts';
-import { clamp, smooth } from './numbers.ts';
+import { smooth } from './numbers.ts';
 import { rolePalette, type ColorMode } from './roles.ts';
 import { BG } from './stateShapes.ts';
 
@@ -85,21 +85,10 @@ export function labelBox(n: GraphNode, place: number, { top, bottom, side }: Pic
   }
 }
 
-/** The part of the window that a name keeps to: the region of its task. Nothing in `graph` and on the way. */
-function roomOf(graph: Graph, n: GraphNode, cam: Camera) {
-  const t = familyOf(n);
-  if (!graph.field || t.trip) return null;
-  const { left, right, top, bottom } = graph.field.nameRoomOf(t);
-  return { left: left * cam.k + cam.x, right: right * cam.k + cam.x, top: top * cam.k + cam.y, bottom: bottom * cam.k + cam.y };
-}
-
-/** `labelBox` for a name above or below its circle that would leave the region at the side: it is moved back in. */
+/** `labelBox` for a name above or below its circle that would leave the region at the side: it is moved back in. On the way a task has no region. */
 export function labelBoxIn(graph: Graph, n: GraphNode, place: number, figure: Figure, cam: Camera, sizeOf: SizeOfLabel): Box {
-  const box = labelBox(n, place, figure, sizeOf), room = place % 4 < 2 ? roomOf(graph, n, cam) : null;
-  if (!room) return box;
-  const from = room.left + 1, to = room.right - box[2] - 1;
-  if (to > from) box[0] = clamp(box[0], from, to);
-  return box;
+  const box = labelBox(n, place, figure, sizeOf), t = familyOf(n);
+  return graph.field && !t.trip && place % 4 < 2 ? graph.field.nudgeName(t, box, cam) : box;
 }
 
 const hits = ([x, y, w, h]: Box, [a, b, c, d]: Box, slack: number) => x + slack < a + c && a < x + w - slack && y + slack < b + d && b < y + h - slack;
@@ -142,7 +131,7 @@ export function placeLabels(graph: Graph, { cam, width, height, view, look }: La
   seen.sort((a, b) => b.rank - a.rank);
   const taken: Box[] = [];
   for (const { n, r, figure, strength } of seen) {
-    const room = roomOf(graph, n, cam);
+    const t = familyOf(n);
     let placed = false;
     const snowman = look !== null && n.kind === 'task';
     for (let i = 0; i < 8; i++) {
@@ -151,8 +140,8 @@ export function placeLabels(graph: Graph, { cam, width, height, view, look }: La
       if (n !== focus) {
         if (box[0] < view.w && box[0] + box[2] > view.w - 2) continue; // half under the panels or outside the window
         if (box[0] < 2 && box[0] + box[2] > 0) continue;
-        if (room && (box[0] < room.left || box[0] + box[2] > room.right || box[1] < room.top || box[1] + box[3] > room.bottom + 1)) continue;
-        if (taken.some((t) => hits(box, t, slack)) || figures.some((c) => c.n !== n && c.n.litTo && hits(box, c.box, slack))) continue;
+        if (field && !t.trip && !field.takesName(t, box, cam)) continue;
+        if (taken.some((other) => hits(box, other, slack)) || figures.some((c) => c.n !== n && c.n.litTo && hits(box, c.box, slack))) continue;
       }
       taken.push(box);
       if (side !== n.side && n.labelA > .05) n.next = { side, strength }; // fades out here, then comes in at the other side

@@ -30,6 +30,8 @@ const VIEWS: { view: ViewName; label: string; title: string }[] = [
   { view: 'graph', label: 'Graph', title: 'Tasks near those they are linked to' },
   { view: 'kanban', label: 'Kanban', title: 'A column for each state' },
   { view: 'tiles', label: 'Tiles', title: 'A tile for each state, in three layers' },
+  { view: 'states', label: 'By state', title: 'A circle with a sector for each state, as large as its share of the tasks' },
+  { view: 'roles', label: 'By role', title: 'The same for the role that has the most tickets of a task' },
 ];
 
 const MODES = [
@@ -164,17 +166,19 @@ export function TaskGraph({ board, memory, panels, look, onOpen }: TaskGraphProp
             </button>
           ))}
         </div>
-        {values.view === 'tiles' && (
-          <button type="button" className="btn ghost" title="Put the tiles and the tasks you have moved back" disabled={!arranged} onClick={() => viewRef.current?.reset()}>
-            Reset
+        <div className="graph-acts">
+          {values.view === 'tiles' && (
+            <button type="button" className="btn ghost" title="Put the tiles and the tasks you have moved back" disabled={!arranged} onClick={() => viewRef.current?.reset()}>
+              Reset
+            </button>
+          )}
+          <button type="button" className="btn ghost icon-btn" title="Show everything" onClick={() => viewRef.current?.fit()}>
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <path d="M1 4.5V1h3.5M9.5 1H13v3.5M13 9.5V13H9.5M4.5 13H1V9.5" />
+            </svg>
+            Fit
           </button>
-        )}
-        <button type="button" className="btn ghost icon-btn" title="Show everything" onClick={() => viewRef.current?.fit()}>
-          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-            <path d="M1 4.5V1h3.5M9.5 1H13v3.5M13 9.5V13H9.5M4.5 13H1V9.5" />
-          </svg>
-          Fit
-        </button>
+        </div>
       </div>
       <div className="graph-body">
         <div className="graph-main">

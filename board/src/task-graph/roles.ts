@@ -23,6 +23,15 @@ export interface RoleShare {
 export const roleShares = (tickets: readonly { role: Role }[]): RoleShare[] =>
   ROLES.map((role) => ({ role, count: tickets.filter((t) => t.role === role).length })).filter((s) => s.count > 0);
 
+/**
+ * The role with the most tickets of a task; of equal ones the one that is rarer on the whole board, whose shares are `all`.
+ * A task without tickets has none.
+ */
+export function mainRole(shares: readonly RoleShare[], all: readonly RoleShare[]): Role | null {
+  const onBoard = (role: Role) => all.find((s) => s.role === role)?.count ?? 0;
+  return [...shares].sort((a, b) => b.count - a.count || onBoard(a.role) - onBoard(b.role))[0]?.role ?? null;
+}
+
 const total = (shares: readonly RoleShare[]) => shares.reduce((sum, s) => sum + s.count, 0);
 
 /**

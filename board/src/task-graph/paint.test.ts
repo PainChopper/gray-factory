@@ -92,7 +92,7 @@ test('a circle that only begins to show is drawn under the pointer in every colo
         node.x = node.px = node.y = node.py = 100;
         for (let r = .3; r < 3; r += .1) {
           node.r = r; node.vis = 1;
-          for (const look of [null, 'snow', 'warm'] as const) drawGraph(createPainter(strictContext(), 1, () => canvas), graph, { cam: { x: 0, y: 0, k: 1 }, width: 200, height: 200, part: 1, still: true, look, grid: null });
+          for (const look of [null, 'snow', 'warm'] as const) drawGraph(createPainter(strictContext(), 1, () => canvas), graph, { cam: { x: 0, y: 0, k: 1 }, width: 200, height: 200, part: 1, still: true, look, fields: [] });
         }
       }
     }
