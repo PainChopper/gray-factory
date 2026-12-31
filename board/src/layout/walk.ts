@@ -115,12 +115,20 @@ export function callTicket(walk: Walk, ground: Ground, call: Call, fallback: Poi
     const drawn = [...lines, ...fromFolder];
     let sum = 0;
     for (const line of lines) for (const n of block) if (comesNear(line, n) && runsUnder(line.points, n)) sum += CARD_HARM;
+    const others = drawn.length;
     for (const { from, to, kind } of ends) {
       if (sum >= limit) return sum;
       const [u, v] = [from === card.id ? card : byId.get(from)!, to === card.id ? card : byId.get(to)!];
       const { line, harm } = openWay(u, v, kind === 'tree' ? TREE_PORT : ARC_PORT, nodes, drawn);
-      sum += harm + CROSS_HARM * drawn.filter((other) => crosses(line, other)).length;
+      sum += harm;
       drawn.push(line);
+    }
+    // The crossings weigh least and take long to count, so they come last: many places are out by now.
+    for (let i = others; i < drawn.length; i++) {
+      for (let k = 0; k < i; k++) {
+        if (sum >= limit) return sum;
+        if (crosses(drawn[i], drawn[k])) sum += CROSS_HARM;
+      }
     }
     return sum;
   };

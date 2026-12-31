@@ -11,8 +11,6 @@ const CORNER = 26;
 const CORNER_MIN = 14;
 /** A line nearer than this to a card looks tied to it. */
 export const CLEARANCE = 6;
-/** How far a way may bulge out of the space between its cards. */
-const REACH = 40;
 /** Lines nearer than this look like one, when they go so for longer than the length below. */
 export const MERGE_GAP = 6;
 const MERGE_LENGTH = 16;
@@ -24,6 +22,8 @@ const WRONG_SIDE_HARM = 2;
 /** In the search of a place a line that crosses another one counts too, but less. */
 export const CROSS_HARM = 0.25;
 
+// The search of a place measures thousands of lines for one click: in the loops over their points no arrays are made.
+
 /** The line goes under the card or along its very edge. */
 export function runsUnder(line: readonly number[], n: LayoutPositionedNode): boolean {
   const left = n.x - CLEARANCE;
@@ -31,8 +31,8 @@ export function runsUnder(line: readonly number[], n: LayoutPositionedNode): boo
   const top = n.y - CLEARANCE;
   const bottom = n.y + n.height + CLEARANCE;
   for (let i = 2; i < line.length; i += 2) {
-    const [ax, ay, bx, by] = [line[i - 2], line[i - 1], line[i], line[i + 1]];
-    if (Math.max(ax, bx) <= left || Math.min(ax, bx) >= right || Math.max(ay, by) <= top || Math.min(ay, by) >= bottom) continue;
+    const ax = line[i - 2], ay = line[i - 1], bx = line[i], by = line[i + 1];
+    if ((ax <= left && bx <= left) || (ax >= right && bx >= right) || (ay <= top && by <= top) || (ay >= bottom && by >= bottom)) continue;
     // The heights of the piece where it comes in between the left and the right edge and where it goes out.
     const heightAt = (x: number) => ay + ((x - ax) / (bx - ax)) * (by - ay);
     const [y1, y2] = ax === bx ? [ay, by] : [heightAt(Math.max(left, Math.min(ax, bx))), heightAt(Math.min(right, Math.max(ax, bx)))];
@@ -129,8 +129,8 @@ export function drawnLine(from: string, to: string, path: LinePath): DrawnLine {
   const points = pathPoints(path);
   const runs: Run[] = [];
   for (let i = 2; i < points.length; i += 2) {
-    const [ax, ay, bx, by] = points.slice(i - 2, i + 2);
-    const [w, h] = [Math.abs(ax - bx), Math.abs(ay - by)];
+    const ax = points[i - 2], ay = points[i - 1], bx = points[i], by = points[i + 1];
+    const w = Math.abs(ax - bx), h = Math.abs(ay - by);
     const upright = w < h;
     if (Math.min(w, h) > MERGE_SLOPE * Math.max(w, h)) continue;
     const [at, start, end] = upright ? [(ax + bx) / 2, Math.min(ay, by), Math.max(ay, by)] : [(ay + by) / 2, Math.min(ax, bx), Math.max(ax, bx)];
@@ -139,8 +139,14 @@ export function drawnLine(from: string, to: string, path: LinePath): DrawnLine {
     if (last && last.upright === upright && Math.abs(last.at - at) < MERGE_GAP / 2) [last.start, last.end] = [Math.min(last.start, start), Math.max(last.end, end)];
     else runs.push({ upright, at, start, end });
   }
-  const [xs, ys] = [0, 1].map((odd) => points.filter((_, i) => i % 2 === odd));
-  return { from, to, points, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], runs };
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (let i = 0; i < points.length; i += 2) {
+    left = Math.min(left, points[i]);
+    right = Math.max(right, points[i]);
+    top = Math.min(top, points[i + 1]);
+    bottom = Math.max(bottom, points[i + 1]);
+  }
+  return { from, to, points, box: [left, top, right, bottom], runs };
 }
 
 /** The two lines merge for a while, though they neither begin nor end at the same card. */
@@ -150,28 +156,39 @@ function runsAlong(a: DrawnLine, b: DrawnLine): boolean {
 
 /** The two lines look like one for a while. */
 export function merge(a: DrawnLine, b: DrawnLine): boolean {
+  if (a.box[0] > b.box[2] + MERGE_GAP || b.box[0] > a.box[2] + MERGE_GAP || a.box[1] > b.box[3] + MERGE_GAP || b.box[1] > a.box[3] + MERGE_GAP) return false;
   return a.runs.some((p) => b.runs.some((q) => p.upright === q.upright && Math.abs(p.at - q.at) < MERGE_GAP && Math.min(p.end, q.end) - Math.max(p.start, q.start) > MERGE_LENGTH));
 }
 
 /** Of the short ways the first one with the least harm: from the cards over it and from the drawn `lines` it merges with. */
 export function openWay(u: LayoutPositionedNode, v: LayoutPositionedNode, port: number, nodes: readonly LayoutPositionedNode[], lines: readonly DrawnLine[]): { path: LinePath; line: DrawnLine; harm: number } {
-  // The ways hardly leave the space between the two cards.
-  const [left, top] = [Math.min(u.x, v.x) - REACH, Math.min(u.y, v.y) - REACH];
-  const [right, bottom] = [Math.max(u.x + u.width, v.x + v.width) + REACH, Math.max(u.y + u.height, v.y + v.height) + REACH];
-  const between = nodes.filter((n) => n.id !== u.id && n.id !== v.id && n.x < right && n.x + n.width > left && n.y < bottom && n.y + n.height > top);
-  const ways = shortWays(u, v, port).map((way) => ({ ...way, line: drawnLine(u.id, v.id, way.path) }));
-  let best = { ...ways[0], harm: Infinity };
-  for (const { path, line, harm: least } of ways) {
-    const harm = least + CARD_HARM * between.filter((n) => runsUnder(line.points, n)).length + lines.filter((other) => runsAlong(line, other)).length;
-    if (harm < best.harm) best = { path, line, harm };
+  let best: { path: LinePath; line: DrawnLine; harm: number } | undefined;
+  for (const { path, harm: least } of shortWays(u, v, port)) {
+    const line = drawnLine(u.id, v.id, path);
+    let harm = least;
+    for (const n of nodes) if (comesNear(line, n) && n.id !== u.id && n.id !== v.id && runsUnder(line.points, n)) harm += CARD_HARM;
+    if (best && harm >= best.harm) continue;
+    for (const other of lines) if (runsAlong(line, other)) harm++;
+    if (!best || harm < best.harm) best = { path, line, harm };
     if (harm === 0) break;
   }
-  return best;
+  // There is always at least one way.
+  return best!;
 }
 
 /** The line comes near the card: only then it may run under it. */
-export function comesNear({ box: [left, top, right, bottom] }: DrawnLine, n: LayoutPositionedNode): boolean {
-  return left < n.x + n.width + CLEARANCE && right > n.x - CLEARANCE && top < n.y + n.height + CLEARANCE && bottom > n.y - CLEARANCE;
+export function comesNear({ box }: DrawnLine, n: LayoutPositionedNode): boolean {
+  return box[0] < n.x + n.width + CLEARANCE && box[2] > n.x - CLEARANCE && box[1] < n.y + n.height + CLEARANCE && box[3] > n.y - CLEARANCE;
+}
+
+/** Where the pieces of the line begin that come into the box. */
+function piecesIn(points: readonly number[], [left, top, right, bottom]: DrawnLine['box']): number[] {
+  const starts: number[] = [];
+  for (let i = 0; i + 3 < points.length; i += 2) {
+    const ax = points[i], ay = points[i + 1], bx = points[i + 2], by = points[i + 3];
+    if ((ax >= left || bx >= left) && (ax <= right || bx <= right) && (ay >= top || by >= top) && (ay <= bottom || by <= bottom)) starts.push(i);
+  }
+  return starts;
 }
 
 /** The two lines cross on their way. */
@@ -179,11 +196,13 @@ export function crosses(a: DrawnLine, b: DrawnLine): boolean {
   if (a.box[0] > b.box[2] || b.box[0] > a.box[2] || a.box[1] > b.box[3] || b.box[1] > a.box[3]) return false;
   const [p, q] = [a.points, b.points];
   const side = (ax: number, ay: number, bx: number, by: number, x: number, y: number) => (bx - ax) * (y - ay) - (by - ay) * (x - ax);
-  for (let i = 2; i < p.length; i += 2) {
-    const [ax, ay, bx, by] = [p[i - 2], p[i - 1], p[i], p[i + 1]];
-    for (let j = 2; j < q.length; j += 2) {
-      const [cx, cy, dx, dy] = [q[j - 2], q[j - 1], q[j], q[j + 1]];
-      if (Math.max(ax, bx) < Math.min(cx, dx) || Math.max(cx, dx) < Math.min(ax, bx) || Math.max(ay, by) < Math.min(cy, dy) || Math.max(cy, dy) < Math.min(ay, by)) continue;
+  const near = piecesIn(q, a.box);
+  for (const i of piecesIn(p, b.box)) {
+    const ax = p[i], ay = p[i + 1], bx = p[i + 2], by = p[i + 3];
+    const [left, right, top, bottom] = [Math.min(ax, bx), Math.max(ax, bx), Math.min(ay, by), Math.max(ay, by)];
+    for (const j of near) {
+      const cx = q[j], cy = q[j + 1], dx = q[j + 2], dy = q[j + 3];
+      if ((cx < left && dx < left) || (cx > right && dx > right) || (cy < top && dy < top) || (cy > bottom && dy > bottom)) continue;
       if (side(ax, ay, bx, by, cx, cy) * side(ax, ay, bx, by, dx, dy) < 0 && side(cx, cy, dx, dy, ax, ay) * side(cx, cy, dx, dy, bx, by) < 0) return true;
     }
   }

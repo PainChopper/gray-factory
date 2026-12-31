@@ -49,6 +49,18 @@ test('two lines cross only where one goes through the other', () => {
     [[300, 0, 300, 100], false],
   ];
   for (const [ends, crossing] of cases) assert.equal(crosses(line, drawnLine('T0003', 'T0004', straight(...ends))), crossing, ends.join());
+  // Of a line with many pieces any one may cross, the first and the last as well.
+  const steps = drawnLine('T0001', 'T0002', polyline([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 100, y: 100 }, { x: 100, y: 200 }]));
+  const through: [Parameters<typeof straight>, boolean][] = [
+    [[-10, 50, 10, 50], true],
+    [[50, 90, 50, 110], true],
+    [[90, 150, 110, 150], true],
+    [[50, 0, 50, 90], false],
+  ];
+  for (const [ends, crossing] of through) {
+    const other = drawnLine('T0003', 'T0004', straight(...ends));
+    assert.deepStrictEqual([crosses(steps, other), crosses(other, steps)], [crossing, crossing], ends.join());
+  }
 });
 
 test('the nearest place beside a card is clear of a line that goes round the card', () => {
