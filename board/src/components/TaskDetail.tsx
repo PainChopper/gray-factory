@@ -8,6 +8,7 @@ import { taskLinkGroups, type Pointed } from '../taskLinks';
 import { readShowAllLinks, saveShowAllLinks } from '../showAllLinks';
 import type { Reviews } from '../useReviews';
 import { ClientTrail } from './ClientTrail';
+import { onCloseRequest } from './closeRequest';
 import { ErrorBoundary } from './ErrorBoundary';
 import type { DocumentTab } from './Markdown';
 import { partMark } from './pageParts';
@@ -86,16 +87,14 @@ export function TaskDetail({
   const reviewOpen = task?.state === 'IN_REVIEW' && draft !== undefined && draft.view !== 'idle' && draft.sending === null;
 
   const updateDraft = reviews.update;
-  // `Esc` closes the confirmation or the note form, then collapses the panel; a ticket window open over it takes the key first.
+  // `Esc` or "back" on Android closes the confirmation or the note form, then collapses the panel; a ticket window open over
+  // it takes the request first.
   useEffect(() => {
     if ((!fullScreen && !reviewOpen) || ticketDialogOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.isComposing) return;
+    return onCloseRequest(window, () => {
       if (reviewOpen) updateDraft(task.id, () => ({ view: 'idle', failure: null, notice: null }));
       else setFullScreenRequested(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    });
   }, [fullScreen, ticketDialogOpen, reviewOpen, updateDraft, task]);
 
   // The expanded panel leaves the flow, the page gets shorter and the browser clamps its scroll: the position is put back on the way out.
