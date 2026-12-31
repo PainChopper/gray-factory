@@ -254,6 +254,15 @@ is there in `State` too. The pointer, the names, the arrows, the tooltip and the
 look is given to the graph as a property: a canvas reads no styles. Switching it moves no node in the graph; the camera
 that still shows everything is fitted to the new figures. The box needs both `New Year look` and `Task graph`.
 
+A snowman that flies to its place in another view, or to another region after a change on the board, waddles there like a
+penguin: it leans from side to side, hops a little and shows the black toes of its galoshes by turns. When it hardly moves
+any more, it plumps down, and a puff of snow or sand flies out from under it. The steps come from the way it has gone, not
+from the time; a flight broken off by another one goes on without a landing. The settling of the forces and a drag are no
+run, and with less motion there is none. `run.ts` keeps the run of a task (`TaskNode.run`) and is the only place that says
+how a figure differs from a standing one: the body with its badge, the toes, the shadow, the pointer and the arrows ask
+there. The names and the tooltip keep to the place of the node and do not sway. No pose is a picture of its own: the canvas
+is turned.
+
 ## New Year look
 
 From 1 December to 6 January the page is dressed for the New Year: snow, or Santa among palms where the time zone of the
@@ -279,8 +288,8 @@ weather, then `all` or `plain` once `Decorate everything` has been switched, the
 has been; nothing is written until the reader switches
 something. Outside the season and while the state is `closed`, the styles and the pictures of the look are not loaded. To
 remove the look, delete `src/new-year/` and `src/experiments/NewYearUnits.tsx`, their use in `App.tsx` and
-`VisualSettings.tsx`, and what this file says about them; the snowmen of the graph are `src/task-graph/snowman.ts` and the
-figure of a snowman in `figure.ts`.
+`VisualSettings.tsx`, and what this file says about them; the snowmen of the graph are `src/task-graph/snowman.ts` and
+`run.ts`, and the figure of a snowman in `figure.ts`.
 
 ## Run and check
 

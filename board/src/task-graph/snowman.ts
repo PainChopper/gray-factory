@@ -2,7 +2,9 @@
 import { BODY, HEAD, SNOWMAN_NODE, SNOWMAN_SIZE, type Figure, type GraphLook } from './figure.ts';
 import type { TaskNode } from './forces.ts';
 import { clamp, smooth } from './numbers.ts';
+import type { Place } from './places.ts';
 import { NO_TICKETS, roleShares, shadowStops, type ColorMode } from './roles.ts';
+import { moveOf, poseOf, puffOf } from './run.ts';
 import { glowOf, paintIcon, sprite, type Painter } from './sprites.ts';
 import { STATE_LOOKS } from './stateShapes.ts';
 import type { ItemState } from '../model.ts';
@@ -76,20 +78,54 @@ const picture = (painter: Painter, look: Look, state: ItemState, px: number, bad
   paintIcon(t, state, false, badge / BADGE_STEPS);
 });
 
+/** Turns the canvas to the pose of a snowman whose node is at (x, y), and gives the place of the node on it; the caller restores it. */
+function strike(g: CanvasRenderingContext2D, n: TaskNode, x: number, y: number, figure: Figure): Place {
+  const move = moveOf(n, figure);
+  if (!move) return { x, y };
+  g.translate(x, y); g.transform(...move);
+  return { x: 0, y: 0 };
+}
+
+/** The black toe of a galosh, of the foot that is in the air. */
+function paintToe(g: CanvasRenderingContext2D, lean: number, x: number, y: number, { r, bottom }: Figure) {
+  const up = Math.abs(lean);
+  if (up < .05) return;
+  g.fillStyle = '#0b0d0f'; g.strokeStyle = '#9fb0bb'; g.lineWidth = r * .05;
+  g.beginPath(); g.ellipse(x - Math.sign(lean) * r * .42, y + bottom - r * .06, r * .34, r * .24 * up, 0, 0, 7); g.fill(); g.stroke();
+}
+
+/** The puff of snow or sand from under a snowman that has sat down. */
+function paintPuff(g: CanvasRenderingContext2D, n: TaskNode, x: number, y: number, figure: Figure, look: Look, shade: number) {
+  const puff = puffOf(n, figure);
+  if (!puff) return;
+  g.globalAlpha = shade * puff.alpha;
+  g.fillStyle = BALL_COLORS[look][1][1];
+  // One path: where the balls lie on each other the puff is not thicker.
+  g.beginPath();
+  for (const ball of puff.balls) { g.moveTo(x + ball.x + ball.r, y + ball.y); g.arc(x + ball.x, y + ball.y, ball.r, 0, 7); }
+  g.fill();
+}
+
 /** The snowman of a task whose node is at (x, y): the only place that draws it. */
-export function paintSnowman(painter: Painter, n: TaskNode, x: number, y: number, { r }: Figure, look: Look, shade: number, focused: boolean) {
-  const { g } = painter, size = r * SNOWMAN_SIZE;
+export function paintSnowman(painter: Painter, n: TaskNode, x: number, y: number, figure: Figure, look: Look, shade: number, focused: boolean) {
+  const { g } = painter, { r } = figure, size = r * SNOWMAN_SIZE;
+  paintPuff(g, n, x, y, figure, look, shade);
+  g.save();
+  const at = strike(g, n, x, y, figure);
   g.globalAlpha = shade;
-  if (focused) g.drawImage(glowOf(painter, STATE_LOOKS[n.state].color), x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8);
+  if (focused) g.drawImage(glowOf(painter, STATE_LOOKS[n.state].color), at.x - r * 2.4, at.y - r * 2.4, r * 4.8, r * 4.8);
   const badge = Math.round(smooth(5, 8.5, r) * BADGE_STEPS);
-  g.drawImage(picture(painter, look, n.state, pictureSize(size * painter.dpr), badge), x - size / 2, y - size * SNOWMAN_NODE / 100, size, size);
+  g.drawImage(picture(painter, look, n.state, pictureSize(size * painter.dpr), badge), at.x - size / 2, at.y - size * SNOWMAN_NODE / 100, size, size);
+  paintToe(g, poseOf(n)?.lean ?? 0, at.x, at.y, figure);
+  g.restore();
 }
 
 /** The shadow flows from the colour of one role to the next; a task without tickets casts a grey one. */
-export function paintShadow(g: CanvasRenderingContext2D, n: TaskNode, x: number, y: number, { r }: Figure, color: ColorMode, alpha: number) {
-  const length = r * 4.2;
+export function paintShadow(g: CanvasRenderingContext2D, n: TaskNode, x: number, y: number, figure: Figure, color: ColorMode, alpha: number) {
+  const { r } = figure, length = r * 4.2;
   g.save();
-  g.translate(x, y + r * .85); g.rotate(LIGHT);
+  const foot = strike(g, n, x, y, figure);
+  g.translate(foot.x, foot.y + r * .85); g.rotate(LIGHT);
   const stops = shadowStops(roleShares(n.tickets), color);
   if (stops.length) {
     const fill = g.createLinearGradient(0, 0, length, 0);

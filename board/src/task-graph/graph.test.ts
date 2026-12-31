@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { BoardAddress } from '../boardAddress.ts';
 import { frameOf } from './camera.ts';
 import { layoutOf } from './carry.ts';
-import { figureOf, type GraphLook } from './figure.ts';
+import { figureOf, HEAD, SNOWMAN_NODE, type GraphLook } from './figure.ts';
 import { createGraph, type GraphOptions } from './forces.ts';
 import { createGraphView } from './graph.ts';
 import type { GraphData } from './graphData.ts';
@@ -623,5 +623,47 @@ test('the flights to the regions and the way back end however often the frames c
       view.destroy();
       frameTime = 1000 / 60;
     }
+  }
+});
+
+test('a snowman on its way is caught where it is drawn, leans as long as it goes, and then the frames stop', () => {
+  const apart: GraphData = { ...linked([1, 2]), tasks: [{ id: 1, title: 'Task 1', state: 'NEW' }, { id: 2, title: 'Task 2', state: 'CANCELLED' }] };
+  for (const [look, less] of [['snow', false], ['warm', false], [null, false], ['snow', true]] as const) {
+    lessMotion = less;
+    const { view, context, pointer, tip, failures } = open(createGraphMemory(), DEFAULT_VALUES, apart, look);
+    lessMotion = true;
+    let node = [0, 0], move: number[] | null = null, poses = 0, count = 0;
+    /** The head of the last drawn snowman that is in a pose: its middle in the window and its radius. */
+    let head: number[] = [];
+    context.translate = (x: number, y: number) => { node = [x, y]; };
+    // Only a pose turns the canvas like this: for the shadow, and then for the body with its picture.
+    context.transform = (...turn: number[]) => { poses++; move = turn; };
+    context.restore = () => { move = null; };
+    context.drawImage = (_: unknown, _x: number, _y: number, size: number) => {
+      if (!move) return;
+      const [, , c, d, e, f] = move, up = (HEAD.y - SNOWMAN_NODE) * size / 100;
+      head = [node[0] + c * up + e, node[1] + d * up + f, HEAD.r * size / 100];
+    };
+    view.setValues({ ...DEFAULT_VALUES, view: 'kanban' });
+    // More frames than ticks, so that the picture is between two ticks.
+    for (; frames.size; count++) {
+      assert.ok(count < 3000, 'the graph does not come to rest');
+      const [id, f] = frames.entries().next().value!;
+      frames.delete(id);
+      head = []; poses = less || !look ? poses : 0;
+      f((now += 1000 / 144));
+      if (!head.length) continue;
+      // Just past the cheeks, within the reach of the mouse.
+      const [x, y, r] = head;
+      for (const aside of [-r - 3, r + 3]) {
+        pointer('pointermove', [x + aside, y]);
+        assert.notStrictEqual(tip(), null, `frame ${count}: nobody at ${x + aside}, ${y}`);
+      }
+      pointer('pointermove', [2, 2]);
+    }
+    // The last frame draws them standing; circles and less motion know no poses at all.
+    assert.equal(poses, 0, `${look}, less motion ${less}`);
+    assert.deepStrictEqual(failures, []);
+    view.destroy();
   }
 });

@@ -2,11 +2,13 @@
 import { ease, type Camera } from './camera.ts';
 import { figureOf, nearnessOf, reachOf, type GraphLook } from './figure.ts';
 import type { Field } from './field.ts';
-import { familyOf, type Graph, type GraphEdge, type GraphNode, type TaskNode, type TicketNode, type Tint } from './forces.ts';
+import { seenAt } from './flight.ts';
+import type { Graph, GraphEdge, GraphNode, TaskNode, TicketNode, Tint } from './forces.ts';
 import { labelBoxIn, labelPicture, type SizeOfLabel } from './labels.ts';
 import { mix } from './mix.ts';
 import { clamp, smooth } from './numbers.ts';
 import { BLEND_COLORS, blendOf, NO_TICKETS, ringArcs, ROLE_COLORS, roleShares } from './roles.ts';
+import { figureNow, pointNow } from './run.ts';
 import { paintShadow, paintSnowman, SHADOW_REACH } from './snowman.ts';
 import { drawIcon, glowOf, type Painter } from './sprites.ts';
 import { BG, STATE_LOOKS } from './stateShapes.ts';
@@ -51,7 +53,7 @@ function drawEdges(painter: Painter, graph: Graph, k: number, width: number, hei
     let bx = b.sx, by = b.sy;
     if (e.kind === 'blocks') {
       const dx = bx - a.sx, dy = by - a.sy, d = Math.hypot(dx, dy) || 1, size = 6 + 4 * thick;
-      const cut = reachOf(figureOf(b.kind, b.r * k, look, nearnessOf(b.sy, height)), -dx / d, -dy / d) + 2;
+      const cut = reachOf(figureNow(b, figureOf(b.kind, b.r * k, look, nearnessOf(b.sy, height))), -dx / d, -dy / d) + 2;
       if (d > cut + size) {
         const tx = bx - dx / d * cut, ty = by - dy / d * cut;
         bx = tx - dx / d * size * .8; by = ty - dy / d * size * .8;
@@ -145,21 +147,24 @@ function paintTask(painter: Painter, n: TaskNode, x: number, y: number, r: numbe
   }
 }
 
-/** The mark of a task that the reader has put to its place in a tile. */
+/** The mark of a task that the reader has put to its place in a tile, with the centre (x, y); `r` is the radius of the task. */
 function paintPin(g: CanvasRenderingContext2D, x: number, y: number, r: number, shade: number) {
   g.globalAlpha = shade; g.fillStyle = '#e4e9e9'; g.strokeStyle = BG; g.lineWidth = 1.5;
-  dot(g, x + r * .72, y - r * .72, Math.max(2.2, r * .17)); g.fill(); g.stroke();
+  dot(g, x, y, Math.max(2.2, r * .17)); g.fill(); g.stroke();
 }
 
 /** Where a node is drawn and what: here, and only here, a task is chosen to be a circle or a snowman. */
 function drawNode(painter: Painter, graph: Graph, n: GraphNode, k: number, width: number, height: number, look: GraphLook) {
   const r = n.r * n.vis * k, { sx: x, sy: y } = n;
   if (r < .3 || x < -r * 3 || x > width + r * 3 || y < -r * 3 || y > height + r * 3) return;
-  const shade = n.vis * (.13 + .87 * n.lit), focused = n === graph.focus;
+  const shade = n.vis * (.13 + .87 * n.lit), focused = n === graph.focus, figure = figureOf(n.kind, r, look, nearnessOf(y, height));
   if (n.kind === 'ticket') paintTicket(painter, n, x, y, r, shade, focused, graph.tint);
-  else if (look) paintSnowman(painter, n, x, y, figureOf(n.kind, r, look, nearnessOf(y, height)), look, shade, focused);
+  else if (look) paintSnowman(painter, n, x, y, figure, look, shade, focused);
   else paintTask(painter, n, x, y, r, shade, focused, graph.tint);
-  if (n.kind === 'task' && graph.options.view === 'tiles' && (n.held || (n.pin && !n.trip))) paintPin(painter.g, x, y, r, shade);
+  if (n.kind === 'task' && graph.options.view === 'tiles' && (n.held || (n.pin && !n.trip))) {
+    const at = pointNow(n, figure, r * .72, -r * .72);
+    paintPin(painter.g, x + at.x, y + at.y, r, shade);
+  }
 }
 
 /** The shadows lie under the lines and under all snowmen. */
@@ -208,8 +213,8 @@ export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, 
   g.clearRect(0, 0, width, height);
   for (const n of graph.nodes) {
     if (n.vis < .01 && !n.on) continue;
-    const t = familyOf(n).held ? 1 : part;
-    n.sx = (n.px + (n.x - n.px) * t) * cam.k + cam.x; n.sy = (n.py + (n.y - n.py) * t) * cam.k + cam.y;
+    const { x, y } = seenAt(n, part);
+    n.sx = x * cam.k + cam.x; n.sy = y * cam.k + cam.y;
   }
   for (const field of fields) field.draw(painter, cam);
   if (look) drawShadows(painter, graph, cam.k, width, height, look);

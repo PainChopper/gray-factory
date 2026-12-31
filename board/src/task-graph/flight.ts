@@ -1,11 +1,17 @@
 // How a task goes over the graph: at once with its tickets, or in flight to its place in another view.
-import type { TaskNode } from './forces.ts';
+import type { GraphNode, TaskNode } from './forces.ts';
 import type { Place } from './places.ts';
 
 /** So near to its goal a task has arrived. */
 const ARRIVED = 3;
 /** A flight ends after so many ticks anyway: the goal may keep moving away. */
 const LONGEST = 200;
+
+/** Where a node is seen: `part` of the way from the last tick to this one; what is held is at once under the pointer. */
+export function seenAt(n: GraphNode, part: number): Place {
+  const t = (n.kind === 'ticket' ? n.task : n).held ? 1 : part;
+  return { x: n.px + (n.x - n.px) * t, y: n.py + (n.y - n.py) * t };
+}
 
 /**
  * Moves a task and takes its tickets along, but not one that is held: it stays under the pointer. `whole`: the last tick

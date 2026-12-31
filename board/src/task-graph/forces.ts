@@ -8,6 +8,7 @@ import { shift } from './flight.ts';
 import type { Home } from './home.ts';
 import { clamp } from './numbers.ts';
 import type { Place, Share } from './places.ts';
+import type { Run } from './run.ts';
 
 /**
  * `graph`: the forces alone place the circles; `kanban`, `tiles` and `states`: each task stands in the region of its state;
@@ -63,6 +64,8 @@ export interface TaskNode extends NodeBase {
   kind: 'task'; id: number; state: TaskState; tickets: TicketNode[];
   /** The ticks on the way to its place in another view; 0: not on the way. */
   trip: number;
+  /** How its snowman waddles there and sits down; nothing: it stands. Only what is drawn. */
+  run: Run | null;
   /** Its place in its region: where it flies to, or where it has come to. Nothing: `Field.arrange` is to give one. */
   goal: Share | null;
   /** Its place in a tile, where the reader has put it. */
@@ -137,7 +140,7 @@ const newNode = (title: string): NodeBase => ({
 
 /** All circles and links exist from the start: `on` says what is shown. A ticket or link with a missing end is left out. */
 export function createGraph(data: GraphData, options: Partial<GraphOptions> = {}): Graph {
-  const tasks = data.tasks.map(({ id, title, state }): TaskNode => ({ ...newNode(title), kind: 'task', id, state, tickets: [], trip: 0, goal: null, pin: null }));
+  const tasks = data.tasks.map(({ id, title, state }): TaskNode => ({ ...newNode(title), kind: 'task', id, state, tickets: [], trip: 0, run: null, goal: null, pin: null }));
   const taskById = new Map(tasks.map((t) => [t.id, t]));
   const tickets: TicketNode[] = [];
   for (const { id, taskId, role, title, state } of data.tickets) {
