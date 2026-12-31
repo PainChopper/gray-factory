@@ -3,8 +3,8 @@ import test from 'node:test';
 import type { TicketLink } from '../model';
 import { applyCardOffsets, branchIds, dragCards, type CardOffsets } from './cardDrags.ts';
 import { curveTo, pathPoints, straightTo, type LinePath } from './linePath.ts';
-import { crosses, drawnLine } from './openWay.ts';
-import { CARD_H, moveLayout, PAD_X, PAD_Y, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './picture.ts';
+import { crosses, drawnLine, runsUnder } from './openWay.ts';
+import { CARD_H, CARD_W, moveLayout, PAD_X, PAD_Y, type LayoutPositionedNode, type LayoutRoutedEdge, type TicketLayoutResult } from './picture.ts';
 import { straightTips, TIP } from './straightTips.ts';
 import { computeLayoutStructuralKey, layoutTicketGraph, type LayoutTicketNodeInput } from './ticketLayout.ts';
 import { hiddenLinks, type LayoutTicketEdgeInput } from './ticketLinks.ts';
@@ -161,6 +161,111 @@ for (const { name, size, rows, below, edges } of fans) {
     for (const a of out) for (const b of out) assert.ok(a === b || a.to === b.to || !crosses(a, b), `${a.from}->${a.to} crosses ${b.from}->${b.to}`);
   });
 }
+
+/** T0001 over a chain down to T0021, and over tickets that go on to T0021 as well: these stand right over it, rows below T0001. */
+function betweenTwo(ids: readonly string[], more: TicketLink[] = []) {
+  const chain = [edge('T0001', 'T0002'), edge('T0002', 'T0003'), edge('T0003', 'T0004'), edge('T0004', 'T0021')];
+  const links = [...chain, ...ids.flatMap((id) => [edge('T0001', id), edge(id, 'T0021')]), ...more];
+  const result = layoutTicketGraph([...new Set(links.flatMap(({ from, to }) => [from, to]))].sort().map(node), links);
+  const map = byIdMap(result.nodes);
+  return { result, map, rows: new Set(ids.map((id) => map.get(id)!.y)).size };
+}
+
+const nine = Array.from({ length: 9 }, (_, i) => `T00${11 + i}`);
+
+test('many tickets with the same links stand as a block, and their arrows share one way to it and out of it', () => {
+  const { result, map, rows } = betweenTwo(nine);
+
+  assert.equal(rows, 3);
+  assert.deepStrictEqual(nine.map((id) => map.get(id)!.x), [0, 1, 2].flatMap(() => ['T0011', 'T0012', 'T0013'].map((id) => map.get(id)!.x)), 'by number, row by row');
+  assert.ok(nine.every((id) => map.get(id)!.primaryParentId === 'T0001'));
+  assertNoNodeOverlaps(result.nodes);
+  assertTreeLinesInSight(result);
+  const into = result.edges.filter((e) => e.from === 'T0001' && nine.includes(e.to));
+  const out = result.edges.filter((e) => nine.includes(e.from));
+  assert.deepStrictEqual([into.map((e) => e.to), out.map((e) => `${e.from} ${e.to} ${e.kind}`)], [nine, nine.map((id) => `${id} T0021 tree`)], 'every card has its own arrows');
+  // From T0001 the ways go apart only over the cards, and to T0021 they are one again under them.
+  const over = map.get('T0011')!.y - 22;
+  const under = map.get('T0019')!.y + CARD_H + 28;
+  const shared = (e: LayoutRoutedEdge, isShared: (y: number) => boolean) => JSON.stringify([e.path.start, ...e.path.pieces.map(({ to }) => to)].filter(({ y }) => isShared(y)));
+  assert.equal(new Set(into.map((e) => shared(e, (y) => y < over))).size, 1);
+  assert.equal(new Set(out.map((e) => shared(e, (y) => y >= under))).size, 1);
+});
+
+test('a long line from right over a block passes it beside its cards', () => {
+  const aside = [edge('T0005', 'T0006'), edge('T0006', 'T0007'), edge('T0007', 'T0008'), edge('T0008', 'T0031'), edge('T0001', 'T0031')];
+  const links = [...nine.flatMap((id) => [edge('T0001', id), edge('T0002', id), edge(id, 'T0021')]), ...aside];
+  const { nodes, edges } = layoutTicketGraph(['T0001', 'T0002', 'T0005', 'T0006', 'T0007', 'T0008', ...nine, 'T0021', 'T0031'].map(node), links);
+  const line = pathPoints(edges.find((e) => e.id === 'T0001->T0031:tree')!.path);
+
+  assert.equal(new Set(nodes.filter((n) => nine.includes(n.id)).map((n) => n.y)).size, 3);
+  assert.deepStrictEqual(nodes.filter((n) => nine.includes(n.id) && runsUnder(line, n)), []);
+});
+
+test('two tickets of a block with a forward link stand apart, as in a fan, and a straight arrow joins them', () => {
+  const { result, map } = betweenTwo(nine, [edge('T0015', 'T0014', 'weak', 'forward')]);
+  const gap = (left: string, right: string) => map.get(right)!.x - map.get(left)!.x - CARD_W;
+  const arrow = result.edges.find((e) => e.kind === 'forward')!;
+
+  assert.deepStrictEqual([gap('T0014', 'T0015'), gap('T0011', 'T0012'), gap('T0012', 'T0013')], [72, 72, 20]);
+  assert.equal(arrow.path.pieces.length, 1);
+  assertTreeLinesInSight(result);
+});
+
+test('a block follows on a block, and each card has the parent of its own links', () => {
+  const [upper, lower] = [1, 2].map((tens) => Array.from({ length: 5 }, (_, i) => `T00${tens}${i}`));
+  const into = upper.flatMap((id) => [edge('T0001', id), edge('T0002', id)]);
+  const between = upper.flatMap((id) => lower.map((to) => edge(id, to, to === 'T0020' && id !== 'T0011' ? 'weak' : 'strong')));
+  const links = [...into, ...between, ...lower.map((id) => edge(id, 'T0041'))];
+  const result = layoutTicketGraph(['T0001', 'T0002', ...upper, ...lower, 'T0041'].map(node), links);
+  const map = byIdMap(result.nodes);
+
+  assertNoNodeOverlaps(result.nodes);
+  assertTreeLinesInSight(result);
+  assert.equal(result.edges.length, links.length);
+  for (const five of [upper, lower]) assert.equal(new Set(five.map((id) => map.get(id)!.y)).size, 2);
+  assert.deepStrictEqual(lower.map((id) => map.get(id)!.primaryParentId), ['T0011', 'T0014', 'T0014', 'T0014', 'T0014']);
+});
+
+test('tickets right under their only parent are all cards of its fan, also when many of them have the same child', () => {
+  const leaves = ['T0031', 'T0032', 'T0033', 'T0034'];
+  const links = [...nine.flatMap((id) => [edge('T0001', id), edge(id, 'T0021')]), ...leaves.map((id) => edge('T0001', id))];
+  const { nodes } = layoutTicketGraph(['T0001', ...nine, ...leaves, 'T0021'].map(node), links);
+  const cards = nodes.filter((n) => nine.includes(n.id) || leaves.includes(n.id));
+
+  assert.equal(new Set(cards.map((n) => n.x)).size, 3);
+  assert.equal(new Set(cards.map((n) => n.y)).size, 5);
+  assertNoNodeOverlaps(nodes);
+});
+
+test('a block does not get into the fan of a parent', () => {
+  const leaves = ['T0031', 'T0032', 'T0033', 'T0034', 'T0035'];
+  const links = [...nine.flatMap((id) => [edge('T0001', id), edge('T0002', id), edge(id, 'T0021')]), ...leaves.map((id) => edge('T0001', id))];
+  const { nodes, width } = layoutTicketGraph(['T0001', 'T0002', ...nine, ...leaves, 'T0021'].map(node), links);
+  const columns = (ids: readonly string[]) => new Set(nodes.filter((n) => ids.includes(n.id)).map((n) => n.x)).size;
+
+  assert.deepStrictEqual([columns(nine), columns(leaves), columns([...nine, ...leaves])], [3, 3, 6]);
+  assert.ok(width < 7 * (CARD_W + 24), 'the columns of the fan are not as wide as the block');
+  assertNoNodeOverlaps(nodes);
+});
+
+/** What keeps the tickets between two others in one row. */
+const oneRow: { name: string; ids: string[]; more?: TicketLink[] }[] = [
+  { name: 'four of them', ids: nine.slice(0, 4) },
+  { name: 'five, one of them with another parent', ids: nine.slice(0, 5), more: [edge('T0005', 'T0015')] },
+  { name: 'five, one of them with another child', ids: nine.slice(0, 5), more: [edge('T0015', 'T0022'), edge('T0004', 'T0022')] },
+];
+
+for (const { name, ids, more } of oneRow) {
+  test(`tickets between the same two stay in one row: ${name}`, () => {
+    assert.equal(betweenTwo(ids, more).rows, 1);
+  });
+}
+
+test('tickets of the same two parents with nothing after them stay in one row', () => {
+  const { nodes } = layoutTicketGraph(['T0001', 'T0002', ...nine].map(node), nine.flatMap((id) => [edge('T0001', id), edge('T0002', id)]));
+  assert.equal(new Set(nodes.filter((n) => nine.includes(n.id)).map((n) => n.y)).size, 1);
+});
 
 test('a ticket stands right over its children, and belongs to the branch of its strong link', () => {
   // T0002 could stand two rows higher; T0005 relies weakly on T0004, which is nearer to it than T0001.

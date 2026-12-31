@@ -32,9 +32,9 @@ export interface Fans {
 }
 
 /** At least so many children wrap, into a grid of so many columns. */
-const FAN_WRAP_THRESHOLD = 5;
-const FAN_COLUMNS = 3;
-const FAN_GAP_X = 20;
+export const FAN_WRAP_THRESHOLD = 5;
+export const FAN_COLUMNS = 3;
+export const FAN_GAP_X = 20;
 export const FAN_GAP_Y = 26;
 
 /** The left edge of a fan column, from the left edge of its grid. */

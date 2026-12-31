@@ -1,4 +1,3 @@
-import { CARD_H, CARD_W } from './picture.ts';
 import type { RankedTree } from './ranks.ts';
 import { ticketNumber, type CanvasLink } from './ticketLinks.ts';
 
@@ -27,9 +26,9 @@ export interface Rows {
 const DUMMY_W = 16;
 const SWEEPS = 10;
 
-/** The rows with their cards, and with a dummy in every row that a long link passes. */
-export function buildRows(ids: readonly string[], { rankOf, maxRank }: RankedTree, links: readonly CanvasLink[]): Rows {
-  const cards = ids.map((id): RowItem => ({ id, num: ticketNumber(id), w: CARD_W, h: CARD_H, x: 0, y: 0, isDummy: false, bary: 0 }));
+/** The rows with their cards, each of the size `sizeOf` tells, and with a dummy in every row that a long link passes. */
+export function buildRows(ids: readonly string[], { rankOf, maxRank }: RankedTree, links: readonly CanvasLink[], sizeOf: (id: string) => Pick<RowItem, 'w' | 'h'>): Rows {
+  const cards = ids.map((id): RowItem => ({ id, num: ticketNumber(id), ...sizeOf(id), x: 0, y: 0, isDummy: false, bary: 0 }));
   const byId = new Map(cards.map((n) => [n.id, n]));
   const layers: RowItem[][] = Array.from({ length: maxRank + 1 }, () => []);
   for (const n of cards) layers[rankOf.get(n.id)!].push(n);

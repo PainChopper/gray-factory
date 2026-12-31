@@ -1,4 +1,5 @@
 import type { TicketLink } from '../model';
+import { clearBlocks, joinBlocks, openBlocks, sizeIn } from './blocks.ts';
 import { wrapFans } from './fans.ts';
 import { CARD_W, PAD_X, PAD_Y, type TicketLayoutResult } from './picture.ts';
 import { primaryParent, rankTickets } from './ranks.ts';
@@ -44,19 +45,21 @@ export function layoutTicketGraph(inputNodes: readonly LayoutTicketNodeInput[], 
   const { back, arcs } = splitLinks(new Set(ids), inputEdges);
   const repeatsPath = pathRepeatTest(back);
   const treeLinks = back.filter((link) => !repeatsPath(link));
+  const forwardPairs = new Set(arcs.filter((link) => link.kind === 'forward').map(({ from, to }) => `${from} ${to}`));
+  const linked = (a: string, b: string) => forwardPairs.has(`${a} ${b}`) || forwardPairs.has(`${b} ${a}`);
 
   // In which row a card stands, and where in the row.
   const tree = rankTickets(ids, treeLinks);
-  const rows = buildRows(ids, tree, treeLinks);
-  orderRows(rows, tree);
+  // From here to the arrows, many cards with the same links are one item of their row.
+  const blocks = joinBlocks(ids, treeLinks, tree, linked);
+  const rows = buildRows(blocks.ids, blocks, blocks.links, (id) => sizeIn(blocks, id));
+  orderRows(rows, blocks);
 
   // Where the cards stand from left to right.
   const itemOf = new Map(rows.layers.flat().map((item) => [item.id, item]));
-  const cards = ids.map((id) => itemOf.get(id)!);
-  const forwardPairs = new Set(arcs.filter((link) => link.kind === 'forward').map(({ from, to }) => `${from} ${to}`));
-  const linked = (a: string, b: string) => forwardPairs.has(`${a} ${b}`) || forwardPairs.has(`${b} ${a}`);
+  const items = blocks.ids.map((id) => itemOf.get(id)!);
   alignRows(rows);
-  const fans = wrapFans(cards, tree, linked);
+  const fans = wrapFans(items, blocks, linked);
   repackBelowFans(rows, fans);
   spreadPairs(rows, fans, linked);
   moveToLeftEdge(rows, fans);
@@ -65,9 +68,13 @@ export function layoutTicketGraph(inputNodes: readonly LayoutTicketNodeInput[], 
   const rowTops = stackRows(rows, fans);
 
   // The arrows between the placed cards.
-  const treeLines = routeTreeLines(rows, fans, rowTops);
+  const lines = routeTreeLines(rows, fans, rowTops, clearBlocks(blocks, rows));
+  const { boxes, edges: treeLines } = openBlocks(blocks, items, lines, treeLinks);
   const cyclic = new Set(arcs.filter((link) => link.mutual).flatMap(({ from, to }) => [from, to]));
-  const nodes = cards.map(({ id, x, y, w, h }) => ({ id, x, y, width: w, height: h, primaryParentId: primaryParent(tree, id), hasCycle: cyclic.has(id) }));
+  const nodes = ids.map((id) => {
+    const { x, y, w, h } = boxes.get(id)!;
+    return { id, x, y, width: w, height: h, primaryParentId: primaryParent(tree, id), hasCycle: cyclic.has(id) };
+  });
   const sideArcs = routeSideArcs(arcs, nodes);
 
   return {
@@ -75,7 +82,7 @@ export function layoutTicketGraph(inputNodes: readonly LayoutTicketNodeInput[], 
     edges: [...treeLines, ...sideArcs.edges],
     left: 0,
     top: 0,
-    width: Math.max(...nodes.map((n) => n.x + n.width + PAD_X), ...fans.groups.map((fg) => fg.gridStartX + fg.gridW + fg.extraRightW + PAD_X), sideArcs.right),
+    width: Math.max(...items.map((it) => it.x + it.w + PAD_X), ...fans.groups.map((fg) => fg.gridStartX + fg.gridW + fg.extraRightW + PAD_X), sideArcs.right),
     height: Math.max(...nodes.map((n) => n.y + n.height)) + PAD_Y,
     cycleNodeIds: [...cyclic].sort((a, b) => ticketNumber(a) - ticketNumber(b)),
   };

@@ -56,6 +56,7 @@ tickets of the panel have two: the outer one takes a tree that cannot be laid ou
 | --- | --- |
 | `ticketLinks.ts` | Which links there are between the tickets, which of them repeat a path and are not drawn |
 | `ranks.ts` | In which row a card stands, and whose branch it belongs to |
+| `blocks.ts` | Which cards have the same links and stand as one block, and how their arrows share the way to it |
 | `rowOrder.ts` | In which order the cards of a row stand |
 | `fans.ts` | How many children of one parent wrap into a grid |
 | `rowPlaces.ts` | Where the rows and their cards stand |

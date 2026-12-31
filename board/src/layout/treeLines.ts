@@ -1,5 +1,5 @@
 import { FAN_GAP_Y, type FanGroup, type Fans } from './fans.ts';
-import { curveTo, polyline, type LinePath, type PathPiece, type Point } from './linePath.ts';
+import { curveTo, polyline, straightTo, type LinePath, type PathPiece, type Point } from './linePath.ts';
 import type { LayoutRoutedEdge } from './picture.ts';
 import type { RowItem, Rows } from './rowOrder.ts';
 
@@ -22,13 +22,14 @@ const topOf = (n: RowItem): Point => ({ x: n.x + n.w / 2, y: n.y });
 
 /**
  * The lines of the tree, from the bottom of a card to the top of another: right-angled into a wrapped fan, curves
- * through the dummies everywhere else. `rowTops` are the heights at which the rows begin.
+ * through the dummies everywhere else. `rowTops` are the heights at which the rows begin. A line that leaves an item of
+ * `freeBelow` goes straight down to the height given there before it turns.
  */
-export function routeTreeLines({ chains }: Rows, fans: Fans, rowTops: readonly number[]): LayoutRoutedEdge[] {
+export function routeTreeLines({ chains }: Rows, fans: Fans, rowTops: readonly number[], freeBelow: ReadonlyMap<RowItem, number>): LayoutRoutedEdge[] {
   return chains.map(({ link: { from, to, kind }, items }) => {
     const exit = fanExit(items[0], fans, rowTops);
     const into = fans.placeOf.get(to);
-    const path = into?.fg.parent.id === from ? intoFan(items[0], items[1], into, exit, rowTops) : throughRows(items, exit);
+    const path = into?.fg.parent.id === from ? intoFan(items[0], items[1], into, exit, rowTops) : throughRows(items, exit, freeBelow);
     return { id: `${from}->${to}:${kind}`, from, to, kind, path };
   });
 }
@@ -63,20 +64,27 @@ function intoFan(parent: RowItem, child: RowItem, { fg, row }: { fg: FanGroup; r
 }
 
 /** A curve from item to item; a line out of a fan first goes straight down past it. */
-function throughRows([first, ...rest]: readonly RowItem[], exit: FanExit | null): LinePath {
+function throughRows(items: readonly RowItem[], exit: FanExit | null, freeBelow: ReadonlyMap<RowItem, number>): LinePath {
   const pieces: PathPiece[] = [];
-  let from = bottomOf(first);
+  const start = bottomOf(items[0]);
+  let from = start;
   let leastBend = 20;
   if (exit) {
     pieces.push(...polyline([...exit.way, { x: exit.x, y: exit.belowFanY }]).pieces);
     from = { x: exit.x, y: exit.belowFanY };
     leastBend = 16;
   }
-  for (const to of rest.map(topOf)) {
+  items.slice(1).forEach((item, idx) => {
+    const free = freeBelow.get(items[idx]) ?? from.y;
+    if (from.y < free) {
+      from = { x: from.x, y: free };
+      pieces.push(straightTo(from.x, from.y));
+    }
+    const to = topOf(item);
     const dy = Math.max(leastBend, (to.y - from.y) * 0.52);
     pieces.push(curveTo({ x: from.x, y: from.y + dy }, { x: to.x, y: to.y - dy }, to));
     from = to;
     leastBend = 20;
-  }
-  return { start: bottomOf(first), pieces };
+  });
+  return { start, pieces };
 }
