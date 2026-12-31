@@ -6,7 +6,11 @@ export const TAP_REACH = 10;
 /** How long a finger stands still to open what is under it: sooner than the long press of a phone, which is half a second. */
 export const HOLD_TIME = 400;
 
-/** The longest time between the two presses of a double tap; Chromium sends no `dblclick` after a longer one either. */
+/**
+ * The longest time between the two presses of a double tap. A tap is a single one, which a `dblclick` may complete, only
+ * if the finger before it had been lifted longer ago than this: Chromium counts the pause for its `dblclick` from the
+ * lift, so after a long first press it sends one also for presses that are farther apart.
+ */
 const DOUBLE_TAP_TIME = 500;
 
 export interface Point {
@@ -14,10 +18,14 @@ export interface Point {
   y: number;
 }
 
-/** A tap, when the finger went down, and the card or the folder under it; `null` for any other place, a button on a card too. */
+/**
+ * A tap: when the finger went down and up, and the card or the folder under it; `null` for any other place, a button on a
+ * card too.
+ */
 interface Tap {
   cardId: string | null;
   time: number;
+  lifted: number;
 }
 
 /**
@@ -26,11 +34,11 @@ interface Tap {
  */
 export function createTaps() {
   let last: Tap | null = null;
-  /** No other tap came shortly before the last one. */
+  /** No other finger was lifted shortly before the last tap. */
   let isSingle = false;
   const tap = (next: Tap): string | null => {
-    isSingle = last === null || next.time - last.time > DOUBLE_TAP_TIME;
-    const opens = !isSingle && last?.cardId === next.cardId ? next.cardId : null;
+    isSingle = last === null || next.time - last.lifted > DOUBLE_TAP_TIME;
+    const opens = last !== null && next.time - last.time <= DOUBLE_TAP_TIME && last.cardId === next.cardId ? next.cardId : null;
     // The next tap begins anew, but is not a single one.
     last = opens === null ? next : { ...next, cardId: null };
     return opens;

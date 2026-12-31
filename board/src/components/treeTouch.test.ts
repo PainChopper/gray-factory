@@ -59,12 +59,15 @@ test('fingers that meet in one point do not break the zoom', () => {
   assert.strictEqual(next.scale, view.scale);
 });
 
-/** What opens after these events: `[time, card]` is a tap, `dblclick` comes from the browser, `drag` is a finger that has moved. */
-function opened(events: readonly (readonly [time: number, cardId: string | null] | 'dblclick' | 'drag')[]): string[] {
+/**
+ * What opens after these events: `[time, card]` is a tap whose finger is lifted 60 ms later, or at the third number;
+ * `dblclick` comes from the browser, `drag` is a finger that has moved.
+ */
+function opened(events: readonly (readonly [time: number, cardId: string | null, lifted?: number] | 'dblclick' | 'drag')[]): string[] {
   const taps = createTaps();
   return events.flatMap((event) => {
     if (event === 'dblclick') return taps.doubleClick() ?? [];
-    if (event !== 'drag') return taps.tap({ time: event[0], cardId: event[1] }) ?? [];
+    if (event !== 'drag') return taps.tap({ time: event[0], cardId: event[1], lifted: event[2] ?? event[0] + 60 }) ?? [];
     taps.forget();
     return [];
   });
@@ -73,10 +76,13 @@ function opened(events: readonly (readonly [time: number, cardId: string | null]
 for (const [name, events, expected] of [
   ['two taps on one card open it', [[1000, 'A'], [1300, 'A']], ['A']],
   ['two slow taps open nothing', [[1000, 'A'], [1600, 'A']], []],
+  // Chromium counts the pause for its `dblclick` from the lift of the first finger.
+  ['nor do they after a long first press, with the `dblclick` of Chromium', [[1000, 'A', 1300], [1550, 'A'], 'dblclick'], []],
+  ['nor does a card beside it open by one tap after a long press', [[1000, 'A', 1300], [1550, 'B'], 'dblclick'], []],
   ['two taps with a drag between them open nothing', [[1000, 'A'], 'drag', [1300, 'A']], []],
   // Safari on an iPhone: the page gets the first touch, and the second one only as a `dblclick`.
   ['a `dblclick` after one tap opens the card', [[530, 'A'], 'dblclick'], ['A']],
-  ['a tap long before it changes nothing', [[0, 'B'], [530, 'A'], 'dblclick'], ['A']],
+  ['a tap long before it changes nothing', [[0, 'B'], [600, 'A'], 'dblclick'], ['A']],
   ['a browser that gives both taps and a `dblclick` opens the card once', [[1000, 'A'], [1300, 'A'], 'dblclick'], ['A']],
   ['nor does a second `dblclick` open it again', [[530, 'A'], 'dblclick', 'dblclick'], ['A']],
   ['nor does a quick tap after it', [[530, 'A'], 'dblclick', [900, 'A']], ['A']],

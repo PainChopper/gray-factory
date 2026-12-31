@@ -115,7 +115,7 @@ export function useTreeTouch(
     const touch = touchRef.current;
     if (!touch) return;
     if (event.touches.length === 0) touchRef.current = null;
-    const opens = touch.tap ? taps.tap(touch) : null;
+    const opens = touch.tap ? taps.tap({ cardId: touch.cardId, time: touch.time, lifted: event.timeStamp }) : null;
     if (!touch.tap) taps.forget();
     if ((!touch.tap || opens !== null) && event.cancelable) event.preventDefault();
     if (opens !== null) onDoubleTap(opens);
@@ -123,8 +123,9 @@ export function useTreeTouch(
 
   /**
    * Safari on an iPhone gives the page only the first of two taps: `pointerdown`, `touchend`, `click`, and then `dblclick`
-   * for the second one (iOS 26.5). That second tap may have come to another card, or to a button. The cards themselves do
-   * not hear a `dblclick` that follows a finger: `createTaps` tells whether it opens anything.
+   * for the second one (seen in the iOS 26.5 simulator, not on an iPhone). That second tap may have come to another card,
+   * or to a button. The cards themselves do not hear a `dblclick` that follows a finger: `createTaps` tells whether it
+   * opens anything.
    */
   const onDoubleClickCapture = (event: ReactMouseEvent<HTMLDivElement>) => {
     if (!byFingerRef.current) return;
