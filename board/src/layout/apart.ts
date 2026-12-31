@@ -127,15 +127,16 @@ export interface Push {
  * How the carried cards go on after the tree has changed from `before`: straight away from it, unless there is still room.
  * The side is the one where most of `steady` stood, some of the carried cards or all of them. The nearest carried card
  * that stood clear of the tree there gets its room, and whatever stands no more than a card before it, or behind it, goes
- * as far. So no two cards come one over the other, and nothing that goes is left on the tree.
+ * as far. So no two cards come one over the other, and nothing that goes is left on the tree. Without a card in `before`,
+ * as when the owner has dragged them all, `steady` goes to the nearest side.
  */
 export function keepApart(before: readonly LayoutPositionedNode[], tree: readonly LayoutPositionedNode[], carried: readonly LayoutPositionedNode[], steady: readonly LayoutPositionedNode[]): Push | null {
-  if (before.length === 0 || tree.length === 0) return null;
+  if (tree.length === 0) return null;
   const [was, own] = [areaOf(before), areaOf(tree)];
   const clear = (side: Side, nodes: readonly LayoutPositionedNode[]) => nodes.filter((n) => standsOn(side, was, areaOf([n])));
   const most = Math.max(...SIDES.map((side) => clear(side, steady).length));
   if (most === 0) return null;
-  const stood = SIDES.filter((side) => clear(side, steady).length === most).map((side) => ({ side, rest: areaOf(clear(side, carried)) }));
+  const stood = SIDES.filter((side) => clear(side, steady).length === most).map((side) => ({ side, rest: areaOf(clear(side, before.length > 0 ? carried : steady)) }));
   if (stood.some(({ side, rest }) => standsOn(side, own, rest))) return null;
   const { side, rest } = stood.reduce((a, b) => (wayTo(b.side, own, b.rest) < wayTo(a.side, own, a.rest) ? b : a));
   const nearest = roomOn(side, own, rest) - ROOM[axisOf(side)];

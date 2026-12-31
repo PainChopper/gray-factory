@@ -58,3 +58,10 @@ test('a tree that has grown pushes the carried cards straight on, also from abov
   assert.deepStrictEqual([1050 - CARD_W - 1, 1050 - CARD_W, 5000].map((x) => takes(card('Q', x, 9000))), [false, true, true]);
   assert.equal(push(card('X', 1100, 300), TREE), null);
 });
+
+test('a tree that has stood nowhere pushes only the steady cards, to the nearest side', () => {
+  const [steady, dragged] = [card('X', 100, 0), card('Y', 0, 500)];
+  const { by, takes } = keepApart([], [card('A', 0, 0)], [steady, dragged], [steady])!;
+  assert.deepStrictEqual(by, { x: 0, y: -2 * CARD_H });
+  assert.deepStrictEqual([steady, dragged].map(takes), [true, false]);
+});

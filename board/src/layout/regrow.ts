@@ -70,6 +70,8 @@ function keepPlaces(
   stays: (n: LayoutPositionedNode) => boolean,
 ): Drags {
   const before = new Map(shown.map((n) => [n.id, n]));
+  // A new ticket has stood nowhere: nobody has laid it over a card.
+  const stood = new Map([...others, ...shown].map((n) => [n.id, n]));
   const kept = keepDragged(shown, places, drags);
   const byOwner = new Set(kept.keys());
   const byParent = new Set<string>();
@@ -92,7 +94,10 @@ function keepPlaces(
     }
     const wanted = moved(n, parentDrag);
     const all = [...places.filter((o) => o !== n).map((o) => moved(o)), ...others];
-    const laidOver = (o: LayoutPositionedNode) => old !== undefined && covers(before.get(o.id) ?? o, old) > 0 && covers(o, wanted) < covers(before.get(o.id) ?? o, old) + SLIP * n.height;
+    const laidOver = (o: LayoutPositionedNode) => {
+      const was = stood.get(o.id);
+      return old !== undefined && was !== undefined && covers(was, old) > 0 && covers(o, wanted) < covers(was, old) + SLIP * n.height;
+    };
     const inTheWay = all.filter((o) => (parentDrag || held.has(o.id) || stays(o)) && !laidOver(o));
     let place: Point = wanted;
     if (inTheWay.some((o) => overlap(o, wanted))) {

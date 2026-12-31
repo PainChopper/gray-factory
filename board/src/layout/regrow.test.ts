@@ -65,6 +65,13 @@ test('a card the owner has laid another one over does not jump out from under it
   assert.deepStrictEqual(keptAt(60), ['T0023']);
   // It lay under the edge and would vanish under the card now.
   assert.deepStrictEqual(keptAt(-200), ['T0023', 'T0010']);
+  // The same with a called card.
+  const keptUnder = (dx: number) => {
+    const called = { ...last, id: 'T0900', x: top.x + dx, y: top.y + 20 };
+    return [...regrowTree({ layout: before, drags: NO_DRAGS }, after, [called], () => true).drags.offsets.keys()];
+  };
+  assert.deepStrictEqual(keptUnder(60), []);
+  assert.deepStrictEqual(keptUnder(-200), ['T0010']);
 });
 
 test('a card that cannot have its place goes below its parents, also a dragged one', () => {
@@ -98,6 +105,19 @@ test('a new ticket of a dragged branch keeps clear of the called cards that stay
   const called = { ...free, id: 'T0900', x: free.x + 20 };
   const next = shown(regrowTree({ layout: before, drags: dragged(offsets) }, after, [called], none));
   assertClear([...next, called], 'T0011');
+});
+
+test('a new ticket of the tree and one that stays with its dragged parent do not come to the same place', () => {
+  // The parent is dragged to the right of the top, so its ticket stands where the row goes on.
+  const [top, last] = ['T0010', 'T0023'].map((id) => before.nodes.find((n) => n.id === id)!);
+  const offsets = new Map([['T0023', { dx: 259, dy: top.y - last.y }]]);
+  const ids = [...IDS, 'T0031'];
+  const links = [...LINKS, link('T0023', 'T0031')];
+  const tree = regrowTree({ layout: before, drags: dragged(offsets) }, treeOf(ids, links), [], none);
+  const next = shown(regrowTree(tree, treeOf([...ids, 'T0024'], [...links, link('T0010', 'T0024')]), [], none));
+  assert.deepStrictEqual(placeOf(next, 'T0024'), placeOf(shown(tree), 'T0031'), 'the case needs both at one place');
+  assert.deepStrictEqual(placeOf(next, 'T0023'), placeOf(shown(tree), 'T0023'));
+  assertClear(next, 'T0031');
 });
 
 test('a drag goes on over a poll: the card comes to where the pointer has it, and what the poll has brought stays', () => {

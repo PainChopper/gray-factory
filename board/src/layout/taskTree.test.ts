@@ -306,6 +306,20 @@ test('a poll makes the entered tree push the rest also when it takes a card away
   assert.deepStrictEqual(formOf(shownNodes(next.walk), OF_ONE), formOf(shownNodes(tree.walk), OF_ONE));
 });
 
+test('a poll brings a ticket without links into a tree whose cards have all been dragged: the rest makes room for it', () => {
+  const links = [...LINKS.slice(0, 3), link('T0010', 'T0601')];
+  const entered = follow(call(start, sourceOf(1, TASKS[1], links), 'T0601', 'T0010'), sourceOf(3, TASKS[3], links));
+  const alone = sourceOf(3, [...TASKS[3], 'T0602'], links);
+  for (const [dx, dy] of [[-40, 0], [0, 300], [700, 0]]) {
+    const tree = dragOwn(entered, 'T0601', dx, dy);
+    const next = follow(tree, alone);
+    const rest = ['folder:1', 'T0010'];
+    assert.deepStrictEqual(placeOf(ownNodes(next), 'T0602'), placeOf(shownNodes(tree.walk), 'T0010'), 'the case needs it to come onto the rest');
+    assert.deepStrictEqual(overlaps(allNodes(next)), [], `dragged by ${dx}, ${dy}`);
+    assert.deepStrictEqual(formOf(shownNodes(next.walk), rest), formOf(shownNodes(tree.walk), rest));
+  }
+});
+
 test('a ticket of the rest is closed and called again: it is like any other then, and a poll that covers it calls it again', () => {
   const { entered } = enterWide();
   const source = wideSource(4);
