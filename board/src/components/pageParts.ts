@@ -4,7 +4,7 @@ export type PagePart =
   | 'lane-body'
   | 'selected-card'
   | 'task-header'
-  /** Lies over the whole page: the task in full screen, the ticket window. */
+  /** Lies over the whole page: the task in full screen, a modal window. */
   | 'cover'
   /** A ticket or a folder of the tree. */
   | 'tree-card'

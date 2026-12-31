@@ -6,6 +6,7 @@ import { AddressMiss } from './components/AddressMiss';
 import { AgeLegend } from './components/AgeLegend';
 import { BalloonProvider } from './components/Balloon';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { GraphWindow } from './components/GraphWindow';
 import { partSelector } from './components/pageParts';
 import { RoleBox } from './components/RoleBox';
 import { ScrollButtons } from './components/ScrollButtons';
@@ -13,6 +14,8 @@ import { TaskDetail } from './components/TaskDetail';
 import type { DocumentTab } from './components/Markdown';
 import { TicketWindow } from './components/TicketWindow';
 import { TaskLanes } from './components/TaskLanes';
+import { TASK_GRAPH, useSwitch } from './experiments/useSwitch';
+import { VisualSettings } from './experiments/VisualSettings';
 import { formatMoment } from './age';
 import type { Drags } from './layout/regrow';
 import { isOpenTicket, ROLES, type BoardSnapshot, type BoardTicket } from './model';
@@ -39,6 +42,13 @@ export function App() {
   // The drags of the cards by task: kept here while the page is open, so that they outlive a failure of the task panel.
   const [savedDrags] = useState(() => new Map<number, Drags>());
   const [texts] = useState(() => createDocumentMemory(fetchDocuments));
+
+  const [taskGraph, setTaskGraph] = useSwitch(TASK_GRAPH);
+  // The window of the board's own that is open, one at a time.
+  const [panel, setPanel] = useState<'settings' | 'graph' | null>(null);
+  const closePanel = useCallback(() => setPanel(null), []);
+  // Switched off in another tab while open.
+  if (panel === 'graph' && !taskGraph) setPanel(null);
 
   const reviews = useReviews(postReview, () => void refresh(true));
   const { leave } = reviews;
@@ -115,7 +125,7 @@ export function App() {
   const closeTicket = useCallback(() => setNav(NO_TICKET), []);
 
   const openedTicket = currentNav && (ticketsByNumber.get(currentNav.ticketId) ?? null);
-  const { waiting, settle } = useBoardAddress(addressOf(selection.taskId, selection.pointed?.ticketId ?? null, openedTicket && currentNav), dropTicket);
+  const { waiting, settle } = useBoardAddress(addressOf(selection.taskId, selection.pointed?.ticketId ?? null, openedTicket && currentNav), dropTicket, closePanel);
   const found = snapshot && waiting ? findOnBoard(waiting, tasksById, ticketsByNumber) : null;
   // During the render, so that the board is not drawn without it first; `settle` makes the condition false.
   if (found) {
@@ -149,6 +159,12 @@ export function App() {
         <button type="button" className="btn ghost" disabled={loading} onClick={() => void refresh()}>
           {loading ? 'Loading\u2026' : 'Refresh'}
         </button>
+        <button type="button" className="btn ghost icon-btn" aria-label="Visual settings" title="Visual settings" onClick={() => setPanel('settings')}>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M18.9 10.1L21.3 10.5V13.5L18.9 13.9L18.3 15.5L19.6 17.5L17.5 19.6L15.5 18.3L13.9 18.9L13.5 21.3H10.5L10.1 18.9L8.5 18.3L6.5 19.6L4.4 17.5L5.7 15.5L5.1 13.9L2.7 13.5V10.5L5.1 10.1L5.7 8.5L4.4 6.5L6.5 4.4L8.5 5.7L10.1 5.1L10.5 2.7H13.5L13.9 5.1L15.5 5.7L17.5 4.4L19.6 6.5L18.3 8.5Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        </button>
         <AgeLegend />
       </header>
       <main>
@@ -166,7 +182,20 @@ export function App() {
               </div>
             </div>
             <div>
-              <h2 className="h">Tasks by state</h2>
+              <div className="h-row">
+                <h2 className="h">Tasks by state</h2>
+                {taskGraph && (
+                  <button type="button" className="btn ghost icon-btn" onClick={() => setPanel('graph')}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M7 8L10.5 15.5M8.5 6L15.5 7M17 10L13.5 15.5" />
+                      <circle cx="6" cy="5.5" r="2.8" />
+                      <circle cx="18" cy="7.5" r="2.8" />
+                      <circle cx="12" cy="18" r="2.8" />
+                    </svg>
+                    Graph
+                  </button>
+                )}
+              </div>
               <TaskLanes snapshot={snapshot} ticketsOf={ticketsOf} blockersOf={blockersOf} selectedTaskId={selection.taskId} onSelect={selectTask} moves={moves} />
             </div>
             <ErrorBoundary part="the task" resetKeys={[snapshot, selection.taskId]}>
@@ -184,7 +213,7 @@ export function App() {
                 ticketsByNumber={ticketsByNumber}
                 now={now}
                 onOpenTicket={openTicket}
-                ticketDialogOpen={openedTicket !== null}
+                windowOpen={openedTicket !== null || panel !== null}
                 savedDrags={savedDrags}
                 reviews={reviews}
                 pointed={selection.pointed}
@@ -195,6 +224,16 @@ export function App() {
         )}
       </main>
       <ScrollButtons />
+      {panel === 'settings' && (
+        <ErrorBoundary part="the settings" resetKeys={[snapshot]} onClose={closePanel}>
+          <VisualSettings taskGraph={taskGraph} onTaskGraph={setTaskGraph} onClose={closePanel} />
+        </ErrorBoundary>
+      )}
+      {panel === 'graph' && snapshot && (
+        <ErrorBoundary part="the graph window" resetKeys={[snapshot]} onClose={closePanel}>
+          <GraphWindow board={snapshot} onClose={closePanel} />
+        </ErrorBoundary>
+      )}
       {ticketWindow ? createPortal(addressMiss, ticketWindow) : addressMiss}
       {openedTicket && currentNav && (
         <ErrorBoundary part="the ticket window" resetKeys={[snapshot, currentNav]} onClose={closeTicket}>

@@ -9,10 +9,10 @@ what the host accepts and what the address of the page may name. This file is a 
 
 ```
 App
-├─ header                      database path, time of the reading, Refresh, AgeLegend
+├─ header                      database path, time of the reading, Refresh, the gear of the settings, AgeLegend
 ├─ Open tickets by role        RoleBox for each role
 │  └─ TicketCard
-├─ Tasks by state              TaskLanes
+├─ Tasks by state              the Graph button, TaskLanes
 │  └─ TaskLane                 for each of the seven task states
 │     └─ TaskCard
 ├─ TaskDetail                  the selected task
@@ -23,7 +23,9 @@ App
 │        or TicketKanban       KanbanCard
 ├─ ScrollButtons               over the page
 ├─ AddressMiss                 the address names something the board does not have
-└─ TicketWindow                TicketDialog, with Markdown for the ticket and the report
+├─ TicketWindow                TicketDialog, with Markdown for the ticket and the report
+├─ VisualSettings              the window of the gear
+└─ GraphWindow                 the window of the Graph button, with TaskGraph
 ```
 
 `BalloonProvider` wraps all of it and draws the one balloon of the page: it quotes the words behind a link between
@@ -32,7 +34,8 @@ tickets, or shows the `BLOCKED` or `OUT_OF_SCOPE` section of a report.
 The ticket window is a `<dialog>` opened with `showModal()`: the browser keeps the focus inside, closes the window by `Esc`
 and gives the focus back. It lies above every `z-index`, and nothing outside it takes a click, so `App` holds its element,
 and the balloon and `AddressMiss` are drawn inside it while it is open. `Esc` closes one layer at a time: a balloon or a
-tooltip, the full screen of the window, the window, the review form, the full screen of the task. On Android "back" closes
+tooltip, the full screen of the window, the window, the review form, the full screen of the task. The windows of the
+settings and of the graph are such layers too. On Android "back" closes
 the balloon a finger has opened, the full screen of the window, the window, the form and the full screen of the task in the
 same way, but not a tooltip or the balloon of a mouse. A balloon also goes with the full screen, with the selected task and
 when the confirmation or the note form opens or closes. The balloon takes the key with `preventDefault`, or else the
@@ -50,6 +53,8 @@ tickets of the panel have two: the outer one takes a tree that cannot be laid ou
 | `src/components/` | React components, their stories, the calculations they need as `.ts` files, and `useTreeTouch`, the finger hook of the tree; `StoryTaskDetail.tsx` wraps the task panel for the stories |
 | `src/layout/` | Layout of the ticket tree and routing of its arrows: functions without React |
 | `src/markdown/` | Links and images inside ticket texts |
+| `src/experiments/` | The visual settings: the window and the check box kept in a cookie |
+| `src/task-graph/` | The task graph: what it is drawn from, the forces, the camera, the names and the painting; the window shows a placeholder for now |
 | `demo/` | The public demo: `api.ts` in place of `src/api.ts`, the data, a check of the built demo |
 | `.storybook/` | Storybook settings; the stories are next to the components |
 
@@ -93,12 +98,30 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 | The widened task column | `TaskLanes` |
 | Ticket texts already read | A memory made by `createDocumentMemory` (`src/ticketTexts.ts`), held by `App` |
 | Review drafts of all tasks | `useReviews`, called by `App` |
+| Which of the two windows is open, the settings or the graph | `App` |
+| Whether the task graph is switched on | `useSwitch`, called by `App`; kept in the cookie `gf-task-graph` |
 | Tree or kanban, full screen, `Show all links` | `TaskDetail`; `Show all links` is kept in `localStorage` |
 | The tree on the canvas: the placed cards, their drags, the tickets called from other tasks | `TaskTickets`, as one state; the transitions are in `src/layout/taskTree.ts`. Reset when another task is opened, except by a double click on its folder in the tree |
 | Card drags of all tasks | A map held by `App`; `TaskTickets` writes the drags of its task there |
 | Pan, zoom, the size of the viewport | `TaskTickets`: a changed tree is put where the cards in sight stay |
 | What the pointer is on, the arrows last added by `Show all links` | `TicketTreeView` |
 | The open balloon | `BalloonProvider` |
+
+## Visual settings and the task graph
+
+The gear in the header opens `Visual settings`, the list of the experimental units of the page. A unit is on until the
+reader unticks it. Only what the reader has switched is written, to a cookie (`src/cookies.ts`), so that the choice holds
+on every board of one computer; it is read again when the reader comes back to the tab. The default of a unit is a
+constant in `src/experiments/useSwitch.ts`. The window has one unit, the task graph.
+
+The `Graph` button beside `Tasks by state` opens the graph in a window over the whole page. Its code comes with the first
+opening; if the file is not there, the window offers to reload the page. `graphData` makes the tasks, tickets and links of
+the graph out of the answer of the board; a ticket whose task is not on the board is left out. The drawing is a
+placeholder (`TaskGraph.tsx`, `stubGraph.ts`): the linked tasks around a circle, a pair of tasks with no link of their own
+being joined from four links between their tickets.
+
+Both windows are a `<dialog>` opened with `useModalDialog`: the browser closes it by `Esc` and by "back" on Android and
+gives the focus back to the button. An address typed into the open tab closes them.
 
 ## Main paths
 

@@ -10,9 +10,10 @@ interface Asked {
 /**
  * Keeps the address of the page equal to `shown`, the address of what is open. `waiting` is an address that came from
  * outside, with the page or into the open tab, and has not been opened yet; the page stays at it until `settle` is
- * called or something else is opened by hand. `dropTicket` is called when the reader leaves a bare `#` in the open tab.
+ * called or something else is opened by hand. `dropTicket` is called when the reader leaves a bare `#` in the open tab,
+ * `onAsked` when an address comes into the open tab: what lies over the board has to leave then.
  */
-export function useBoardAddress(shown: string, dropTicket: () => void) {
+export function useBoardAddress(shown: string, dropTicket: () => void, onAsked: () => void) {
   const [asked, setAsked] = useState<Asked | null>(() => {
     const address = parseAddress(window.location.hash);
     return address && { address, over: shown };
@@ -30,14 +31,17 @@ export function useBoardAddress(shown: string, dropTicket: () => void) {
       // Not `location.hash`: the effect above may have rewritten it before the event has come.
       const address = parseAddress(new URL(event.newURL).hash);
       setAsked(address && { address, over: shown });
-      if (address !== null) return;
+      if (address !== null) {
+        onAsked();
+        return;
+      }
       // Written back first: with a ticket dropped, the next render puts the address of what is left.
       writeAddress(shown);
       if (isBareHash(event.newURL)) dropTicket();
     };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
-  }, [shown, dropTicket]);
+  }, [shown, dropTicket, onAsked]);
 
   return { waiting, settle: () => setAsked(null) };
 }

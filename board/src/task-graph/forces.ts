@@ -1,0 +1,335 @@
+// The graph itself: its circles and links, what of them is shown and lit, and the forces that place them.
+// Coordinates are those of the graph; camera.ts turns them into points of the window.
+import type { Role, TaskState, TicketState } from '../model.ts';
+import type { GraphData, TaskEdge } from './graphData.ts';
+import { clamp } from './numbers.ts';
+
+export interface GraphOptions {
+  mode: 'tasks' | 'tickets';
+  repulsion: number;
+  /** The wanted length of a link. */
+  length: number;
+  /** A link through tickets is shown from this number of ticket links. */
+  from: number;
+  /** Show the tasks without links too. */
+  alone: boolean;
+}
+
+export const DEFAULT_OPTIONS: GraphOptions = { mode: 'tasks', repulsion: 1, length: 50, from: 4, alone: false };
+
+interface NodeBase {
+  title: string;
+  // Place, place one tick ago (for drawing between ticks) and speed.
+  x: number; y: number; px: number; py: number; vx: number; vy: number;
+  /** The place in the window, set when the picture is drawn. */
+  sx: number; sy: number;
+  /** The radius now and the one it goes to; `room` is what it keeps for itself; `q` is how hard it pushes. */
+  r: number; rTo: number; room: number; q: number;
+  on: boolean; placed: boolean; held: boolean;
+  /** How visible and how bright it is; `lit` follows `litTo`. */
+  vis: number; lit: number; litTo: number;
+  edges: GraphEdge[];
+  /** Shown links; `direct` counts those that are not through tickets. */
+  degree: number; direct: number;
+  // The name: its opacity and where it goes, its place around the circle and the one it moves to.
+  labelA: number; labelTo: number; side: number; next: { side: number; strength: number } | null;
+}
+export interface TaskNode extends NodeBase { kind: 'task'; id: number; state: TaskState; tickets: TicketNode[] }
+export interface TicketNode extends NodeBase { kind: 'ticket'; id: string; state: TicketState; task: TaskNode; role: Role }
+export type GraphNode = TaskNode | TicketNode;
+
+export interface GraphEdge {
+  /** `member`: a ticket and its task; `ticket`: two tickets. The rest join two tasks. */
+  kind: TaskEdge['kind'] | 'member' | 'ticket';
+  a: GraphNode;
+  b: GraphNode;
+  weight: number;
+  on: boolean;
+  vis: number; lit: number; litTo: number; hi: number; hiTo: number;
+  /** The strength of the spring, the share of the move that `a` takes and the length at rest. */
+  pull: number; share: number; rest: number;
+  /** For a `ticket` edge between two tasks: the link of those tasks. */
+  pair: GraphEdge | null;
+}
+
+export interface Graph {
+  options: GraphOptions;
+  /** Tickets first, then tasks: the order decides where the circles end up. */
+  nodes: GraphNode[];
+  tasks: TaskNode[];
+  tickets: TicketNode[];
+  edges: GraphEdge[];
+  liveNodes: GraphNode[];
+  liveEdges: GraphEdge[];
+  /** The circle under the pointer. */
+  focus: GraphNode | null;
+  /** 1 is a fresh start; below COLD everything stands still. `heatTo` is above 0 while a circle is dragged. */
+  heat: number;
+  heatTo: number;
+  seed: number;
+  // Work arrays of a tick, one place per node.
+  buffers: { x: Float64Array; y: Float64Array; r: Float64Array; fx: Float64Array; fy: Float64Array };
+}
+
+const COLD = .004;
+/** Circles farther apart than this do not push each other. */
+const REPEL_REACH = 800;
+/** The strength of the springs that do not depend on the number of links: a ticket to its task, a ticket to a ticket of its own task and of another one. */
+const MEMBER_PULL = .4, OWN_TICKET_PULL = .03, FOREIGN_TICKET_PULL = .01;
+/** The start of the random numbers: any would do, this one gives the layout that was approved. */
+const SEED = 7;
+export const familyOf = (n: GraphNode): TaskNode => (n.kind === 'ticket' ? n.task : n);
+export const otherEnd = (e: GraphEdge, n: GraphNode): GraphNode => (e.a === n ? e.b : e.a);
+const pairKey = (a: TaskNode, b: TaskNode) => (a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.id}`);
+
+const newNode = (title: string): NodeBase => ({
+  title, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, sx: 0, sy: 0,
+  r: 4, rTo: 4, room: 4, q: 1, on: false, placed: false, held: false,
+  vis: 0, lit: 1, litTo: 1, edges: [], degree: 0, direct: 0,
+  labelA: 0, labelTo: 0, side: 0, next: null,
+});
+
+/** All circles and links exist from the start: `on` says what is shown. A ticket or link with a missing end is left out. */
+export function createGraph(data: GraphData, options: Partial<GraphOptions> = {}): Graph {
+  const tasks = data.tasks.map(({ id, title, state }): TaskNode => ({ ...newNode(title), kind: 'task', id, state, tickets: [] }));
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
+  const tickets: TicketNode[] = [];
+  for (const { id, taskId, role, title, state } of data.tickets) {
+    const task = taskById.get(taskId);
+    if (!task) continue;
+    const ticket: TicketNode = { ...newNode(title), kind: 'ticket', id, state, role, task };
+    task.tickets.push(ticket);
+    tickets.push(ticket);
+  }
+  const ticketById = new Map(tickets.map((t) => [t.id, t]));
+
+  const edges: GraphEdge[] = [];
+  const addEdge = (kind: GraphEdge['kind'], a: GraphNode, b: GraphNode, weight = 1, pair: GraphEdge | null = null): GraphEdge => {
+    const e: GraphEdge = { kind, a, b, weight, pair, on: false, vis: 0, lit: 1, litTo: 1, hi: 0, hiTo: 0, pull: 0, share: .5, rest: 0 };
+    edges.push(e); a.edges.push(e); b.edges.push(e);
+    return e;
+  };
+  const pairs = new Map<string, GraphEdge>(); // two tasks -> their edge
+  for (const { kind, from, to, weight } of data.taskEdges) {
+    const a = taskById.get(from), b = taskById.get(to);
+    if (a && b) pairs.set(pairKey(a, b), addEdge(kind, a, b, weight));
+  }
+  for (const t of tickets) addEdge('member', t, t.task);
+  for (const { from, to } of data.ticketEdges) {
+    const a = ticketById.get(from), b = ticketById.get(to);
+    if (a && b) addEdge('ticket', a, b, 1, a.task === b.task ? null : pairs.get(pairKey(a.task, b.task)) ?? null);
+  }
+
+  const nodes: GraphNode[] = [...tickets, ...tasks];
+  const work = () => new Float64Array(nodes.length);
+  const graph: Graph = {
+    options: { ...DEFAULT_OPTIONS, ...options }, nodes, tasks, tickets, edges, liveNodes: [], liveEdges: [], focus: null,
+    heat: 0, heatTo: 0, seed: SEED, buffers: { x: work(), y: work(), r: work(), fx: work(), fy: work() },
+  };
+  applyOptions(graph);
+  return graph;
+}
+
+/** Works out what is shown, how large it is and how its links pull. */
+function applyOptions(graph: Graph) {
+  const { options, nodes, tasks, tickets, edges } = graph;
+  const withTickets = options.mode === 'tickets';
+  for (const n of nodes) { n.degree = 0; n.direct = 0; }
+  for (const e of edges) {
+    if (e.kind === 'member' || e.kind === 'ticket') continue;
+    e.on = e.kind !== 'via' || e.weight >= options.from;
+    if (!e.on) continue;
+    for (const n of [e.a, e.b]) { n.degree++; if (e.kind !== 'via') n.direct++; }
+  }
+  for (const t of tasks) t.on = t.degree > 0 || options.alone;
+  for (const t of tickets) t.on = withTickets && t.task.on;
+  for (const n of nodes) if (n.on && n.vis < .02) n.placed = false;
+  for (const e of edges) {
+    if (e.kind === 'member') e.on = e.a.on;
+    if (e.kind === 'ticket') {
+      e.on = e.a.on && e.b.on && (!e.pair || e.pair.weight >= options.from);
+      if (e.on) { e.a.degree++; e.b.degree++; }
+    }
+  }
+  for (const n of nodes) {
+    if (n.kind === 'task') {
+      n.rTo = 9 + 3.1 * Math.sqrt(n.degree);
+      // The tickets of a task stand around it: the task keeps that much room for itself.
+      n.room = withTickets && n.tickets.length ? Math.sqrt((n.rTo + 4) ** 2 + n.tickets.length * 44) + 5 : n.rTo;
+      n.q = 1 + n.room / 16;
+    } else {
+      n.rTo = n.room = Math.min(5.5, 2.9 + .35 * Math.sqrt(n.degree));
+      n.q = .12;
+    }
+  }
+  graph.liveNodes = nodes.filter((n) => n.on);
+  graph.liveEdges = edges.filter((e) => e.on);
+  for (const e of graph.liveEdges) setSpring(e, options.length);
+  if (graph.focus && !graph.focus.on) graph.focus = null;
+  light(graph, graph.focus);
+}
+
+function setSpring(e: GraphEdge, length: number) {
+  const da = Math.max(1, e.a.degree), db = Math.max(1, e.b.degree);
+  e.share = db / (da + db); // the end with fewer links moves more
+  e.rest = length + e.a.room + e.b.room;
+  if (e.kind === 'member') { e.pull = MEMBER_PULL; e.share = 1; e.rest = (e.b.rTo + e.b.room) / 2 + 2; }
+  else if (e.kind === 'ticket') { e.pull = e.pair ? FOREIGN_TICKET_PULL : OWN_TICKET_PULL; e.share = .5; e.rest = e.pair ? familyOf(e.a).room + familyOf(e.b).room : 14; }
+  else if (e.kind === 'via') { e.pull = e.weight / (e.weight + 6) / Math.min(da, db); e.rest += length * 1.6 / Math.sqrt(e.weight); }
+  else e.pull = 1 / Math.min(da, db);
+}
+
+/**
+ * Changes what is shown or how the forces act, and warms the graph. A circle that is not yet visible (`vis`)
+ * gets a new place, so the circles already on the screen must have been eased in by the caller.
+ */
+export function setOptions(graph: Graph, change: Partial<GraphOptions>) {
+  const was = graph.options;
+  graph.options = { ...was, ...change };
+  const differs = (key: keyof GraphOptions) => graph.options[key] !== was[key];
+  let heat = 0;
+  if (differs('repulsion') || differs('length') || differs('from')) heat = .5;
+  if (differs('alone')) heat = .6;
+  if (differs('mode')) heat = .9;
+  if (!heat) return;
+  applyOptions(graph);
+  placeNewcomers(graph);
+  warm(graph, heat);
+}
+
+/** Sets what is bright: the circle under the pointer with its links and neighbours, or everything. */
+export function light(graph: Graph, focus: GraphNode | null) {
+  graph.focus = focus;
+  let litNodes: Set<GraphNode> | null = null, litEdges: Set<GraphEdge> | null = null;
+  if (focus) {
+    litNodes = new Set([focus]); litEdges = new Set();
+    const from = focus.kind === 'task' && graph.options.mode === 'tickets' ? [focus, ...focus.tickets] : [focus];
+    for (const n of from) litNodes.add(n);
+    for (const n of from) for (const e of n.edges) {
+      if (!e.on) continue;
+      litEdges.add(e); litNodes.add(e.a); litNodes.add(e.b);
+    }
+  }
+  for (const n of graph.nodes) n.litTo = !litNodes || litNodes.has(n) ? 1 : 0;
+  for (const e of graph.edges) { e.litTo = !litEdges || litEdges.has(e) ? 1 : 0; e.hiTo = focus && litEdges?.has(e) ? 1 : 0; }
+}
+
+/** The same numbers on every run, so the same board gives the same picture. */
+function random(graph: Graph): number {
+  graph.seed = (graph.seed * 16807) % 2147483647;
+  return graph.seed / 2147483647;
+}
+
+/** A place for a task that has none: beside the linked ones that have. */
+function besideLinked(graph: Graph, t: TaskNode) {
+  const near = t.edges.filter((e) => e.on && otherEnd(e, t).kind === 'task').map((e) => otherEnd(e, t)).filter((n) => n.placed);
+  const away = near.length ? 40 : 60 + 300 * random(graph), angle = random(graph) * Math.PI * 2;
+  const mean = (values: number[]) => values.reduce((s, v) => s + v / near.length, 0);
+  return { x: mean(near.map((n) => n.x)) + Math.cos(angle) * away, y: mean(near.map((n) => n.y)) + Math.sin(angle) * away };
+}
+
+/** A task comes in beside the ones it is linked to, a ticket comes out of its task. */
+export function placeNewcomers(graph: Graph) {
+  for (const n of [...graph.tasks, ...graph.tickets]) {
+    if (!n.on || n.placed) continue;
+    let x: number, y: number;
+    if (n.kind === 'ticket') {
+      const away = n.task.rTo * (.5 + .5 * random(graph)), angle = random(graph) * Math.PI * 2;
+      x = n.task.x + Math.cos(angle) * away; y = n.task.y + Math.sin(angle) * away;
+    } else ({ x, y } = besideLinked(graph, n));
+    n.x = n.px = x; n.y = n.py = y;
+    n.vx = n.vy = 0; n.placed = true;
+  }
+}
+
+export const isHot = (graph: Graph) => graph.heat > 0 || graph.heatTo > 0;
+export function warm(graph: Graph, heat: number) { graph.heat = Math.max(graph.heat, heat); }
+
+/** Moves a task and takes its tickets along. */
+function shift(t: TaskNode, dx: number, dy: number) {
+  t.x += dx; t.y += dy;
+  for (const k of t.tickets) { k.x += dx; k.y += dy; }
+}
+
+/** One step of the forces. `size` is the free part of the window: the graph takes its shape. */
+export function tick(graph: Graph, size: { w: number; h: number }) {
+  const { liveNodes: list, options } = graph, n = list.length;
+  const { x: X, y: Y, r: R, fx: FX, fy: FY } = graph.buffers;
+  graph.heat += (graph.heatTo - graph.heat) * .02;
+  const heat = graph.heat;
+  for (const e of graph.liveEdges) pullTogether(e, heat);
+  for (let i = 0; i < n; i++) {
+    const p = list[i];
+    X[i] = p.x + p.vx; Y[i] = p.y + p.vy; FX[i] = FY[i] = 0;
+    R[i] = p.room + (p.kind === 'task' ? 5 : .8);
+  }
+  const push = 230 * options.repulsion * heat;
+  for (let i = 0; i < n; i++) {
+    const a = list[i], xi = X[i], yi = Y[i], ri = R[i], fa = familyOf(a);
+    for (let j = i + 1; j < n; j++) {
+      let dx = X[j] - xi, dy = Y[j] - yi, d2 = dx * dx + dy * dy;
+      if (d2 > REPEL_REACH ** 2) continue;
+      const b = list[j];
+      if (d2 < 1) { dx = (i % 7) - 3 || 1; dy = (j % 5) - 2 || 1; d2 = dx * dx + dy * dy; }
+      let fi = 0, fj = 0, gap = ri + R[j];
+      if (fa === familyOf(b) || (a.kind === 'task' && b.kind === 'task')) { // tickets push only those of their own task
+        const f = push / Math.max(d2, 60);
+        fi = f * b.q; fj = f * a.q;
+      }
+      if (a.kind === 'ticket' && a.task === b) { gap = b.rTo + a.rTo + 3; fi *= .3; fj = 0; } // a ticket stands in the room of its own task, not on its circle
+      if (d2 < gap * gap) {
+        const d = Math.sqrt(d2), over = (gap - d) / d * .45;
+        // Of a ticket and a task only the ticket, which is first in the list, gives way; a held circle never does.
+        let part = .5;
+        if (a.kind !== b.kind || b.held) part = 1;
+        else if (a.held) part = 0;
+        fi += over * part; fj += over * (1 - part);
+      }
+      FX[i] -= dx * fi; FY[i] -= dy * fi; FX[j] += dx * fj; FY[j] += dy * fj;
+    }
+  }
+  // The pull to the centre is weaker along the longer side of the window.
+  // A window that is not shown yet measures 0 by 0.
+  const aspect = Math.sqrt(clamp(Math.max(1, size.w) / Math.max(1, size.h), .45, 2.2));
+  const pullX = .055 * heat / aspect, pullY = .055 * heat * aspect;
+  for (let i = 0; i < n; i++) {
+    const p = list[i];
+    p.px = p.x; p.py = p.y;
+    if (p.held) { p.vx = p.vy = 0; continue; }
+    if (p.kind === 'ticket') {
+      p.vx = (p.vx + FX[i]) * .6; p.vy = (p.vy + FY[i]) * .6;
+      p.x += p.vx; p.y += p.vy;
+      continue;
+    }
+    p.vx = (p.vx + FX[i] - p.x * pullX) * .6;
+    p.vy = (p.vy + FY[i] - p.y * pullY) * .6;
+    shift(p, p.x + p.vx - p.x, p.y + p.vy - p.y);
+  }
+  if (graph.heatTo === 0 && graph.heat < COLD) graph.heat = 0;
+}
+
+function pullTogether(e: GraphEdge, heat: number) {
+  const { a, b, share, rest, pull } = e;
+  const dx = b.x + b.vx - a.x - a.vx, dy = b.y + b.vy - a.y - a.vy, d = Math.sqrt(dx * dx + dy * dy) || 1;
+  const f = (d - rest) / d * pull * heat;
+  a.vx += dx * f * share; a.vy += dy * f * share;
+  b.vx -= dx * f * (1 - share); b.vy -= dy * f * (1 - share);
+}
+
+/** Ticks until everything stands still. */
+export function settle(graph: Graph, size: { w: number; h: number }) {
+  while (isHot(graph)) tick(graph, size);
+}
+
+/** The layout of a graph that is opened for the first time, worked out in advance. */
+export function startLayout(graph: Graph, size: { w: number; h: number }) {
+  placeNewcomers(graph);
+  graph.heat = 1;
+  settle(graph, size);
+}
+
+/** The opening motion: the worked out layout is folded to the centre and let go. */
+export function foldIn(graph: Graph) {
+  for (const n of graph.liveNodes) { n.x = n.px = n.x * .06; n.y = n.py = n.y * .06; n.vx = n.vy = 0; }
+  graph.heat = 1;
+}

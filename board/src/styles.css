@@ -59,7 +59,7 @@ header.top .source b{color:var(--ink);font-weight:600}
 header.top .source .stale-mark{color:var(--s-blk);font-weight:600}
 main{padding:24px 28px;display:grid;grid-template-columns:minmax(0,1fr);gap:26px}
 main>*{min-width:0}
-h2.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
+h2.h,h3.h{margin:0 0 10px;font-size:.78em;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600}
 #roles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
 /* the headers of all columns share one row, and the cards below begin at one height also when a narrow header wraps */
 #lanes{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));grid-template-rows:auto 1fr;gap:0 12px;overflow-x:auto;padding-bottom:6px}
@@ -706,3 +706,39 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 .scroll-button.ready:active{background:#4fc9c0;color:#0d1b1a;border-color:#c9fbf6}
 .scroll-button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.scroll-button,.scroll-button svg{transition:none}}
+
+/* the button of the task graph beside the heading of the lanes */
+.h-row{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.h-row>.h{margin:0}
+.icon-btn{display:inline-flex;gap:6px;align-items:center;justify-content:center;padding:6px 8px}
+.h-row>.icon-btn{padding:4px 12px}
+.icon-btn svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+
+/* visual settings: a modal window over the dimmed board */
+.settings{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:var(--radius);box-shadow:0 24px 60px #000c;
+  width:min(520px,100%);max-height:100%;overflow:auto;padding:16px 18px 20px}
+.settings-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.settings-head h2{margin:0;font-size:1.15em}
+.settings p{margin:6px 0 16px}
+.settings h3{margin:0 0 8px}
+.unit{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.unit input{width:17px;height:17px;margin:2px 0 0;accent-color:var(--accent);cursor:pointer}
+.unit b,.unit span>.muted{display:block}
+.unit-example{width:72px;height:48px}
+@media(max-width:600px){.backdrop:has(.settings){padding:14px}}
+
+/* task graph: a window over the whole page */
+.graph-window{display:flex;flex-direction:column;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:inherit;overflow:hidden}
+.graph-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:14px 20px}
+.graph-head h2{margin:0;font-size:1.2em;font-weight:500;color:var(--accent)}
+.graph-window>.empty,.graph-window>.error,.graph-window>.part-error{margin:0 20px;align-self:stretch}
+.graph-picture{flex:1;min-height:0;width:100%}
+.graph-count{padding:8px 20px 14px;color:var(--muted);font-size:.85em}
+.graph-edge{stroke:var(--edge-tree);stroke-width:1.5}
+.graph-edge[data-kind=blocks]{stroke:var(--branch)}
+.graph-edge[data-kind=related]{stroke:var(--edge-forward)}
+.graph-task circle{fill:var(--sc)}
+.graph-task text{fill:var(--ink);font:600 14px var(--mono);text-anchor:middle;dominant-baseline:middle}
+.graph-task[data-st=NEW]{--sc:var(--s-new)}.graph-task[data-st=IN_PROGRESS]{--sc:var(--s-prog)}.graph-task[data-st=PAUSED]{--sc:var(--s-paus)}
+.graph-task[data-st=BLOCKED]{--sc:var(--s-blk)}.graph-task[data-st=IN_REVIEW]{--sc:var(--s-rev)}.graph-task[data-st=DONE]{--sc:var(--s-done)}
+.graph-task[data-st=CANCELLED]{--sc:var(--s-canc)}

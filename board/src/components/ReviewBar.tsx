@@ -7,12 +7,12 @@ interface ReviewBarProps {
   task: BoardTask;
   openTickets: readonly BoardTicket[];
   reviews: Reviews;
-  /** A ticket window is open over the panel: a paste then does not go to the form. */
-  ticketDialogOpen: boolean;
+  /** A modal window lies over the page: a paste then does not go to the form. */
+  windowOpen: boolean;
 }
 
 /** The owner's decision on a task in `IN_REVIEW`; an unsent note stays in sight whatever the state becomes. */
-export function ReviewBar({ task, openTickets, reviews, ticketDialogOpen }: ReviewBarProps) {
+export function ReviewBar({ task, openTickets, reviews, windowOpen }: ReviewBarProps) {
   const draft = reviews.draftOf(task.id);
   const inReview = task.state === 'IN_REVIEW';
   const change = (patch: Partial<ReviewDraft>) => reviews.update(task.id, () => patch);
@@ -65,7 +65,7 @@ export function ReviewBar({ task, openTickets, reviews, ticketDialogOpen }: Revi
   } else if (draft.sending === 'return' || (inReview && draft.view === 'form')) {
     // A form being sent stays whatever the board shows: the answer decides what is left.
     content = (
-      <NoteForm task={task} draft={draft} reviews={reviews} ticketDialogOpen={ticketDialogOpen}>
+      <NoteForm task={task} draft={draft} reviews={reviews} windowOpen={windowOpen}>
         {failureMessage('')}
       </NoteForm>
     );
@@ -116,7 +116,7 @@ export function ReviewBar({ task, openTickets, reviews, ticketDialogOpen }: Revi
       ? describeFailure(failure, task.state)
       : { title: 'Not sent.', text: `The task is ${task.state} now.` };
     content = (
-      <NoteForm task={task} draft={draft} reviews={reviews} ticketDialogOpen={ticketDialogOpen} kept>
+      <NoteForm task={task} draft={draft} reviews={reviews} windowOpen={windowOpen} kept>
         <Message title={title}>{`${text} ${what} kept here.`}</Message>
       </NoteForm>
     );
@@ -145,14 +145,14 @@ interface NoteFormProps {
   task: BoardTask;
   draft: ReviewDraft;
   reviews: Reviews;
-  ticketDialogOpen: boolean;
+  windowOpen: boolean;
   /** The task has left `IN_REVIEW`: the note cannot be sent, only copied or discarded. */
   kept?: boolean;
   /** The message above the text. */
   children: ReactNode;
 }
 
-function NoteForm({ task, draft, reviews, ticketDialogOpen, kept = false, children }: NoteFormProps) {
+function NoteForm({ task, draft, reviews, windowOpen, kept = false, children }: NoteFormProps) {
   const sending = draft.sending !== null;
   const takesFiles = !kept && !sending;
   const blocker = sendBlocker(draft.note, draft.files.map((item) => item.file));
@@ -165,7 +165,7 @@ function NoteForm({ task, draft, reviews, ticketDialogOpen, kept = false, childr
 
   // `Ctrl+V` anywhere on the page goes to the open form; text is left to the browser.
   useEffect(() => {
-    if (!takesFiles || ticketDialogOpen) return;
+    if (!takesFiles || windowOpen) return;
     const onPaste = (event: ClipboardEvent) => {
       const data = event.clipboardData;
       if (!data || data.getData('text/plain') !== '' || data.files.length === 0) return;
@@ -174,7 +174,7 @@ function NoteForm({ task, draft, reviews, ticketDialogOpen, kept = false, childr
     };
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
-  }, [takesFiles, ticketDialogOpen, attach, taskId]);
+  }, [takesFiles, windowOpen, attach, taskId]);
 
   const onDragOver = (event: DragEvent) => {
     if (!takesFiles || !event.dataTransfer.types.includes('Files')) return;

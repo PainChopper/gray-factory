@@ -1,0 +1,123 @@
+// The names of the circles: ready pictures, placed so that they cover neither circles nor each other.
+import type { View } from './camera.ts';
+import type { Graph, GraphNode } from './forces.ts';
+import { smooth } from './numbers.ts';
+import { BG, ROLE_COLORS } from './stateShapes.ts';
+
+const FONT = 'system-ui,"Segoe UI",sans-serif', MONO = 'Consolas,"Cascadia Mono",monospace';
+
+export interface LabelSize { w: number; h: number }
+/** The size of a name; `short`: the number alone. */
+export type SizeOfLabel = (n: GraphNode, short: boolean) => LabelSize;
+export interface LabelPicture extends LabelSize { canvas: HTMLCanvasElement; dpr: number }
+/** What a name needs to be drawn: a source of canvases, the pixel ratio and a cache. */
+export interface LabelSurface {
+  dpr: number;
+  createCanvas: () => HTMLCanvasElement;
+  labels: WeakMap<GraphNode, { full?: LabelPicture; short?: LabelPicture }>;
+}
+
+export function labelPicture(surface: LabelSurface, n: GraphNode, short: boolean): LabelPicture {
+  const { dpr } = surface, kept = surface.labels.get(n) ?? {}, key = short ? 'short' : 'full';
+  const ready = kept[key];
+  if (ready && ready.dpr === dpr) return ready;
+  const canvas = surface.createCanvas(), t = canvas.getContext('2d');
+  if (!t) throw new Error('No 2d context for a label');
+  const isTask = n.kind === 'task', size = isTask ? 12 : 11, number = isTask ? '#' + n.id : n.id;
+  const wide = short ? 0 : 156, most = short ? 3 : 2;
+  const numberFont = `700 ${size}px ${MONO}`, textFont = `${isTask ? 500 : 400} ${size}px ${FONT}`;
+  t.font = numberFont;
+  const indent = t.measureText(number + ' ').width;
+  t.font = textFont;
+  const lines = [''];
+  for (const word of short ? [] : n.title.split(' ')) {
+    const last = lines[lines.length - 1];
+    const room = wide - (lines.length === 1 ? indent : 0), next = last ? last + ' ' + word : word;
+    if (t.measureText(next).width <= room || !last) lines[lines.length - 1] = next;
+    else if (lines.length < most) lines.push(word);
+    else { lines[most - 1] += '…'; break; }
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const room = Math.max(0, wide + 8 - (i ? 0 : indent));
+    while (t.measureText(lines[i]).width > room) lines[i] = lines[i].replace(/…?$/, '').slice(0, -1) + '…';
+  }
+  const widths = lines.map((s, i) => t.measureText(s).width + (i ? 0 : indent));
+  const w = Math.ceil(Math.max(...widths)) + 8, step = size + 3, h = lines.length * step + 5;
+  canvas.width = Math.ceil(w * dpr); canvas.height = Math.ceil(h * dpr);
+  t.scale(dpr, dpr);
+  t.lineJoin = 'round'; t.lineWidth = 4; t.strokeStyle = BG + 'd9';
+  for (const paint of ['strokeText', 'fillText'] as const) lines.forEach((s, i) => {
+    let x = (w - widths[i]) / 2;
+    const y = 1 + size + i * step;
+    if (!i) {
+      t.font = numberFont; t.fillStyle = n.kind === 'task' ? '#7fdcd5' : ROLE_COLORS[n.role];
+      t[paint](number, x, y);
+      x += indent;
+    }
+    t.font = textFont; t.fillStyle = '#e4e9e9'; t[paint](s, x, y);
+  });
+  const picture = { canvas, w, h, dpr };
+  surface.labels.set(n, { ...kept, [key]: picture });
+  return picture;
+}
+
+/** [x, y, width, height] */
+export type Box = [number, number, number, number];
+
+/** Places of a name: 0-3 below, above, right and left of the circle; 4-7 the same places for the number alone. */
+export function labelBox(n: GraphNode, place: number, r: number, sizeOf: SizeOfLabel): Box {
+  const { w, h } = sizeOf(n, place > 3), x = n.sx, y = n.sy;
+  switch (place % 4) {
+    case 0: return [x - w / 2, y + r + 2, w, h];
+    case 1: return [x - w / 2, y - r - 2 - h, w, h];
+    case 2: return [x + r + 3, y - h / 2, w, h];
+    default: return [x - r - 3 - w, y - h / 2, w, h];
+  }
+}
+
+const hits = ([x, y, w, h]: Box, [a, b, c, d]: Box, slack: number) => x + slack < a + c && a < x + w - slack && y + slack < b + d && b < y + h - slack;
+
+export interface LabelFrame {
+  /** The scale of the camera. */
+  k: number;
+  width: number;
+  height: number;
+  view: View;
+}
+
+/** Decides which names are shown and where (`labelTo`, `side`, `next`), by the places of the circles in the window. */
+export function placeLabels(graph: Graph, { k, width, height, view }: LabelFrame, sizeOf: SizeOfLabel) {
+  const { focus } = graph;
+  const seen: { n: GraphNode; r: number; strength: number; rank: number }[] = [];
+  const circles: { n: GraphNode; box: Box }[] = [];
+  for (const n of graph.nodes) {
+    n.labelTo = 0; n.next = null;
+    if (!n.on || n.sx < -200 || n.sx > width + 200 || n.sy < -60 || n.sy > height + 60) continue;
+    const r = n.rTo * k, isTask = n.kind === 'task', near = focus !== null && n.litTo > 0;
+    if (isTask || r > 5) circles.push({ n, box: [n.sx - r, n.sy - r, 2 * r, 2 * r] });
+    let strength = smooth(6.5, 7.6, isTask ? r : r * .8);
+    if (n === focus || (near && (isTask || focus.kind === 'ticket'))) strength = 1;
+    const rank = (n === focus ? 1e6 : 0) + (near ? 1e3 : 0) + n.rTo + (n.labelA > .3 ? 3 : 0);
+    if (strength > .02 && n.litTo) seen.push({ n, r, strength, rank });
+  }
+  seen.sort((a, b) => b.rank - a.rank);
+  const taken: Box[] = [];
+  for (const { n, r, strength } of seen) {
+    let placed = false;
+    for (let i = 0; i < 8; i++) {
+      const side = (n.side + i) % 4 + (i > 3 ? 4 : 0), box = labelBox(n, side, r, sizeOf);
+      const slack = side === n.side && n.labelA > .3 ? 3 : 0; // a name that is already here gives way a little later
+      if (n !== focus) {
+        if (box[0] < view.w && box[0] + box[2] > view.w - 2) continue; // half under the panels or outside the window
+        if (box[0] < 2 && box[0] + box[2] > 0) continue;
+        if (taken.some((t) => hits(box, t, slack)) || circles.some((c) => c.n !== n && c.n.litTo && hits(box, c.box, slack))) continue;
+      }
+      taken.push(box);
+      if (side !== n.side && n.labelA > .05) n.next = { side, strength }; // fades out here, then comes in at the other side
+      else { n.side = side; n.labelTo = strength; }
+      placed = true;
+      break;
+    }
+    if (!placed && r > 16) { n.side = 4; n.labelTo = strength; taken.push(labelBox(n, 4, r, sizeOf)); } // a hub always has its number
+  }
+}

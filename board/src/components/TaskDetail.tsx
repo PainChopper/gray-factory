@@ -39,8 +39,8 @@ interface TaskDetailProps {
   ticketsByNumber: ReadonlyMap<string, BoardTicket>;
   now: string;
   onOpenTicket: (ticket: BoardTicket, initialTab?: DocumentTab) => void;
-  /** A ticket window is open over the panel: `Esc` then belongs to it and does not collapse the panel. */
-  ticketDialogOpen: boolean;
+  /** A modal window lies over the page: `Esc` then belongs to it and does not collapse the panel. */
+  windowOpen: boolean;
   /** The drags of the cards by task. */
   savedDrags: Map<number, Drags>;
   /** The owner's review drafts and requests. */
@@ -65,7 +65,7 @@ export function TaskDetail({
   ticketsByNumber,
   now,
   onOpenTicket,
-  ticketDialogOpen,
+  windowOpen,
   savedDrags,
   reviews,
   pointed,
@@ -91,15 +91,15 @@ export function TaskDetail({
   // Not the task itself: a poll that changes it must not renew the watcher below, which would then stand above the one of
   // a balloon and take "back" first.
   const taskId = task?.id;
-  // `Esc` or "back" on Android closes the confirmation or the note form, then collapses the panel; a ticket window open over
+  // `Esc` or "back" on Android closes the confirmation or the note form, then collapses the panel; a modal window open over
   // it takes the request first.
   useEffect(() => {
-    if ((!fullScreen && !reviewOpen) || ticketDialogOpen) return;
+    if ((!fullScreen && !reviewOpen) || windowOpen) return;
     return onCloseRequest(window, () => {
       if (reviewOpen && taskId !== undefined) updateDraft(taskId, () => ({ view: 'idle', failure: null, notice: null }));
       else setFullScreenRequested(false);
     });
-  }, [fullScreen, ticketDialogOpen, reviewOpen, updateDraft, taskId]);
+  }, [fullScreen, windowOpen, reviewOpen, updateDraft, taskId]);
 
   // A balloon tells about what is on the screen: it goes with the full screen, with the task and when the confirmation or
   // the note form opens or closes.
@@ -164,7 +164,7 @@ export function TaskDetail({
       }}
       savedDrags={savedDrags}
       reviews={reviews}
-      ticketDialogOpen={ticketDialogOpen}
+      windowOpen={windowOpen}
       pointed={pointed}
       onCentred={onCentred}
     />
@@ -184,7 +184,8 @@ interface SelectedTaskDetailProps extends Pick<TaskDetailProps, 'tickets' | 'tic
   fullScreen: boolean;
   onToggleFullScreen: () => void;
   reviews: Reviews;
-  ticketDialogOpen: boolean;
+  /** A modal window lies over the page. */
+  windowOpen: boolean;
 }
 
 function SelectedTaskDetail({
@@ -208,7 +209,7 @@ function SelectedTaskDetail({
   onToggleFullScreen,
   savedDrags,
   reviews,
-  ticketDialogOpen,
+  windowOpen,
   pointed,
   onCentred,
 }: SelectedTaskDetailProps) {
@@ -333,7 +334,7 @@ function SelectedTaskDetail({
             Show all links
           </label>
         )}
-        <ReviewBar key={`review-${task.id}`} task={task} openTickets={tickets.filter(isOpenTicket)} reviews={reviews} ticketDialogOpen={ticketDialogOpen} />
+        <ReviewBar key={`review-${task.id}`} task={task} openTickets={tickets.filter(isOpenTicket)} reviews={reviews} windowOpen={windowOpen} />
         {!fullScreen && (
           <TaskContent
             key={`content-${task.id}`}

@@ -18,7 +18,7 @@ const EMPTY: Omit<PanelProps, Told | 'canvas' | 'savedDrags' | 'reviews'> = {
   onBack: ignore,
   ticketsByNumber: new Map(),
   onOpenTicket: ignore,
-  ticketDialogOpen: false,
+  windowOpen: false,
   pointed: undefined,
   onCentred: ignore,
 };
