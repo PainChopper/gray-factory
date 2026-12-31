@@ -61,8 +61,9 @@ export function createTaps() {
 
 /**
  * A tap has opened something under the finger, and the browser may still send it the `click` and the `dblclick` of that
- * tap: Safari on an iPhone does. Until the next press of a finger, a mouse or a key, `page` hears neither, so nothing is
- * pressed in the window or in the tree that has come there. It outlives the component, which the opening may take away.
+ * tap: Safari on an iPhone does (seen in the iOS 26.5 simulator). Until the next press of a finger, a mouse or a key,
+ * `page` hears neither, so nothing is pressed in the window or in the tree that has come there. It outlives the
+ * component, which the opening may take away.
  */
 export function dropRestOfTap(page: EventTarget): void {
   const next = new AbortController();

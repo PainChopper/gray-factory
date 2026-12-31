@@ -119,11 +119,19 @@ test('a finger that stands still opens what is under it once: when it has stood 
 test('after a tap that has opened something, a click and a dblclick are dropped until the next press', () => {
   for (const press of ['pointerdown', 'keydown']) {
     const page = new EventTarget();
-    // `false` tells that the event was dropped.
-    const send = (type: string) => page.dispatchEvent(new Event(type, { cancelable: true }));
+    /** What happens to an event: whether it goes on to what is under it, and whether the browser then does its own part. */
+    const send = (type: string) => {
+      const event = new Event(type, { cancelable: true });
+      let goesOn = true;
+      event.stopPropagation = () => {
+        goesOn = false;
+      };
+      const byBrowser = page.dispatchEvent(event);
+      return { goesOn, byBrowser };
+    };
     dropRestOfTap(page);
-    assert.deepStrictEqual([send('click'), send('dblclick')], [false, false]);
+    for (const type of ['click', 'dblclick']) assert.deepStrictEqual(send(type), { goesOn: false, byBrowser: false });
     send(press);
-    assert.deepStrictEqual([send('click'), send('dblclick')], [true, true]);
+    for (const type of ['click', 'dblclick']) assert.deepStrictEqual(send(type), { goesOn: true, byBrowser: true });
   }
 });
