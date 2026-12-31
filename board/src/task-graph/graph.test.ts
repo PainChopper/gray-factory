@@ -55,13 +55,16 @@ Object.assign(globalThis, {
   },
 });
 
+/** The time between two frames. */
+let frameTime = 1000 / 60;
+
 /** Runs the frames until no more are asked for. */
 function rest() {
   for (let i = 0; frames.size; i++) {
     assert.ok(i < 2000, 'the graph does not come to rest');
     const [id, f] = frames.entries().next().value!;
     frames.delete(id);
-    f((now += 1000 / 60));
+    f((now += frameTime));
   }
 }
 
@@ -499,4 +502,20 @@ test('a dot of a ticket near the middle of a snowman does not take a press that 
     assert.equal(tip(), on, `mouse at ${share} of the way to the dot`);
   }
   view.destroy();
+});
+
+test('the layout of a graph just opened does not depend on how often the frames come', () => {
+  lessMotion = false;
+  // One step of the forces in a frame, two, and three or four.
+  const [often, seldom, rarely] = [60, 30, 15].map((perSecond) => {
+    frameTime = 1000 / perSecond;
+    const memory: GraphMemory = new Map();
+    open(memory).view.destroy();
+    return memory.get('tasks');
+  });
+  frameTime = 1000 / 60;
+  lessMotion = true;
+  assert.ok(often);
+  assert.deepStrictEqual(seldom, often);
+  assert.deepStrictEqual(rarely, often);
 });

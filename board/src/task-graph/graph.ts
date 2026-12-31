@@ -234,7 +234,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
     if (lessMotion.matches && graph.heatTo === 0) while (isHot(graph)) tick(graph, size);
     if (isHot(graph)) {
       spare += dt;
-      for (let i = 0; spare >= TICK - .01 && i < 4; i++) { spare -= TICK; tick(graph, size); }
+      for (let i = 0; spare >= TICK - .01 && i < 4 && isHot(graph); i++) { spare -= TICK; tick(graph, size); }
       spare = clamp(spare, 0, TICK);
     }
     if (isHot(graph)) { moving = true; part = spare / TICK; }
