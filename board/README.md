@@ -9,7 +9,7 @@ what the host accepts and what the address of the page may name. This file is a 
 
 ```
 App
-├─ header                      database path, time of the reading, Refresh, the gear of the settings, AgeLegend
+├─ header                      database path, time of the reading, Refresh, the gear of the settings, AgeLegend, NewYear
 ├─ Open tickets by role        RoleBox for each role
 │  └─ TicketCard
 ├─ Tasks by state              the Graph button, TaskLanes
@@ -51,6 +51,7 @@ tickets of the panel have two: the outer one takes a tree that cannot be laid ou
 | --- | --- |
 | `src/` | `App`, data types, rules, requests, and most hooks (`use*.ts`) |
 | `src/components/` | React components, their stories, the calculations they need as `.ts` files, and `useTreeTouch`, the finger hook of the tree; `StoryTaskDetail.tsx` wraps the task panel for the stories |
+| `src/new-year/` | The seasonal look of the page, see [New Year look](#new-year-look) |
 | `src/layout/` | Layout of the ticket tree and routing of its arrows: functions without React |
 | `src/markdown/` | Links and images inside ticket texts |
 | `src/experiments/` | The visual settings: the window and the check box kept in a cookie |
@@ -156,6 +157,14 @@ gives the focus back to the button. An address typed into the open tab closes th
 - **Review.** `ReviewBar`, then `useReviews`, then `postReview`; after the answer the board is read again.
 - **Address.** `useBoardAddress` keeps the part after `#` equal to what is open; `src/boardAddress.ts` parses an address
   that comes from outside and finds what it names.
+
+## New Year look
+
+From 1 December to 6 January the page is dressed for the New Year: snow, or Santa among palms where the time zone of the
+browser is a warm one. The balloon at the top right has a check box that takes the look off; with the box off, a cross
+closes the balloon until the next season, and with the box on, two buttons switch between snow and palms. The choice is
+kept in the cookie `gf-new-year` for 60 days. Outside the season and after the cross, the styles and the pictures are
+not loaded. To remove the look, delete `src/new-year/`, `<NewYear />` with its import in `App.tsx`, and what this file says about it.
 
 ## Run and check
 

@@ -1,0 +1,94 @@
+/*
+ * The New Year look. The decorations stand under `html[data-ny]`, `snow` or `warm`: without the attribute the page is as
+ * it was. The other rules are for the elements the look adds itself, and one for the board: on a phone, while there is a
+ * balloon, ticked or not, the legend of ages moves after it.
+ */
+html[data-ny]{
+  --ny-cap-1:url('./art/cap-1.svg?inline');--ny-cap-2:url('./art/cap-2.svg?inline');--ny-cap-3:url('./art/cap-3.svg?inline');
+  --ny-tab-1:url('./art/tab-1.svg?inline');--ny-tab-2:url('./art/tab-2.svg?inline');
+  --ny-wide-1:url('./art/wide-1.svg?inline');--ny-wide-2:url('./art/wide-2.svg?inline');
+  --ny-hat:url('./art/hat.svg?inline');--ny-lamps:url('./art/lamps.svg?inline');--ny-snowman:url('./art/snowman.svg?inline');
+  --ny-scene:url('./art/scene.svg?inline');--ny-santa:url('./art/santa.svg?inline');--ny-beach:url('./art/beach.svg?inline');
+  --ny-i-snow:url('./art/i-snow.svg?inline');--ny-i-palm:url('./art/i-palm.svg?inline');
+}
+
+/* the balloon with the check box: a part of the header, so it covers nothing */
+.ny-balloon{position:relative;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 4px 0 11px;background:#14191c;border:1px solid #3c4a52;border-radius:10px;box-shadow:0 6px 18px #0007;font-size:.9em;white-space:nowrap;user-select:none}
+.ny-balloon label{display:inline-flex;align-items:center;gap:8px;height:100%;cursor:pointer}
+.ny-balloon input{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}
+.ny-end{display:flex;justify-content:flex-end;gap:2px;width:58px}
+.ny-balloon button{width:28px;height:28px;padding:0;border:0;border-radius:7px;background-color:transparent;cursor:pointer}
+.ny-balloon button:hover{background-color:#ffffff1c}
+.ny-balloon :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ny-close{font:400 19px/1 var(--font);color:var(--muted)}
+.ny-close:hover{color:#fff}
+.ny-weather{background:var(--ny-i-snow) center/17px no-repeat;opacity:.5}
+.ny-weather[data-weather=warm]{background-image:var(--ny-i-palm)}
+.ny-weather[aria-pressed=true]{background-color:#4fc9c033;box-shadow:inset 0 0 0 1px var(--accent);opacity:1}
+/* on a phone the balloon stands beside `Refresh`, not on a line of its own */
+@media(max-width:600px){html:has(.ny-balloon) header.top .legend{order:1}}
+
+/* the hat on the name of the page */
+html[data-ny] header.top h1{position:relative}
+html[data-ny] header.top h1::before{content:'';position:absolute;left:-17px;top:-21px;width:34px;height:28px;background:var(--ny-hat) center/contain no-repeat;transform:rotate(-15deg);filter:drop-shadow(0 2px 2px #0007);pointer-events:none}
+/* a garland under the header; the lamps have the colours of the states */
+html[data-ny] header.top{position:relative}
+html[data-ny] header.top::after{content:'';position:absolute;left:0;right:0;top:calc(100% - 1px);height:32px;background:var(--ny-lamps) 50% 0/320px 32px repeat-x;pointer-events:none;z-index:1}
+html[data-ny] main{padding-top:38px}
+
+/* The snow. Flakes fall behind everything and show in the gaps only: whatever carries text stands on a solid ground. */
+#ny-snow{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+/* the columns let the flakes through; `--ny-ground` is the colour of a column over the page */
+html[data-ny]{--ny-ground:#191f24}
+html[data-ny] .lane{background:#1b232a80}
+html[data-ny] .lane-head,html[data-ny] .lane .empty{background:var(--ny-ground)}
+html[data-ny] h2.h{width:fit-content;background:var(--bg)}
+html[data-ny] .under:not(.full){background:#1d232790}
+html[data-ny] .under>.empty{width:fit-content;background:#1a1f23}
+/* A pale card is pale by its contents, not as a whole, or the flakes would shine through it. A card the board shows bright,
+   an opened one, one named by the address or one of a taken branch, is left to the board. */
+html[data-ny] :is(.card,.node-card):is([data-st=REJECTED],[data-st=CANCELLED]):not(.dimmed,.sel,.foreign,.expanded,.pointed,.in-branch){opacity:1}
+html[data-ny] :is(.card,.node-card)[data-st=REJECTED]:not(.dimmed,.sel,.foreign,.expanded,.pointed,.in-branch)>*{opacity:.68}
+html[data-ny] :is(.card,.node-card)[data-st=CANCELLED]:not(.dimmed,.sel,.foreign,.expanded,.pointed,.in-branch)>*{opacity:.55}
+html[data-ny] :is(.card,.node-card):is([data-st=REJECTED],[data-st=CANCELLED]):not(.dimmed,.sel,.foreign,.expanded,.pointed,.in-branch):hover>*{opacity:.95}
+
+/* snow on the balloon */
+html[data-ny] .ny-balloon::before{content:'';position:absolute;left:2px;right:2px;top:-9px;height:18px;background:var(--ny-cap-3) 0 0/100% 100% no-repeat;pointer-events:none}
+/* on the folders of tasks: one strip on the tab, one on the body */
+html[data-ny] .lane-body{padding-top:7px;margin-top:-7px}
+html[data-ny] .card[data-age] .card-top::before,html[data-ny] .card[data-age] .card-top::after,html[data-ny] .node-card .n-top::before{content:'';position:absolute;pointer-events:none;background:var(--ny-tab-1) 0 0/100% 100% no-repeat}
+/* Above the tab of a folder. Not on the tree: there the snow of a card would lie over a neighbour that is opened or dragged. */
+html[data-ny] .card[data-age] .card-top::before,html[data-ny] .card[data-age] .card-top::after{z-index:2}
+html[data-ny] .card[data-age] .card-top::before{left:0;top:-16px;width:calc(42% + 2px);height:16px}
+html[data-ny] .card[data-age] .card-top::after{left:calc(42% - 3px);right:3px;top:-8px;height:18px;background-image:var(--ny-cap-1)}
+html[data-ny] .card[data-age]:nth-child(3n+2) .card-top::after{background-image:var(--ny-cap-2)}
+html[data-ny] .card[data-age]:nth-child(3n) .card-top::after{background-image:var(--ny-cap-3)}
+html[data-ny] .card[data-age]:nth-child(2n) .card-top::before{background-image:var(--ny-tab-2)}
+/* on the tickets of the tree */
+html[data-ny] .node-card:not(.foreign) .n-top::before{left:1px;right:1px;top:-9px;height:18px;background-image:var(--ny-cap-3)}
+html[data-ny] .node-card[data-role=CODER] .n-top::before{background-image:var(--ny-cap-1)}
+html[data-ny] .node-card[data-role=REVIEWER] .n-top::before{background-image:var(--ny-cap-2)}
+html[data-ny] .node-card.foreign .n-top::before{content:none}
+/* on the boxes of the roles */
+html[data-ny] .role-box{position:relative}
+html[data-ny] .role-box::before{content:'';position:absolute;left:2px;right:2px;top:-10px;height:20px;background:var(--ny-wide-1) 0 0/100% 100% no-repeat;pointer-events:none}
+html[data-ny] .role-box:nth-child(2n)::before{background-image:var(--ny-wide-2)}
+/* the snowman waits in an empty column; the hills lie under the tree */
+html[data-ny] .lane:not(.lane-compressed) .empty::after{content:'';display:block;width:120px;height:130px;margin:26px auto 0;background:var(--ny-snowman) center/contain no-repeat}
+html[data-ny] .tree-viewport{background:var(--ny-scene) 50% 100%/900px 120px repeat-x,radial-gradient(circle at 50% 0%,#1d2b33b0 0%,#161a1d70 60%)}
+
+/* The warm New Year. No snow at all: Santa under a palm in the empty column, an evening beach behind the page. */
+html[data-ny=warm] :is(.card .card-top,.node-card .n-top,.role-box,.ny-balloon)::before,html[data-ny=warm] .card .card-top::after{content:none!important}
+html[data-ny=warm] body{background:var(--bg) var(--ny-beach) 50% 100%/cover no-repeat fixed}
+/* iOS Safari does not keep `fixed`: on a touch screen the beach is a layer of its own behind the page. Not elsewhere:
+   on a desktop such a layer takes the subpixel smoothing off the text. */
+@media(hover:none){
+html[data-ny=warm] body{background:var(--bg)}
+html[data-ny=warm] body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ny-beach) 50% 100%/cover no-repeat}
+}
+html[data-ny=warm] h2.h,html[data-ny=warm] .under>.empty{background:none}
+html[data-ny=warm] .lane{background:#1a2024d8}
+html[data-ny=warm] .lane .empty,html[data-ny=warm] .lane-head{background:none}
+html[data-ny=warm] .lane:not(.lane-compressed) .empty::after{width:100%;max-width:220px;height:232px;margin-top:14px;background-image:var(--ny-santa)}
+/* the tree stands on the beach */
+html[data-ny=warm] .tree-viewport{background:var(--ny-beach) 50% 100%/cover no-repeat}

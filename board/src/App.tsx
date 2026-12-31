@@ -19,6 +19,7 @@ import { VisualSettings } from './experiments/VisualSettings';
 import { formatMoment } from './age';
 import type { Drags } from './layout/regrow';
 import { isOpenTicket, ROLES, type BoardSnapshot, type BoardTicket } from './model';
+import { NewYear } from './new-year/NewYear';
 import { NO_SELECTION, dropPointed, enterFolder, followLink, goBack, markCentred, openBlockers, openLink, pickTask, type TaskSelection } from './taskLinks';
 import { followTicket, jumpBack, NO_TICKET, openAt, shownEntry, stepBack, switchTab, trailOf } from './ticketNav';
 import { createDocumentMemory } from './ticketTexts';
@@ -176,6 +177,7 @@ export function App() {
           </svg>
         </button>
         <AgeLegend />
+        <NewYear />
       </header>
       <main>
         {error !== null && <div className="error">Cannot read the board: {error}</div>}
