@@ -1,6 +1,7 @@
 /*
  * The New Year look. The decorations stand under `html[data-ny]`, `snow` or `warm`: without the attribute the page is as
- * it was. The other rules are for the elements the look adds itself, and one for the board: on a phone, while there is a
+ * it was. Those that sit on the cards of tasks and of tickets of the tree stand under `html[data-ny-all]`, which comes with
+ * it. The other rules are for the elements the look adds itself, and one for the board: on a phone, while there is a
  * balloon, ticked or not, the legend of ages moves after it.
  */
 html[data-ny]{
@@ -25,7 +26,7 @@ html[data-ny]{
 .ny-weather{background:var(--ny-i-snow) center/17px no-repeat;opacity:.5}
 .ny-weather[data-weather=warm]{background-image:var(--ny-i-palm)}
 .ny-weather[aria-pressed=true]{background-color:#4fc9c033;box-shadow:inset 0 0 0 1px var(--accent);opacity:1}
-/* on a phone the balloon stands beside `Refresh`, not on a line of its own */
+/* on a phone the legend of ages goes below the balloon, which stands beside `Refresh` only where it fits */
 @media(max-width:600px){html:has(.ny-balloon) header.top .legend{order:1}}
 
 /* the hat on the name of the page */
@@ -55,20 +56,20 @@ html[data-ny] :is(.card,.node-card):is([data-st=REJECTED],[data-st=CANCELLED]):n
 /* snow on the balloon */
 html[data-ny] .ny-balloon::before{content:'';position:absolute;left:2px;right:2px;top:-9px;height:18px;background:var(--ny-cap-3) 0 0/100% 100% no-repeat;pointer-events:none}
 /* on the folders of tasks: one strip on the tab, one on the body */
-html[data-ny] .lane-body{padding-top:7px;margin-top:-7px}
-html[data-ny] .card[data-age] .card-top::before,html[data-ny] .card[data-age] .card-top::after,html[data-ny] .node-card .n-top::before{content:'';position:absolute;pointer-events:none;background:var(--ny-tab-1) 0 0/100% 100% no-repeat}
+html[data-ny-all] .lane-body{padding-top:7px;margin-top:-7px}
+html[data-ny-all] .card[data-age] .card-top::before,html[data-ny-all] .card[data-age] .card-top::after,html[data-ny-all] .node-card .n-top::before{content:'';position:absolute;pointer-events:none;background:var(--ny-tab-1) 0 0/100% 100% no-repeat}
 /* Above the tab of a folder. Not on the tree: there the snow of a card would lie over a neighbour that is opened or dragged. */
-html[data-ny] .card[data-age] .card-top::before,html[data-ny] .card[data-age] .card-top::after{z-index:2}
-html[data-ny] .card[data-age] .card-top::before{left:0;top:-16px;width:calc(42% + 2px);height:16px}
-html[data-ny] .card[data-age] .card-top::after{left:calc(42% - 3px);right:3px;top:-8px;height:18px;background-image:var(--ny-cap-1)}
-html[data-ny] .card[data-age]:nth-child(3n+2) .card-top::after{background-image:var(--ny-cap-2)}
-html[data-ny] .card[data-age]:nth-child(3n) .card-top::after{background-image:var(--ny-cap-3)}
-html[data-ny] .card[data-age]:nth-child(2n) .card-top::before{background-image:var(--ny-tab-2)}
+html[data-ny-all] .card[data-age] .card-top::before,html[data-ny-all] .card[data-age] .card-top::after{z-index:2}
+html[data-ny-all] .card[data-age] .card-top::before{left:0;top:-16px;width:calc(42% + 2px);height:16px}
+html[data-ny-all] .card[data-age] .card-top::after{left:calc(42% - 3px);right:3px;top:-8px;height:18px;background-image:var(--ny-cap-1)}
+html[data-ny-all] .card[data-age]:nth-child(3n+2) .card-top::after{background-image:var(--ny-cap-2)}
+html[data-ny-all] .card[data-age]:nth-child(3n) .card-top::after{background-image:var(--ny-cap-3)}
+html[data-ny-all] .card[data-age]:nth-child(2n) .card-top::before{background-image:var(--ny-tab-2)}
 /* on the tickets of the tree */
-html[data-ny] .node-card:not(.foreign) .n-top::before{left:1px;right:1px;top:-9px;height:18px;background-image:var(--ny-cap-3)}
-html[data-ny] .node-card[data-role=CODER] .n-top::before{background-image:var(--ny-cap-1)}
-html[data-ny] .node-card[data-role=REVIEWER] .n-top::before{background-image:var(--ny-cap-2)}
-html[data-ny] .node-card.foreign .n-top::before{content:none}
+html[data-ny-all] .node-card:not(.foreign) .n-top::before{left:1px;right:1px;top:-9px;height:18px;background-image:var(--ny-cap-3)}
+html[data-ny-all] .node-card[data-role=CODER] .n-top::before{background-image:var(--ny-cap-1)}
+html[data-ny-all] .node-card[data-role=REVIEWER] .n-top::before{background-image:var(--ny-cap-2)}
+html[data-ny-all] .node-card.foreign .n-top::before{content:none}
 /* on the boxes of the roles */
 html[data-ny] .role-box{position:relative}
 html[data-ny] .role-box::before{content:'';position:absolute;left:2px;right:2px;top:-10px;height:20px;background:var(--ny-wide-1) 0 0/100% 100% no-repeat;pointer-events:none}

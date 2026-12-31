@@ -118,8 +118,7 @@ reader unticks it. Only what the reader has switched is written, to a cookie (`s
 on every board of one computer; it is read again when the reader comes back to the tab. The window has `Task graph` and,
 in the season, `New Year look` with `Decorate everything` under it, see [New Year look](#new-year-look). The default of
 `Task graph` is `TASK_GRAPH` in `src/experiments/useSwitch.ts`, that of `New Year look` is `NO_CHOICE` in
-`src/new-year/choice.ts`, and that of `Decorate everything` is `choice.all ?? true` in `src/new-year/Look.tsx` and
-`src/experiments/NewYearUnits.tsx`.
+`src/new-year/choice.ts`, and that of `Decorate everything` is `decoratesAll` in the same file.
 
 The `Graph` button beside `Tasks by state` opens the graph in a window over the whole page. Its code comes with the first
 opening; if the file is not there, the window offers to reload the page. `graphData` makes the tasks, tickets and links of
@@ -192,8 +191,10 @@ browser is a warm one. It is switched in two places that show one state, kept by
 
 The blue link `Visual settings` of the balloon opens the settings, and the focus returns to it. Under `New Year look`
 stands `Decorate everything`, on by default: while it and the look are on, `html` has the attribute `data-ny-all` beside
-`data-ny`, for the decorations of the task and ticket cards. No style reads the attribute yet, so the box changes nothing
-to be seen. Outside the season the settings have neither of the two rows.
+`data-ny`, for the decorations of the task and ticket cards: small things that hang from them or stand on them, such as
+bells, socks, gifts and mandarins, and, where it snows, snow caps, icicles and flakes (`look.css`, `things.css`). Unticked, the cards are clean; the hat, the garland, the decorations of the role boxes and of the balloon,
+the snowman or Santa and the snow or the beach of the page stay. Outside the season the settings have neither of the two
+rows.
 
 The choice is kept in the cookie `gf-new-year` for 60 days: `<season>.<state>`, then `snow` or `warm` for a picked
 weather, then `all` or `plain` once `Decorate everything` has been switched; nothing is written until the reader switches

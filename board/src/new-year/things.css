@@ -1,0 +1,78 @@
+/*
+ * Small New Year things and, where it snows, icicles. Those on the boxes of the roles and on the balloon come with
+ * `html[data-ny]`, those on the cards with `html[data-ny-all]`. Nothing here moves on its own or takes a click.
+ */
+html[data-ny]{
+  --ny-line-1:url('./art/line-1.svg?inline');--ny-line-2:url('./art/line-2.svg?inline');--ny-line-3:url('./art/line-3.svg?inline');--ny-line-4:url('./art/line-4.svg?inline');
+  --ny-gift:url('./art/gift.svg?inline');--ny-mandarins:url('./art/mandarins.svg?inline');--ny-fir:url('./art/fir.svg?inline');
+  --ny-bell:url('./art/bell.svg?inline');--ny-cane:url('./art/cane.svg?inline');--ny-gingerbread:url('./art/gingerbread.svg?inline');
+  --ny-sock-green:url('./art/sock-green.svg?inline');--ny-sock-red:url('./art/sock-red.svg?inline');
+  --ny-ball-gold:url('./art/ball-gold.svg?inline');--ny-ball-red:url('./art/ball-red.svg?inline');
+  --ny-icicles-1:url('./art/icicles-1.svg?inline');--ny-icicles-2:url('./art/icicles-2.svg?inline');--ny-icicles-low:url('./art/icicles-low.svg?inline');
+  --ny-icicles-tree-1:url('./art/icicles-tree-1.svg?inline');--ny-icicles-tree-2:url('./art/icicles-tree-2.svg?inline');
+  --ny-flake:url('./art/flake.svg?inline');
+}
+
+/* on the boxes of the roles, with icicles under them where it snows, and on the balloon */
+html[data-ny=snow]{--ny-box-icicles:var(--ny-icicles-1)}
+/* from this width down the board puts the boxes in several rows: the icicles would lie on the snow of the box below */
+@media(max-width:1000px){html[data-ny=snow]{--ny-box-icicles:none}}
+html[data-ny] .role-box::after,html[data-ny] .ny-balloon::after{content:'';position:absolute;pointer-events:none;background-repeat:no-repeat}
+html[data-ny] .role-box::after{left:11px;right:11px;top:-18px;bottom:-12px;background:var(--ny-line-1) right 5px top 0/47px 21px no-repeat,var(--ny-gift) 58% 0/20px 18px no-repeat,var(--ny-box-icicles,none) 0 100%/66px 12px round no-repeat}
+html[data-ny] .role-box:nth-child(4n+2)::after{background-image:var(--ny-line-2),var(--ny-mandarins),var(--ny-box-icicles,none)}
+html[data-ny] .role-box:nth-child(4n+3)::after{background-image:var(--ny-line-3),var(--ny-fir),var(--ny-box-icicles,none);background-size:47px 21px,38px 18px,66px 12px}
+html[data-ny] .role-box:nth-child(4n)::after{background-image:var(--ny-line-4),var(--ny-gift),var(--ny-box-icicles,none)}
+html[data-ny] .ny-balloon::after{left:12px;top:-17px;width:47px;height:21px;background:var(--ny-line-3) 0 0/100% 100% no-repeat}
+
+/*
+ * On the cards. A task card draws with the pseudo-elements of `.card-title` and `.card-meta`, placed from `.card`, a ticket
+ * of the tree with those of `.n-title`. A task card is counted from the end of its column: a new one comes first and
+ * leaves the things of the others as they are. Columns side by side take the things in a different order.
+ */
+html[data-ny-all]{--ny-hang-1:var(--ny-bell);--ny-hang-2:var(--ny-cane);--ny-hang-3:var(--ny-sock-green);--ny-hang-4:var(--ny-sock-red);--ny-hang-5:var(--ny-gingerbread);--ny-hang-6:var(--ny-ball-gold);--ny-hang-7:var(--ny-ball-red);--ny-stand-1:var(--ny-gift);--ny-stand-2:var(--ny-mandarins);--ny-stand-3:var(--ny-fir)}
+html[data-ny-all] .lane:nth-child(3n+2){--ny-hang-1:var(--ny-sock-green);--ny-hang-2:var(--ny-sock-red);--ny-hang-3:var(--ny-gingerbread);--ny-hang-4:var(--ny-ball-gold);--ny-hang-5:var(--ny-ball-red);--ny-hang-6:var(--ny-bell);--ny-hang-7:var(--ny-cane);--ny-stand-1:var(--ny-fir);--ny-stand-2:var(--ny-gift);--ny-stand-3:var(--ny-mandarins)}
+html[data-ny-all] .lane:nth-child(3n){--ny-hang-1:var(--ny-gingerbread);--ny-hang-2:var(--ny-ball-gold);--ny-hang-3:var(--ny-ball-red);--ny-hang-4:var(--ny-bell);--ny-hang-5:var(--ny-cane);--ny-hang-6:var(--ny-sock-green);--ny-hang-7:var(--ny-sock-red);--ny-stand-1:var(--ny-mandarins);--ny-stand-2:var(--ny-fir);--ny-stand-3:var(--ny-gift)}
+html[data-ny-all] .card[data-age]:is(:nth-last-child(11n+1),:nth-last-child(11n+3),:nth-last-child(11n+5),:nth-last-child(11n+6),:nth-last-child(11n+8),:nth-last-child(11n+9),:nth-last-child(11n+11)) .card-title::after,
+html[data-ny-all] .card[data-age]:is(:nth-last-child(11n+2),:nth-last-child(11n+4),:nth-last-child(11n+6),:nth-last-child(11n+9)) .card-title::before,
+html[data-ny-all] .node-card:not(.foreign):is(:nth-child(7n+1),:nth-child(7n+2),:nth-child(7n+3),:nth-child(7n+4),:nth-child(7n+6)) .n-title::before{content:'';position:absolute;pointer-events:none;background-repeat:no-repeat}
+/* on the tab of a folder: a thing that hangs from its upper line; a pale card has none, its tab would lie over the thing */
+html[data-ny-all] .card[data-age] .card-title::after{z-index:3;left:calc(42% - 30px);top:-12px;width:19px;height:20px;background-size:100% 100%}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+1) .card-title::after{background-image:var(--ny-hang-1)}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+3) .card-title::after{background-image:var(--ny-hang-2)}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+5) .card-title::after{background-image:var(--ny-hang-3)}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+6) .card-title::after{background-image:var(--ny-hang-4)}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+8) .card-title::after{background-image:var(--ny-hang-5)}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+9) .card-title::after{background-image:var(--ny-hang-6)}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+11) .card-title::after{background-image:var(--ny-hang-7)}
+html[data-ny-all] .card[data-age]:is([data-st=REJECTED],[data-st=CANCELLED]) .card-title::after{content:none}
+/* beside the tab: a thing that stands on the edge */
+html[data-ny-all] .card[data-age] .card-title::before{z-index:3;right:12px;top:-16px;width:38px;height:18px;background-position:100% 100%;background-size:contain}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+2) .card-title::before{background-image:var(--ny-stand-1)}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+4) .card-title::before{background-image:var(--ny-stand-2)}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+6) .card-title::before{background-image:var(--ny-stand-3)}
+html[data-ny-all] .card[data-age]:nth-last-child(11n+9) .card-title::before{background-image:var(--ny-stand-1)}
+/* the tree: a line between two pegs, or a thing in the corner; two cards of seven have none. No `z-index`: an opened or a
+   dragged neighbour must lie over them */
+html[data-ny-all] .node-card:not(.foreign):nth-child(7n+2) .n-title::before{left:16px;top:-24px;width:62px;height:28px;background-image:var(--ny-line-1)}
+html[data-ny-all] .node-card:not(.foreign):nth-child(7n+1) .n-title::before{right:14px;top:-20px;width:22px;height:20px;background-image:var(--ny-gift)}
+html[data-ny-all] .node-card:not(.foreign):nth-child(7n+3) .n-title::before{right:16px;top:-24px;width:62px;height:28px;background-image:var(--ny-line-2)}
+html[data-ny-all] .node-card:not(.foreign):nth-child(7n+4) .n-title::before{left:14px;top:-18px;width:42px;height:20px;background-image:var(--ny-fir)}
+html[data-ny-all] .node-card:not(.foreign):nth-child(7n+6) .n-title::before{left:16px;top:-24px;width:62px;height:28px;background-image:var(--ny-line-4)}
+
+/* Where it snows: icicles under the cards and a flake here and there. */
+html[data-ny=snow][data-ny-all] .card[data-age] .card-meta::before,html[data-ny=snow][data-ny-all] .card[data-age] .card-meta::after,html[data-ny=snow][data-ny-all] .node-card:not(.foreign) .n-title::after{content:'';position:absolute;pointer-events:none;background-repeat:no-repeat}
+/* No `z-index`: the next card of the column lies over the icicles, never under them. Under the left part, where the tab of the
+   next folder is close, they are short. */
+html[data-ny=snow][data-ny-all] .card[data-age] .card-meta::before{top:100%;left:calc(42% + 3px);right:11px;height:8px;background:var(--ny-icicles-1) 0 0/66px 8px;background-repeat:round no-repeat}
+html[data-ny=snow][data-ny-all] .card[data-age]:nth-last-child(2n) .card-meta::before{background-image:var(--ny-icicles-2);background-size:58px 8px}
+html[data-ny=snow][data-ny-all] .card[data-age] .card-meta::after{top:100%;left:11px;width:calc(42% - 9px);height:5px;background:var(--ny-icicles-low) 0 0/40px 5px;background-repeat:round no-repeat}
+/* room for the icicles of the last card of a wide column, or it would scroll */
+html[data-ny=snow][data-ny-all] .lane.lane-expanded .lane-body{padding-bottom:9px}
+/* the tree: two strips, the middle is free for the links that leave the card */
+html[data-ny=snow][data-ny-all] .node-card:not(.foreign) .n-title::after{top:100%;left:9px;right:9px;height:16px;background:var(--ny-icicles-tree-1) 0 0/84px 16px no-repeat,var(--ny-icicles-tree-2) 100% 0/84px 16px no-repeat}
+html[data-ny=snow][data-ny-all] .node-card:not(.foreign):nth-child(2n) .n-title::after{background-image:var(--ny-icicles-tree-2),var(--ny-icicles-tree-1)}
+/* a flake on the lower right corner of two task cards in eleven and of one card of the tree in seven, none with another thing */
+html[data-ny=snow][data-ny-all] .card[data-age]:is(:nth-last-child(11n+7),:nth-last-child(11n+10)) .card-title::before,
+html[data-ny=snow][data-ny-all] .node-card:not(.foreign):nth-child(7n+5) .n-title::before{content:'';position:absolute;pointer-events:none;background-repeat:no-repeat}
+html[data-ny=snow][data-ny-all] .card[data-age]:is(:nth-last-child(11n+7),:nth-last-child(11n+10)) .card-title::before{z-index:1;top:auto;right:0;bottom:-6px;width:14px;height:14px;background:var(--ny-flake) 0 0/100% 100% no-repeat}
+html[data-ny=snow][data-ny-all] .node-card:not(.foreign):nth-child(7n+5) .n-title::before{right:-6px;bottom:-6px;width:16px;height:16px;background:var(--ny-flake) 0 0/100% 100% no-repeat}

@@ -12,6 +12,11 @@ export interface Choice {
 /** The choice of a reader who has made none: the look is on. */
 export const NO_CHOICE: Choice = { state: 'on', weather: null, all: null };
 
+/** Whether `Decorate everything` is ticked: it is until the reader unticks it. */
+export function decoratesAll({ all }: Choice): boolean {
+  return all ?? true;
+}
+
 /**
  * Reads what is kept: `2027.off`, where 2027 is the season, then `snow` or `warm` for a picked weather, then `all` or
  * `plain` for the decorations of the cards. A choice of another season, or a spoilt one, is no choice: `null`.

@@ -1,10 +1,12 @@
+import { decoratesAll } from '../new-year/choice';
 import type { NewYearSetting } from '../new-year/useNewYear';
 
 /** The rows of the New Year look in the settings window: the look, and under it what else it decorates. */
 export function NewYearUnits({ choice, change }: NewYearSetting) {
   const on = choice.state === 'on';
   return (
-    <>
+    // A group with a name: a screen reader tells then that the second box is a part of the look.
+    <div role="group" aria-label="New Year look">
       <label className="unit">
         {/* Unticked here, the balloon leaves too: `closed`, not the `off` of its own box. */}
         <input type="checkbox" checked={on} onChange={(event) => change({ state: event.target.checked ? 'on' : 'closed' })} />
@@ -19,7 +21,7 @@ export function NewYearUnits({ choice, change }: NewYearSetting) {
         </svg>
       </label>
       <label className="unit unit-nested">
-        <input type="checkbox" disabled={!on} checked={choice.all ?? true} onChange={(event) => change({ all: event.target.checked })} />
+        <input type="checkbox" disabled={!on} checked={decoratesAll(choice)} onChange={(event) => change({ all: event.target.checked })} />
         <span>
           <b>Decorate everything</b>
           <span className="muted">The cards of tasks and tickets too.</span>
@@ -30,6 +32,6 @@ export function NewYearUnits({ choice, change }: NewYearSetting) {
           <path d="M8 16Q8 8 18 10Q26 3 36 9Q46 3 55 10Q65 8 64 16Q60 21 56 16Q52 23 46 17Q40 20 34 16Q28 22 22 17Q16 21 14 16Q10 20 8 16Z" fill="#eef7ff" />
         </svg>
       </label>
-    </>
+    </div>
   );
 }

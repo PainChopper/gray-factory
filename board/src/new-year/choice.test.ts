@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatChoice, parseChoice, type Choice } from './choice.ts';
+import { decoratesAll, formatChoice, NO_CHOICE, parseChoice, type Choice } from './choice.ts';
 
 const cases: [text: string | null, choice: Choice | null][] = [
   ['2027.off', { state: 'off', weather: null, all: null }],
@@ -26,4 +26,10 @@ test('a choice is written as it is read, with a word for the decorations only on
   assert.strictEqual(formatChoice(2027, { state: 'on', weather: 'warm', all: null }), '2027.on.warm');
   assert.strictEqual(formatChoice(2027, { state: 'on', weather: null, all: false }), '2027.on.plain');
   assert.strictEqual(formatChoice(2027, { state: 'off', weather: 'snow', all: true }), '2027.off.snow.all');
+});
+
+test('the cards are decorated until the reader switches it off', () => {
+  assert.strictEqual(decoratesAll(NO_CHOICE), true);
+  assert.strictEqual(decoratesAll({ ...NO_CHOICE, all: true }), true);
+  assert.strictEqual(decoratesAll({ ...NO_CHOICE, all: false }), false);
 });

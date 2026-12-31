@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Choice } from './choice';
+import { decoratesAll, type Choice } from './choice';
 import { SettingsLink } from './SettingsLink';
 import { startSnow } from './snow';
 import { guessWeather } from './weather';
 import { WeatherSwitch } from './WeatherSwitch';
 import './look.css';
+import './things.css';
 
 interface LookProps {
   choice: Choice;
@@ -17,7 +18,7 @@ export function Look({ choice, onChange, onSettings }: LookProps) {
   const [guess] = useState(() => guessWeather(Intl.DateTimeFormat().resolvedOptions().timeZone));
   const weather = choice.weather ?? guess;
   const on = choice.state === 'on';
-  const all = choice.all ?? true;
+  const all = decoratesAll(choice);
 
   useLayoutEffect(() => {
     const { dataset } = document.documentElement;
