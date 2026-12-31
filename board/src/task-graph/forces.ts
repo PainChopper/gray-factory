@@ -13,9 +13,16 @@ export interface GraphOptions {
   from: number;
   /** Show the tasks without links too. */
   alone: boolean;
+  /** Words to search for in numbers and titles; what has them is bright. Moves nothing. */
+  query: string;
 }
 
-export const DEFAULT_OPTIONS: GraphOptions = { mode: 'tasks', repulsion: 1, length: 50, from: 4, alone: false };
+/** The settings of the forces that a slider gives. */
+export const SLIDER_KEYS = ['repulsion', 'length', 'from'] as const;
+/** All settings of the forces: a layout made with others of them is not at rest. */
+export const FORCE_KEYS = [...SLIDER_KEYS, 'alone'] as const;
+
+export const DEFAULT_OPTIONS: GraphOptions = { mode: 'tasks', repulsion: 1, length: 50, from: 4, alone: false, query: '' };
 
 interface NodeBase {
   title: string;
@@ -188,16 +195,25 @@ export function setOptions(graph: Graph, change: Partial<GraphOptions>) {
   graph.options = { ...was, ...change };
   const differs = (key: keyof GraphOptions) => graph.options[key] !== was[key];
   let heat = 0;
-  if (differs('repulsion') || differs('length') || differs('from')) heat = .5;
+  if (SLIDER_KEYS.some(differs)) heat = .5;
   if (differs('alone')) heat = .6;
   if (differs('mode')) heat = .9;
-  if (!heat) return;
+  if (!heat) {
+    if (differs('query')) light(graph, graph.focus);
+    return;
+  }
   applyOptions(graph);
   placeNewcomers(graph);
-  warm(graph, heat);
+  // A graph with nothing shown has nothing to move: warming it would only ask for empty frames.
+  if (graph.liveNodes.length) warm(graph, heat);
 }
 
-/** Sets what is bright: the circle under the pointer with its links and neighbours, or everything. */
+/** Whether `text` has the searched words; every text has no words. */
+export const hasWords = (text: string, query: string) => text.toLowerCase().includes(query.trim().toLowerCase());
+/** The words a circle is searched by: its number and its title. */
+export const wordsOf = (id: number | string, title: string) => `${typeof id === 'number' ? `#${id}` : id} ${title}`;
+
+/** Sets what is bright: the circle under the pointer with its links and neighbours, or else what is searched for, or everything. */
 export function light(graph: Graph, focus: GraphNode | null) {
   graph.focus = focus;
   let litNodes: Set<GraphNode> | null = null, litEdges: Set<GraphEdge> | null = null;
@@ -209,6 +225,10 @@ export function light(graph: Graph, focus: GraphNode | null) {
       if (!e.on) continue;
       litEdges.add(e); litNodes.add(e.a); litNodes.add(e.b);
     }
+  } else if (graph.options.query.trim()) {
+    const found = new Set(graph.liveNodes.filter((n) => hasWords(wordsOf(n.id, n.title), graph.options.query)));
+    litNodes = found;
+    litEdges = new Set(graph.liveEdges.filter((e) => found.has(e.a) && found.has(e.b)));
   }
   for (const n of graph.nodes) n.litTo = !litNodes || litNodes.has(n) ? 1 : 0;
   for (const e of graph.edges) { e.litTo = !litEdges || litEdges.has(e) ? 1 : 0; e.hiTo = focus && litEdges?.has(e) ? 1 : 0; }

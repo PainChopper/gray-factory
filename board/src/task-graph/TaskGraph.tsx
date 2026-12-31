@@ -5,6 +5,8 @@ import type { BoardSnapshot } from '../model';
 import type { GraphMemory } from './carry';
 import { createGraphView, type GraphView } from './graph';
 import { graphData } from './graphData';
+import { TaskGraphPanels } from './TaskGraphPanels';
+import type { PanelMemory, TaskRow } from './panels';
 import { ROLE_COLORS } from './stateShapes';
 import { countLine, type Counts, type TipInfo } from './tip';
 
@@ -12,6 +14,8 @@ interface TaskGraphProps {
   board: BoardSnapshot;
   /** Where the circles were left, kept by the page. */
   memory: GraphMemory;
+  /** The search and the sliders, kept by the page too. */
+  panels: PanelMemory;
   /** A double click or a double tap on a circle. */
   onOpen: (address: BoardAddress) => void;
 }
@@ -22,7 +26,7 @@ const MODES = [
 ] as const;
 
 /** The graph of the tasks of the board, as the board is now. */
-export function TaskGraph({ board, memory, onOpen }: TaskGraphProps) {
+export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
   const { tasks, tickets, links, taskLinks } = board;
   const data = useMemo(() => graphData({ tasks, tickets, links, taskLinks }), [tasks, tickets, links, taskLinks]);
   // The graph is made once, of the first data; the later ones are given to `update`.
@@ -35,6 +39,13 @@ export function TaskGraph({ board, memory, onOpen }: TaskGraphProps) {
   const openRef = useRef(onOpen);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [tip, setTip] = useState<TipInfo | null>(null);
+  const [values, setValues] = useState(panels.read);
+  const [rows, setRows] = useState<TaskRow[]>([]);
+  /** The task that is lit in the graph. */
+  const [hot, setHot] = useState<{ taskId: number | null; reveal: boolean }>({ taskId: null, reveal: false });
+  const tableRef = useRef<HTMLDivElement>(null);
+  /** The row button that had the focus before new rows: moving a row takes the focus off it. */
+  const focused = useRef<HTMLElement | null>(null);
 
   useLayoutEffect(() => {
     openRef.current = onOpen;
@@ -43,15 +54,32 @@ export function TaskGraph({ board, memory, onOpen }: TaskGraphProps) {
   useEffect(() => {
     // Both elements are drawn at every render.
     const view = createGraphView({
-      canvas: canvasRef.current!, tip: tipRef.current!, data: first, memory,
-      onTip: setTip, onCounts: setCounts, onOpen: (address) => openRef.current(address), onError: (error) => setFailure({ error }),
+      canvas: canvasRef.current!, tip: tipRef.current!, data: first, memory, values: panels.read(),
+      onTip: setTip, onCounts: setCounts, onFocus: (taskId, reveal) => setHot({ taskId, reveal }),
+      onRows: (next) => {
+        const active = document.activeElement;
+        focused.current = active instanceof HTMLElement && tableRef.current?.contains(active) ? active : null;
+        setRows(next);
+      },
+      onOpen: (address) => openRef.current(address), onError: (error) => setFailure({ error }),
     });
     viewRef.current = view;
     return () => {
       view.destroy();
       viewRef.current = null;
     };
-  }, [first, memory]);
+  }, [first, memory, panels]);
+
+  useEffect(() => {
+    panels.write(values);
+    viewRef.current?.setValues(values);
+  }, [panels, values]);
+
+  useLayoutEffect(() => {
+    const button = focused.current;
+    focused.current = null;
+    if (button?.isConnected && button !== document.activeElement) button.focus({ preventScroll: true });
+  }, [rows]);
 
   useEffect(() => {
     viewRef.current?.update(data);
@@ -82,34 +110,53 @@ export function TaskGraph({ board, memory, onOpen }: TaskGraphProps) {
           Fit
         </button>
       </div>
-      <div className="graph-stage">
-        <canvas ref={canvasRef} role="img" aria-label="Graph of the tasks and the links between them" />
-        {counts?.visible === 0 && (
-          <div className="graph-none">{counts.tasks === 0 ? 'The board has no tasks yet.' : 'Nothing to draw: no task is linked to another.'}</div>
-        )}
-        <div ref={tipRef} className={tip ? 'graph-tip on' : 'graph-tip'} role="tooltip">
-          {tip && (
-            <>
-              <div className="graph-tip-head">
-                <b>{tip.number}</b>
-                {tip.role && (
-                  <span className="graph-tip-role" style={{ background: ROLE_COLORS[tip.role] }}>
-                    {tip.role}
-                  </span>
-                )}
-                <StatePill state={tip.state} />
-              </div>
-              <div className="graph-tip-title">{tip.title}</div>
-              <div className="graph-tip-more">
-                {tip.lines.map((line) => (
-                  <div key={line}>{line}</div>
-                ))}
-              </div>
-            </>
-          )}
+      <div className="graph-body">
+        <div className="graph-main">
+          <div className="graph-stage">
+            <canvas ref={canvasRef} role="img" aria-label="Graph of the tasks and the links between them" />
+            {counts?.visible === 0 && (
+              <div className="graph-none">{counts.tasks === 0 ? 'The board has no tasks yet.' : 'Nothing to draw: no task is linked to another.'}</div>
+            )}
+            <div ref={tipRef} className={tip ? 'graph-tip on' : 'graph-tip'} role="tooltip">
+              {tip && (
+                <>
+                  <div className="graph-tip-head">
+                    <b>{tip.number}</b>
+                    {tip.role && (
+                      <span className="graph-tip-role" style={{ background: ROLE_COLORS[tip.role] }}>
+                        {tip.role}
+                      </span>
+                    )}
+                    <StatePill state={tip.state} />
+                  </div>
+                  <div className="graph-tip-title">{tip.title}</div>
+                  <div className="graph-tip-more">
+                    {tip.lines.map((line) => (
+                      <div key={line}>{line}</div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+          <div className="graph-count">{counts && countLine(counts)}</div>
         </div>
+        <TaskGraphPanels
+          values={values}
+          onValues={setValues}
+          rows={rows}
+          mode={counts?.mode ?? 'tasks'}
+          hot={hot}
+          tableRef={tableRef}
+          onPoint={(taskId) => viewRef.current?.point(taskId)}
+          onUnlight={() => viewRef.current?.unlight()}
+          onLook={(taskId, coveredFrom) => {
+            const { top, bottom } = canvasRef.current!.getBoundingClientRect();
+            viewRef.current?.lookAt(taskId, Math.min(bottom, coveredFrom) - top);
+          }}
+          onOpen={(taskId) => openRef.current({ kind: 'task', taskId })}
+        />
       </div>
-      <div className="graph-count">{counts && countLine(counts)}</div>
     </>
   );
 }

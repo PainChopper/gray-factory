@@ -205,7 +205,8 @@ export function easeLooks(graph: Graph, slow: number, quick: number): boolean {
   for (const n of graph.nodes) {
     busy = ease(n, 'vis', n.on ? 1 : 0, slow) || busy;
     busy = ease(n, 'lit', n.litTo, quick) || busy;
-    busy = ease(n, 'r', n.rTo, slow, .02) || busy;
+    // A circle that is not drawn takes its size at once: growing it unseen would only ask for empty frames.
+    busy = ease(n, 'r', n.rTo, n.on || n.vis ? slow : 1, .02) || busy;
     if (ease(n, 'labelA', n.on ? n.labelTo : 0, quick, .02)) busy = true;
     else if (n.next && n.labelA === 0) { n.side = n.next.side; n.labelTo = n.next.strength; n.next = null; busy = true; }
   }

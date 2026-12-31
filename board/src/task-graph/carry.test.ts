@@ -129,3 +129,13 @@ test('the light does not go over to a circle that is hidden now: nothing stays d
     assert.ok(carried.nodes.every((n) => n.litTo === 1) && carried.edges.every((e) => e.litTo === 1 && e.hiTo === 0), name);
   }
 });
+
+test('a layout that was left with other settings of the forces is warmed', () => {
+  const left = layoutOf(laidOut(data()));
+  const same = createGraph(data(), { query: 'task' });
+  recall(same, left);
+  assert.equal(isHot(same), false);
+  const other = createGraph(data(), { repulsion: 2 });
+  recall(other, left);
+  assert.equal(isHot(other), true);
+});

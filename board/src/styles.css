@@ -756,3 +756,67 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 :root:has(.graph-window[open]){overflow:hidden}
 .graph-window{overscroll-behavior:none;touch-action:none}
 @media (prefers-reduced-motion:reduce){.graph-tip{transition:none}}
+/* The panels of the task graph: beside the graph, so that it keeps to what they leave free. */
+.graph-body{flex:1;min-height:0;display:flex}
+.graph-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.graph-side{flex:none;width:396px;min-height:0;display:flex;padding:0 16px 16px 0}
+.graph-side:not(:has(details[open])){width:206px}
+.graph-panels{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.graph-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 28px #0006;min-height:0;flex:none}
+.graph-tasks:has([open]){display:flex;flex-direction:column;flex:0 1 auto;min-height:180px;overflow:hidden}
+.graph-tasks>details{flex:none}
+.graph-panel summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:.78em;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600;border-radius:var(--radius);user-select:none;-webkit-user-select:none}
+.graph-panel summary::-webkit-details-marker{display:none}
+.graph-panel summary:hover{color:var(--ink)}
+.graph-panel summary::after{content:"";width:7px;height:7px;margin-left:auto;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(-45deg);transition:transform .18s}
+.graph-panel[open]>summary::after,.graph-panel [open]>summary::after{transform:rotate(45deg)}
+.graph-panel summary b{font:600 1.1em var(--mono);letter-spacing:0;color:var(--ink)}
+.graph-panel :focus-visible{outline:2px solid var(--accent);outline-offset:-1px}
+.graph-set{padding:2px 14px 14px;display:grid;gap:12px}
+.graph-search{width:100%;height:36px;padding:0 12px;font:inherit;color:var(--ink);color-scheme:dark;background:var(--panel2);border:1px solid var(--line);border-radius:9px}
+.graph-search::placeholder{color:#7f8c90}
+.graph-found{margin:-6px 0 0;font-size:.84em;color:var(--muted)}
+.graph-found:empty{margin:-12px 0 0}
+.graph-row{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:.92em}
+.graph-row output{font:600 .95em var(--mono);color:var(--accent)}
+.graph-row input{grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%;height:18px;margin:0;background:transparent;cursor:pointer}
+.graph-row input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent) var(--p),#38434a var(--p))}
+.graph-row input::-moz-range-track{height:4px;border-radius:2px;background:#38434a}
+.graph-row input::-moz-range-progress{height:4px;border-radius:2px;background:var(--accent)}
+.graph-row input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--panel)}
+.graph-row input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--ink)}
+.graph-check{display:flex;align-items:center;gap:9px;font-size:.92em;cursor:pointer}
+.graph-check input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+.graph-legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding-top:11px;border-top:1px solid var(--line);font-size:.82em;color:var(--muted)}
+.graph-legend span{display:inline-flex;align-items:center;gap:6px}
+.graph-legend i{width:9px;height:9px;border-radius:50%}
+.graph-table{position:relative;overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y;border-top:1px solid var(--line)}
+.graph-table table{width:100%;border-collapse:collapse;font-size:.88em}
+.graph-table th{position:sticky;top:0;z-index:1;background:var(--panel);text-align:left;font-weight:600;font-size:.86em;color:var(--muted);padding:7px 6px;box-shadow:inset 0 -1px var(--line)}
+.graph-table td{padding:6px;vertical-align:top;border-top:1px solid #2e373c88}
+.graph-table tr:first-child td{border-top:0}
+.graph-table th:first-child,.graph-table td:first-child{padding-left:14px}
+.graph-table th:last-child,.graph-table td:last-child{padding-right:14px;text-align:right}
+.graph-table td:first-child{font:600 1em var(--mono);color:var(--muted)}
+.graph-table td:last-child{font-family:var(--mono)}
+.graph-table td button{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.graph-table .pill{padding:1px 7px 1px 5px;font-size:10.5px}
+.graph-table tbody tr{cursor:pointer;touch-action:manipulation}
+.graph-table tbody tr.hot td{background:#4fc9c01f}
+.graph-table tbody tr.hot td:first-child{color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
+.graph-no-rows{padding:12px 14px;color:var(--muted);font-style:italic}
+/* Where the open panels would take more than a third of the width they lie at the bottom, over the graph when open. */
+@media (max-width:1190px){
+  .graph-body{flex-direction:column}
+  .graph-count{padding-bottom:6px}
+  .graph-side,.graph-side:not(:has(details[open])){position:relative;width:auto;height:54px;padding:0}
+  .graph-panels{position:absolute;right:10px;bottom:max(8px,env(safe-area-inset-bottom));width:min(400px,calc(100% - 20px));gap:8px;overflow:visible}
+  .graph-panels:not(:has(details[open])){flex-direction:row}
+  /* Folded, they stand under the graph and throw no shadow on it. */
+  .graph-panels:not(:has(details[open])) .graph-panel{flex:1;box-shadow:none}
+  .graph-tasks:has([open]){min-height:0;max-height:min(52vh,calc(100vh - 230px))}
+  .graph-set{max-height:min(52vh,calc(100vh - 230px));overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+  .graph-panel summary{padding:11px 14px}
+}
+@media (max-width:600px){.graph-panels{left:10px;width:auto}}
+@media (prefers-reduced-motion:reduce){.graph-panel summary::after{transition:none}}

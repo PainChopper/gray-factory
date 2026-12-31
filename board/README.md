@@ -101,6 +101,7 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 | Review drafts of all tasks | `useReviews`, called by `App` |
 | Which of the two windows is open, the settings or the graph | `App` |
 | Where the circles of the graph were left | A map held by `App`; `graph.ts` reads and writes it |
+| The search and the sliders of the graph | A memory made by `createPanelMemory`, held by `App`; `TaskGraph` reads and writes it |
 | Whether the task graph is switched on | `useSwitch`, called by `App`; kept in the cookie `gf-task-graph` |
 | The choice about the New Year look | `useNewYear`, called by `App`; kept in the cookie `gf-new-year` |
 | Tree or kanban, full screen, `Show all links` | `TaskDetail`; `Show all links` is kept in `localStorage` |
@@ -128,6 +129,17 @@ The open graph follows the polling. With the same circles and links only their l
 comes in beside its neighbours and the graph is warmed a little. Where the circles were left is kept by `App` for both
 views while the page is open (`carry.ts`): the next opening shows them there. The camera is not kept. A failure in a frame
 or in a handler stops the graph and goes to the error boundary around it.
+
+Beside the graph stand two panels (`TaskGraphPanels.tsx`). `Settings` has the search by number and title, the sliders
+of the forces and of the threshold of the links through tickets, `Show tasks without links` and the legend of the lines.
+`Tasks` is the table of the shown tasks, the ones with more links first; with the tickets shown, the words of a ticket
+find its task. A row under the pointer or with the focus lights its task, a click or `Enter` brings it to the middle, a
+double click or `Shift+Enter` opens it, and the task under the pointer in the graph marks its row. The search dims what
+does not have the words; `Esc` clears it first and closes the window next. With less motion the forces are worked out
+once a slider has rested. `App` keeps the values of the panels while the page is open (`panels.ts`), not in a cookie.
+
+The canvas takes what the panels leave, so the camera and `Fit` keep clear of them. In a window up to 1190 px wide they
+stand under the graph, folded, and open one at a time over its lower part.
 
 `TaskGraph.tsx` draws the window around a canvas. `graph.ts` runs the frames, which stop when nothing moves, and takes the
 mouse and the fingers; `forces.ts` places the circles, `camera.ts` scales and frames them, `labels.ts` places the names,

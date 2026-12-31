@@ -3,9 +3,10 @@ import type { BoardAddress } from '../boardAddress.ts';
 import { createTaps, dropRestOfTap } from '../components/treeTouch.ts';
 import { carryOver, layoutOf, recall, type GraphMemory } from './carry.ts';
 import { clampK, ease, frameOf, worldAt, zoomAt, type Camera } from './camera.ts';
-import { createGraph, dragTo, foldIn, isHot, light, otherEnd, setOptions, settle, startLayout, tick, type GraphNode, type GraphOptions } from './forces.ts';
+import { createGraph, SLIDER_KEYS, dragTo, familyOf, foldIn, isHot, light, otherEnd, setOptions, settle, startLayout, tick, type GraphNode, type GraphOptions } from './forces.ts';
 import type { GraphData } from './graphData.ts';
 import { placeLabels } from './labels.ts';
+import type { PanelValues, TaskRow } from './panels.ts';
 import { clamp } from './numbers.ts';
 import { createPainter, drawGraph, easeLooks, labelSizes } from './paint.ts';
 import { tipOf, tipPlace, type Counts, type TipInfo } from './tip.ts';
@@ -13,6 +14,8 @@ import { tipOf, tipPlace, type Counts, type TipInfo } from './tip.ts';
 const TICK = 1000 / 60;
 /** A window no wider than this is that of a phone. */
 const PHONE = 760;
+/** With less motion the forces are worked out when a slider has stood for this long. */
+const SLIDER_PAUSE = 300;
 
 export interface GraphViewParts {
   canvas: HTMLCanvasElement;
@@ -21,11 +24,17 @@ export interface GraphViewParts {
   data: GraphData;
   /** Where the circles were left: read when a mode is shown, written when it is left. */
   memory: GraphMemory;
+  /** What the panels are set to when the graph is made; later changes come by `setValues`. */
+  values: PanelValues;
   /** The graph has failed and stopped: it is to be taken away. */
   onError: (error: unknown) => void;
   /** The circle the tooltip is about, or nothing. */
   onTip: (info: TipInfo | null) => void;
   onCounts: (counts: Counts) => void;
+  /** All tasks of the board as they are shown now, for the table; told along with the counts. */
+  onRows: (rows: TaskRow[]) => void;
+  /** The task whose circles are lit; `reveal`: it was pointed at in the graph, and its row is to be brought into sight. */
+  onFocus: (taskId: number | null, reveal: boolean) => void;
   /** A double click or a double tap on a circle. */
   onOpen: (address: BoardAddress) => void;
 }
@@ -34,6 +43,13 @@ export interface GraphView {
   /** Takes what the board holds now. The circles stay where they are; new ones come in beside their neighbours. */
   update: (data: GraphData) => void;
   setMode: (mode: GraphOptions['mode']) => void;
+  setValues: (values: PanelValues) => void;
+  /** Lights a task as the pointer on its circle does, but with no tooltip; nothing takes away only that light. */
+  point: (taskId: number | null) => void;
+  /** Takes away the light and the tooltip, whoever has put them there. */
+  unlight: () => void;
+  /** Brings a task to the middle of the top `height` pixels of the canvas. */
+  lookAt: (taskId: number, height: number) => void;
   /** Shows everything and keeps it in view. */
   fit: () => void;
   /** To be called when the tooltip has got another content: its size has changed. */
@@ -47,11 +63,11 @@ type Grab = { node: GraphNode; dx: number; dy: number; moved: boolean } | { node
 
 const addressOfNode = (n: GraphNode): BoardAddress => (n.kind === 'task' ? { kind: 'task', taskId: n.id } : { kind: 'ticket', ticketId: n.id, tab: null });
 
-export function createGraphView({ canvas, tip, data: first, memory, onError, onTip, onCounts, onOpen }: GraphViewParts): GraphView {
+export function createGraphView({ canvas, tip, data: first, memory, values, onError, onTip, onCounts, onRows, onFocus, onOpen }: GraphViewParts): GraphView {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No 2d context for the graph');
   let data = first, dataText = JSON.stringify(first);
-  let graph = createGraph(data);
+  let graph = createGraph(data, values);
   const painter = createPainter(context, 1, () => document.createElement('canvas'));
   const cam: Camera = { x: 0, y: 0, k: 1 };
   const size = { w: 0, h: 0 };
@@ -66,6 +82,10 @@ export function createGraphView({ canvas, tip, data: first, memory, onError, onT
   /** A wheel zoom on its way. */
   let zoom: { k: number; sx: number; sy: number } | null = null;
   let tipNode: GraphNode | null = null;
+  /** The circle that `point` has lit, until the mouse or a finger on the canvas takes the light over. */
+  let pointed: GraphNode | null = null;
+  /** The values of the panels that wait for a slider to stop, with their timer. */
+  let waiting: { values: PanelValues; timer: number } | null = null;
 
   /** A failure in a frame or a handler would leave a graph that stands still without a word: it stops and tells. */
   const guard = <A extends unknown[]>(run: (...args: A) => void) => (...args: A) => {
@@ -79,6 +99,7 @@ export function createGraphView({ canvas, tip, data: first, memory, onError, onT
 
   function stop() {
     listening.abort();
+    window.clearTimeout(waiting?.timer);
     observer.disconnect();
     window.cancelAnimationFrame(frameAsked);
     frameAsked = 0;
@@ -102,7 +123,10 @@ export function createGraphView({ canvas, tip, data: first, memory, onError, onT
       links: graph.edges.filter((e) => e.on && e.kind !== 'member' && e.kind !== 'ticket').length,
       tickets: graph.liveNodes.length - visible,
     });
+    onRows(graph.tasks.map((t) => ({ id: t.id, title: t.title, state: t.state, links: t.degree, on: t.on, tickets: t.tickets.map(({ id, title }) => ({ id, title })) })));
   }
+
+  const tellFocus = (reveal: boolean) => onFocus(graph.focus && familyOf(graph.focus).id, reveal);
 
   function placeTip() {
     const n = tipNode;
@@ -121,10 +145,51 @@ export function createGraphView({ canvas, tip, data: first, memory, onError, onT
     onTip(n && tipOf(n));
   }
 
-  function setFocus(n: GraphNode | null) {
+  function setFocus(n: GraphNode | null, reveal = true) {
+    pointed = null;
     if (n === graph.focus) return;
     light(graph, n);
+    tellFocus(reveal);
     labelsDue = 0;
+    wake();
+  }
+
+  function applyValues(next: PanelValues) {
+    const before = graph.options;
+    setOptions(graph, next);
+    if (!started || JSON.stringify(graph.options) === JSON.stringify(before)) return;
+    // The circle under the pointer may have gone, or have other links now.
+    showTip(tipNode && graph.focus);
+    tellFocus(false);
+    showCounts();
+    labelsDue = 0;
+    wake();
+  }
+
+  function setValues(next: PanelValues) {
+    window.clearTimeout(waiting?.timer);
+    waiting = null;
+    const { query } = graph.options;
+    if (!lessMotion.matches || SLIDER_KEYS.every((key) => next[key] === graph.options[key])) {
+      applyValues(next);
+      return;
+    }
+    // The search does not move anything, so it need not wait.
+    if (next.query !== query) applyValues({ ...graph.options, query: next.query });
+    const timer = window.setTimeout(guard(() => {
+      waiting = null;
+      applyValues(next);
+    }), SLIDER_PAUSE);
+    waiting = { values: next, timer };
+  }
+
+  /** Keeps the camera where the reader can see the task: the panels of a small window lie over the lower part. */
+  function lookAt(taskId: number, height: number) {
+    const t = graph.tasks.find((task) => task.id === taskId);
+    if (!started || !t?.on) return;
+    follow = false; zoom = null;
+    const k = Math.max(cam.k, 1);
+    glide = { k, x: size.w / 2 - t.x * k, y: height / 2 - t.y * k };
     wake();
   }
 
@@ -190,7 +255,7 @@ export function createGraphView({ canvas, tip, data: first, memory, onError, onT
     startLayout(graph, size);
     Object.assign(cam, frameOf(graph.liveNodes, view(), narrow()));
     // With less motion too: the first frame settles the forces unseen, so that a later warming moves the circles as little.
-    foldIn(graph);
+    if (graph.liveNodes.length) foldIn(graph);
   }
 
   /** Keeps where the circles stand, or, while they are on the way, where they would come to rest. */
@@ -228,10 +293,12 @@ export function createGraphView({ canvas, tip, data: first, memory, onError, onT
       if (!press.node) press = null;
     }
     tapped = node(tapped);
+    pointed = node(pointed);
     if (tipNode) {
       const told = find(tipNode);
       showTip(told?.on ? told : null);
     }
+    tellFocus(false);
     if (!started) return;
     // Nothing to lay out in a graph without links: it would only ask for empty frames.
     if (isNew && graph.liveNodes.length) layOut();
@@ -344,7 +411,8 @@ export function createGraphView({ canvas, tip, data: first, memory, onError, onT
       if (event.pointerType === 'touch') return;
       const n = nodeAt(place, false);
       canvas.classList.toggle('over', n !== null);
-      if (n !== graph.focus) { setFocus(n); showTip(n); }
+      pointed = null;
+      if (n !== graph.focus || n !== tipNode) { setFocus(n); showTip(n); }
       return;
     }
     pointers.set(event.pointerId, place);
@@ -444,10 +512,24 @@ export function createGraphView({ canvas, tip, data: first, memory, onError, onT
       setOptions(graph, { mode });
       const left = memory.get(mode);
       if (left) recall(graph, left);
+      tellFocus(false);
       showCounts();
       labelsDue = 0;
       wake();
     }),
+    setValues: guard(setValues),
+    point: guard((taskId: number | null) => {
+      if (taskId === null && (!pointed || pointed !== graph.focus)) return;
+      const t = graph.tasks.find((task) => task.id === taskId && task.on) ?? null;
+      showTip(null);
+      setFocus(t, false);
+      pointed = t;
+    }),
+    unlight: guard(() => {
+      showTip(null);
+      setFocus(null, false);
+    }),
+    lookAt: guard(lookAt),
     fit: guard(() => {
       follow = true; zoom = null;
       labelsDue = 0;
@@ -456,6 +538,9 @@ export function createGraphView({ canvas, tip, data: first, memory, onError, onT
     placeTip: guard(placeTip),
     destroy() {
       // A graph that has failed has stopped already, and its places are not worth keeping.
+      if (signal.aborted) return;
+      // The places are kept with the settings the reader has left: a slider that has just moved counts.
+      if (waiting) guard(applyValues)(waiting.values);
       if (signal.aborted) return;
       stop();
       guard(remember)();

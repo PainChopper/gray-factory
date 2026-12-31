@@ -1,13 +1,16 @@
 // What of a graph goes over to the next one: to the graph of a new answer of the board, and to the next opening.
-import { createGraph, light, placeNewcomers, warm, type Graph, type GraphNode, type GraphOptions } from './forces.ts';
+import { createGraph, FORCE_KEYS, light, placeNewcomers, warm, type Graph, type GraphNode, type GraphOptions } from './forces.ts';
 import type { GraphData } from './graphData.ts';
 
 /** The warmth of a graph that has got another set of circles or links: the neighbours of a newcomer give way a little. */
 const JOIN_HEAT = .1;
+/** The warmth of a layout that was left with other settings of the forces: the same as a slider gives. */
+const SETTINGS_HEAT = .5;
 
-/** Where the shown circles of one mode stood, and which circles and links were shown. */
+/** Where the shown circles of one mode stood, which circles and links were shown and what the forces were set to. */
 export interface Layout {
   shown: string;
+  forces: string;
   places: Map<string, [number, number]>;
 }
 /** The layouts that outlive the graph, for as long as their owner keeps them. */
@@ -19,15 +22,17 @@ const ends = (a: GraphNode, b: GraphNode) => [keyOf(a), keyOf(b)].sort().join(' 
 /** Names the shown circles and links, whatever their looks: the same words mean that the forces have nothing to do. */
 const shownOf = (graph: Graph) => [...graph.liveNodes.map(keyOf).sort(), ...graph.liveEdges.map((e) => ends(e.a, e.b)).sort()].join('\n');
 
+const forcesOf = ({ options }: Graph) => FORCE_KEYS.map((key) => options[key]).join();
+
 export function layoutOf(graph: Graph): Layout {
-  return { shown: shownOf(graph), places: new Map(graph.liveNodes.map((n) => [keyOf(n), [n.x, n.y]])) };
+  return { shown: shownOf(graph), forces: forcesOf(graph), places: new Map(graph.liveNodes.map((n) => [keyOf(n), [n.x, n.y]])) };
 }
 
 /**
  * Puts the circles where the layout has them; one that it does not know comes in beside its neighbours. False when it
  * knows none of the shown ones, and then nothing is changed.
  */
-export function recall(graph: Graph, { shown, places }: Layout): boolean {
+export function recall(graph: Graph, { shown, forces, places }: Layout): boolean {
   if (!graph.liveNodes.some((n) => places.has(keyOf(n)))) return false;
   for (const n of graph.liveNodes) {
     const place = places.get(keyOf(n));
@@ -38,7 +43,8 @@ export function recall(graph: Graph, { shown, places }: Layout): boolean {
   }
   graph.heat = 0;
   placeNewcomers(graph);
-  if (shownOf(graph) !== shown) warm(graph, JOIN_HEAT);
+  if (forcesOf(graph) !== forces) warm(graph, SETTINGS_HEAT);
+  else if (shownOf(graph) !== shown) warm(graph, JOIN_HEAT);
   return true;
 }
 

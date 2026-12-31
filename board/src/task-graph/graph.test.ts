@@ -4,6 +4,7 @@ import type { BoardAddress } from '../boardAddress.ts';
 import type { GraphMemory } from './carry.ts';
 import { createGraphView } from './graph.ts';
 import type { GraphData } from './graphData.ts';
+import { DEFAULT_VALUES, type PanelValues, type TaskRow } from './panels.ts';
 
 // The window of the browser, as much of it as the graph asks for. Less motion, so a frame puts everything at its goal.
 const frames = new Map<number, (now: number) => void>();
@@ -11,6 +12,13 @@ let asked = 0, now = 0, observers = 0;
 let observed = () => {};
 /** The reader has asked for less motion. */
 let lessMotion = true;
+/** The timers of the window: they run when the test lets the time pass. */
+const timers = new Map<number, { at: number; run: () => void }>();
+let timerIds = 0, clock = 0;
+function pass(ms: number) {
+  clock += ms;
+  for (const [id, timer] of timers) if (timer.at <= clock) { timers.delete(id); timer.run(); }
+}
 
 /** A 2d context that draws nothing and notes where the pictures of the names, those with outlined text, are put. */
 function createContext(drawn: string[], canvas: { isName?: boolean } = {}) {
@@ -31,6 +39,8 @@ Object.assign(globalThis, {
     matchMedia: () => Object.assign(new EventTarget(), { matches: lessMotion }),
     requestAnimationFrame: (f: (now: number) => void) => { frames.set(++asked, f); return asked; },
     cancelAnimationFrame: (id: number) => { frames.delete(id); },
+    setTimeout: (run: () => void, ms: number) => { timers.set(++timerIds, { at: clock + ms, run }); return timerIds; },
+    clearTimeout: (id: number) => { timers.delete(id); },
   }),
   Path2D: class {},
   document: { createElement: () => { const canvas: { isName?: boolean; getContext: () => object } = { getContext: () => createContext([], canvas) }; return canvas; } },
@@ -65,7 +75,7 @@ const linked = (ids: number[], state: 'NEW' | 'DONE' = 'NEW'): GraphData => ({
 });
 
 /** A view of two linked tasks, at rest. */
-function open(memory: GraphMemory = new Map()) {
+function open(memory: GraphMemory = new Map(), values: PanelValues = DEFAULT_VALUES, data: GraphData = linked([1, 2])) {
   const drawn: string[] = [], opened: BoardAddress[] = [], failures: unknown[] = [];
   const context = createContext(drawn);
   // As much of an element as the graph asks for.
@@ -78,12 +88,16 @@ function open(memory: GraphMemory = new Map()) {
   });
   const tip = { offsetWidth: 0, offsetHeight: 0, style: {} };
   assert.ok(standsFor<HTMLCanvasElement>(canvas, 'getContext') && standsFor<HTMLElement>(tip, 'style'));
-  let about: string | null = null, said = '';
+  let about: string | null = null, said = '', rows: TaskRow[] = [];
+  const lit: (number | null)[] = [];
   const view = createGraphView({
     canvas,
     tip,
-    data: linked([1, 2]),
+    data,
     memory,
+    values,
+    onRows: (next) => { rows = next; },
+    onFocus: (taskId) => lit.push(taskId),
     onError: (error) => failures.push(error),
     onTip: (info) => { about = info?.number ?? null; said = info?.title ?? ''; },
     onCounts: () => {},
@@ -118,7 +132,7 @@ function open(memory: GraphMemory = new Map()) {
   const tap = (at: number[]) => { pointer('pointerdown', at, 1, 'touch'); pointer('pointerup', at, 1, 'touch'); send('touchend'); rest(); };
   const isNear = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 8;
 
-  return { view, canvas, context, drawn, opened, failures, send, pointer, find, wheel, tap, isNear, tip: () => about, title: () => said };
+  return { view, canvas, context, drawn, opened, failures, send, pointer, find, wheel, tap, isNear, tip: () => about, title: () => said, rows: () => rows, lit };
 }
 
 test('Fit shows everything again and places the names for the new scale', () => {
@@ -322,4 +336,100 @@ test('a destroyed view asks for no frame and hears nothing', () => {
   assert.equal(frames.size, 0);
   assert.equal(tip(), null);
   assert.deepStrictEqual(opened, []);
+});
+
+/** Three linked tasks and one without links. */
+const withLonely = (): GraphData => ({ ...linked([1, 2, 3]), tasks: [1, 2, 3, 4].map((id) => ({ id, title: `Task ${id}`, state: 'NEW' })) });
+
+test('a graph without links is opened without a single empty frame', () => {
+  const lonely: GraphData = { ...linked([1]), tasks: [1, 2].map((id) => ({ id, title: `Task ${id}`, state: 'NEW' })) };
+  const before = asked;
+  lessMotion = false;
+  const { view } = open(new Map(), DEFAULT_VALUES, lonely);
+  lessMotion = true;
+  assert.ok(asked - before < 5, `${asked - before} frames`);
+  view.destroy();
+});
+
+test('the settings of the panels change what is shown and are told to the table', () => {
+  const { view, rows } = open(new Map(), DEFAULT_VALUES, withLonely());
+  const shown = () => rows().filter((row) => row.on).map((row) => row.id);
+  assert.deepStrictEqual(shown(), [1, 2, 3]);
+  view.setValues({ ...DEFAULT_VALUES, alone: true });
+  rest();
+  assert.deepStrictEqual(shown(), [1, 2, 3, 4]);
+  view.destroy();
+});
+
+test('with less motion the forces wait for the slider to stop, the search does not wait', () => {
+  const { view, find, drawn } = open();
+  const before = find('#2');
+  view.setValues({ ...DEFAULT_VALUES, length: 120 });
+  pass(200);
+  view.setValues({ ...DEFAULT_VALUES, length: 200 });
+  rest();
+  pass(200);
+  rest();
+  assert.deepStrictEqual(find('#2'), before);
+  drawn.length = 0;
+  pass(200);
+  rest();
+  assert.ok(Math.hypot(find('#2')[0] - before[0], find('#2')[1] - before[1]) > 20, 'the slider has moved nothing');
+  view.destroy();
+});
+
+test('a slider that has just moved counts when the graph is closed', () => {
+  const memory: GraphMemory = new Map();
+  const first = open(memory);
+  const values = { ...DEFAULT_VALUES, length: 200 };
+  first.view.setValues(values);
+  first.view.destroy();
+  const kept = memory.get('tasks')!;
+  const [a, b] = [...kept.places.values()];
+  assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) > 150, 'the places are those of the former length');
+});
+
+test('a task pointed at from the table is lit, and looking at it brings it to the middle of the given height', () => {
+  const { view, find, tip, lit, pointer } = open();
+  view.point(2);
+  rest();
+  assert.equal(lit.at(-1), 2);
+  assert.equal(tip(), null);
+  view.lookAt(2, 200);
+  rest();
+  const at = find('#2');
+  assert.ok(Math.hypot(at[0] - W / 2, at[1] - 100) < 8, `at ${at}`);
+  pointer('pointermove', at);
+  assert.equal(lit.at(-1), 2);
+  view.destroy();
+});
+
+test('the table takes away only its own light: a tap or the mouse on the canvas takes it over', () => {
+  const cases = [
+    { by: 'a tap on the pointed circle', number: '#2', act: (v: ReturnType<typeof open>, at: number[]) => v.tap(at) },
+    { by: 'a tap on another circle', number: '#1', act: (v: ReturnType<typeof open>, at: number[]) => v.tap(at) },
+    { by: 'the mouse over the pointed circle', number: '#2', act: (v: ReturnType<typeof open>, at: number[]) => { v.pointer('pointermove', at); rest(); } },
+  ];
+  for (const { by, number, act } of cases) {
+    const opened = open();
+    const at = opened.find(number);
+    opened.view.point(2);
+    rest();
+    act(opened, at);
+    opened.view.point(null);
+    rest();
+    assert.equal(opened.tip(), number, by);
+    assert.notStrictEqual(opened.lit.at(-1), null, by);
+    opened.view.destroy();
+  }
+});
+
+test('the light of the table goes with it, also after new data of the board', () => {
+  const { view, lit } = open();
+  view.point(2);
+  view.update(linked([1, 2], 'DONE'));
+  rest();
+  view.point(null);
+  assert.equal(lit.at(-1), null);
+  view.destroy();
 });

@@ -158,3 +158,27 @@ test('a dragged circle stays where it is put while the others give way, and a ta
     assert.deepStrictEqual([node.x, node.y], [400, -200]);
   }
 });
+
+test('the search lights what has the words and moves nothing; the pointer comes before it', () => {
+  const graph = createGraph(sample());
+  startLayout(graph);
+  const places = graph.liveNodes.map((n) => [n.x, n.y]);
+  setOptions(graph, { query: '  TASK 2 ' });
+  assert.equal(isHot(graph), false);
+  assert.deepStrictEqual(graph.liveNodes.map((n) => [n.x, n.y]), places);
+  const lit = () => graph.tasks.filter((t) => t.on && t.litTo).map((t) => t.id);
+  assert.deepStrictEqual(lit(), [2, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+  light(graph, graph.tasks[29 - 1]);
+  assert.ok(lit().includes(29) && !lit().includes(20));
+  light(graph, null);
+  setOptions(graph, { query: '#3' });
+  assert.deepStrictEqual(lit(), [3]);
+  setOptions(graph, { query: '' });
+  assert.ok(graph.nodes.every((n) => n.litTo === 1));
+});
+
+test('a setting changed in a graph with nothing to show asks for no motion', () => {
+  const graph = createGraph({ tasks: [{ id: 1, title: 'Alone', state: 'NEW' }], tickets: [], taskEdges: [], ticketEdges: [] });
+  setOptions(graph, { repulsion: 2 });
+  assert.equal(isHot(graph), false);
+});
