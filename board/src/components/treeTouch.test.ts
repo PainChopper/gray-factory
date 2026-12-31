@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createHold, followFingers, HOLD_TIME, isDoubleTap, startPinch, type Point } from './treeTouch.ts';
+import { createHold, createTaps, followFingers, HOLD_TIME, startPinch, type Point } from './treeTouch.ts';
 import { MAX_SCALE, MIN_SCALE, type ViewTransform } from './treeViewportMath.ts';
 
 const view: ViewTransform = { x: 40, y: -30, scale: 1 };
@@ -59,13 +59,35 @@ test('fingers that meet in one point do not break the zoom', () => {
   assert.strictEqual(next.scale, view.scale);
 });
 
-test('two taps in a row on one card are a double tap', () => {
-  const first = { cardId: 'T0001', time: 1000 };
-  assert.ok(isDoubleTap(first, { cardId: 'T0001', time: 1300 }));
-  assert.ok(!isDoubleTap(first, { cardId: 'T0001', time: 1600 }));
-  assert.ok(!isDoubleTap(first, { cardId: 'T0002', time: 1300 }));
-  assert.ok(!isDoubleTap(null, first));
-});
+/** What opens after these events: `[time, card]` is a tap, `dblclick` comes from the browser, `drag` is a finger that has moved. */
+function opened(events: readonly (readonly [time: number, cardId: string | null] | 'dblclick' | 'drag')[]): string[] {
+  const taps = createTaps();
+  return events.flatMap((event) => {
+    if (event === 'dblclick') return taps.doubleClick() ?? [];
+    if (event !== 'drag') return taps.tap({ time: event[0], cardId: event[1] }) ?? [];
+    taps.forget();
+    return [];
+  });
+}
+
+for (const [name, events, expected] of [
+  ['two taps on one card open it', [[1000, 'A'], [1300, 'A']], ['A']],
+  ['two slow taps open nothing', [[1000, 'A'], [1600, 'A']], []],
+  ['two taps with a drag between them open nothing', [[1000, 'A'], 'drag', [1300, 'A']], []],
+  // Safari on an iPhone: the page gets the first touch, and the second one only as a `dblclick`.
+  ['a `dblclick` after one tap opens the card', [[530, 'A'], 'dblclick'], ['A']],
+  ['a tap long before it changes nothing', [[0, 'B'], [530, 'A'], 'dblclick'], ['A']],
+  ['a browser that gives both taps and a `dblclick` opens the card once', [[1000, 'A'], [1300, 'A'], 'dblclick'], ['A']],
+  ['nor does a second `dblclick` open it again', [[530, 'A'], 'dblclick', 'dblclick'], ['A']],
+  ['nor does a quick tap after it', [[530, 'A'], 'dblclick', [900, 'A']], ['A']],
+  ['a third tap opens nothing more', [[1000, 'A'], [1200, 'A'], [1400, 'A'], 'dblclick'], ['A']],
+  ['taps on two cards open nothing', [[1000, 'A'], [1300, 'B'], 'dblclick'], []],
+  ['one more tap on the second of them opens it', [[1000, 'A'], [1300, 'B'], 'dblclick', [1600, 'B']], ['B']],
+  ['nor do a tap on a button and one on a card', [[1000, null], [1300, 'A'], 'dblclick'], []],
+  ['nor do two taps on a button', [[1000, null], [1300, null], 'dblclick'], []],
+] as const) {
+  test(name, () => assert.deepStrictEqual(opened(events), expected));
+}
 
 test('a finger that stands still opens what is under it once: when it has stood long enough, or when it is lifted sooner', async () => {
   const opened: string[] = [];

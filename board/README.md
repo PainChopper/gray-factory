@@ -115,7 +115,8 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
   object, and nothing is computed again.
 - **Fingers.** `TicketTreeView` tells a finger from a mouse by `pointerType` at each press and gives it to `useTreeTouch`.
   One finger moves the whole tree, also from a card, two fingers zoom it (`followFingers` in `treeTouch.ts`), and a double tap
-  opens what a double click does. A finger never moves a card. One that stands on an arrow for 0.4 seconds, or taps it,
+  opens what a double click does: `createTaps` tells it by two touches, or by one touch and a `dblclick`, which is all that
+  Safari on an iPhone gives. A finger never moves a card. One that stands on an arrow for 0.4 seconds, or taps it,
   opens its balloon (`createHold`); the arrow is searched for in a wider strip than for a mouse, and the balloon stays until
   the next touch outside it. `touch-action: none` on `.tree-viewport` keeps the browser
   from scrolling or zooming the page instead.
