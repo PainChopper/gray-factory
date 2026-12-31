@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { followFingers, isDoubleTap, startPinch, type Point } from './treeTouch.ts';
+import { createHold, followFingers, HOLD_TIME, isDoubleTap, startPinch, type Point } from './treeTouch.ts';
 import { MAX_SCALE, MIN_SCALE, type ViewTransform } from './treeViewportMath.ts';
 
 const view: ViewTransform = { x: 40, y: -30, scale: 1 };
@@ -65,4 +65,20 @@ test('two taps in a row on one card are a double tap', () => {
   assert.ok(!isDoubleTap(first, { cardId: 'T0001', time: 1600 }));
   assert.ok(!isDoubleTap(first, { cardId: 'T0002', time: 1300 }));
   assert.ok(!isDoubleTap(null, first));
+});
+
+test('a finger that stands still opens what is under it once: when it has stood long enough, or when it is lifted sooner', async () => {
+  const opened: string[] = [];
+  const [held, tapped, moved] = [createHold(), createHold(), createHold()];
+  held.start(() => opened.push('held'));
+  tapped.start(() => opened.push('tapped'));
+  tapped.end();
+  moved.start(() => opened.push('moved'));
+  moved.drop();
+  moved.end();
+  assert.deepStrictEqual(opened, ['tapped']);
+  await new Promise((resolve) => setTimeout(resolve, HOLD_TIME + 50));
+  assert.deepStrictEqual(opened, ['tapped', 'held']);
+  held.end();
+  assert.deepStrictEqual(opened, ['tapped', 'held']);
 });

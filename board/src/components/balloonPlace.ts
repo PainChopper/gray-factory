@@ -15,6 +15,9 @@ export interface BalloonPlace {
   maxHeight: number;
 }
 
+/** The place of a finger: it hides a circle around the point it touches, and the rest of it lies below. */
+export const fingerMark = ({ x, y }: { x: number; y: number }): BalloonMark => ({ left: x - 24, right: x + 24, top: y - 24, bottom: y + 56 });
+
 const WIDTH = 440;
 const HEIGHT = 380;
 const GAP = 8;
@@ -51,7 +54,7 @@ export function lineInSight(corners: readonly number[], view: { x: number; y: nu
  */
 function besideLine(mark: BalloonMark, page: Page, { width, height: full }: Size, line: readonly number[]): BalloonPlace {
   const low = Math.min(LOW, full);
-  const x = mark.left;
+  const x = (mark.left + mark.right) / 2;
   const y = (mark.top + mark.bottom) / 2;
   const clamp = (left: number) => Math.max(MARGIN, Math.min(page.width - MARGIN - width, left));
   let best: BalloonPlace | undefined;
@@ -75,7 +78,7 @@ function besideLine(mark: BalloonMark, page: Page, { width, height: full }: Size
   };
 
   // Under and over the pointer: by it, or past the line in that column, or short enough to end before the line.
-  for (const left of [x - LEAD, x - width / 2, x + LEAD - width, x + GAP, x - GAP - width].map(clamp)) {
+  for (const left of [x - LEAD, x - width / 2, x + LEAD - width, mark.right + GAP, mark.left - GAP - width].map(clamp)) {
     // The heights of the line in the column of such a balloon.
     const ys = line.filter((_, i) => i % 2 === 1 && line[i - 1] > left - CLEAR && line[i - 1] < left + width + CLEAR);
     for (const top of [mark.bottom + GAP, Math.max(...ys) + CLEAR]) if (top >= mark.bottom + GAP) weigh(left, top, true, full);
@@ -96,7 +99,7 @@ function besideLine(mark: BalloonMark, page: Page, { width, height: full }: Size
   for (const [edge, down] of [[y - LEAD, true], [MARGIN, true], [y + LEAD, false], [page.height - MARGIN, false]] as const) {
     const fixed = down ? Math.max(MARGIN, Math.min(page.height - MARGIN - low, edge)) : Math.min(page.height - MARGIN, Math.max(MARGIN + low, edge));
     const [leftmost, rightmost] = down ? sides(fixed, fixed + full) : sides(fixed - full, fixed);
-    for (const left of [rightmost + CLEAR, leftmost - CLEAR - width, x + GAP, x - GAP - width]) {
+    for (const left of [rightmost + CLEAR, leftmost - CLEAR - width, mark.right + GAP, mark.left - GAP - width]) {
       if (Number.isFinite(left)) weigh(clamp(left), fixed, down, full);
     }
   }
