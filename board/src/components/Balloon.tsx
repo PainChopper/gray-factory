@@ -17,6 +17,7 @@ import type { BoardTicket, TicketDocuments, TicketLink } from '../model';
 import { findMentions, reportSection, type DocumentMemory } from '../ticketTexts';
 import { useTicketTexts } from '../useTicketTexts';
 import { fingerMark, placeBalloon, type BalloonMark, type BalloonPlace } from './balloonPlace';
+import { onCloseRequest } from './closeRequest';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Markdown, type DocumentTab } from './Markdown';
 import { RolePlate } from './RolePlate';
@@ -47,7 +48,10 @@ interface BalloonApi {
   rest: (subject: BalloonSubject, target: BalloonTarget, onShown?: (shown: boolean) => void) => void;
   /** The pointer has left the mark. */
   leave: (subject: BalloonSubject) => void;
-  /** Opens the balloon at once. A finger has no place where it rests after that: only a press elsewhere, a key, a scroll or `hide` closes it. */
+  /**
+   * Opens the balloon at once, to stay. A finger has no place where it rests after that: the balloon goes only with what
+   * closes any balloon, or by a request to close.
+   */
   tell: (subject: BalloonSubject, target: BalloonTarget, onShown?: (shown: boolean) => void) => void;
   hide: () => void;
   /** The handlers of an element that has a balloon; with the keyboard it comes up on focus. */
@@ -145,6 +149,8 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
     let shown: Asked | null = null;
     let closing: number | undefined;
     let over = false;
+    /** A pinned balloon takes a request to close, such as "back" on Android; this gives the request up. */
+    let release: (() => void) | undefined;
     /** The time to get to the open balloon: one that had to stand off its line is farther. */
     let grace = GRACE;
 
@@ -160,6 +166,8 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
       stay();
       over = false;
       if (!shown) return;
+      release?.();
+      release = undefined;
       shown.onShown?.(false);
       shown = null;
       setOpen(null);
@@ -176,6 +184,8 @@ export function BalloonProvider({ ticketsByNumber, links, texts, onNavigateTicke
       hide();
       if (asked.target instanceof Element && !asked.target.isConnected) return;
       shown = asked;
+      // Not for the balloon of a mouse: it goes with the pointer.
+      if (shown.pinned) release = onCloseRequest(window, hide);
       asked.onShown?.(true);
       const { subject, key, target } = asked;
       grace = GRACE;

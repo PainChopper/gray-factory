@@ -8,6 +8,7 @@ import { taskLinkGroups, type Pointed } from '../taskLinks';
 import { readShowAllLinks, saveShowAllLinks } from '../showAllLinks';
 import type { Reviews } from '../useReviews';
 import { ClientTrail } from './ClientTrail';
+import { useBalloon } from './Balloon';
 import { onCloseRequest } from './closeRequest';
 import { ErrorBoundary } from './ErrorBoundary';
 import type { DocumentTab } from './Markdown';
@@ -87,15 +88,22 @@ export function TaskDetail({
   const reviewOpen = task?.state === 'IN_REVIEW' && draft !== undefined && draft.view !== 'idle' && draft.sending === null;
 
   const updateDraft = reviews.update;
+  // Not the task itself: a poll that changes it must not renew the watcher below, which would then stand above the one of
+  // a balloon and take "back" first.
+  const taskId = task?.id;
   // `Esc` or "back" on Android closes the confirmation or the note form, then collapses the panel; a ticket window open over
   // it takes the request first.
   useEffect(() => {
     if ((!fullScreen && !reviewOpen) || ticketDialogOpen) return;
     return onCloseRequest(window, () => {
-      if (reviewOpen) updateDraft(task.id, () => ({ view: 'idle', failure: null, notice: null }));
+      if (reviewOpen && taskId !== undefined) updateDraft(taskId, () => ({ view: 'idle', failure: null, notice: null }));
       else setFullScreenRequested(false);
     });
-  }, [fullScreen, ticketDialogOpen, reviewOpen, updateDraft, task]);
+  }, [fullScreen, ticketDialogOpen, reviewOpen, updateDraft, taskId]);
+
+  // A balloon tells about what is on the screen: it goes with the full screen and with the task.
+  const { hide: hideBalloon } = useBalloon();
+  useEffect(() => hideBalloon, [hideBalloon, fullScreen, taskId]);
 
   // The expanded panel leaves the flow, the page gets shorter and the browser clamps its scroll: the position is put back on the way out.
   const savedScrollRef = useRef<number | null>(null);
