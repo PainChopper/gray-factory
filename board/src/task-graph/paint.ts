@@ -1,9 +1,10 @@
 // The picture of the graph on a canvas that is given from outside.
 import { ease, type Camera } from './camera.ts';
-import { familyOf, type Graph, type GraphEdge, type GraphNode, type TaskNode, type TicketNode } from './forces.ts';
+import { familyOf, type Graph, type GraphEdge, type GraphNode, type TaskNode, type TicketNode, type Tint } from './forces.ts';
 import { labelBox, labelPicture, type LabelSurface, type SizeOfLabel } from './labels.ts';
 import { clamp, smooth } from './numbers.ts';
-import { BG, ROLE_COLORS, STATE_LOOKS } from './stateShapes.ts';
+import { BLEND_COLORS, blendOf, NO_TICKETS, ringArcs, ROLE_COLORS, roleShares } from './roles.ts';
+import { BG, STATE_LOOKS } from './stateShapes.ts';
 import type { ItemState } from '../model.ts';
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -26,7 +27,7 @@ export interface Painter extends LabelSurface {
 }
 
 export const createPainter = (g: CanvasRenderingContext2D, dpr: number, createCanvas: () => HTMLCanvasElement): Painter =>
-  ({ g, dpr, createCanvas, sprites: new Map(), labels: new WeakMap() });
+  ({ g, dpr, createCanvas, color: 'state', sprites: new Map(), labels: new WeakMap() });
 
 /** The sizes of the names, for `placeLabels`. */
 export const labelSizes = (painter: Painter): SizeOfLabel => (n, short) => labelPicture(painter, n, short);
@@ -44,15 +45,17 @@ function sprite(painter: Painter, key: string, size: number, paint: (t: CanvasRe
   return c;
 }
 
-function drawIcon(painter: Painter, state: ItemState, x: number, y: number, size: number) {
+/** `dark`: the shape of the icon in the colour of the background, to lie on a mixture. */
+function drawIcon(painter: Painter, state: ItemState, x: number, y: number, size: number, dark = false) {
   const px = clamp(Math.round(size * painter.dpr), 4, 512);
-  painter.g.drawImage(sprite(painter, state + px, px, (t) => {
+  painter.g.drawImage(sprite(painter, state + px + dark, px, (t) => {
     t.scale(px / 20, px / 20); t.lineCap = t.lineJoin = 'round';
     for (const s of STATE_LOOKS[state].icon) {
       const path = new Path2D(s.d);
       t.globalAlpha = s.opacity;
-      if (s.fill) { t.fillStyle = s.fill; t.fill(path); }
-      if (s.stroke) { t.strokeStyle = s.stroke; t.lineWidth = s.width ?? 1; t.stroke(path); }
+      t.globalCompositeOperation = dark && s.hole ? 'destination-out' : 'source-over';
+      if (s.fill && !(dark && s.glass)) { t.fillStyle = dark ? BG : s.fill; t.fill(path); }
+      if (s.stroke) { t.strokeStyle = dark ? BG : s.stroke; t.lineWidth = s.width ?? 1; t.stroke(path); }
     }
   }), x, y, size, size);
 }
@@ -123,10 +126,10 @@ function drawEdges(painter: Painter, graph: Graph, k: number, width: number, hei
 const dot = (g: CanvasRenderingContext2D, x: number, y: number, r: number) => { g.beginPath(); g.arc(x, y, r, 0, 7); };
 
 /** A ticket is a dot in the colour of its role, with a ring of its state unless it is done. */
-function paintTicket(painter: Painter, n: TicketNode, x: number, y: number, r: number, shade: number, focused: boolean) {
+function paintTicket(painter: Painter, n: TicketNode, x: number, y: number, r: number, shade: number, focused: boolean, tint: Tint) {
   const { g } = painter;
   g.globalAlpha = shade * (n.state === 'CANCELLED' ? .45 : 1);
-  g.fillStyle = ROLE_COLORS[n.role];
+  g.fillStyle = mix(BLEND_COLORS[n.role], ROLE_COLORS[n.role], tint.blend);
   dot(g, x, y, r); g.fill();
   if (n.state !== 'DONE' || focused) {
     g.strokeStyle = focused ? '#ffffff' : STATE_LOOKS[n.state].color; g.lineWidth = Math.max(1.2, r * .4);
@@ -134,23 +137,58 @@ function paintTicket(painter: Painter, n: TicketNode, x: number, y: number, r: n
   }
 }
 
-/** The circle of a task with the centre (x, y) and the radius r: the only place that draws it. */
-function paintTask(painter: Painter, n: TaskNode, x: number, y: number, r: number, shade: number, focused: boolean) {
+const INSIDE = '#1f262b';
+
+/** A ring of arcs clockwise from the top: each role takes the share of the tickets of the task. No tickets: a grey ring. */
+function drawShares(g: CanvasRenderingContext2D, n: TaskNode, x: number, y: number, r: number) {
+  const width = Math.min(Math.max(2.6, r * .27), r * .75), middle = r - width / 2;
+  const arcs = ringArcs(roleShares(n.tickets));
+  g.lineWidth = width;
+  if (!arcs.length) { g.strokeStyle = NO_TICKETS.role; dot(g, x, y, middle); g.stroke(); return; }
+  for (const { role, from, to } of arcs) {
+    g.strokeStyle = ROLE_COLORS[role];
+    g.beginPath(); g.arc(x, y, middle, from, to); g.stroke();
+  }
+  if (arcs.length < 2) return;
+  g.strokeStyle = INSIDE; g.lineWidth = clamp(r * .08, .8, 2); // thin cuts part the arcs
+  g.beginPath();
+  for (const { from } of arcs) {
+    g.moveTo(x + Math.cos(from) * (r - width), y + Math.sin(from) * (r - width));
+    g.lineTo(x + Math.cos(from) * r, y + Math.sin(from) * r);
+  }
+  g.stroke();
+}
+
+/**
+ * The circle of a task with the centre (x, y) and the radius r: the only place that draws it. `tint` is the part of each
+ * colouring in the picture, the rest is the colour of the state.
+ */
+function paintTask(painter: Painter, n: TaskNode, x: number, y: number, r: number, shade: number, focused: boolean, tint: Tint) {
   const { g } = painter, { color, active } = STATE_LOOKS[n.state];
-  let glow = active ? .75 : 0;
+  const byRole = tint.role, byBlend = tint.blend, byState = Math.max(0, 1 - byRole - byBlend);
+  let glow = active ? .75 * byState : 0;
   if (focused) glow = 1;
-  if (glow) { g.globalAlpha = shade * glow; g.drawImage(glowOf(painter, color), x - r * 2.1, y - r * 2.1, r * 4.2, r * 4.2); }
+  if (glow) { g.globalAlpha = shade * glow; g.drawImage(glowOf(painter, byState > .5 ? color : NO_TICKETS.role), x - r * 2.1, y - r * 2.1, r * 4.2, r * 4.2); }
   const detail = smooth(5, 8.5, r); // far away a circle is a plain dot of its colour
   g.globalAlpha = shade;
-  g.fillStyle = mix(color, BG, .9 - .7 * detail);
+  const inside = mix(INSIDE, mix(color, BG, .9 - .7 * detail), byRole / Math.max(.001, 1 - byBlend));
+  const shares = byBlend > 0 ? roleShares(n.tickets) : [];
+  g.fillStyle = byBlend > 0 ? mix(shares.length ? blendOf(shares) : NO_TICKETS.blend, inside, byBlend) : inside;
   dot(g, x, y, r); g.fill();
-  g.strokeStyle = focused ? mix('#ffffff', color, .6) : color;
-  g.lineWidth = clamp(r * .11, 1, 3) + (focused ? .8 : 0);
-  dot(g, x, y, Math.max(.1, r - g.lineWidth / 2)); g.stroke();
+  if (byState > .01) {
+    g.globalAlpha = shade * byState;
+    g.strokeStyle = focused ? mix('#ffffff', color, .6) : color;
+    g.lineWidth = clamp(r * .11, 1, 3) + (focused ? .8 : 0);
+    dot(g, x, y, Math.max(.1, r - g.lineWidth / 2)); g.stroke();
+  }
+  if (byRole > .01) { g.globalAlpha = shade * byRole; drawShares(g, n, x, y, r); }
+  if (byBlend > .01 && focused) { g.globalAlpha = shade * byBlend; g.strokeStyle = '#ffffff'; g.lineWidth = 2; dot(g, x, y, Math.max(.1, r - 1)); g.stroke(); }
   if (detail > .02) {
-    const half = r * .58;
-    g.globalAlpha = shade * detail;
+    const half = r * (.58 - .1 * (byRole + byBlend)); // the icon leaves room for the ring and does not outshine it
+    g.globalAlpha = shade * detail * (1 - .3 * byRole - byBlend);
     drawIcon(painter, n.state, x - half, y - half, half * 2);
+    // Its dark shape: no second colour on the mixture.
+    if (byBlend > .01) { g.globalAlpha = shade * detail * byBlend * .6; drawIcon(painter, n.state, x - half, y - half, half * 2, true); }
   }
 }
 
@@ -158,8 +196,8 @@ function drawNode(painter: Painter, graph: Graph, n: GraphNode, k: number, width
   const r = n.r * n.vis * k, { sx: x, sy: y } = n;
   if (r < .3 || x < -r * 3 || x > width + r * 3 || y < -r * 3 || y > height + r * 3) return;
   const shade = n.vis * (.13 + .87 * n.lit), focused = n === graph.focus;
-  if (n.kind === 'ticket') paintTicket(painter, n, x, y, r, shade, focused);
-  else paintTask(painter, n, x, y, r, shade, focused);
+  if (n.kind === 'ticket') paintTicket(painter, n, x, y, r, shade, focused, graph.tint);
+  else paintTask(painter, n, x, y, r, shade, focused, graph.tint);
 }
 
 export interface DrawFrame {
@@ -176,6 +214,7 @@ export interface DrawFrame {
 /** Draws the whole graph and keeps the places of the circles in the window (`sx`, `sy`). */
 export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, part, still }: DrawFrame) {
   const { g, dpr } = painter, sizeOf = labelSizes(painter);
+  painter.color = graph.options.color;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.globalAlpha = 1;
   g.clearRect(0, 0, width, height);
@@ -202,6 +241,7 @@ export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, 
  */
 export function easeLooks(graph: Graph, slow: number, quick: number): boolean {
   let busy = false;
+  for (const key of ['role', 'blend'] as const) busy = ease(graph.tint, key, graph.options.color === key ? 1 : 0, slow) || busy;
   for (const n of graph.nodes) {
     busy = ease(n, 'vis', n.on ? 1 : 0, slow) || busy;
     busy = ease(n, 'lit', n.litTo, quick) || busy;

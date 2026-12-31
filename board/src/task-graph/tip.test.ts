@@ -17,7 +17,8 @@ test('the tooltip of a task counts its links by kind, that of a ticket names its
   assert.deepStrictEqual(tipOf(first).lines, ['2 links · 1 direct, 1 through tickets', '1 ticket']);
   assert.deepStrictEqual(tipOf(second).lines, ['1 link · all direct', '0 tickets']);
   assert.deepStrictEqual(tipOf(third).lines, ['1 link · all through tickets', '0 tickets']);
-  assert.deepStrictEqual(tipOf(graph.tickets[0]), { number: 'T0001', role: 'CODER', state: 'DONE', title: 'Ticket', lines: ['0 links', '#1 Task 1'] });
+  assert.deepStrictEqual(tipOf(graph.tickets[0]), { number: 'T0001', role: 'CODER', state: 'DONE', title: 'Ticket', lines: ['0 links', '#1 Task 1'], shares: [] });
+  assert.deepStrictEqual(tipOf(first).shares, [{ role: 'CODER', count: 1 }]);
 });
 
 test('the line of counts names the tickets only when they are shown', () => {

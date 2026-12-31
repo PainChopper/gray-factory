@@ -3,9 +3,10 @@ import type { BoardAddress } from '../boardAddress.ts';
 import { createTaps, dropRestOfTap } from '../components/treeTouch.ts';
 import { carryOver, layoutOf, recall, type GraphMemory } from './carry.ts';
 import { clampK, ease, frameOf, worldAt, zoomAt, type Camera } from './camera.ts';
-import { createGraph, SLIDER_KEYS, dragTo, familyOf, foldIn, isHot, light, otherEnd, setOptions, settle, startLayout, tick, type GraphNode, type GraphOptions } from './forces.ts';
+import { createGraph, SLIDER_KEYS, dragTo, familyOf, foldIn, isHot, light, lightRole, otherEnd, setOptions, settle, startLayout, tick, type GraphNode, type GraphOptions } from './forces.ts';
 import type { GraphData } from './graphData.ts';
 import { placeLabels } from './labels.ts';
+import type { Role } from '../model.ts';
 import type { PanelValues, TaskRow } from './panels.ts';
 import { clamp } from './numbers.ts';
 import { createPainter, drawGraph, easeLooks, labelSizes } from './paint.ts';
@@ -37,6 +38,8 @@ export interface GraphViewParts {
   onFocus: (taskId: number | null, reveal: boolean) => void;
   /** A double click or a double tap on a circle. */
   onOpen: (address: BoardAddress) => void;
+  /** A click or a tap on the empty field: the chosen role is let go. */
+  onEmptyPress: () => void;
 }
 
 export interface GraphView {
@@ -48,6 +51,8 @@ export interface GraphView {
   point: (taskId: number | null) => void;
   /** Takes away the light and the tooltip, whoever has put them there. */
   unlight: () => void;
+  /** Lights the tasks and tickets of a role; a circle under the pointer comes first. */
+  setRole: (role: Role | null) => void;
   /** Brings a task to the middle of the top `height` pixels of the canvas. */
   lookAt: (taskId: number, height: number) => void;
   /** Shows everything and keeps it in view. */
@@ -63,7 +68,7 @@ type Grab = { node: GraphNode; dx: number; dy: number; moved: boolean } | { node
 
 const addressOfNode = (n: GraphNode): BoardAddress => (n.kind === 'task' ? { kind: 'task', taskId: n.id } : { kind: 'ticket', ticketId: n.id, tab: null });
 
-export function createGraphView({ canvas, tip, data: first, memory, values, onError, onTip, onCounts, onRows, onFocus, onOpen }: GraphViewParts): GraphView {
+export function createGraphView({ canvas, tip, data: first, memory, values, onError, onTip, onCounts, onRows, onFocus, onOpen, onEmptyPress }: GraphViewParts): GraphView {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No 2d context for the graph');
   let data = first, dataText = JSON.stringify(first);
@@ -169,13 +174,13 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
   function setValues(next: PanelValues) {
     window.clearTimeout(waiting?.timer);
     waiting = null;
-    const { query } = graph.options;
+    const { query, color } = graph.options;
     if (!lessMotion.matches || SLIDER_KEYS.every((key) => next[key] === graph.options[key])) {
       applyValues(next);
       return;
     }
-    // The search does not move anything, so it need not wait.
-    if (next.query !== query) applyValues({ ...graph.options, query: next.query });
+    // The search and the colouring do not move anything, so they need not wait.
+    if (next.query !== query || next.color !== color) applyValues({ ...graph.options, query: next.query, color: next.color });
     const timer = window.setTimeout(guard(() => {
       waiting = null;
       applyValues(next);
@@ -468,6 +473,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
       return;
     }
     setFocus(node); showTip(node);
+    if (!node) onEmptyPress();
   }
   const released = guard(release);
   canvas.addEventListener('pointerup', released, { signal });
@@ -528,6 +534,12 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
     unlight: guard(() => {
       showTip(null);
       setFocus(null, false);
+    }),
+    setRole: guard((role: Role | null) => {
+      if (role === graph.role) return;
+      lightRole(graph, role);
+      labelsDue = 0;
+      wake();
     }),
     lookAt: guard(lookAt),
     fit: guard(() => {

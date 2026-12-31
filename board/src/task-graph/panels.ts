@@ -2,11 +2,11 @@
 import type { TaskState } from '../model.ts';
 import { DEFAULT_OPTIONS, hasWords, wordsOf, type GraphOptions } from './forces.ts';
 
-/** The search, the sliders and the box: the settings of the graph but its mode, which has its own buttons. */
+/** The search, the sliders, the box and the colouring: the settings of the graph but its mode, which has its own buttons. */
 export type PanelValues = Omit<GraphOptions, 'mode'>;
 
 export const DEFAULT_VALUES: PanelValues = {
-  repulsion: DEFAULT_OPTIONS.repulsion, length: DEFAULT_OPTIONS.length, from: DEFAULT_OPTIONS.from, alone: DEFAULT_OPTIONS.alone, query: DEFAULT_OPTIONS.query,
+  repulsion: DEFAULT_OPTIONS.repulsion, length: DEFAULT_OPTIONS.length, from: DEFAULT_OPTIONS.from, alone: DEFAULT_OPTIONS.alone, query: DEFAULT_OPTIONS.query, color: DEFAULT_OPTIONS.color,
 };
 
 export interface PanelMemory {

@@ -1,20 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { StatePill } from '../components/StatePill';
 import { ROLES } from '../model';
-import type { GraphOptions } from './forces';
+import { SLIDER_KEYS, type GraphOptions } from './forces';
 import { foundLine, scrollToRow, tableOf, togglePanel, type PanelName, type PanelValues, type TaskRow } from './panels';
-import { ROLE_COLORS } from './stateShapes';
+import { RoleRamp } from './RoleLegend';
+import { ROLE_COLORS, ROLE_PAIRS } from './roles';
 
 /** A window no wider than this has its panels at the bottom, folded and open one at a time. The styles say the same. */
 const COMPACT = '(max-width:1190px)';
 /** The height of the head of the table, which lies over the rows. */
 const TABLE_HEAD = 30;
 
-const SLIDERS = [
-  { key: 'repulsion', label: 'Repulsion', min: 0.2, max: 3, step: 0.1, show: (v: number) => `×${v.toFixed(1)}` },
-  { key: 'length', label: 'Link length', min: 10, max: 200, step: 5, show: String },
-  { key: 'from', label: 'Show links through tickets from', min: 1, max: 20, step: 1, show: String },
-] as const;
+/** One slider for every setting of the forces that has one: the type asks for each of them. */
+const SLIDERS: Record<(typeof SLIDER_KEYS)[number], { label: string; min: number; max: number; step: number; show: (value: number) => string }> = {
+  repulsion: { label: 'Repulsion', min: 0.2, max: 3, step: 0.1, show: (v) => `×${v.toFixed(1)}` },
+  length: { label: 'Link length', min: 10, max: 200, step: 5, show: String },
+  from: { label: 'Show links through tickets from', min: 1, max: 20, step: 1, show: String },
+};
 
 const LINES = [
   { label: 'blocks', color: '#ffb454', width: 2, arrow: true },
@@ -100,7 +102,8 @@ export function TaskGraphPanels({ values, onValues, rows, mode, hot, tableRef, o
             <p className="graph-found" role="status">
               {values.query.trim() && foundLine(found.length, hidden)}
             </p>
-            {SLIDERS.map(({ key, label, min, max, step, show }) => {
+            {SLIDER_KEYS.map((key) => {
+              const { label, min, max, step, show } = SLIDERS[key];
               const filled: CSSProperties & Record<'--p', string> = { '--p': `${((values[key] - min) / (max - min)) * 100}%` };
               return (
                 <label key={key} className="graph-row">
@@ -124,7 +127,8 @@ export function TaskGraphPanels({ values, onValues, rows, mode, hot, tableRef, o
                   {label}
                 </span>
               ))}
-              {mode === 'tickets' &&
+              {/* While the circles are in the colours of the roles, the roles have their legend under the graph. */}
+              {values.color === 'state' && mode === 'tickets' &&
                 ROLES.map((role) => (
                   <span key={role}>
                     <i style={{ background: ROLE_COLORS[role] }} />
@@ -132,10 +136,21 @@ export function TaskGraphPanels({ values, onValues, rows, mode, hot, tableRef, o
                   </span>
                 ))}
             </div>
+            {values.color === 'blend' && (
+              <div className="graph-legend graph-mixes" role="group" aria-label="Mixtures of two roles">
+                {ROLE_PAIRS.map(([a, b]) => (
+                  <span key={a + b} title={`${a.toLowerCase()} and ${b.toLowerCase()}`}>
+                    {a[0]}
+                    <RoleRamp from={a} to={b} />
+                    {b[0]}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </details>
         {/* The table stands beside its `details`, not in it: older browsers give what is inside no share of the height. */}
-        <div className="graph-panel graph-tasks">
+        <div className={open.tasks ? 'graph-panel graph-tasks unfolded' : 'graph-panel graph-tasks'}>
           <details open={open.tasks} onToggle={(event) => toggle('tasks', event.currentTarget.open)}>
             <summary>
               Tasks <b>{found.length}</b>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { carryOver, layoutOf, recall } from './carry.ts';
-import { createGraph, foldIn, isHot, light, startLayout, tick, type Graph } from './forces.ts';
+import { createGraph, foldIn, isHot, light, startLayout, tick, type Graph, lightRole } from './forces.ts';
 import type { GraphData } from './graphData.ts';
 
 const size = { w: 1200, h: 800 };
@@ -138,4 +138,12 @@ test('a layout that was left with other settings of the forces is warmed', () =>
   const other = createGraph(data(), { repulsion: 2 });
   recall(other, left);
   assert.equal(isHot(other), true);
+});
+
+test('new data keeps the chosen role and the colouring on its way', () => {
+  const graph = createGraph(data(), { color: 'role' });
+  graph.tint.role = .4;
+  lightRole(graph, 'CODER');
+  const carried = carryOver(graph, data()).graph;
+  assert.deepStrictEqual([carried.tint, carried.role, carried.options.color], [{ role: .4, blend: 0 }, 'CODER', 'role']);
 });

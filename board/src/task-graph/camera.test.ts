@@ -21,3 +21,15 @@ test('everything is framed in the middle of the free part, and nothing gives no 
   assert.deepStrictEqual(worldAt(cam, 500, 350).map(Math.round), [0, 50]);
   assert.equal(frameOf([], view, false), null);
 });
+
+test('a name of two lines above or below the outermost circles stays inside, on a computer and on a phone', () => {
+  // As `labelBox` puts it: 2 px from the circle, two lines of 15 px and 5 px around them.
+  const name = 2 + 35;
+  const list = [{ x: 0, y: -500, rTo: 10 }, { x: 40, y: 500, rTo: 14 }];
+  for (const narrow of [false, true]) {
+    const view = { x: 0, y: 0, w: 1200, h: 800 };
+    const cam = frameOf(list, view, narrow)!;
+    const [top, bottom] = [(list[0].y - list[0].rTo) * cam.k + cam.y, (list[1].y + list[1].rTo) * cam.k + cam.y];
+    assert.ok(top >= name && view.h - bottom >= name, `${narrow}: ${top}, ${view.h - bottom}`);
+  }
+});

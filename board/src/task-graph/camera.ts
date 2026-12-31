@@ -22,7 +22,8 @@ export function frameOf(list: ReadonlyArray<{ x: number; y: number; rTo: number 
     x0 = Math.min(x0, n.x - n.rTo); x1 = Math.max(x1, n.x + n.rTo); y0 = Math.min(y0, n.y - n.rTo); y1 = Math.max(y1, n.y + n.rTo);
   }
   if (x0 > x1) return null;
-  const [mx, my] = narrow ? [20, 18] : [84, 30];
+  // Above and below: room for a name of two lines beside the outermost circle.
+  const [mx, my] = narrow ? [20, 40] : [84, 40];
   const k = Math.min(1.5, (view.w - 2 * mx) / (x1 - x0), (view.h - 2 * my) / (y1 - y0));
   return { k, x: view.x + view.w / 2 - (x0 + x1) / 2 * k, y: view.y + view.h / 2 - (y0 + y1) / 2 * k };
 }

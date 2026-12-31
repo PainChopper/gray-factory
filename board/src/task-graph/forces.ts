@@ -2,6 +2,7 @@
 // Coordinates are those of the graph; camera.ts turns them into points of the window.
 import type { Role, TaskState, TicketState } from '../model.ts';
 import type { GraphData, TaskEdge } from './graphData.ts';
+import type { ColorMode } from './roles.ts';
 import { clamp } from './numbers.ts';
 
 export interface GraphOptions {
@@ -15,14 +16,19 @@ export interface GraphOptions {
   alone: boolean;
   /** Words to search for in numbers and titles; what has them is bright. Moves nothing. */
   query: string;
+  /** What the circles are coloured by. Moves nothing. */
+  color: ColorMode;
 }
+
+/** The part of each colouring by role in the picture, from 0 to 1: it follows `options.color`. */
+export interface Tint { role: number; blend: number }
 
 /** The settings of the forces that a slider gives. */
 export const SLIDER_KEYS = ['repulsion', 'length', 'from'] as const;
 /** All settings of the forces: a layout made with others of them is not at rest. */
 export const FORCE_KEYS = [...SLIDER_KEYS, 'alone'] as const;
 
-export const DEFAULT_OPTIONS: GraphOptions = { mode: 'tasks', repulsion: 1, length: 50, from: 4, alone: false, query: '' };
+export const DEFAULT_OPTIONS: GraphOptions = { mode: 'tasks', repulsion: 1, length: 50, from: 4, alone: false, query: '', color: 'state' };
 
 interface NodeBase {
   title: string;
@@ -70,6 +76,9 @@ export interface Graph {
   liveEdges: GraphEdge[];
   /** The circle under the pointer. */
   focus: GraphNode | null;
+  /** The role whose tasks and tickets are lit: chosen or pointed at in the legend. */
+  role: Role | null;
+  tint: Tint;
   /** 1 is a fresh start; below COLD everything stands still. `heatTo` is above 0 while a circle is dragged. */
   heat: number;
   heatTo: number;
@@ -129,8 +138,10 @@ export function createGraph(data: GraphData, options: Partial<GraphOptions> = {}
 
   const nodes: GraphNode[] = [...tickets, ...tasks];
   const work = () => new Float64Array(nodes.length);
+  const all = { ...DEFAULT_OPTIONS, ...options };
   const graph: Graph = {
-    options: { ...DEFAULT_OPTIONS, ...options }, nodes, tasks, tickets, edges, liveNodes: [], liveEdges: [], focus: null,
+    options: all, nodes, tasks, tickets, edges, liveNodes: [], liveEdges: [], focus: null,
+    role: null, tint: { role: all.color === 'role' ? 1 : 0, blend: all.color === 'blend' ? 1 : 0 },
     heat: 0, heatTo: 0, seed: SEED, buffers: { x: work(), y: work(), r: work(), fx: work(), fy: work() },
   };
   applyOptions(graph);
@@ -213,7 +224,16 @@ export const hasWords = (text: string, query: string) => text.toLowerCase().incl
 /** The words a circle is searched by: its number and its title. */
 export const wordsOf = (id: number | string, title: string) => `${typeof id === 'number' ? `#${id}` : id} ${title}`;
 
-/** Sets what is bright: the circle under the pointer with its links and neighbours, or else what is searched for, or everything. */
+/** Lights the tasks and tickets of a role, or nothing of it again; a circle under the pointer comes first. */
+export function lightRole(graph: Graph, role: Role | null) {
+  graph.role = role;
+  light(graph, graph.focus);
+}
+
+/**
+ * Sets what is bright: the circle under the pointer with its links and neighbours, or else what is searched for and has
+ * the chosen role, or everything.
+ */
 export function light(graph: Graph, focus: GraphNode | null) {
   graph.focus = focus;
   let litNodes: Set<GraphNode> | null = null, litEdges: Set<GraphEdge> | null = null;
@@ -225,8 +245,10 @@ export function light(graph: Graph, focus: GraphNode | null) {
       if (!e.on) continue;
       litEdges.add(e); litNodes.add(e.a); litNodes.add(e.b);
     }
-  } else if (graph.options.query.trim()) {
-    const found = new Set(graph.liveNodes.filter((n) => hasWords(wordsOf(n.id, n.title), graph.options.query)));
+  } else if (graph.role || graph.options.query.trim()) {
+    const { role } = graph;
+    const ofRole = (n: GraphNode) => !role || (n.kind === 'task' ? n.tickets.some((t) => t.role === role) : n.role === role);
+    const found = new Set(graph.liveNodes.filter((n) => ofRole(n) && hasWords(wordsOf(n.id, n.title), graph.options.query)));
     litNodes = found;
     litEdges = new Set(graph.liveEdges.filter((e) => found.has(e.a) && found.has(e.b)));
   }

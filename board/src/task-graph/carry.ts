@@ -74,6 +74,8 @@ export function carryOver(from: Graph, data: GraphData): { graph: Graph; find: (
   graph.seed = from.seed;
   graph.heat = from.heat;
   graph.heatTo = from.heatTo;
+  graph.tint = { ...from.tint };
+  graph.role = from.role;
   const isNew = !graph.liveNodes.some((n) => n.placed);
   if (!isNew) {
     placeNewcomers(graph);

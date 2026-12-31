@@ -7,7 +7,9 @@ import { createGraphView, type GraphView } from './graph';
 import { graphData } from './graphData';
 import { TaskGraphPanels } from './TaskGraphPanels';
 import type { PanelMemory, TaskRow } from './panels';
-import { ROLE_COLORS } from './stateShapes';
+import { RoleLegend } from './RoleLegend';
+import { rolePalette, type ColorMode } from './roles';
+import type { Role } from '../model';
 import { countLine, type Counts, type TipInfo } from './tip';
 
 interface TaskGraphProps {
@@ -24,6 +26,12 @@ const MODES = [
   { mode: 'tasks', label: 'Tasks' },
   { mode: 'tickets', label: 'Tasks and tickets' },
 ] as const;
+
+const COLORS: { color: ColorMode; label: string; title?: string }[] = [
+  { color: 'state', label: 'State' },
+  { color: 'role', label: 'Role' },
+  { color: 'blend', label: 'Blend', title: 'One colour mixed from the roles of the task' },
+];
 
 /** The graph of the tasks of the board, as the board is now. */
 export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
@@ -44,6 +52,10 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
   /** The task that is lit in the graph. */
   const [hot, setHot] = useState<{ taskId: number | null; reveal: boolean }>({ taskId: null, reveal: false });
   const tableRef = useRef<HTMLDivElement>(null);
+  // A role of the legend: the one chosen by a tap or a key, and the one under the mouse, which comes first.
+  const [picked, setPicked] = useState<Role | null>(null);
+  const [over, setOver] = useState<Role | null>(null);
+  const role = over ?? picked;
   /** The row button that had the focus before new rows: moving a row takes the focus off it. */
   const focused = useRef<HTMLElement | null>(null);
 
@@ -61,7 +73,7 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
         focused.current = active instanceof HTMLElement && tableRef.current?.contains(active) ? active : null;
         setRows(next);
       },
-      onOpen: (address) => openRef.current(address), onError: (error) => setFailure({ error }),
+      onOpen: (address) => openRef.current(address), onEmptyPress: () => setPicked(null), onError: (error) => setFailure({ error }),
     });
     viewRef.current = view;
     return () => {
@@ -74,6 +86,10 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
     panels.write(values);
     viewRef.current?.setValues(values);
   }, [panels, values]);
+
+  useEffect(() => {
+    viewRef.current?.setRole(role);
+  }, [role]);
 
   useLayoutEffect(() => {
     const button = focused.current;
@@ -88,7 +104,7 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
   // Before the paint: a tooltip with new words must not show at the place of the old ones.
   useLayoutEffect(() => {
     viewRef.current?.placeTip();
-  }, [tip]);
+  }, [tip, values.color]);
 
   // To the error boundary around the graph.
   if (failure) throw failure.error;
@@ -99,6 +115,25 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
         <div className="graph-modes" role="group" aria-label="What to show">
           {MODES.map(({ mode, label }) => (
             <button key={mode} type="button" className="btn ghost" aria-pressed={counts?.mode === mode} onClick={() => viewRef.current?.setMode(mode)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="graph-modes graph-colors" role="group" aria-label="Color of the circles">
+          <span aria-hidden="true">Color</span>
+          {COLORS.map(({ color, label, title }) => (
+            <button
+              key={color}
+              type="button"
+              className="btn ghost"
+              title={title}
+              aria-pressed={values.color === color}
+              onClick={() => {
+                setPicked(null);
+                setOver(null);
+                setValues({ ...values, color });
+              }}
+            >
               {label}
             </button>
           ))}
@@ -123,7 +158,7 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
                   <div className="graph-tip-head">
                     <b>{tip.number}</b>
                     {tip.role && (
-                      <span className="graph-tip-role" style={{ background: ROLE_COLORS[tip.role] }}>
+                      <span className="graph-tip-role" style={{ background: rolePalette(values.color)[tip.role] }}>
                         {tip.role}
                       </span>
                     )}
@@ -135,11 +170,34 @@ export function TaskGraph({ board, memory, panels, onOpen }: TaskGraphProps) {
                       <div key={line}>{line}</div>
                     ))}
                   </div>
+                  {values.color !== 'state' && tip.shares.length > 0 && (
+                    <div className="graph-tip-shares">
+                      {tip.shares.map((share) => (
+                        <span key={share.role}>
+                          <i style={{ background: rolePalette(values.color)[share.role] }} />
+                          {share.role.toLowerCase()} {share.count}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </>
               )}
             </div>
           </div>
-          <div className="graph-count">{counts && countLine(counts)}</div>
+          <div className="graph-foot">
+            <div className="graph-count">{counts && countLine(counts)}</div>
+            {values.color !== 'state' && (
+              <RoleLegend
+                color={values.color}
+                picked={picked}
+                onOver={setOver}
+                onPick={(next) => {
+                  viewRef.current?.unlight();
+                  setPicked(next);
+                }}
+              />
+            )}
+          </div>
         </div>
         <TaskGraphPanels
           values={values}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createGraph, dragTo, isHot, light, placeNewcomers, setOptions, tick, type Graph } from './forces.ts';
+import { createGraph, dragTo, isHot, light, placeNewcomers, setOptions, tick, type Graph, lightRole } from './forces.ts';
 import type { GraphData } from './graphData.ts';
 
 const size = { w: 1200, h: 800 };
@@ -181,4 +181,28 @@ test('a setting changed in a graph with nothing to show asks for no motion', () 
   const graph = createGraph({ tasks: [{ id: 1, title: 'Alone', state: 'NEW' }], tickets: [], taskEdges: [], ticketEdges: [] });
   setOptions(graph, { repulsion: 2 });
   assert.equal(isHot(graph), false);
+});
+
+test('a chosen role lights its tasks and tickets, with the search only those that have both; a circle under the pointer comes first', () => {
+  const graph = createGraph({
+    tasks: [1, 2, 3].map((id) => ({ id, title: `Task ${id}`, state: 'NEW' })),
+    tickets: [
+      { id: 'T1', taskId: 1, role: 'CODER', title: 'Ticket', state: 'DONE' },
+      { id: 'T2', taskId: 2, role: 'CODER', title: 'Ticket', state: 'DONE' },
+      { id: 'T3', taskId: 2, role: 'TESTER', title: 'Ticket', state: 'DONE' },
+    ],
+    taskEdges: [{ kind: 'blocks', from: 1, to: 2, weight: 0 }, { kind: 'blocks', from: 1, to: 3, weight: 0 }],
+    ticketEdges: [],
+  });
+  const lit = () => graph.tasks.filter((t) => t.litTo === 1).map((t) => t.id);
+  lightRole(graph, 'CODER');
+  assert.deepStrictEqual(lit(), [1, 2]);
+  assert.deepStrictEqual(graph.edges.filter((e) => e.kind === 'blocks').map((e) => e.litTo), [1, 0]);
+  setOptions(graph, { query: '#2' });
+  assert.deepStrictEqual(lit(), [2]);
+  light(graph, graph.tasks[2]);
+  assert.deepStrictEqual(lit(), [1, 3]);
+  light(graph, null);
+  lightRole(graph, null);
+  assert.deepStrictEqual(lit(), [2]);
 });

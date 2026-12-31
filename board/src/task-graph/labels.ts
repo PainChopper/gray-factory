@@ -2,17 +2,21 @@
 import type { View } from './camera.ts';
 import type { Graph, GraphNode } from './forces.ts';
 import { smooth } from './numbers.ts';
-import { BG, ROLE_COLORS } from './stateShapes.ts';
+import { rolePalette, type ColorMode } from './roles.ts';
+import { BG } from './stateShapes.ts';
 
 const FONT = 'system-ui,"Segoe UI",sans-serif', MONO = 'Consolas,"Cascadia Mono",monospace';
 
 export interface LabelSize { w: number; h: number }
 /** The size of a name; `short`: the number alone. */
 export type SizeOfLabel = (n: GraphNode, short: boolean) => LabelSize;
-export interface LabelPicture extends LabelSize { canvas: HTMLCanvasElement; dpr: number }
+/** `ink`: the colour of the number. */
+export interface LabelPicture extends LabelSize { canvas: HTMLCanvasElement; dpr: number; ink: string }
 /** What a name needs to be drawn: a source of canvases, the pixel ratio and a cache. */
 export interface LabelSurface {
   dpr: number;
+  /** The colouring of the circles: the number of a ticket has the colour of its dot. */
+  color: ColorMode;
   createCanvas: () => HTMLCanvasElement;
   labels: WeakMap<GraphNode, { full?: LabelPicture; short?: LabelPicture }>;
 }
@@ -20,7 +24,8 @@ export interface LabelSurface {
 export function labelPicture(surface: LabelSurface, n: GraphNode, short: boolean): LabelPicture {
   const { dpr } = surface, kept = surface.labels.get(n) ?? {}, key = short ? 'short' : 'full';
   const ready = kept[key];
-  if (ready && ready.dpr === dpr) return ready;
+  const ink = n.kind === 'task' ? '#7fdcd5' : rolePalette(surface.color)[n.role];
+  if (ready && ready.dpr === dpr && ready.ink === ink) return ready;
   const canvas = surface.createCanvas(), t = canvas.getContext('2d');
   if (!t) throw new Error('No 2d context for a label');
   const isTask = n.kind === 'task', size = isTask ? 12 : 11, number = isTask ? '#' + n.id : n.id;
@@ -50,13 +55,13 @@ export function labelPicture(surface: LabelSurface, n: GraphNode, short: boolean
     let x = (w - widths[i]) / 2;
     const y = 1 + size + i * step;
     if (!i) {
-      t.font = numberFont; t.fillStyle = n.kind === 'task' ? '#7fdcd5' : ROLE_COLORS[n.role];
+      t.font = numberFont; t.fillStyle = ink;
       t[paint](number, x, y);
       x += indent;
     }
     t.font = textFont; t.fillStyle = '#e4e9e9'; t[paint](s, x, y);
   });
-  const picture = { canvas, w, h, dpr };
+  const picture = { canvas, w, h, dpr, ink };
   surface.labels.set(n, { ...kept, [key]: picture });
   return picture;
 }

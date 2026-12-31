@@ -2,6 +2,7 @@
 import type { ItemState, Role } from '../model.ts';
 import type { GraphNode } from './forces.ts';
 import { clamp } from './numbers.ts';
+import { roleShares, type RoleShare } from './roles.ts';
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -14,11 +15,13 @@ export interface TipInfo {
   title: string;
   /** The lines under the title. */
   lines: string[];
+  /** The tickets of a task by role; none for a ticket. */
+  shares: RoleShare[];
 }
 
 export function tipOf(n: GraphNode): TipInfo {
   if (n.kind === 'ticket') {
-    return { number: n.id, role: n.role, state: n.state, title: n.title, lines: [plural(n.degree, 'link'), `#${n.task.id} ${n.task.title}`] };
+    return { number: n.id, role: n.role, state: n.state, title: n.title, lines: [plural(n.degree, 'link'), `#${n.task.id} ${n.task.title}`], shares: [] };
   }
   let kinds = '';
   if (n.degree > 0) {
@@ -26,7 +29,7 @@ export function tipOf(n: GraphNode): TipInfo {
     else if (n.direct > 0) kinds = ` · ${n.direct} direct, ${n.degree - n.direct} through tickets`;
     else kinds = ' · all through tickets';
   }
-  return { number: `#${n.id}`, role: null, state: n.state, title: n.title, lines: [plural(n.degree, 'link') + kinds, plural(n.tickets.length, 'ticket')] };
+  return { number: `#${n.id}`, role: null, state: n.state, title: n.title, lines: [plural(n.degree, 'link') + kinds, plural(n.tickets.length, 'ticket')], shares: roleShares(n.tickets) };
 }
 
 export interface Counts {

@@ -140,6 +140,21 @@ once a slider has rested. `App` keeps the values of the panels while the page is
 The canvas takes what the panels leave, so the camera and `Fit` keep clear of them. In a window up to 1190 px wide they
 stand under the graph, folded, and open one at a time over its lower part.
 
+### Colouring by role
+
+`Color` among the buttons of the graph changes only the paint of the circles: no circle moves. `State`, the default, gives
+a task the colour and the icon of its state. `Role` draws its ring as arcs, one for each role with the share of its
+tickets, in the colour of the role; `Blend` mixes one colour out of the colours of the roles by the same shares, in OKLab,
+and lays a dark icon on it. A task with no tickets is grey. A ticket is a dot in the colour of its role in either palette.
+The colours and the calculations are in `roles.ts`; the mixtures have colours of their own. The change takes a moment,
+with less motion none. The choice is kept with the values of the panels while the page is open.
+
+In `Role` and `Blend` a legend of the roles stands under the graph (`RoleLegend.tsx`). The mouse on a role, or a tap or
+a key that chooses it, lights the tasks and tickets of that role, with the search only those that have both; a circle
+under the pointer comes first, and a press on the empty field lets the role go. The tooltip of a task names the tickets by
+role, and `Settings` shows the mixtures of every two roles in `Blend`. In a window up to 900 px wide the legend takes the
+place of the line of counts; up to 1190 px, where the panels stand under the graph, it is hidden while a panel is open.
+
 `TaskGraph.tsx` draws the window around a canvas. `graph.ts` runs the frames, which stop when nothing moves, and takes the
 mouse and the fingers; `forces.ts` places the circles, `camera.ts` scales and frames them, `labels.ts` places the names,
 `paint.ts` draws, `tip.ts` holds the words and the place of the tooltip. A circle shows its links and a tooltip under the

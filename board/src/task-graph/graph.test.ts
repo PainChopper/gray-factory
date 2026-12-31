@@ -102,6 +102,7 @@ function open(memory: GraphMemory = new Map(), values: PanelValues = DEFAULT_VAL
     onTip: (info) => { about = info?.number ?? null; said = info?.title ?? ''; },
     onCounts: () => {},
     onOpen: (address) => opened.push(address),
+    onEmptyPress: () => {},
   });
   observed();
   rest();

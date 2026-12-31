@@ -732,13 +732,19 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 @media(max-width:600px){.backdrop:has(.settings){padding:14px}}
 
 /* task graph: a window over the whole page */
-.graph-window{display:flex;flex-direction:column;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:inherit;overflow:hidden}
+.graph-window{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:inherit;overflow:hidden}
 .graph-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:14px 20px}
 .graph-head h2{margin:0;font-size:1.2em;font-weight:500;color:var(--accent)}
-.graph-window>.empty,.graph-window>.error,.graph-window>.part-error{margin:0 20px;align-self:stretch}
-.graph-tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:0 20px 10px}
+/* The buttons of the graph stand in the line of the heading; the rest takes the whole width below. */
+.graph-window>*{grid-column:1/-1}
+.graph-window>.graph-head{grid-column:1;grid-row:1}
+.graph-window>.graph-tools{grid-column:2;grid-row:1}
+.graph-window>.empty,.graph-window>.error,.graph-window>.part-error{margin:0 20px;align-self:start}
+.graph-tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:14px 20px 14px 0}
 .graph-modes{display:flex;gap:6px}
 .graph-modes [aria-pressed=true]{background:#1c514e;border-color:#1c514e;color:#b5f0ea}
+.graph-colors{align-items:center}
+.graph-colors span{color:var(--muted);font-size:.86em}
 .graph-stage{position:relative;flex:1;min-height:0;overflow:hidden}
 .graph-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .graph-stage canvas.over{cursor:pointer}
@@ -751,7 +757,19 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 .graph-tip-role{color:#10201f;border-radius:6px;padding:1px 7px;font-size:.78em;font-weight:600}
 .graph-tip-title{margin-top:6px;overflow-wrap:anywhere}
 .graph-tip-more{margin-top:6px;color:var(--muted);font-size:.85em;overflow-wrap:anywhere}
-.graph-count{padding:8px 20px 14px;color:var(--muted);font-size:.85em;min-height:40px}
+/* One line of a fixed height: the legend of the roles comes and goes without a change of the size of the graph. */
+.graph-foot{display:flex;align-items:flex-start;gap:4px;height:40px;min-width:0}
+.graph-count{min-width:0;padding:8px 20px 14px;color:var(--muted);font-size:.85em;min-height:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.graph-roles{flex:none;display:flex;align-items:center;gap:2px;margin:6px 0 0 8px;color:var(--muted);font-size:.8em;white-space:nowrap}
+.graph-roles button,.graph-roles>span{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:7px}
+.graph-roles button{cursor:pointer}
+.graph-roles button[aria-pressed=true]{color:var(--ink);background:var(--card);border-color:var(--line)}
+/* Only with a mouse: after a tap the hover would stay and look like a choice. */
+@media (hover:hover){.graph-roles button:hover{color:var(--ink);background:var(--card);border-color:var(--line)}}
+.graph-roles i,.graph-tip-shares i{flex:none;width:9px;height:9px;border-radius:50%}
+i.graph-ramp{flex:none;width:26px;height:6px;border-radius:4px}
+.graph-tip-shares{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:6px;font-size:.85em}
+.graph-tip-shares span{display:inline-flex;align-items:center;gap:5px}
 /* neither a wheel nor a finger over the graph window moves the board under it */
 :root:has(.graph-window[open]){overflow:hidden}
 .graph-window{overscroll-behavior:none;touch-action:none}
@@ -763,7 +781,7 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 .graph-side:not(:has(details[open])){width:206px}
 .graph-panels{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
 .graph-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 28px #0006;min-height:0;flex:none}
-.graph-tasks:has([open]){display:flex;flex-direction:column;flex:0 1 auto;min-height:180px;overflow:hidden}
+.graph-tasks.unfolded{display:flex;flex-direction:column;flex:0 1 auto;min-height:180px;overflow:hidden}
 .graph-tasks>details{flex:none}
 .graph-panel summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:.78em;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:600;border-radius:var(--radius);user-select:none;-webkit-user-select:none}
 .graph-panel summary::-webkit-details-marker{display:none}
@@ -790,6 +808,9 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 .graph-legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding-top:11px;border-top:1px solid var(--line);font-size:.82em;color:var(--muted)}
 .graph-legend span{display:inline-flex;align-items:center;gap:6px}
 .graph-legend i{width:9px;height:9px;border-radius:50%}
+.graph-mixes{gap:6px 10px}
+.graph-mixes span{gap:4px}
+.graph-mixes i.graph-ramp{width:22px;height:8px;border-radius:4px}
 .graph-table{position:relative;overflow:auto;min-height:0;overscroll-behavior:contain;touch-action:pan-y;border-top:1px solid var(--line)}
 .graph-table table{width:100%;border-collapse:collapse;font-size:.88em}
 .graph-table th{position:sticky;top:0;z-index:1;background:var(--panel);text-align:left;font-weight:600;font-size:.86em;color:var(--muted);padding:7px 6px;box-shadow:inset 0 -1px var(--line)}
@@ -814,9 +835,26 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
   .graph-panels:not(:has(details[open])){flex-direction:row}
   /* Folded, they stand under the graph and throw no shadow on it. */
   .graph-panels:not(:has(details[open])) .graph-panel{flex:1;box-shadow:none}
-  .graph-tasks:has([open]){min-height:0;max-height:min(52vh,calc(100vh - 230px))}
+  .graph-tasks.unfolded{min-height:0;max-height:min(52vh,calc(100vh - 230px))}
   .graph-set{max-height:min(52vh,calc(100vh - 230px));overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
   .graph-panel summary{padding:11px 14px}
 }
+@media (max-width:900px){
+  /* The legend takes the line of the counts. */
+  .graph-foot:has(.graph-roles) .graph-count{display:none}
+}
+@media (max-width:760px){
+  .graph-window{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+  .graph-window>.graph-head{padding-bottom:10px}
+  .graph-window>.graph-tools{grid-column:1;grid-row:2;gap:8px;padding:0 10px 10px}
+  .graph-colors span{display:none}
+}
 @media (max-width:600px){.graph-panels{left:10px;width:auto}}
+/* An open panel, which lies at the bottom up to this width, would lie over a part of the legend. */
+@media (max-width:1190px){.graph-body:has(.graph-panels details[open]) .graph-roles{visibility:hidden}}
+@media (max-width:500px){
+  .graph-roles{gap:0;margin-left:8px}
+  .graph-roles button,.graph-roles>span{gap:4px;height:20px;padding:0 5px}
+  .graph-roles i.graph-ramp{width:14px;margin:0 -3px}
+}
 @media (prefers-reduced-motion:reduce){.graph-panel summary::after{transition:none}}
