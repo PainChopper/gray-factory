@@ -69,7 +69,7 @@ export function carryOver(from: Graph, data: GraphData): { graph: Graph; find: (
     // A circle that was hidden has no place worth keeping.
     n.placed = was.on && was.placed;
     if (n.kind === 'ticket' || was.kind === 'ticket') continue;
-    n.trip = was.trip; n.run = was.run;
+    n.trip = n.on ? was.trip : 0; n.run = was.run;
     // In a field, no goal: it is given one in its new region, and flies there.
     if (regionIn?.(n) === field?.regionOf(was)) { n.goal = was.goal; n.pin = was.pin; n.byHand = was.byHand; }
     else if (n.placed && !n.held) n.trip = 1;

@@ -694,3 +694,44 @@ test('a snowman moved by hand within its column does not run, however often the 
     view.destroy();
   }
 });
+
+test('a snowman hidden in the middle of a flight comes back standing', () => {
+  const linkedThree = withLonely();
+  // The third task has lost its link: the graph of links hides it.
+  const lost: GraphData = { ...linkedThree, taskEdges: linkedThree.taskEdges.slice(0, 1) };
+  const values = (view: PanelValues['view'], alone = false): PanelValues => ({ ...DEFAULT_VALUES, view, alone });
+  type View = ReturnType<typeof open>['view'];
+  /** A few frames only: everybody is still on the way. */
+  const some = () => {
+    for (let i = 0; i < 4; i++) {
+      const [id, f] = frames.entries().next().value!;
+      frames.delete(id);
+      f((now += 1000 / 60));
+    }
+  };
+  const to = (view: View, next: PanelValues) => { view.setValues(next); some(); };
+  const paths: [string, PanelValues, (view: View) => void, (view: View) => void][] = [
+    ['from the columns', values('kanban'), (v) => to(v, values('graph')), (v) => v.setValues(values('graph', true))],
+    ['from the columns through the tiles', values('kanban'), (v) => { to(v, values('tiles')); to(v, values('graph')); }, (v) => v.setValues(values('graph', true))],
+    ['hidden on the way back', values('graph', true), (v) => { v.setValues(values('kanban', true)); rest(); to(v, values('graph', true)); to(v, values('graph')); }, (v) => v.setValues(values('graph', true))],
+    ['shown again before it has faded', values('kanban'), (v) => to(v, values('graph')), (v) => { rest(); to(v, values('graph', true)); to(v, values('graph')); v.setValues(values('graph', true)); }],
+    ['hidden by new data on the way', values('kanban'), (v) => { to(v, values('tiles')); v.update(lost); v.setValues(values('graph')); some(); }, (v) => v.update(linkedThree)],
+  ];
+  const running: string[] = [];
+  for (const look of ['snow', null] as const) for (const [name, first, hide, show] of paths) {
+    lessMotion = false;
+    const { view, context, failures } = open(createGraphMemory(), first, linkedThree, look);
+    hide(view);
+    rest();
+    let poses = 0;
+    // Only a pose turns the canvas like this.
+    context.transform = () => { poses++; };
+    show(view);
+    rest();
+    lessMotion = true;
+    if (poses) running.push(`${name}, ${look}`);
+    assert.deepStrictEqual(failures, []);
+    view.destroy();
+  }
+  assert.deepStrictEqual(running, []);
+});

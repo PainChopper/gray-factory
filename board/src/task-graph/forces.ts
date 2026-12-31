@@ -194,7 +194,11 @@ function applyOptions(graph: Graph) {
     if (!e.on) continue;
     for (const n of [e.a, e.b]) { n.degree++; if (e.kind !== 'via') n.direct++; }
   }
-  for (const t of tasks) t.on = t.degree > 0 || options.alone || options.view !== 'graph';
+  for (const t of tasks) {
+    t.on = t.degree > 0 || options.alone || options.view !== 'graph';
+    // A hidden task is going nowhere: left on the way, it would come back running and never sit down.
+    if (!t.on) t.trip = 0;
+  }
   for (const t of tickets) t.on = withTickets && t.task.on;
   for (const n of nodes) if (n.on && n.vis < .02) n.placed = false;
   for (const e of edges) {

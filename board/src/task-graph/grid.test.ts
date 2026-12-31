@@ -291,5 +291,6 @@ test('a task left by the hand over a wall of its region slides in without a run;
     Object.assign(t, isInside ? { x: r.x + 1, y: r.y + 1 } : { x: -4000, y: -4000 });
     on.grid.putDown(on.graph, t, from); warm(on.graph, .3);
     assert.equal(runsAfterDrop(on, 1), expected, `${view}, ${isInside ? 'inside' : 'outside'}`);
+    assert.equal(t.byHand, false, `${view}: the mark of the hand has stayed after the way`);
   }
 });

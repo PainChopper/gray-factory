@@ -123,7 +123,11 @@ export function createPie({ slices, nameIn }: Cut): Pie {
       const dealt = dealInSector(r.to, stand);
       // In a sector too tight even for dealt places, a new deal would only send all its circles flying at every change.
       if (!canPart(r.to, dealt.map((share, i) => ({ ...placeIn(r.to, share), r: stand[i].r })))) return;
-      for (const t of r.members) if (t.placed && !t.held) t.trip ||= 1;
+      for (const t of r.members) {
+        if (!t.placed || t.held) continue;
+        t.trip ||= 1;
+        t.byHand = false;
+      }
       dealt.forEach((share, i) => { r.members[i].goal = share; });
     } else dealInSector(r.to, r.members.map(circle)).forEach((share, i) => { r.members[i].goal = share; });
   }

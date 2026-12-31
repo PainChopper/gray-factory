@@ -220,5 +220,6 @@ test('a task left by the hand inside its sector slides to its place without a ru
       if (isHot(on.graph)) tick(on.graph, size);
     }
     assert.equal(ran, expected, isInside ? 'inside' : 'outside');
+    assert.equal(t.byHand, false, 'the mark of the hand has stayed after the way');
   }
 });
