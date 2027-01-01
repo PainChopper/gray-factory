@@ -62,10 +62,11 @@ export function drawGrid(painter: Painter, grid: Grid, cam: Camera) {
     g.globalAlpha = grid.alpha * grid.layersAlpha;
     drawLayer(g, cam, name, out, sum(states, (state) => grid.regions.get(state)?.members.length ?? 0), s);
   }
-  // The dragged tile lies over the others.
-  const isLifted = (r: GridRegion) => Number(grid.lift?.state === r.state);
-  for (const r of [...grid.regions.values()].sort((a, b) => isLifted(a) - isLifted(b))) drawRegion(painter, grid, cam, r, s);
+  const regions = [...grid.regions.values()], lifted = regions.find((r) => grid.lift?.state === r.state);
+  for (const r of regions) if (r !== lifted) drawRegion(painter, grid, cam, r, s);
   g.globalAlpha = grid.alpha;
   painter.dressing?.overRegions(g, cam, grid);
+  // The dragged tile lies over the others, and over what dresses them.
+  if (lifted) drawRegion(painter, grid, cam, lifted, s);
   g.textAlign = 'left'; g.textBaseline = 'alphabetic';
 }

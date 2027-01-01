@@ -13,7 +13,7 @@ export interface Painter extends LabelSurface {
   dressing: Dressing | null;
 }
 
-export function sprite(painter: Painter, key: string, size: number, paint: (t: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+function sprite(painter: Painter, key: string, size: number, paint: (t: CanvasRenderingContext2D) => void): HTMLCanvasElement {
   let c = painter.sprites.get(key);
   if (!c) {
     c = painter.createCanvas(); c.width = c.height = size;
@@ -26,24 +26,19 @@ export function sprite(painter: Painter, key: string, size: number, paint: (t: C
   return c;
 }
 
-/** Draws the icon of a state on `t` in a box of 20 by 20, `alpha` of it. `dark`: see `drawIcon`. */
-export function paintIcon(t: CanvasRenderingContext2D, state: ItemState, dark = false, alpha = 1) {
-  t.lineCap = t.lineJoin = 'round';
-  for (const s of STATE_LOOKS[state].icon) {
-    const path = new Path2D(s.d);
-    t.globalAlpha = s.opacity * alpha;
-    t.globalCompositeOperation = dark && s.hole ? 'destination-out' : 'source-over';
-    if (s.fill && !(dark && s.glass)) { t.fillStyle = dark ? BG : s.fill; t.fill(path); }
-    if (s.stroke) { t.strokeStyle = dark ? BG : s.stroke; t.lineWidth = s.width ?? 1; t.stroke(path); }
-  }
-}
-
 /** `dark`: the shape of the icon in the colour of the background, to lie on a mixture. */
 export function drawIcon(painter: Painter, state: ItemState, x: number, y: number, size: number, dark = false) {
   const px = clamp(Math.round(size * painter.dpr), 4, 512);
   painter.g.drawImage(sprite(painter, state + px + dark, px, (t) => {
     t.scale(px / 20, px / 20);
-    paintIcon(t, state, dark);
+    t.lineCap = t.lineJoin = 'round';
+    for (const s of STATE_LOOKS[state].icon) {
+      const path = new Path2D(s.d);
+      t.globalAlpha = s.opacity;
+      t.globalCompositeOperation = dark && s.hole ? 'destination-out' : 'source-over';
+      if (s.fill && !(dark && s.glass)) { t.fillStyle = dark ? BG : s.fill; t.fill(path); }
+      if (s.stroke) { t.strokeStyle = dark ? BG : s.stroke; t.lineWidth = s.width ?? 1; t.stroke(path); }
+    }
   }), x, y, size, size);
 }
 

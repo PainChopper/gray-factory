@@ -2,24 +2,22 @@ import { useEffect, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import type { GraphDress } from './choice';
 import type { GraphLookProps } from './GraphLook';
+import type { NewYearSetting } from './useNewYear';
 
-// A function of its own: the build then reports a style that fails to load through the same promise as the script.
+// Functions of their own: the build then reports a style that fails to load through the same promise as the script.
 const loadLook = () => import('./GraphLook');
+const loadBalloon = () => import('./GraphBalloon');
 
-/**
- * The New Year look of the task graph, in its window. With `dress` `null` it adds nothing to the window and loads neither
- * its styles nor its pictures.
- */
-export function GraphNewYear({ dress, ...props }: Omit<GraphLookProps, 'dress'> & { dress: GraphDress | null }) {
-  const [look, setLook] = useState<Awaited<ReturnType<typeof loadLook>> | null>(null);
-  const wanted = dress !== null;
+/** The module of `load`, asked for while it is wanted; `null` until it has come, and for good if it does not. */
+function useLoaded<T>(load: () => Promise<T>, wanted: boolean): T | null {
+  const [code, setCode] = useState<T | null>(null);
 
   useEffect(() => {
     if (!wanted) return undefined;
     let current = true;
-    loadLook().then(
+    load().then(
       (loaded) => {
-        if (current) setLook(loaded);
+        if (current) setCode(() => loaded);
       },
       () => {
         // The code has not come: the graph stays as it is.
@@ -28,13 +26,37 @@ export function GraphNewYear({ dress, ...props }: Omit<GraphLookProps, 'dress'> 
     return () => {
       current = false;
     };
-  }, [wanted]);
+  }, [load, wanted]);
+
+  return code;
+}
+
+/**
+ * The New Year decorations of the task graph, in its window. With `dress` `null` it adds nothing to the window and loads
+ * neither its styles nor its pictures.
+ */
+export function GraphNewYear({ dress, ...props }: Omit<GraphLookProps, 'dress'> & { dress: GraphDress | null }) {
+  const look = useLoaded(loadLook, dress !== null);
 
   if (dress === null || look === null) return null;
 
   return (
     <ErrorBoundary part="the New Year look" resetKeys={[]}>
       <look.GraphLook dress={dress} {...props} />
+    </ErrorBoundary>
+  );
+}
+
+/** The balloon of the graph window. Outside the season and after it has been closed there is none, and nothing is loaded. */
+export function GraphNewYearBalloon({ setting }: { setting: NewYearSetting | null }) {
+  const wanted = setting !== null && setting.choice.state !== 'closed';
+  const code = useLoaded(loadBalloon, wanted);
+
+  if (!wanted || code === null) return null;
+
+  return (
+    <ErrorBoundary part="the New Year balloon" resetKeys={[]}>
+      <code.GraphBalloon on={setting.choice.state === 'on'} weather={setting.weather} onChange={setting.change} />
     </ErrorBoundary>
   );
 }

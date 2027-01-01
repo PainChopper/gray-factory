@@ -1,0 +1,28 @@
+/*
+ * The place of the balloon of the New Year look in the task graph window. It is by the panels, and the graph never moves
+ * for it: out of them, beside the line of buttons, where the panels stand at the side; in one row with them at the bottom.
+ */
+.graph-window .ny-balloon{flex:none}
+@media(min-width:1191px){
+  .graph-window .graph-side{position:relative}
+  /* above the panels, */
+  .graph-window .ny-balloon{position:absolute;right:16px;bottom:calc(100% + 12px)}
+}
+/* and left of their column where the buttons leave room for it */
+@media(min-width:1536px){.graph-window .ny-balloon{right:calc(100% + 11px)}}
+@media(min-width:1191px) and (max-width:1535px){.graph-window .graph-panels:not(:has(details[open])) .ny-words{display:none}}
+@media(min-width:1191px) and (max-width:1260px){.graph-window .ny-words{display:none}}
+/* `Reset` of the tiles, the only button of that line without an icon, makes the line longer: the words give way to it. */
+@media(min-width:1536px) and (max-width:1631px){.graph-window:has(.graph-tools>.btn:not(.icon-btn)) .ny-words{display:none}}
+/* An open panel hides it, as it hides the legend of the roles. */
+@media(max-width:1190px){
+  .graph-window .ny-balloon{height:auto;min-height:34px}
+  .graph-window .graph-panels:has(details[open])>.ny-balloon{display:none}
+}
+@media(min-width:1001px) and (max-width:1190px){.graph-window .graph-panels:has(>.ny-balloon):not(:has(details[open])){width:520px}}
+@media(max-width:1000px){.graph-window .ny-words{display:none}}
+@media(max-width:600px){.graph-window .graph-panels:has(>.ny-balloon) summary{padding:8px 10px}}
+/* The things that hang on the balloon of the board have no room under the top of the window, and none here. */
+.graph-window .graph-panels .ny-balloon::after{content:none}
+/* Its snow is here, as that of the panels, only with `Decorate everything`. */
+.graph-window:not(:has(>.graph-ny[data-capped])) .ny-balloon::before{content:none}

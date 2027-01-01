@@ -104,23 +104,15 @@ export function createDressing({ weather, capped, hat }: GraphDress, pictures: P
     overRegions(g, cam, grid) {
       if (!graph) return;
       const { view } = graph.options;
-      // The regions fade out after their view has gone: the layers tell which one it was.
-      const layered = view === 'tiles' || (view !== 'kanban' && grid.layersAlpha > .5);
-      const s = grid.z * cam.k;
+      // The regions fade out after their view has gone: the layers, which fade with them, tell which one it was.
+      const layered = view === 'tiles' || (view !== 'kanban' && grid.layersAlpha > grid.alpha / 2);
+      const s = grid.zTo * cam.k;
+      // The frames as they will stand, not as they are on their way.
       const inWindow = ({ x, y, w, h }: Box): Box => ({ x: x * cam.k + cam.x, y: y * cam.k + cam.y, w: w * cam.k, h: h * cam.k });
-      const regions = [...grid.regions.values()];
       const areas = layered
-        ? grid.layers.map((layer) => ({ box: inWindow(layer.out), members: layer.states.length }))
-        : regions.map((r) => ({ box: inWindow(r.out), members: r.members.length }));
-      const things: Box[] = [
-        ...graph.liveNodes.map((n) => {
-          const r = n.r * cam.k;
-          return { x: n.sx - r, y: n.sy - r, w: 2 * r, h: 2 * r };
-        }),
-        ...names.map(([x, y, w, h]) => ({ x, y, w, h })),
-        ...layered ? regions.map((r) => inWindow(r.out)) : [],
-      ];
-      const host = hostOf(layered ? 'layers' : 'columns', areas, things, s);
+        ? grid.layers.map((layer) => ({ box: inWindow(layer.outTo), members: 0, tiles: layer.states.flatMap((state) => grid.regions.get(state)?.outTo ?? []).map(inWindow) }))
+        : [...grid.regions.values()].map((r) => ({ box: inWindow(r.outTo), members: r.members.length, tiles: [] }));
+      const host = hostOf(layered ? 'layers' : 'columns', areas, s);
       const size = FIGURES[weather];
       const place = host && standIn(host.box, host.free, size, s, size.most);
       if (place) g.drawImage(pictures[weather], place.x, place.y, place.w, place.h);

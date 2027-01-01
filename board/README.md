@@ -246,22 +246,30 @@ While the graph is open, the snow of the board under it is not drawn.
 The window of the task graph is dressed too, and its boxes are the same two. No decoration moves a task, and none asks
 for a frame of the graph.
 
+The window has the balloon too, for the same choice: the box `New Year look`, the buttons of the weather while it is
+ticked and the cross while it is not, without the link `Visual settings`. `LookBalloon.tsx` is the balloon of both. In
+the graph it stands by the panels and takes nothing from the canvas: at the side, beside the line of buttons; in one row
+with the folded panels at the bottom, where an open panel hides it. Its words are hidden where there is no room for
+them. It carries its snow with `Decorate everything`, and after the cross the focus goes to the head of the first panel.
+
 | In the graph window | When |
 | --- | --- |
 | a hat on `Task graph`; snow falling behind the graph and the panels, or an evening beach | `New Year look` |
-| a snowman, or Santa, where a column of `Kanban` or a layer of `Tiles` has room; warm: Santa in the corner of `Graph` | `New Year look` |
+| a snowman, or Santa, in a column of `Kanban` with at most one task or under the tiles of a layer; warm: Santa in the corner of `Graph` | `New Year look` |
 | snow on the panels and on the columns and tiles | `Decorate everything`, snow |
 | a hat on the largest circle; snow on the circles of tasks where it snows | `Decorate everything` |
 
-`graphDressOf` in `choice.ts` decides this, `graphHost.ts` where the figure stands. `GraphNewYear.tsx` loads the rest
-only while the look is on: `graphPaint.ts` draws on the canvas through the `Dressing` of `task-graph/dressing.ts`,
-`graph.css` on the page around it. The falling snow is that of the board; no flake is drawn over a name.
+`graphDressOf` in `choice.ts` decides this, `graphHost.ts` where the figure stands: by the frames of the columns and the
+tiles as they will stand, not by the circles, so that it does not move while they fly or are dragged; a circle dragged
+over it lies on top. `GraphNewYear.tsx` loads the balloon while it is there, and the rest only while the look is on:
+`graphPaint.ts` draws on the canvas through the `Dressing` of `task-graph/dressing.ts`, `graph.css` on the page around it,
+with the pictures of `look.css`. The falling snow is that of the board; no flake is drawn over a name.
 
 The choice is kept in the cookie `gf-new-year` for 60 days: `<season>.<state>`, then `snow` or `warm` for a picked
 weather, then `all` or `plain` once `Decorate everything` has been switched; nothing is written until the reader switches
 something. Outside the season and while the state is `closed`, the styles and the pictures of the look are not loaded. To
 remove the look, delete `src/new-year/` and `src/experiments/NewYearUnits.tsx`, their use in `App.tsx` and
-`VisualSettings.tsx`, the `dress` of `GraphWindow.tsx` and `TaskGraph.tsx`, and what this file says about them;
+`VisualSettings.tsx`, the `newYear` of `GraphWindow.tsx` and `TaskGraph.tsx`, the `balloon` of `TaskGraphPanels.tsx`, and what this file says about them;
 `task-graph/dressing.ts` and its use in `graph.ts`, `paint.ts`, `gridPaint.ts` and `sprites.ts` are then left with
 nothing that calls them and can go too.
 

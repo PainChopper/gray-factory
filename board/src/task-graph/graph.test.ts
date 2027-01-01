@@ -21,14 +21,15 @@ function pass(ms: number) {
 }
 
 /** A 2d context that draws nothing and notes where the pictures of the names, those with outlined text, are put. */
-function createContext(drawn: string[], canvas: { isName?: boolean } = {}) {
+function createContext(drawn: string[], canvas: { isName?: boolean } = {}, arcs: number[][] = []) {
   const own: Record<string | symbol, unknown> = {
     measureText: (text: string) => ({ width: text.length * 6 }),
     createRadialGradient: () => ({ addColorStop() {} }),
     createLinearGradient: () => ({ addColorStop() {} }),
     strokeText: () => { canvas.isName = true; },
     drawImage: (picture: { isName?: boolean }, ...box: number[]) => { if (picture.isName) drawn.push(box.map((v) => v.toFixed(1)).join(' ')); },
-    clearRect: () => { drawn.length = 0; },
+    clearRect: () => { drawn.length = 0; arcs.length = 0; },
+    arc: (...circle: number[]) => { arcs.push(circle.slice(0, 3)); },
     fillRect: () => { drawn.length = 0; },
   };
   return new Proxy(own, { get: (o, key) => (key in o ? o[key] : () => {}) });
@@ -80,8 +81,8 @@ const linked = (ids: number[], state: 'NEW' | 'DONE' = 'NEW'): GraphData => ({
 
 /** A view of two linked tasks, at rest. */
 function open(memory = createGraphMemory(), values: PanelValues = DEFAULT_VALUES, data: GraphData = linked([1, 2])) {
-  const drawn: string[] = [], opened: BoardAddress[] = [], failures: unknown[] = [];
-  const context = createContext(drawn);
+  const drawn: string[] = [], arcs: number[][] = [], opened: BoardAddress[] = [], failures: unknown[] = [];
+  const context = createContext(drawn, {}, arcs);
   // As much of an element as the graph asks for.
   const canvas = Object.assign(new EventTarget(), {
     clientWidth: W, clientHeight: H, width: 0, height: 0,
@@ -139,7 +140,7 @@ function open(memory = createGraphMemory(), values: PanelValues = DEFAULT_VALUES
   const tap = (at: number[]) => { pointer('pointerdown', at, 1, 'touch'); pointer('pointerup', at, 1, 'touch'); send('touchend'); rest(); };
   const isNear = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 8;
 
-  return { view, canvas, context, drawn, opened, failures, send, pointer, find, wheel, tap, isNear, tip: () => about, title: () => said, rows: () => rows, lit, arranged: () => arranged };
+  return { view, canvas, context, drawn, arcs, opened, failures, send, pointer, find, wheel, tap, isNear, tip: () => about, title: () => said, rows: () => rows, lit, arranged: () => arranged };
 }
 
 test('Fit shows everything again and places the names for the new scale', () => {
@@ -556,4 +557,26 @@ test('the flights to the regions and the way back end however often the frames c
       frameTime = 1000 / 60;
     }
   }
+});
+
+test('a circle on its way is caught where it is drawn, between the last two ticks of the forces', () => {
+  lessMotion = false;
+  const { view, pointer, arcs, tip, failures } = open(createGraphMemory(), { ...DEFAULT_VALUES, alone: true }, linked([1]));
+  lessMotion = true;
+  view.setValues({ ...DEFAULT_VALUES, alone: true, view: 'kanban' });
+  // A tick and a half to a frame: after an odd number of frames the picture is half way between two ticks.
+  for (let i = 0; i < 5; i++) {
+    const [id, f] = frames.entries().next().value!;
+    frames.delete(id);
+    f((now += 25));
+  }
+  const [x, y, r] = arcs.reduce((a, b) => (b[2] > a[2] ? b : a));
+  // Just within the reach of the mouse on every side: a circle taken to be further on its way is missed on one of them.
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    pointer('pointermove', [x + dx * (r + 4.8), y + dy * (r + 4.8)]);
+    assert.equal(tip(), '#1', `${dx} ${dy} from the drawn circle`);
+    pointer('pointermove', [x + dx * (r + 40), y + dy * (r + 40)]);
+  }
+  assert.deepStrictEqual(failures, []);
+  view.destroy();
 });

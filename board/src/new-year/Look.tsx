@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { decoratesAll, type Choice } from './choice';
+import { LookBalloon } from './LookBalloon';
 import { SettingsLink } from './SettingsLink';
 import { startSnow } from './snow';
 import type { Weather } from './weather';
-import { WeatherSwitch } from './WeatherSwitch';
 import './look.css';
 import './things.css';
 
@@ -38,32 +38,7 @@ export function Look({ choice, weather, onChange, onSettings, covered }: LookPro
   return (
     <>
       {on && weather === 'snow' && <Snow held={covered} />}
-      <div className="ny-balloon" role="group" aria-label="New Year look">
-        <label>
-          <input type="checkbox" checked={on} onChange={(event) => onChange({ state: event.target.checked ? 'on' : 'off' })} />
-          New Year look
-        </label>
-        <SettingsLink onClick={onSettings} />
-        {/* One place of one width at the right end, so that the balloon does not move. */}
-        <span className="ny-end">
-          {on ? (
-            <WeatherSwitch weather={weather} onPick={(picked) => onChange({ weather: picked })} />
-          ) : (
-            <button
-              type="button"
-              className="ny-close"
-              aria-label="Close until the next New Year"
-              title="Close until the next New Year"
-              onClick={(event) => {
-                focusRefresh(event.currentTarget);
-                onChange({ state: 'closed' });
-              }}
-            >
-              &times;
-            </button>
-          )}
-        </span>
-      </div>
+      <LookBalloon on={on} weather={weather} onChange={onChange} onClose={focusRefresh} link={<SettingsLink onClick={onSettings} />} />
     </>
   );
 }

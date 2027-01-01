@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BoardAddress } from '../boardAddress';
 import { StatePill } from '../components/StatePill';
 import type { BoardSnapshot } from '../model';
-import type { GraphDress } from '../new-year/choice';
-import { GraphNewYear } from '../new-year/GraphNewYear';
+import { graphDressOf } from '../new-year/choice';
+import { GraphNewYear, GraphNewYearBalloon } from '../new-year/GraphNewYear';
+import type { NewYearSetting } from '../new-year/useNewYear';
 import type { Dressing } from './dressing';
 import type { GraphMemory } from './memory';
 import { createGraphView, type GraphView } from './graph';
@@ -22,8 +23,8 @@ interface TaskGraphProps {
   memory: GraphMemory;
   /** The search and the sliders, kept by the page too. */
   panels: PanelMemory;
-  /** The New Year decorations of the window; `null`: none. */
-  dress: GraphDress | null;
+  /** The choice about the New Year look, shared with the board; `null` outside the season. */
+  newYear: NewYearSetting | null;
   /** A double click or a double tap on a circle. */
   onOpen: (address: BoardAddress) => void;
 }
@@ -46,7 +47,7 @@ const COLORS: { color: ColorMode; label: string; title?: string }[] = [
 ];
 
 /** The graph of the tasks of the board, as the board is now. */
-export function TaskGraph({ board, memory, panels, dress, onOpen }: TaskGraphProps) {
+export function TaskGraph({ board, memory, panels, newYear, onOpen }: TaskGraphProps) {
   const { tasks, tickets, links, taskLinks } = board;
   const data = useMemo(() => graphData({ tasks, tickets, links, taskLinks }), [tasks, tickets, links, taskLinks]);
   // The graph is made once, of the first data; the later ones are given to `update`.
@@ -131,7 +132,6 @@ export function TaskGraph({ board, memory, panels, dress, onOpen }: TaskGraphPro
 
   return (
     <>
-      <GraphNewYear dress={dress} view={values.view} canvas={canvasRef} onDressing={setDressing} />
       <div className="graph-tools">
         <div className="graph-modes graph-views" role="group" aria-label="View">
           {VIEWS.map(({ view, label, title }) => (
@@ -246,8 +246,11 @@ export function TaskGraph({ board, memory, panels, dress, onOpen }: TaskGraphPro
             viewRef.current?.lookAt(taskId, Math.min(bottom, coveredFrom) - top);
           }}
           onOpen={(taskId) => openRef.current({ kind: 'task', taskId })}
+          balloon={<GraphNewYearBalloon setting={newYear} />}
         />
       </div>
+      {/* Last: a message that the decorations have failed then takes no row above the graph. */}
+      <GraphNewYear dress={graphDressOf(newYear)} view={values.view} canvas={canvasRef} onDressing={setDressing} />
     </>
   );
 }

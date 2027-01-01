@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Dressing } from '../task-graph/dressing';
 import type { ViewName } from '../task-graph/forces';
 import type { GraphDress } from './choice';
+import { underName } from './graphHost';
 import { createDressing, loadPictures } from './graphPaint';
 import { startSnow } from './snow';
 import './graph.css';
@@ -55,10 +56,7 @@ function Snow({ canvas, names }: { canvas: RefObject<HTMLCanvasElement | null>; 
   // The canvas of the sky is rendered below, so the ref is set by the time of the effect.
   useEffect(() => startSnow(sky.current!, () => {
     const box = canvas.current?.getBoundingClientRect();
-    return (x, y, r) => box !== undefined && names.some(([a, b, w, h]) => {
-      const left = x - box.left, top = y - box.top;
-      return left > a - r && left < a + w + r && top > b - r && top < b + h + r;
-    });
+    return (x, y, r) => box !== undefined && underName(names, box, x, y, r);
   }).stop, [canvas, names]);
   return <canvas ref={sky} className="graph-ny-snow" aria-hidden="true" />;
 }

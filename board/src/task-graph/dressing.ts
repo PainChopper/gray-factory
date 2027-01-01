@@ -13,7 +13,7 @@ export interface Dressing {
   overCircle: (g: CanvasRenderingContext2D, n: TaskNode, x: number, y: number, r: number, shade: number, byRole: number) => void;
   /** Over the frame of a column or a tile, under its head; `s`: the size of a pixel of the layout in the window. */
   overRegion: (g: CanvasRenderingContext2D, cam: Camera, region: GridRegion, s: number) => void;
-  /** Over all columns and tiles. */
+  /** Over all columns and tiles but a dragged one. */
   overRegions: (g: CanvasRenderingContext2D, cam: Camera, grid: Grid) => void;
   /** The boxes of the names of the last picture, in pixels of the canvas; the graph fills it. */
   names: Box[];

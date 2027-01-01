@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { StatePill } from '../components/StatePill';
 import { ROLES } from '../model';
 import { SLIDER_KEYS, type GraphOptions } from './forces';
@@ -38,10 +38,12 @@ interface TaskGraphPanelsProps {
   /** `coveredFrom`: the height in the window from which the panels may lie over the graph; `Infinity` when they never do. */
   onLook: (taskId: number, coveredFrom: number) => void;
   onOpen: (taskId: number) => void;
+  /** Stands among the panels, by its own styles. */
+  balloon: ReactNode;
 }
 
 /** The settings of the graph and the table of its tasks. */
-export function TaskGraphPanels({ values, onValues, rows, mode, hot, tableRef, onPoint, onUnlight, onLook, onOpen }: TaskGraphPanelsProps) {
+export function TaskGraphPanels({ values, onValues, rows, mode, hot, tableRef, onPoint, onUnlight, onLook, onOpen, balloon }: TaskGraphPanelsProps) {
   const [open, setOpen] = useState(() => {
     const unfolded = !window.matchMedia(COMPACT).matches;
     return { settings: unfolded, tasks: unfolded };
@@ -80,6 +82,7 @@ export function TaskGraphPanels({ values, onValues, rows, mode, hot, tableRef, o
   return (
     <div className="graph-side">
       <div ref={panelsRef} className="graph-panels">
+        {balloon}
         <details className="graph-panel graph-settings" open={open.settings} onToggle={(event) => toggle('settings', event.currentTarget.open)}>
           <summary>Settings</summary>
           <div className="graph-set">
