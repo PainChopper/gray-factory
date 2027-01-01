@@ -8,13 +8,9 @@ import { shift } from './flight.ts';
 import type { Home } from './home.ts';
 import { clamp } from './numbers.ts';
 import type { Place, Share } from './places.ts';
-import type { Run } from './run.ts';
 
-/**
- * `graph`: the forces alone place the circles; `kanban`, `tiles` and `states`: each task stands in the region of its state;
- * `roles`: in that of its main role.
- */
-export type ViewName = 'graph' | 'kanban' | 'tiles' | 'states' | 'roles';
+/** `graph`: the forces alone place the circles; `kanban` and `tiles`: each task stands in the region of its state. */
+export type ViewName = 'graph' | 'kanban' | 'tiles';
 
 export interface GraphOptions {
   mode: 'tasks' | 'tickets';
@@ -64,10 +60,6 @@ export interface TaskNode extends NodeBase {
   kind: 'task'; id: number; state: TaskState; tickets: TicketNode[];
   /** The ticks on the way to its place in another view; 0: not on the way. */
   trip: number;
-  /** Its flight is only the end of a move by hand within its region: it does not run. */
-  byHand: boolean;
-  /** How its snowman waddles there and sits down; nothing: it stands. Only what is drawn. */
-  run: Run | null;
   /** Its place in its region: where it flies to, or where it has come to. Nothing: `Field.arrange` is to give one. */
   goal: Share | null;
   /** Its place in a tile, where the reader has put it. */
@@ -142,7 +134,7 @@ const newNode = (title: string): NodeBase => ({
 
 /** All circles and links exist from the start: `on` says what is shown. A ticket or link with a missing end is left out. */
 export function createGraph(data: GraphData, options: Partial<GraphOptions> = {}): Graph {
-  const tasks = data.tasks.map(({ id, title, state }): TaskNode => ({ ...newNode(title), kind: 'task', id, state, tickets: [], trip: 0, byHand: false, run: null, goal: null, pin: null }));
+  const tasks = data.tasks.map(({ id, title, state }): TaskNode => ({ ...newNode(title), kind: 'task', id, state, tickets: [], trip: 0, goal: null, pin: null }));
   const taskById = new Map(tasks.map((t) => [t.id, t]));
   const tickets: TicketNode[] = [];
   for (const { id, taskId, role, title, state } of data.tickets) {
@@ -196,7 +188,7 @@ function applyOptions(graph: Graph) {
   }
   for (const t of tasks) {
     t.on = t.degree > 0 || options.alone || options.view !== 'graph';
-    // A hidden task is going nowhere: left on the way, it would come back running and never sit down.
+    // A hidden task is going nowhere: left on the way, it would come back as if it were still flying.
     if (!t.on) t.trip = 0;
   }
   for (const t of tickets) t.on = withTickets && t.task.on;
@@ -208,31 +200,23 @@ function applyOptions(graph: Graph) {
       if (e.on) { e.a.degree++; e.b.degree++; }
     }
   }
-  for (const t of tasks) sizeTask(t, withTickets);
+  for (const n of nodes) {
+    if (n.kind === 'task') {
+      n.rTo = 9 + 3.1 * Math.sqrt(n.degree);
+      // The tickets of a task stand around it: the task keeps that much room for itself.
+      n.room = withTickets && n.tickets.length ? Math.sqrt((n.rTo + 4) ** 2 + n.tickets.length * 44) + 5 : n.rTo;
+      n.q = 1 + n.room / 16;
+    } else {
+      n.rTo = n.room = Math.min(5.5, 2.9 + .35 * Math.sqrt(n.degree));
+      n.q = .12;
+    }
+  }
   graph.liveNodes = nodes.filter((n) => n.on);
   graph.liveEdges = edges.filter((e) => e.on);
   for (const e of graph.liveEdges) setSpring(e, options.length);
   graph.field?.arrange(graph);
   if (graph.focus && !graph.focus.on) graph.focus = null;
   light(graph, graph.focus);
-}
-
-/**
- * Sets how large a task and its tickets are, by the number of their links. `fit`: the part of that size which the region of
- * the task has room for.
- */
-export function sizeTask(t: TaskNode, withTickets: boolean, fit = 1) {
-  const r = 9 + 3.1 * Math.sqrt(t.degree);
-  // The tickets of a task stand around it: the task keeps that much room for itself.
-  const room = withTickets && t.tickets.length ? Math.sqrt((r + 4) ** 2 + t.tickets.length * 44) + 5 : r;
-  t.rTo = r * fit; t.room = room * fit;
-  // The push goes by the square: it is to balance the springs at a distance that is as many times shorter.
-  t.q = (1 + room / 16) * fit ** 2;
-  for (const n of t.tickets) {
-    n.rTo = n.room = Math.min(5.5, 2.9 + .35 * Math.sqrt(n.degree)) * fit;
-    n.q = .12 * fit ** 2;
-  }
-  for (const e of t.edges) if (e.kind === 'member') setSpring(e, 0);
 }
 
 function setSpring(e: GraphEdge, length: number) {
@@ -274,10 +258,7 @@ export function setOptions(graph: Graph, change: Partial<GraphOptions>) {
 
 /** The tasks fly from where they stand to their goals in the field; the others are kept at the warmth `heat` meanwhile. */
 export function sendOff(graph: Graph, heat: number) {
-  for (const t of graph.tasks) {
-    t.trip = t.on && t.placed && !t.held ? 1 : 0;
-    t.byHand = false;
-  }
+  for (const t of graph.tasks) t.trip = t.on && t.placed && !t.held ? 1 : 0;
   graph.tripHeat = heat;
 }
 

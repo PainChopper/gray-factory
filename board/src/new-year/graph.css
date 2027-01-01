@@ -2,13 +2,14 @@
  * The New Year look of the task graph window. Everything stands under the marker `.graph-ny` that the look puts into the
  * window: without it the window is as it was. What is on the canvas is in `graphPaint.ts`.
  */
-.graph-window:has(>.graph-ny) .graph-head h2{position:relative}
-.graph-window:has(>.graph-ny) .graph-head h2::before{content:'';position:absolute;left:-19px;top:-17px;width:30px;height:24px;background:url('./art/hat.svg?inline') center/contain no-repeat;transform:rotate(-15deg);filter:drop-shadow(0 2px 2px #0007);pointer-events:none}
-@media(max-width:760px){.graph-window:has(>.graph-ny) .graph-head h2::before{left:-9px;top:-10px;width:24px;height:20px}}
+/* The hat stands left of the title: the title moves aside for it, so that it covers neither a letter nor the button. */
+.graph-window:has(>.graph-ny) .graph-head h2{position:relative;margin-left:16px}
+.graph-window:has(>.graph-ny) .graph-head h2::before{content:'';position:absolute;left:-28px;top:-8px;width:26px;height:21px;background:url('./art/hat.svg?inline') center/contain no-repeat;transform:rotate(-15deg);filter:drop-shadow(0 2px 2px #0007);pointer-events:none}
+@media(max-width:760px){.graph-window:has(>.graph-ny) .graph-head h2{margin-left:12px}.graph-window:has(>.graph-ny) .graph-head h2::before{left:-24px;top:-6px;width:22px;height:18px}}
 
 /* The flakes fall behind the graph and the panels, the beach lies there: what stands beside the canvas has a ground. */
 .graph-ny-snow{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
-.graph-window:has(>.graph-ny) :is(.graph-modes .btn:not([aria-pressed=true],:hover),.graph-acts .btn:not(:hover)){background-color:#1a2024}
+.graph-window:has(>.graph-ny) :is(.graph-modes .btn:not([aria-pressed=true],:hover),.graph-tools>.btn:not(:hover)){background-color:#1a2024}
 .graph-window:has(>.graph-ny) .graph-head h2{background:#161a1d;border-radius:4px}
 /* the ground of the line of counts is as large as its words, not as its padding */
 .graph-window:has(>.graph-ny) .graph-count{background:#161a1dd9 content-box}

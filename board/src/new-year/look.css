@@ -2,8 +2,8 @@
  * The New Year look. The decorations stand under `html[data-ny]`, `snow` or `warm`: without the attribute the page is as
  * it was. Those that sit on the cards of tasks and of tickets of the tree stand under `html[data-ny-all]`, which comes with
  * it while `Decorate everything` is ticked. The other rules are for the elements the look adds itself, and one for the
- * board: on a phone, while there is a balloon, ticked or not, the legend of ages moves after it. The snowmen of the task
- * graph are not here: a canvas reads no styles, `App` gives the graph their look.
+ * board: on a phone, while there is a balloon, ticked or not, the legend of ages moves after it. What is drawn on the
+ * canvas of the task graph is not here: a canvas reads no styles, see `graphPaint.ts`.
  */
 html[data-ny]{
   --ny-cap-1:url('./art/cap-1.svg?inline');--ny-cap-2:url('./art/cap-2.svg?inline');--ny-cap-3:url('./art/cap-3.svg?inline');

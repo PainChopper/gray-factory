@@ -116,11 +116,9 @@ The browser gets the pictures kept in the runtime folder from `/api/runtime-file
 The gear in the header opens `Visual settings`, the list of the experimental units of the page. A unit is on until the
 reader unticks it. Only what the reader has switched is written, to a cookie (`src/cookies.ts`), so that the choice holds
 on every board of one computer; it is read again when the reader comes back to the tab. The window has `Task graph` and,
-in the season, `New Year look` with `Decorate everything` and `Snowmen in the graph` under it, see
-[New Year look](#new-year-look). The default of
+in the season, `New Year look` with `Decorate everything` under it, see [New Year look](#new-year-look). The default of
 `Task graph` is `TASK_GRAPH` in `src/experiments/useSwitch.ts`, that of `New Year look` is `NO_CHOICE` in
-`src/new-year/choice.ts`, and those of
-`Decorate everything` and `Snowmen in the graph` are `decoratesAll` and `drawsSnowmen` in the same file.
+`src/new-year/choice.ts`, and that of `Decorate everything` is `decoratesAll` in the same file.
 
 The `Graph` button beside `Tasks by state` opens the graph in a window over the whole page. Its code comes with the first
 opening; if the file is not there, the window offers to reload the page. `graphData` makes the tasks, tickets and links of
@@ -142,26 +140,26 @@ once a slider has rested. `App` keeps the values of the panels while the page is
 The canvas takes what the panels leave, so the camera and `Fit` keep clear of them. In a window up to 1190 px wide they
 stand under the graph, folded, and open one at a time over its lower part.
 
-### The views of the graph
+### Graph, Kanban and Tiles
 
 The first buttons of the window choose where the circles stand. `Graph`, the default, places them by the forces alone.
 `Kanban` has a column for each state, on a phone a row; an empty one is thin. `Tiles` has a tile for each state in three
-layers: `Start`, `In work`, which is never narrower than a third of the window, and `Finished`. `By state` and `By role`
-cut a circle into sectors, see below. All four show every task, so `Show tasks without links` waits for `Graph`;
-everything else works in every view. In the regions all links are dim, those within one region too, until the circle at
-one of their ends is pointed at or its tile is dragged; only the line from a ticket to its own task keeps its strength.
+layers: `Start`, `In work`, which is never narrower than a third of the window, and `Finished`. Both show every task, so
+`Show tasks without links` waits for `Graph`; everything else works in all three. In the regions all links are dim, those
+within one region too, until the circle at one of their ends is pointed at or its tile is dragged; only the line from a
+ticket to its own task keeps its strength.
 
 The circles fly from one view to another, also when the last flight is not over, and the regions fade in and out; with
-less motion it all happens at once. In a region the forces go on, but no circle leaves it. A task that belongs to another
-region after a change on the board flies there, a new one comes to the emptiest place of its own, and the others give way
-only where they have to.
+less motion it all happens at once. In a region the forces go on, but no circle leaves it. A task that has changed its
+state on the board flies to its new region, a new one comes to the emptiest place of its own, and the others give way only
+where they have to.
 
 Back in `Graph` every circle returns exactly to where it stood, those moved by hand included. The places are kept when the
 graph has come to rest, not while a change is worked in: the reader may take it back in another view. Circles that would
 lie on one another there are moved apart for the show, the kept places stay.
 
 A tile is dragged by its head within its layer, a task anywhere in its tile, with the mouse or a finger. The tile stays in
-its new place, the task as long as it keeps its state; in the other regions a dragged task is let go of. `Reset` puts all of it
+its new place, the task as long as it keeps its state; in `Kanban` a dragged task is let go of. `Reset` puts all of it
 back. Until then the order is the one that brings the tiles with linked tasks the closest, chosen when the view opens or
 the window gets another size, not at every answer of the board. The view is kept with the values of the panels, what was
 moved in the tiles with the places, both while the page is open.
@@ -170,24 +168,7 @@ What any view with regions needs stands apart from the shape of the regions: `fi
 says what a view must tell about its regions, `flight.ts` moves a task, `places.ts` finds free places, `home.ts` changes
 the view, keeps the places of `Graph` and brings the circles back; `memory.ts` is what outlives the window. The rectangles
 are `boxes.ts` for the columns, `tiles.ts` for the tiles and their order, `grid.ts` for the regions of both on the screen
-and `gridPaint.ts` for their picture; the sectors are `sectors.ts` for the geometry, `pie.ts` and `piePaint.ts`.
-
-#### Sectors
-
-`By state` has a sector for each state, `By role` one for each role and `NO TICKETS`. A task stands in the sector of the
-role with the most tickets in it (`mainRole` in `roles.ts`); of equal ones the role that is rarer on the whole board has
-it, so a new ticket may move other tasks with equal roles too.
-
-The angle of a sector is its share of the tasks, however thin; an empty one is a line with `0` in its heading. The first
-sector lies at the left, on a phone at the top, and the headings of the thin ones have the room opposite to it. Headings
-give way to each other at the rim, names of tasks to the headings. On a phone the circle stands lower when headings of
-empty sectors are stacked above it. When the numbers change, the angles go over smoothly and the circles ride with their
-sector.
-
-If a wide sector is too small for its circles, the whole picture gets larger and is shown from farther away, as in the
-tiles. In a sector up to an eighth of the turn only its own circles get smaller, as far as they need to stand side by
-side: zoom in to read them. Circles that not even a new deal of places would part stay where they are when the board
-changes.
+and `gridPaint.ts` for their picture.
 
 ### Colouring by role
 
@@ -242,27 +223,6 @@ gives the focus back to the button. An address typed into the open tab closes th
 - **Address.** `useBoardAddress` keeps the part after `#` equal to what is open; `src/boardAddress.ts` parses an address
   that comes from outside and finds what it names.
 
-### Snowmen in the graph
-
-While the New Year look is on and `Snowmen in the graph` is ticked, a task in the graph is a snowman, of snow, or of sand
-with a straw hat and dark glasses where the page is warm. The scarf and the badge have the colour of the state. The lower
-on the screen a snowman stands, the larger it is, and the near ones stand over the far ones. Tickets stay dots and lie over
-the snowmen. The long shadow flows through the colours of the roles of the tickets, in the palette of the chosen colouring
-(`State` takes that of `Role`), and is grey for a task without tickets; it lies under the lines. So the legend of the roles
-is there in `State` too. The pointer, the names, the arrows, the tooltip and the camera take the size of a figure from
-`figure.ts`. The name of a snowman is tried above it and at its sides first, below it, on the shadow, only at last. The
-look is given to the graph as a property: a canvas reads no styles. Switching it moves no node in the graph; the camera
-that still shows everything is fitted to the new figures. The box needs both `New Year look` and `Task graph`.
-
-A snowman that flies to its place in another view, or to another region after a change on the board, waddles there like a
-penguin: it leans from side to side, hops a little and shows the black toes of its galoshes by turns. When it hardly moves
-any more, it plumps down, and a puff of snow or sand flies out from under it. The steps come from the way it has gone, not
-from the time; a flight broken off by another one goes on without a landing. The settling of the forces, a drag and the
-last slide of a task let go of inside its region are no run, and with less motion there is none. `run.ts` keeps the run of a task (`TaskNode.run`) and is the only place that says
-how a figure differs from a standing one: the body with its badge, the toes, the shadow, the pointer and the arrows ask
-there. The names and the tooltip keep to the place of the node and do not sway. No pose is a picture of its own: the canvas
-is turned.
-
 ## New Year look
 
 From 1 December to 6 January the page is dressed for the New Year: snow, or Santa among palms where the time zone of the
@@ -278,8 +238,8 @@ The blue link `Visual settings` of the balloon opens the settings, and the focus
 stands `Decorate everything`, on by default: while it and the look are on, `html` has the attribute `data-ny-all` beside
 `data-ny`, for the decorations of the task and ticket cards: small things that hang from them or stand on them, such as
 bells, socks, gifts and mandarins, and, where it snows, snow caps, icicles and flakes (`look.css`, `things.css`). Unticked, the cards are clean; the hat, the garland, the decorations of the role boxes and of the balloon,
-the snowman or Santa and the snow or the beach of the page stay. `Snowmen in the
-graph`, on by default too, is told in [Snowmen in the graph](#snowmen-in-the-graph). Outside the season the settings have none of the three rows.
+the snowman or Santa and the snow or the beach of the page stay. Outside the season the settings have neither of the two
+rows.
 
 While the graph is open, the snow of the board under it is not drawn.
 
@@ -291,22 +251,19 @@ for a frame of the graph.
 | a hat on `Task graph`; snow falling behind the graph and the panels, or an evening beach | `New Year look` |
 | a snowman, or Santa, where a column of `Kanban` or a layer of `Tiles` has room; warm: Santa in the corner of `Graph` | `New Year look` |
 | snow on the panels and on the columns and tiles | `Decorate everything`, snow |
-| a hat on the largest circle; snow on the circles of tasks where it snows | `Decorate everything`, `Snowmen in the graph` unticked |
+| a hat on the largest circle; snow on the circles of tasks where it snows | `Decorate everything` |
 
 `graphDressOf` in `choice.ts` decides this, `graphHost.ts` where the figure stands. `GraphNewYear.tsx` loads the rest
 only while the look is on: `graphPaint.ts` draws on the canvas through the `Dressing` of `task-graph/dressing.ts`,
 `graph.css` on the page around it. The falling snow is that of the board; no flake is drawn over a name.
-Nothing here draws on a snowman or on a sector: of the snowmen only `graphDressOf` asks, whether their box is ticked.
 
 The choice is kept in the cookie `gf-new-year` for 60 days: `<season>.<state>`, then `snow` or `warm` for a picked
-weather, then `all` or `plain` once `Decorate everything` has been switched, then `snowmen` or `circles` once `Snowmen in the graph`
-has been; nothing is written until the reader switches
+weather, then `all` or `plain` once `Decorate everything` has been switched; nothing is written until the reader switches
 something. Outside the season and while the state is `closed`, the styles and the pictures of the look are not loaded. To
 remove the look, delete `src/new-year/` and `src/experiments/NewYearUnits.tsx`, their use in `App.tsx` and
 `VisualSettings.tsx`, the `dress` of `GraphWindow.tsx` and `TaskGraph.tsx`, and what this file says about them;
 `task-graph/dressing.ts` and its use in `graph.ts`, `paint.ts`, `gridPaint.ts` and `sprites.ts` are then left with
-nothing that calls them and can go too. The snowmen of the graph are `src/task-graph/snowman.ts` and
-`run.ts`, and the figure of a snowman in `figure.ts`.
+nothing that calls them and can go too.
 
 ## Run and check
 

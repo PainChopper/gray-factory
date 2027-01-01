@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { BoardAddress } from '../boardAddress.ts';
-import { frameOf } from './camera.ts';
-import { layoutOf } from './carry.ts';
-import { figureOf, HEAD, SNOWMAN_NODE, type GraphLook } from './figure.ts';
-import { createGraph, type GraphOptions } from './forces.ts';
 import { createGraphView } from './graph.ts';
 import type { GraphData } from './graphData.ts';
 import { createGraphMemory } from './memory.ts';
@@ -83,7 +79,7 @@ const linked = (ids: number[], state: 'NEW' | 'DONE' = 'NEW'): GraphData => ({
 });
 
 /** A view of two linked tasks, at rest. */
-function open(memory = createGraphMemory(), values: PanelValues = DEFAULT_VALUES, data: GraphData = linked([1, 2]), look: GraphLook = null) {
+function open(memory = createGraphMemory(), values: PanelValues = DEFAULT_VALUES, data: GraphData = linked([1, 2])) {
   const drawn: string[] = [], opened: BoardAddress[] = [], failures: unknown[] = [];
   const context = createContext(drawn);
   // As much of an element as the graph asks for.
@@ -105,7 +101,6 @@ function open(memory = createGraphMemory(), values: PanelValues = DEFAULT_VALUES
     data,
     memory,
     values,
-    look,
     onRows: (next) => { rows = next; },
     onFocus: (taskId) => lit.push(taskId),
     onError: (error) => failures.push(error),
@@ -459,69 +454,6 @@ test('the light of the table goes with it, also after new data of the board', ()
   view.destroy();
 });
 
-/**
- * A memory in which the nodes of `data` stand at `places`, by their names, and the camera that will show them as snowmen:
- * a graph with such a memory opens with the figures there, at rest.
- */
-function standing(data: GraphData, options: Partial<GraphOptions>, places: Record<string, [number, number]>) {
-  const graph = createGraph(data, options);
-  for (const n of graph.liveNodes) [n.x, n.y] = places[n.kind === 'task' ? `#${n.id}` : n.id];
-  const cam = frameOf(graph.liveNodes, { x: 0, y: 0, w: W, h: H }, false, (n) => figureOf(n.kind, n.rTo, 'snow'))!;
-  const memory = createGraphMemory();
-  memory.layouts.set(graph.options.mode, layoutOf(graph));
-  return { memory, inWindow: (x: number, y: number) => [x * cam.k + cam.x, y * cam.k + cam.y] };
-}
-
-test('where two snowmen overlap, the pointer and the finger take the one that is drawn on top', () => {
-  const data = linked([1, 2]);
-  for (const [query, on] of [['', '#2'], ['Task 1', '#1'], ['Task 2', '#2']]) {
-    const { memory, inWindow } = standing(data, {}, { '#1': [0, 0], '#2': [0, 6] });
-    const { view, pointer, tap, tip } = open(memory, { ...DEFAULT_VALUES, query }, data, 'snow');
-    // Both figures hold the place of the node of the upper one: its own body and the head of the lower one.
-    const shared = inWindow(0, 0);
-    pointer('pointermove', shared);
-    assert.equal(tip(), on, `mouse, search '${query}'`);
-    pointer('pointermove', [2, 2]);
-    rest();
-    tap(shared);
-    assert.equal(tip(), on, `finger, search '${query}'`);
-    view.destroy();
-  }
-});
-
-test('a dot of a ticket on a snowman is caught with a miss of a few pixels, as beside it', () => {
-  const data: GraphData = { ...linked([1]), tickets: [{ id: 'T1', taskId: 1, role: 'CODER', title: 'Ticket', state: 'DONE' }] };
-  const { memory, inWindow } = standing(data, { mode: 'tickets', alone: true }, { '#1': [0, 0], T1: [0, 0] });
-  const { view, pointer, tip } = open(memory, { ...DEFAULT_VALUES, alone: true }, data, 'snow');
-  view.setMode('tickets');
-  rest();
-  const [x, y] = inWindow(0, 0);
-  // The dot has a radius of under 6 px; 8 px from its middle is a miss of a few pixels, 16 px is past the reach.
-  for (const [aside, on] of [[0, 'T1'], [8, 'T1'], [16, '#1']] as const) {
-    pointer('pointermove', [x + aside, y]);
-    assert.equal(tip(), on, `${aside} px aside`);
-  }
-  view.destroy();
-});
-
-test('a dot of a ticket near the middle of a snowman does not take a press that is nearer to the task', () => {
-  const data: GraphData = { ...linked([1]), tickets: [{ id: 'T1', taskId: 1, role: 'CODER', title: 'Ticket', state: 'DONE' }] };
-  const { memory, inWindow } = standing(data, { mode: 'tickets', alone: true }, { '#1': [0, 0], T1: [12, 0] });
-  const { view, pointer, tap, tip } = open(memory, { ...DEFAULT_VALUES, alone: true }, data, 'snow');
-  view.setMode('tickets');
-  rest();
-  const [x, y] = inWindow(0, 0), apart = inWindow(12, 0)[0] - x;
-  // The middle of the snowman is a miss of the dot that is within reach of a mouse, and so of a finger.
-  tap([x, y]);
-  assert.equal(tip(), '#1', 'finger in the middle of the snowman');
-  // The share of the way from the node of the task to the dot.
-  for (const [share, on] of [[0, '#1'], [.4, '#1'], [.6, 'T1'], [1, 'T1'], [1.4, 'T1']] as const) {
-    pointer('pointermove', [x + share * apart, y]);
-    assert.equal(tip(), on, `mouse at ${share} of the way to the dot`);
-  }
-  view.destroy();
-});
-
 test('the layout of a graph just opened does not depend on how often the frames come', () => {
   lessMotion = false;
   // One step of the forces in a frame, two, and three or four.
@@ -624,114 +556,4 @@ test('the flights to the regions and the way back end however often the frames c
       frameTime = 1000 / 60;
     }
   }
-});
-
-test('a snowman on its way is caught where it is drawn, leans as long as it goes, and then the frames stop', () => {
-  const apart: GraphData = { ...linked([1, 2]), tasks: [{ id: 1, title: 'Task 1', state: 'NEW' }, { id: 2, title: 'Task 2', state: 'CANCELLED' }] };
-  for (const [look, less] of [['snow', false], ['warm', false], [null, false], ['snow', true]] as const) {
-    lessMotion = less;
-    const { view, context, pointer, tip, failures } = open(createGraphMemory(), DEFAULT_VALUES, apart, look);
-    lessMotion = true;
-    let node = [0, 0], move: number[] | null = null, poses = 0, count = 0;
-    /** The head of the last drawn snowman that is in a pose: its middle in the window and its radius. */
-    let head: number[] = [];
-    context.translate = (x: number, y: number) => { node = [x, y]; };
-    // Only a pose turns the canvas like this: for the shadow, and then for the body with its picture.
-    context.transform = (...turn: number[]) => { poses++; move = turn; };
-    context.restore = () => { move = null; };
-    context.drawImage = (_: unknown, _x: number, _y: number, size: number) => {
-      if (!move) return;
-      const [, , c, d, e, f] = move, up = (HEAD.y - SNOWMAN_NODE) * size / 100;
-      head = [node[0] + c * up + e, node[1] + d * up + f, HEAD.r * size / 100];
-    };
-    view.setValues({ ...DEFAULT_VALUES, view: 'kanban' });
-    // More frames than ticks, so that the picture is between two ticks.
-    for (; frames.size; count++) {
-      assert.ok(count < 3000, 'the graph does not come to rest');
-      const [id, f] = frames.entries().next().value!;
-      frames.delete(id);
-      head = []; poses = less || !look ? poses : 0;
-      f((now += 1000 / 144));
-      if (!head.length) continue;
-      // Just past the cheeks, within the reach of the mouse.
-      const [x, y, r] = head;
-      for (const aside of [-r - 3, r + 3]) {
-        pointer('pointermove', [x + aside, y]);
-        assert.notStrictEqual(tip(), null, `frame ${count}: nobody at ${x + aside}, ${y}`);
-      }
-      pointer('pointermove', [2, 2]);
-    }
-    // The last frame draws them standing; circles and less motion know no poses at all.
-    assert.equal(poses, 0, `${look}, less motion ${less}`);
-    assert.deepStrictEqual(failures, []);
-    view.destroy();
-  }
-});
-
-test('a snowman moved by hand within its column does not run, however often the frames come', () => {
-  // At 144 frames a second a step of the forces falls into 4 frames of 10: the release is tried at different moments.
-  for (const perSecond of [144, 60]) for (const frameCount of [20, 21, 22]) {
-    lessMotion = false;
-    const { view, context, pointer, find, failures } = open(createGraphMemory(), { ...DEFAULT_VALUES, view: 'kanban' }, linked([1, 2]), 'snow');
-    frameTime = 1000 / perSecond;
-    const from = find('#2'), to = [from[0] + 12, from[1] + 40];
-    let poses = 0;
-    // Only a pose turns the canvas like this.
-    context.transform = () => { poses++; };
-    pointer('pointerdown', from); pointer('pointermove', to);
-    // The frames go on while it is held, so the one after the release comes too soon for a step of the forces.
-    for (let i = 0; i < frameCount; i++) {
-      const [id, f] = frames.entries().next().value!;
-      frames.delete(id);
-      f((now += frameTime));
-    }
-    pointer('pointerup', to);
-    rest();
-    frameTime = 1000 / 60;
-    lessMotion = true;
-    assert.equal(poses, 0, `${perSecond} frames a second, let go after ${frameCount} frames`);
-    assert.deepStrictEqual(failures, []);
-    view.destroy();
-  }
-});
-
-test('a snowman hidden in the middle of a flight comes back standing', () => {
-  const linkedThree = withLonely();
-  // The third task has lost its link: the graph of links hides it.
-  const lost: GraphData = { ...linkedThree, taskEdges: linkedThree.taskEdges.slice(0, 1) };
-  const values = (view: PanelValues['view'], alone = false): PanelValues => ({ ...DEFAULT_VALUES, view, alone });
-  type View = ReturnType<typeof open>['view'];
-  /** A few frames only: everybody is still on the way. */
-  const some = () => {
-    for (let i = 0; i < 4; i++) {
-      const [id, f] = frames.entries().next().value!;
-      frames.delete(id);
-      f((now += 1000 / 60));
-    }
-  };
-  const to = (view: View, next: PanelValues) => { view.setValues(next); some(); };
-  const paths: [string, PanelValues, (view: View) => void, (view: View) => void][] = [
-    ['from the columns', values('kanban'), (v) => to(v, values('graph')), (v) => v.setValues(values('graph', true))],
-    ['from the columns through the tiles', values('kanban'), (v) => { to(v, values('tiles')); to(v, values('graph')); }, (v) => v.setValues(values('graph', true))],
-    ['hidden on the way back', values('graph', true), (v) => { v.setValues(values('kanban', true)); rest(); to(v, values('graph', true)); to(v, values('graph')); }, (v) => v.setValues(values('graph', true))],
-    ['shown again before it has faded', values('kanban'), (v) => to(v, values('graph')), (v) => { rest(); to(v, values('graph', true)); to(v, values('graph')); v.setValues(values('graph', true)); }],
-    ['hidden by new data on the way', values('kanban'), (v) => { to(v, values('tiles')); v.update(lost); v.setValues(values('graph')); some(); }, (v) => v.update(linkedThree)],
-  ];
-  const running: string[] = [];
-  for (const look of ['snow', null] as const) for (const [name, first, hide, show] of paths) {
-    lessMotion = false;
-    const { view, context, failures } = open(createGraphMemory(), first, linkedThree, look);
-    hide(view);
-    rest();
-    let poses = 0;
-    // Only a pose turns the canvas like this.
-    context.transform = () => { poses++; };
-    show(view);
-    rest();
-    lessMotion = true;
-    if (poses) running.push(`${name}, ${look}`);
-    assert.deepStrictEqual(failures, []);
-    view.destroy();
-  }
-  assert.deepStrictEqual(running, []);
 });

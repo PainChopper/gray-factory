@@ -225,3 +225,11 @@ test('a graph in regions cools for longer while its tasks lie on each other', ()
     assert.equal(passed, ticks);
   }
 });
+
+test('a task hidden on its way is not on its way any more', () => {
+  const graph = createGraph({ tasks: [{ id: 1, title: 'Task', state: 'NEW' }], tickets: [], taskEdges: [], ticketEdges: [] }, { alone: true });
+  const [task] = graph.tasks;
+  task.trip = 5;
+  setOptions(graph, { alone: false });
+  assert.deepStrictEqual([task.on, task.trip], [false, 0]);
+});

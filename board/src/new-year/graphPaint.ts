@@ -74,7 +74,7 @@ function hatOn(g: CanvasRenderingContext2D, hat: HTMLCanvasElement, x: number, y
   g.restore();
 }
 
-export function createDressing({ weather, capped, hat, snowBalls }: GraphDress, pictures: Pictures, names: Dressing['names']): Dressing {
+export function createDressing({ weather, capped, hat }: GraphDress, pictures: Pictures, names: Dressing['names']): Dressing {
   let graph: Graph | null = null;
   let largest: TaskNode | null = null;
   let snowFill: CanvasGradient | null = null;
@@ -85,7 +85,7 @@ export function createDressing({ weather, capped, hat, snowBalls }: GraphDress, 
       largest = hat ? largestOf(next.tasks) : null;
     },
     overCircle(g, n, x, y, r, shade, byRole) {
-      if (snowBalls) {
+      if (capped) {
         if (!snowFill) {
           snowFill = g.createLinearGradient(0, -1.24, 0, -.5);
           snowFill.addColorStop(0, '#fff');

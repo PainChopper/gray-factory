@@ -7,7 +7,7 @@ import type { ItemState } from '../model.ts';
 
 export interface Painter extends LabelSurface {
   g: CanvasRenderingContext2D;
-  /** Ready icons, glows and snowmen. */
+  /** Ready icons and glows. */
   sprites: Map<string, HTMLCanvasElement>;
   /** What is drawn over the picture; `null`: nothing. */
   dressing: Dressing | null;

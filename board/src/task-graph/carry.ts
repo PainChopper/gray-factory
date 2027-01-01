@@ -1,11 +1,12 @@
 // What of a graph goes over to the next one: to the graph of a new answer of the board, and to the next opening.
 import { createGraph, FORCE_KEYS, light, placeNewcomers, warm, type Graph, type GraphNode } from './forces.ts';
-import { FIELD_JOIN_HEAT } from './field.ts';
 import type { GraphData } from './graphData.ts';
 import type { Layout } from './memory.ts';
 
 /** The warmth of a graph that has got another set of circles or links: the neighbours of a newcomer give way a little. */
 const JOIN_HEAT = .1;
+/** Less of it in the columns and the tiles: the newcomer flies to a free place, and nobody else has a reason to move. */
+const FIELD_JOIN_HEAT = .008;
 /** The warmth of a layout that was left with other settings of the forces: the same as a slider gives. */
 const SETTINGS_HEAT = .5;
 
@@ -52,7 +53,7 @@ export function recall(graph: Graph, layout: Layout): boolean {
 /**
  * The graph of other data that goes on from `from`: a circle or a link that was there keeps its place, motion and looks.
  * `find` gives the circle that stands for one of `from`. `isNew`: no shown circle was shown before, so there is no
- * layout to go on from. In a field a task that belongs to another region now flies there. A way back to the places of
+ * layout to go on from. In a field a task with another state flies to its other region. A way back to the places of
  * `graph` is not carried: the caller starts it again, for the circles there are now.
  */
 export function carryOver(from: Graph, data: GraphData): { graph: Graph; find: (n: GraphNode) => GraphNode | null; isNew: boolean } {
@@ -60,7 +61,6 @@ export function carryOver(from: Graph, data: GraphData): { graph: Graph; find: (
   const before = new Map(from.nodes.map((n) => [keyOf(n), n]));
   const after = new Map(graph.nodes.map((n) => [keyOf(n), n]));
   const find = (n: GraphNode) => after.get(keyOf(n)) ?? null;
-  const { field } = from, regionIn = field?.regionsIn(graph);
   for (const n of graph.nodes) {
     const was = before.get(keyOf(n));
     if (!was) continue;
@@ -69,10 +69,10 @@ export function carryOver(from: Graph, data: GraphData): { graph: Graph; find: (
     // A circle that was hidden has no place worth keeping.
     n.placed = was.on && was.placed;
     if (n.kind === 'ticket' || was.kind === 'ticket') continue;
-    n.trip = n.on ? was.trip : 0; n.run = was.run;
+    n.trip = n.on ? was.trip : 0;
     // In a field, no goal: it is given one in its new region, and flies there.
-    if (regionIn?.(n) === field?.regionOf(was)) { n.goal = was.goal; n.pin = was.pin; n.byHand = was.byHand; }
-    else if (n.placed && !n.held) n.trip = 1;
+    if (n.state === was.state) { n.goal = was.goal; n.pin = was.pin; }
+    else if (from.field && n.placed && !n.held) n.trip = 1;
   }
   const edges = new Map(from.edges.map((e) => [ends(e.a, e.b), e]));
   for (const e of graph.edges) {
@@ -87,12 +87,12 @@ export function carryOver(from: Graph, data: GraphData): { graph: Graph; find: (
   graph.lifted = from.lifted;
   graph.tripHeat = from.tripHeat;
   graph.unsettled = from.unsettled;
-  graph.field = field;
-  field?.arrange(graph);
+  graph.field = from.field;
+  graph.field?.arrange(graph);
   const isNew = !graph.liveNodes.some((n) => n.placed);
-  if (!isNew || field) {
+  if (!isNew || graph.field) {
     placeNewcomers(graph);
-    const flies = field !== null && graph.tasks.some((t) => t.trip > 0), heat = field ? FIELD_JOIN_HEAT : JOIN_HEAT;
+    const flies = graph.field !== null && graph.tasks.some((t) => t.trip > 0), heat = graph.field ? FIELD_JOIN_HEAT : JOIN_HEAT;
     if (flies) graph.tripHeat = Math.max(graph.tripHeat, heat);
     if (graph.liveNodes.length && (flies || shownOf(graph) !== shownOf(from))) warm(graph, heat);
   }

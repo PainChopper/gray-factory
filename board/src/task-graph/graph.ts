@@ -3,10 +3,9 @@ import type { BoardAddress } from '../boardAddress.ts';
 import { createTaps, dropRestOfTap } from '../components/treeTouch.ts';
 import { carryOver, layoutOf, recall } from './carry.ts';
 import { clampK, ease, frameOf, worldAt, zoomAt, type Camera } from './camera.ts';
-import { distanceTo, figureOf, nearnessOf, type GraphLook } from './figure.ts';
-import { VIEW_TRIP_HEAT, type Field } from './field.ts';
+import { VIEW_TRIP_HEAT } from './field.ts';
 import { seenAt } from './flight.ts';
-import { createGraph, SLIDER_KEYS, dragTo, familyOf, foldIn, isHot, light, lightRole, otherEnd, placeNewcomers, sendOff, setOptions, settle, startLayout, tick, warm, type GraphNode, type GraphOptions, type ViewName } from './forces.ts';
+import { createGraph, SLIDER_KEYS, dragTo, familyOf, foldIn, isHot, light, lightRole, otherEnd, placeNewcomers, sendOff, setOptions, settle, startLayout, tick, warm, type GraphNode, type GraphOptions } from './forces.ts';
 import type { Dressing } from './dressing.ts';
 import type { GraphData } from './graphData.ts';
 import { createGrid } from './grid.ts';
@@ -15,11 +14,9 @@ import { placeLabels } from './labels.ts';
 import type { GraphMemory, Layout } from './memory.ts';
 import type { Role, TaskState } from '../model.ts';
 import type { PanelValues, TaskRow } from './panels.ts';
-import { BY_ROLE, BY_STATE, createPie } from './pie.ts';
 import type { Place, Share } from './places.ts';
 import { clamp } from './numbers.ts';
 import { createPainter, drawGraph, easeLooks, labelSizes } from './paint.ts';
-import { figureNow, moveRuns } from './run.ts';
 import { tipOf, tipPlace, type Counts, type TipInfo } from './tip.ts';
 
 const TICK = 1000 / 60;
@@ -37,8 +34,6 @@ export interface GraphViewParts {
   memory: GraphMemory;
   /** What the panels are set to when the graph is made; later changes come by `setValues`. */
   values: PanelValues;
-  /** What the tasks are drawn as when the graph is made; later changes come by `setLook`. */
-  look: GraphLook;
   /** The graph has failed and stopped: it is to be taken away. */
   onError: (error: unknown) => void;
   /** The circle the tooltip is about, or nothing. */
@@ -61,8 +56,6 @@ export interface GraphView {
   update: (data: GraphData) => void;
   setMode: (mode: GraphOptions['mode']) => void;
   setValues: (values: PanelValues) => void;
-  /** Draws the tasks as circles or as snowmen. Moves nothing in the graph. */
-  setLook: (look: GraphLook) => void;
   /** Draws something over the picture, or nothing more. Moves nothing in the graph. */
   setDressing: (dressing: Dressing | null) => void;
   /** Lights a task as the pointer on its circle does, but with no tooltip; nothing takes away only that light. */
@@ -93,16 +86,13 @@ type Grab =
 
 const addressOfNode = (n: GraphNode): BoardAddress => (n.kind === 'task' ? { kind: 'task', taskId: n.id } : { kind: 'ticket', ticketId: n.id, tab: null });
 
-export function createGraphView({ canvas, tip, data: first, memory, values, look: firstLook, onError, onTip, onCounts, onRows, onFocus, onOpen, onEmptyPress, onArranged }: GraphViewParts): GraphView {
+export function createGraphView({ canvas, tip, data: first, memory, values, onError, onTip, onCounts, onRows, onFocus, onOpen, onEmptyPress, onArranged }: GraphViewParts): GraphView {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('No 2d context for the graph');
   let data = first, dataText = JSON.stringify(first);
   let graph = createGraph(data, values);
-  let look = firstLook;
+  /** The columns and the tiles: they outlive their view while they fade out. */
   const grid = createGrid(memory.tiles);
-  /** The regions of each view; the columns and the tiles are the same ones. */
-  const fields: Record<ViewName, Field | null> = { graph: null, kanban: grid, tiles: grid, states: createPie(BY_STATE), roles: createPie(BY_ROLE) };
-  const allFields = [...new Set(Object.values(fields))].filter((field) => field !== null);
   const painter = createPainter(context, 1, () => document.createElement('canvas'));
   const cam: Camera = { x: 0, y: 0, k: 1 };
   const size = { w: 0, h: 0 };
@@ -151,10 +141,10 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
   };
   /** The camera that shows everything that is drawn. */
   function framed() {
-    if (graph.field) return graph.field.frame(size);
+    if (graph.field) return grid.frame(size);
     // On the way back it shows where the circles are going.
-    const list = graph.home ? graph.liveNodes.map((n) => ({ ...homeOf(graph, n), kind: n.kind, rTo: n.rTo })) : graph.liveNodes;
-    return frameOf(list, view(), narrow(), (n) => figureOf(n.kind, n.rTo, look));
+    const list = graph.home ? graph.liveNodes.map((n) => ({ ...homeOf(graph, n), rTo: n.rTo })) : graph.liveNodes;
+    return frameOf(list, view(), narrow());
   }
 
   function wake() {
@@ -184,8 +174,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
     const aside = n.edges.filter((e) => e.on && e.hiTo).reduce((s, e) => s + Math.sign(otherEnd(e, n).x - n.x), 0) > 0;
     const { x, y } = inWindow(n);
     const { left, top } = tipPlace({
-      // The top is the farthest a figure reaches from its node.
-      x, y, r: figureOf(n.kind, n.rTo * cam.k, look, nearnessOf(y, size.h)).top,
+      x, y, r: n.rTo * cam.k,
       tip: { w: tip.offsetWidth, h: tip.offsetHeight }, stage: size, narrow: narrow(), aside,
     });
     tip.style.transform = `translate(${left}px,${top}px)`;
@@ -212,9 +201,9 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
       letGo(); press = null; showTip(null);
       follow = true; zoom = null;
       grid.hot = null;
-      fields[view]?.resize(size, narrow());
+      grid.resize(size, narrow());
     }
-    changeOptions(graph, next, { memory, field: fields[view], data, size });
+    changeOptions(graph, next, { memory, field: grid, data, size });
     tellArranged();
   }
   const tellArranged = () => onArranged(graph.options.view === 'tiles' && grid.isArranged());
@@ -222,7 +211,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
   /** Every task gets a new place in its region: the regions have another shape now. */
   function dealAgain(heat: number) {
     for (const t of graph.tasks) t.goal = null;
-    graph.field?.arrange(graph);
+    grid.arrange(graph);
     sendOff(graph, VIEW_TRIP_HEAT);
     if (graph.liveNodes.length) warm(graph, heat);
     tellArranged();
@@ -292,8 +281,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
     last = now;
     // With less motion everything is at its goal at once; only what is dragged moves with the pointer.
     const pace = (ms: number) => (lessMotion.matches ? 1 : 1 - Math.exp(-dt / ms));
-    let moving = false;
-    for (const field of allFields) if (field.alpha > 0) moving = field.move(graph, pace(190)) || moving;
+    let moving = grid.alpha > 0 && grid.move(graph, pace(190));
     const wasHot = isHot(graph);
     if (lessMotion.matches && graph.heatTo === 0) while (isHot(graph)) step();
     if (isHot(graph)) {
@@ -307,15 +295,14 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
 
     const part = partNow();
     let busy = easeLooks(graph, pace(160), pace(70));
-    for (const field of allFields) busy = ease(field, 'alpha', field === graph.field ? 1 : 0, pace(160)) || busy;
+    busy = ease(grid, 'alpha', graph.field ? 1 : 0, pace(160)) || busy;
     busy = ease(grid, 'layersAlpha', graph.options.view === 'tiles' ? 1 : 0, pace(160)) || busy;
     moving = moveCamera(pace) || moving;
     if (moving) placeTip();
-    busy = moveRuns(graph, part, dt, look !== null && !lessMotion.matches) || busy;
-    drawGraph(painter, graph, { cam, width: size.w, height: size.h, part, still: !moving, look, fields: allFields });
+    drawGraph(painter, graph, { cam, width: size.w, height: size.h, part, still: !moving, grid });
     // Names look for a free place ten times a second, and once more when everything stands.
     if (now >= labelsDue) {
-      placeLabels(graph, { cam, width: size.w, height: size.h, view: view(), look }, labelSizes(painter));
+      placeLabels(graph, { cam, width: size.w, height: size.h, view: view() }, labelSizes(painter));
       labelsDue = moving ? now + 100 : Infinity;
       busy = true;
     } else if (!moving && labelsDue !== Infinity) { labelsDue = 0; busy = true; }
@@ -331,19 +318,19 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
    */
   function start() {
     started = true;
-    const left = memory.layouts.get(graph.options.mode), field = fields[graph.options.view];
-    if (field) openField(field, left);
+    const left = memory.layouts.get(graph.options.mode);
+    if (graph.options.view !== 'graph') openField(left);
     else if (left && recall(graph, left)) Object.assign(cam, framed());
     else layOut();
     showCounts();
   }
 
   /** Opens with the regions and the circles at rest in them, dealt out by where they stand in `graph`. */
-  function openField(field: Field, left: Layout | undefined) {
+  function openField(left: Layout | undefined) {
     if (left) recall(graph, left);
-    graph.field = field;
-    field.resize(size, narrow());
-    field.arrange(graph);
+    graph.field = grid;
+    grid.resize(size, narrow());
+    grid.arrange(graph);
     for (const n of graph.nodes) n.placed = false;
     placeNewcomers(graph);
     graph.heat = .5;
@@ -422,10 +409,10 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
     if (!w || !h || (w === size.w && h === size.h && dpr === painter.dpr)) return;
     size.w = w; size.h = h; painter.dpr = dpr;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    if (started && graph.field) { graph.field.resize(size, narrow()); dealAgain(.3); }
+    if (started && graph.field) { grid.resize(size, narrow()); dealAgain(.3); }
     if (!started) start();
     // A new size empties the canvas, and the browser paints it before the next frame.
-    else drawGraph(painter, graph, { cam, width: w, height: h, part: partNow(), still: !frameAsked, look, fields: allFields });
+    else drawGraph(painter, graph, { cam, width: w, height: h, part: partNow(), still: !frameAsked, grid });
     labelsDue = 0;
     wake();
   }
@@ -460,27 +447,15 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   };
 
-  /**
-   * The node seen under the pointer, or the nearest one within reach. Among snowmen the one drawn on top wins where figures
-   * overlap: a dot of a ticket, then a bright figure, then the lower snowman. A dot that lies on a snowman is caught with
-   * the same miss as beside it, unless it is dim and the snowman is not, or the pointer is nearer to the node of the task.
-   */
+  /** The node seen under the pointer, or the nearest one within reach. */
   function nodeAt({ x, y }: Place, touch: boolean): GraphNode | null {
-    const reach = touch ? 14 : 5;
-    let best: GraphNode | null = null, least = reach;
-    /** The dot of a ticket that the pointer has just missed. */
-    let dot: GraphNode | null = null, missed = reach;
+    let best: GraphNode | null = null, least = touch ? 14 : 5;
     for (const n of graph.liveNodes) {
-      const { x: nx, y: ny } = inWindow(n);
-      let d = distanceTo(figureNow(n, figureOf(n.kind, n.rTo * cam.k, look, nearnessOf(ny, size.h))), x - nx, y - ny);
-      if (look && n.kind === 'ticket' && d > 0 && d < missed) { missed = d; dot = n; }
-      // The order of `drawNodes`: the dim before the bright, the snowmen before the dots.
-      if (look && d <= 0) d = -1e9 * ((n.kind === 'ticket' ? 4 : 1) + (n.lit > .5 ? 2 : 0)) - ny;
+      const p = inWindow(n);
+      const d = Math.hypot(x - p.x, y - p.y) - n.rTo * cam.k;
       if (d < least) { least = d; best = n; }
     }
-    const onSnowman = best?.kind === 'task' && least <= 0;
-    const far = (n: GraphNode) => { const p = inWindow(n); return Math.hypot(p.x - x, p.y - y); };
-    return dot && onSnowman && (dot.lit > .5 || best!.lit <= .5) && far(dot) <= far(best!) ? dot : best;
+    return best;
   }
 
   function tileAt({ x, y }: Place) {
@@ -506,7 +481,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
       const n = was.node;
       n.held = false;
       if (!graph.field) keepMoved(graph, memory, n);
-      else if (n.kind === 'task') { graph.field.putDown(graph, n, was.from); warm(graph, .3); }
+      else if (n.kind === 'task') { grid.putDown(graph, n, was.from); warm(graph, .3); }
     } else if (was.tile) {
       grid.lift = null; graph.lifted = null;
       light(graph, graph.focus);
@@ -541,7 +516,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
     const tile = node ? null : tileAt(place);
     if (node) {
       const [x, y] = worldAt(cam, place.x, place.y);
-      grab = { node, dx: node.x - x, dy: node.y - y, from: graph.field?.shareAt(familyOf(node)) ?? { u: 0, v: 0 }, moved: false };
+      grab = { node, dx: node.x - x, dy: node.y - y, from: grid.shareAt(familyOf(node)), moved: false };
     } else if (tile) grab = { node, tile, moved: false };
     else grab = { node, tile, x: place.x - cam.x, y: place.y - cam.y, moved: false };
   }), { signal });
@@ -585,7 +560,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
         graph.lifted = grab.tile;
         setFocus(null); light(graph, null);
       }
-      // The regions stay in the picture whatever is moved in them.
+      // The columns and the tiles stay in the picture whatever is moved in them.
       if (!graph.field || !(grab.node || grab.tile)) { follow = false; glide = null; }
     }
     const [x, y] = worldAt(cam, place.x, place.y);
@@ -680,15 +655,6 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
       wake();
     }),
     setValues: guard(setValues),
-    setLook: guard((next: GraphLook) => {
-      if (next === look) return;
-      look = next;
-      // A snowman and a circle have different places for their names: the names come in anew.
-      for (const n of graph.nodes) { n.labelA = n.labelTo = n.side = 0; n.next = null; }
-      placeTip();
-      labelsDue = 0;
-      wake();
-    }),
     setDressing: guard((next: Dressing | null) => {
       if (next === painter.dressing) return;
       painter.dressing = next;

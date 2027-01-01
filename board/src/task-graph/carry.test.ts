@@ -89,12 +89,6 @@ test('a new ticket comes out of its task in the view with the tickets, and moves
   }
 });
 
-test('new data does not break off the run of a snowman', () => {
-  const graph = laidOut(data());
-  graph.tasks[4].run = { x: 1, y: 2, steps: 3, calm: 0, landed: null };
-  assert.deepStrictEqual(carryOver(graph, data(41)).graph.tasks.map((t) => t.run?.steps ?? 0).filter(Boolean), [3]);
-});
-
 test('a graph with none of the former circles is not one to go on from', () => {
   assert.equal(carryOver(createGraph({ tasks: [], tickets: [], taskEdges: [], ticketEdges: [] }), data()).isNew, true);
 });

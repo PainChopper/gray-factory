@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decoratesAll, formatChoice, graphDressOf, graphLookOf, NO_CHOICE, parseChoice, type Choice } from './choice.ts';
+import { decoratesAll, formatChoice, graphDressOf, NO_CHOICE, parseChoice, type Choice } from './choice.ts';
 
 const cases: [text: string | null, choice: Choice | null][] = [
-  ['2027.off', { state: 'off', weather: null, all: null, snowmen: null }],
-  ['2027.closed', { state: 'closed', weather: null, all: null, snowmen: null }],
-  ['2027.on.snow', { state: 'on', weather: 'snow', all: null, snowmen: null }],
-  ['2027.off.warm', { state: 'off', weather: 'warm', all: null, snowmen: null }],
-  ['2027.on.rain', { state: 'on', weather: null, all: null, snowmen: null }],
-  ['2027.on.plain', { state: 'on', weather: null, all: false, snowmen: null }],
-  ['2027.closed.warm.all', { state: 'closed', weather: 'warm', all: true, snowmen: null }],
-  ['2027.on.snowmen', { state: 'on', weather: null, all: null, snowmen: true }],
-  ['2027.on.snow.plain.circles', { state: 'on', weather: 'snow', all: false, snowmen: false }],
+  ['2027.off', { state: 'off', weather: null, all: null }],
+  ['2027.closed', { state: 'closed', weather: null, all: null }],
+  ['2027.on.snow', { state: 'on', weather: 'snow', all: null }],
+  ['2027.off.warm', { state: 'off', weather: 'warm', all: null }],
+  ['2027.on.rain', { state: 'on', weather: null, all: null }],
+  ['2027.on.plain', { state: 'on', weather: null, all: false }],
+  ['2027.closed.warm.all', { state: 'closed', weather: 'warm', all: true }],
+  // The words for the graph that choices kept before still have.
+  ['2027.on.snow.plain.circles', { state: 'on', weather: 'snow', all: false }],
+  ['2027.on.warm.all.snowmen', { state: 'on', weather: 'warm', all: true }],
+  ['2027.off.snowmen', { state: 'off', weather: null, all: null }],
   ['2026.closed', null],
   ['2027.x', null],
   ['closed', null],
@@ -24,12 +26,10 @@ test('a kept choice holds for its season only, and a spoilt one is no choice', (
 });
 
 test('a choice is written as it is read, with a word for the decorations only once they have been switched', () => {
-  assert.strictEqual(formatChoice(2027, { state: 'closed', weather: null, all: null, snowmen: null }), '2027.closed');
-  assert.strictEqual(formatChoice(2027, { state: 'on', weather: 'warm', all: null, snowmen: null }), '2027.on.warm');
-  assert.strictEqual(formatChoice(2027, { state: 'on', weather: null, all: false, snowmen: null }), '2027.on.plain');
-  assert.strictEqual(formatChoice(2027, { state: 'off', weather: 'snow', all: true, snowmen: null }), '2027.off.snow.all');
-  assert.strictEqual(formatChoice(2027, { state: 'on', weather: null, all: null, snowmen: false }), '2027.on.circles');
-  assert.strictEqual(formatChoice(2027, { state: 'on', weather: 'warm', all: true, snowmen: true }), '2027.on.warm.all.snowmen');
+  assert.strictEqual(formatChoice(2027, { state: 'closed', weather: null, all: null }), '2027.closed');
+  assert.strictEqual(formatChoice(2027, { state: 'on', weather: 'warm', all: null }), '2027.on.warm');
+  assert.strictEqual(formatChoice(2027, { state: 'on', weather: null, all: false }), '2027.on.plain');
+  assert.strictEqual(formatChoice(2027, { state: 'off', weather: 'snow', all: true }), '2027.off.snow.all');
 });
 
 test('the cards are decorated until the reader switches it off', () => {
@@ -38,29 +38,16 @@ test('the cards are decorated until the reader switches it off', () => {
   assert.strictEqual(decoratesAll({ ...NO_CHOICE, all: false }), false);
 });
 
-test('the graph has snowmen while the look is on and the box is ticked, in the weather of the page', () => {
-  assert.strictEqual(graphLookOf({ choice: NO_CHOICE, weather: 'snow' }), 'snow');
-  assert.strictEqual(graphLookOf({ choice: { ...NO_CHOICE, all: false }, weather: 'warm' }), 'warm');
-  assert.strictEqual(graphLookOf({ choice: { ...NO_CHOICE, snowmen: false }, weather: 'snow' }), null);
-  assert.strictEqual(graphLookOf({ choice: { ...NO_CHOICE, state: 'off' }, weather: 'snow' }), null);
-  assert.strictEqual(graphLookOf({ choice: { ...NO_CHOICE, state: 'closed' }, weather: 'snow' }), null);
-  assert.strictEqual(graphLookOf(null), null);
-});
-
-test('the task graph is dressed while the look is on, and each box and the weather choose what lies there', () => {
-  // weather, Decorate everything, Snowmen in the graph; snow on panels and regions, hat and snow on the circles
-  const table: [weather: 'snow' | 'warm', all: boolean, snowmen: boolean, capped: boolean, hat: boolean, snowBalls: boolean][] = [
-    ['snow', true, true, true, false, false],
-    ['snow', true, false, true, true, true],
-    ['snow', false, true, false, false, false],
-    ['snow', false, false, false, false, false],
-    ['warm', true, true, false, false, false],
-    ['warm', true, false, false, true, false],
-    ['warm', false, true, false, false, false],
-    ['warm', false, false, false, false, false],
+test('the task graph is dressed while the look is on, and its box and the weather choose what lies there', () => {
+  // weather, Decorate everything; snow on panels, regions and circles; the hat
+  const table: [weather: 'snow' | 'warm', all: boolean, capped: boolean, hat: boolean][] = [
+    ['snow', true, true, true],
+    ['snow', false, false, false],
+    ['warm', true, false, true],
+    ['warm', false, false, false],
   ];
-  for (const [weather, all, snowmen, capped, hat, snowBalls] of table) {
-    assert.deepStrictEqual(graphDressOf({ choice: { ...NO_CHOICE, all, snowmen }, weather }), { weather, capped, hat, snowBalls }, `${weather} ${all} ${snowmen}`);
+  for (const [weather, all, capped, hat] of table) {
+    assert.deepStrictEqual(graphDressOf({ choice: { ...NO_CHOICE, all }, weather }), { weather, capped, hat }, `${weather} ${all}`);
   }
   assert.strictEqual(graphDressOf({ choice: { ...NO_CHOICE, state: 'off' }, weather: 'snow' }), null);
   assert.strictEqual(graphDressOf({ choice: { ...NO_CHOICE, state: 'closed' }, weather: 'warm' }), null);

@@ -23,30 +23,7 @@ export interface RoleShare {
 export const roleShares = (tickets: readonly { role: Role }[]): RoleShare[] =>
   ROLES.map((role) => ({ role, count: tickets.filter((t) => t.role === role).length })).filter((s) => s.count > 0);
 
-/**
- * The role with the most tickets of a task; of equal ones the one that is rarer on the whole board, whose shares are `all`.
- * A task without tickets has none.
- */
-export function mainRole(shares: readonly RoleShare[], all: readonly RoleShare[]): Role | null {
-  const onBoard = (role: Role) => all.find((s) => s.role === role)?.count ?? 0;
-  return [...shares].sort((a, b) => b.count - a.count || onBoard(a.role) - onBoard(b.role))[0]?.role ?? null;
-}
-
 const total = (shares: readonly RoleShare[]) => shares.reduce((sum, s) => sum + s.count, 0);
-
-/**
- * The colour stops along the shadow of a snowman, from the snowman to its far end: the roles in their order, each with its
- * colour in the middle of its share, so that one flows into the next. No tickets: no stops.
- */
-export function shadowStops(shares: readonly RoleShare[], color: ColorMode): [at: number, color: string][] {
-  const all = total(shares), palette = rolePalette(color);
-  let from = 0;
-  return shares.map(({ role, count }) => {
-    const at = from + count / all / 2;
-    from += count / all;
-    return [Math.min(1, at), palette[role]];
-  });
-}
 
 /** The arcs of a ring, in radians clockwise from the top. */
 export function ringArcs(shares: readonly RoleShare[]): { role: Role; from: number; to: number }[] {

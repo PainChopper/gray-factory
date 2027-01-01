@@ -1,5 +1,4 @@
 // The camera of the graph: window = graph * k + (x, y).
-import type { Figure } from './figure.ts';
 import { clamp } from './numbers.ts';
 
 export interface Camera { x: number; y: number; k: number }
@@ -16,15 +15,11 @@ export function zoomAt(cam: Camera, k: number, sx: number, sy: number) {
 
 export const worldAt = (cam: Camera, sx: number, sy: number): [number, number] => [(sx - cam.x) / cam.k, (sy - cam.y) / cam.k];
 
-/**
- * The camera that shows all of `list` in `view`, or nothing for an empty list. `narrow`: a phone, with smaller margins.
- * `figure` tells how far each node reaches.
- */
-export function frameOf<N extends { x: number; y: number }>(list: readonly N[], view: View, narrow: boolean, figure: (n: N) => Pick<Figure, 'top' | 'bottom' | 'side'>): Camera | null {
+/** The camera that shows all of `list` in `view`, or nothing for an empty list. `narrow`: a phone, with smaller margins. */
+export function frameOf(list: ReadonlyArray<{ x: number; y: number; rTo: number }>, view: View, narrow: boolean): Camera | null {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const n of list) {
-    const { top, bottom, side } = figure(n);
-    x0 = Math.min(x0, n.x - side); x1 = Math.max(x1, n.x + side); y0 = Math.min(y0, n.y - top); y1 = Math.max(y1, n.y + bottom);
+    x0 = Math.min(x0, n.x - n.rTo); x1 = Math.max(x1, n.x + n.rTo); y0 = Math.min(y0, n.y - n.rTo); y1 = Math.max(y1, n.y + n.rTo);
   }
   if (x0 > x1) return null;
   // Above and below: room for a name of two lines beside the outermost circle, but in a low canvas not over 1/8 of it.

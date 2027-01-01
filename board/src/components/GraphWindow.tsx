@@ -3,7 +3,6 @@ import type { BoardAddress } from '../boardAddress';
 import type { BoardSnapshot } from '../model';
 import type { GraphDress } from '../new-year/choice';
 import type { GraphMemory } from '../task-graph/memory';
-import type { GraphLook } from '../task-graph/figure';
 import type { PanelMemory } from '../task-graph/panels';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useModalDialog } from './useModalDialog';
@@ -13,7 +12,7 @@ import { useModalDialog } from './useModalDialog';
 const loadGraph = () => import('../task-graph/TaskGraph');
 
 /** The task graph in a window over the whole page. */
-export function GraphWindow({ board, memory, panels, look, dress, onOpen, onClose }: { board: BoardSnapshot; memory: GraphMemory; panels: PanelMemory; look: GraphLook; dress: GraphDress | null; onOpen: (address: BoardAddress) => void; onClose: () => void }) {
+export function GraphWindow({ board, memory, panels, dress, onOpen, onClose }: { board: BoardSnapshot; memory: GraphMemory; panels: PanelMemory; dress: GraphDress | null; onOpen: (address: BoardAddress) => void; onClose: () => void }) {
   const dialog = useModalDialog(onClose);
   const title = useId();
   const [code, setCode] = useState<Awaited<ReturnType<typeof loadGraph>> | 'loading' | 'failed'>('loading');
@@ -47,7 +46,7 @@ export function GraphWindow({ board, memory, panels, look, dress, onOpen, onClos
   } else {
     content = (
       <ErrorBoundary part="the graph" resetKeys={[board.tasks, board.tickets, board.links, board.taskLinks]}>
-        <code.TaskGraph board={board} memory={memory} panels={panels} look={look} dress={dress} onOpen={onOpen} />
+        <code.TaskGraph board={board} memory={memory} panels={panels} dress={dress} onOpen={onOpen} />
       </ErrorBoundary>
     );
   }

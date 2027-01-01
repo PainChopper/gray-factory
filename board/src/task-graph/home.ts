@@ -94,8 +94,8 @@ export function flyBack(graph: Graph, memory: GraphMemory, data: GraphData, size
 /** What the change of the view needs beside the graph itself. */
 export interface Surroundings {
   memory: GraphMemory;
-  /** The regions of the view that is to be shown; not looked at in `graph`. */
-  field: Field | null;
+  /** The regions of the views other than `graph`. */
+  field: Field;
   data: GraphData;
   size: { w: number; h: number };
 }
@@ -116,7 +116,6 @@ export function changeOptions(graph: Graph, next: Partial<GraphOptions>, { memor
 function sendTask(t: TaskNode, goal: Place) {
   if (t.held) return;
   t.trip = Math.max(1, t.trip);
-  t.byHand = false;
   if (t.placed && t.vis > .02) return;
   shift(t, goal.x - t.x, goal.y - t.y, true);
   t.vx = t.vy = 0; t.trip = 0; t.placed = true;

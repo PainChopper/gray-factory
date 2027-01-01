@@ -19,7 +19,7 @@ export interface GraphLookProps {
  * The decorations of the graph window. Those of the page stand under the marker element this renders (`graph.css`), those
  * of the canvas go to the graph.
  */
-export function GraphLook({ dress: { weather, capped, hat, snowBalls }, view, canvas, onDressing }: GraphLookProps) {
+export function GraphLook({ dress: { weather, capped, hat }, view, canvas, onDressing }: GraphLookProps) {
   /** The names of the last picture of the graph, filled by it. */
   const [names] = useState<Dressing['names']>(() => []);
 
@@ -28,7 +28,7 @@ export function GraphLook({ dress: { weather, capped, hat, snowBalls }, view, ca
     loadPictures().then(
       (pictures) => {
         if (!current) return;
-        onDressing(createDressing({ weather, capped, hat, snowBalls }, pictures, names));
+        onDressing(createDressing({ weather, capped, hat }, pictures, names));
       },
       () => {
         // The pictures have not come: the canvas stays as it is.
@@ -39,7 +39,7 @@ export function GraphLook({ dress: { weather, capped, hat, snowBalls }, view, ca
       names.length = 0;
       onDressing(null);
     };
-  }, [weather, capped, hat, snowBalls, onDressing, names]);
+  }, [weather, capped, hat, onDressing, names]);
 
   return (
     <>
