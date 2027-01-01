@@ -83,10 +83,15 @@ const linked = (ids: number[], state: 'NEW' | 'DONE' = 'NEW'): GraphData => ({
 function open(memory = createGraphMemory(), values: PanelValues = DEFAULT_VALUES, data: GraphData = linked([1, 2])) {
   const drawn: string[] = [], arcs: number[][] = [], opened: BoardAddress[] = [], failures: unknown[] = [];
   const context = createContext(drawn, {}, arcs);
+  const classes = new Set<string>();
   // As much of an element as the graph asks for.
   const canvas = Object.assign(new EventTarget(), {
     clientWidth: W, clientHeight: H, width: 0, height: 0,
-    classList: { add() {}, remove() {}, toggle() {} },
+    classList: {
+      add: (name: string) => { classes.add(name); },
+      remove: (...names: string[]) => { for (const name of names) classes.delete(name); },
+      toggle: (name: string, on: boolean) => { if (on) classes.add(name); else classes.delete(name); },
+    },
     getContext: () => context,
     getBoundingClientRect: () => ({ left: 0, top: 0 }),
     setPointerCapture() {},
@@ -140,7 +145,7 @@ function open(memory = createGraphMemory(), values: PanelValues = DEFAULT_VALUES
   const tap = (at: number[]) => { pointer('pointerdown', at, 1, 'touch'); pointer('pointerup', at, 1, 'touch'); send('touchend'); rest(); };
   const isNear = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 8;
 
-  return { view, canvas, context, drawn, arcs, opened, failures, send, pointer, find, wheel, tap, isNear, tip: () => about, title: () => said, rows: () => rows, lit, arranged: () => arranged };
+  return { view, canvas, classes, context, drawn, arcs, opened, failures, send, pointer, find, wheel, tap, isNear, tip: () => about, title: () => said, rows: () => rows, lit, arranged: () => arranged };
 }
 
 test('Fit shows everything again and places the names for the new scale', () => {
@@ -502,6 +507,20 @@ test('a circle put elsewhere in its tile stays there, also after new data, until
   view.reset(); rest();
   assert.ok(!isNear(find('#2'), to));
   assert.equal(arranged(), false);
+  assert.deepStrictEqual(failures, []);
+  view.destroy();
+});
+
+test('the head of a tile under the mouse marks the canvas until the mouse leaves it', () => {
+  const { view, classes, pointer, send, failures } = open(createGraphMemory(), { ...DEFAULT_VALUES, view: 'tiles' });
+  let onHead = false;
+  for (let y = 2; y < H && !onHead; y += 4) for (let x = 2; x < W && !onHead; x += 4) {
+    pointer('pointermove', [x, y]);
+    onHead = classes.has('on-head');
+  }
+  assert.ok(onHead, 'no head of a tile');
+  send('pointerleave');
+  assert.equal(classes.has('on-head'), false);
   assert.deepStrictEqual(failures, []);
   view.destroy();
 });

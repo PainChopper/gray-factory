@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import type { GraphDress } from './choice';
 import type { GraphLookProps } from './GraphLook';
+import type { Pictures } from './graphPaint';
 import type { NewYearSetting } from './useNewYear';
 
 // Functions of their own: the build then reports a style that fails to load through the same promise as the script.
@@ -35,14 +36,15 @@ function useLoaded<T>(load: () => Promise<T>, wanted: boolean): T | null {
  * The New Year decorations of the task graph, in its window. With `dress` `null` it adds nothing to the window and loads
  * neither its styles nor its pictures.
  */
-export function GraphNewYear({ dress, ...props }: Omit<GraphLookProps, 'dress'> & { dress: GraphDress | null }) {
+export function GraphNewYear({ dress, ...props }: Omit<GraphLookProps, 'dress' | 'loadingRef'> & { dress: GraphDress | null }) {
   const look = useLoaded(loadLook, dress !== null);
+  const loadingRef = useRef<Promise<Pictures>>(null);
 
   if (dress === null || look === null) return null;
 
   return (
     <ErrorBoundary part="the New Year look" resetKeys={[]}>
-      <look.GraphLook dress={dress} {...props} />
+      <look.GraphLook dress={dress} loadingRef={loadingRef} {...props} />
     </ErrorBoundary>
   );
 }

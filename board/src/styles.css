@@ -748,7 +748,7 @@ kbd{font:700 .92em var(--mono);border:1px solid #8b979a;border-bottom-width:3px;
 .graph-stage{position:relative;flex:1;min-height:0;overflow:hidden}
 .graph-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .graph-stage canvas.over{cursor:pointer}
-.graph-stage canvas.tile{cursor:move}
+.graph-stage canvas.on-head{cursor:move}
 .graph-stage canvas.moving{cursor:grabbing}
 .graph-none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;color:var(--muted);text-align:center;pointer-events:none}
 .graph-tip{position:absolute;left:0;top:0;width:max-content;max-width:min(320px,calc(100% - 16px));background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 28px #0008;padding:10px 12px;pointer-events:none;visibility:hidden;opacity:0;transition:opacity .12s}

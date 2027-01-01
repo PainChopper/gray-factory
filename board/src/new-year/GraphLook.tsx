@@ -3,7 +3,7 @@ import type { Dressing } from '../task-graph/dressing';
 import type { ViewName } from '../task-graph/forces';
 import type { GraphDress } from './choice';
 import { underName } from './graphHost';
-import { createDressing, loadPictures } from './graphPaint';
+import { createDressing, loadPictures, type Pictures } from './graphPaint';
 import { startSnow } from './snow';
 import './graph.css';
 
@@ -14,22 +14,26 @@ export interface GraphLookProps {
   canvas: RefObject<HTMLCanvasElement | null>;
   /** Takes what the graph is to draw over its picture. */
   onDressing: (dressing: Dressing | null) => void;
+  /** The pictures of the canvas, kept by the window: they are loaded once, whatever is switched afterwards. */
+  loadingRef: RefObject<Promise<Pictures> | null>;
 }
 
 /**
  * The decorations of the graph window. Those of the page stand under the marker element this renders (`graph.css`), those
  * of the canvas go to the graph.
  */
-export function GraphLook({ dress: { weather, capped, hat }, view, canvas, onDressing }: GraphLookProps) {
+export function GraphLook({ dress: { weather, capped, hat }, view, canvas, onDressing, loadingRef }: GraphLookProps) {
   /** The names of the last picture of the graph, filled by it. */
   const [names] = useState<Dressing['names']>(() => []);
 
+  const [pictures, setPictures] = useState<Pictures | null>(null);
+
   useEffect(() => {
     let current = true;
-    loadPictures().then(
-      (pictures) => {
-        if (!current) return;
-        onDressing(createDressing({ weather, capped, hat }, pictures, names));
+    loadingRef.current ??= loadPictures();
+    loadingRef.current.then(
+      (loaded) => {
+        if (current) setPictures(loaded);
       },
       () => {
         // The pictures have not come: the canvas stays as it is.
@@ -37,10 +41,18 @@ export function GraphLook({ dress: { weather, capped, hat }, view, canvas, onDre
     );
     return () => {
       current = false;
+    };
+  }, [loadingRef]);
+
+  // No wait between the old dressing and the new one: no frame of the graph comes in between.
+  useEffect(() => {
+    if (pictures === null) return undefined;
+    onDressing(createDressing({ weather, capped, hat }, pictures, names));
+    return () => {
       names.length = 0;
       onDressing(null);
     };
-  }, [weather, capped, hat, onDressing, names]);
+  }, [pictures, weather, capped, hat, onDressing, names]);
 
   return (
     <>

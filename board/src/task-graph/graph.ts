@@ -527,7 +527,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
       if (event.pointerType === 'touch') return;
       const n = nodeAt(place, false), tile = n ? null : tileAt(place);
       canvas.classList.toggle('over', n !== null);
-      canvas.classList.toggle('tile', tile !== null);
+      canvas.classList.toggle('on-head', tile !== null);
       if (tile !== grid.hot) { grid.hot = tile; wake(); }
       pointed = null;
       if (n !== graph.focus || n !== tipNode) { setFocus(n); showTip(n); }
@@ -621,6 +621,7 @@ export function createGraphView({ canvas, tip, data: first, memory, values, onEr
 
   canvas.addEventListener('pointerleave', guard((event: PointerEvent) => {
     if (pointers.size || event.pointerType === 'touch') return;
+    canvas.classList.remove('over', 'on-head');
     grid.hot = null;
     // The table lights its row before the canvas hears that the pointer has gone there: that light stays.
     if (!pointed) setFocus(null);

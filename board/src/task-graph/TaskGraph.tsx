@@ -167,7 +167,7 @@ export function TaskGraph({ board, memory, panels, newYear, onOpen }: TaskGraphP
           ))}
         </div>
         {values.view === 'tiles' && (
-          <button type="button" className="btn ghost" title="Put the tiles and the tasks you have moved back" disabled={!arranged} onClick={() => viewRef.current?.reset()}>
+          <button type="button" className="btn ghost graph-reset" title="Put the tiles and the tasks you have moved back" disabled={!arranged} onClick={() => viewRef.current?.reset()}>
             Reset
           </button>
         )}

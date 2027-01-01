@@ -12,8 +12,8 @@
 @media(min-width:1536px){.graph-window .ny-balloon{right:calc(100% + 11px)}}
 @media(min-width:1191px) and (max-width:1535px){.graph-window .graph-panels:not(:has(details[open])) .ny-words{display:none}}
 @media(min-width:1191px) and (max-width:1260px){.graph-window .ny-words{display:none}}
-/* `Reset` of the tiles, the only button of that line without an icon, makes the line longer: the words give way to it. */
-@media(min-width:1536px) and (max-width:1631px){.graph-window:has(.graph-tools>.btn:not(.icon-btn)) .ny-words{display:none}}
+/* `Reset` of the tiles makes the line of buttons longer: the words give way to it. */
+@media(min-width:1536px) and (max-width:1631px){.graph-window:has(.graph-reset) .ny-words{display:none}}
 /* An open panel hides it, as it hides the legend of the roles. */
 @media(max-width:1190px){
   .graph-window .ny-balloon{height:auto;min-height:34px}
