@@ -21,7 +21,7 @@ import { createGraphMemory } from './task-graph/memory';
 import { createPanelMemory } from './task-graph/panels';
 import type { Drags } from './layout/regrow';
 import { isOpenTicket, ROLES, type BoardSnapshot, type BoardTicket } from './model';
-import { graphLookOf } from './new-year/choice';
+import { graphDressOf, graphLookOf } from './new-year/choice';
 import { NewYear } from './new-year/NewYear';
 import { useNewYear } from './new-year/useNewYear';
 import { NO_SELECTION, dropPointed, enterFolder, followLink, goBack, markCentred, openBlockers, openLink, pickTask, type TaskSelection } from './taskLinks';
@@ -267,7 +267,7 @@ export function App() {
       )}
       {panel === 'graph' && snapshot && (
         <ErrorBoundary part="the graph window" resetKeys={[snapshot]} onClose={closePanel}>
-          <GraphWindow board={snapshot} memory={graphMemory} panels={graphPanels} look={graphLookOf(newYear)} onOpen={openFromGraph} onClose={closePanel} />
+          <GraphWindow board={snapshot} memory={graphMemory} panels={graphPanels} look={graphLookOf(newYear)} dress={graphDressOf(newYear)} onOpen={openFromGraph} onClose={closePanel} />
         </ErrorBoundary>
       )}
       {ticketWindow ? createPortal(addressMiss, ticketWindow) : addressMiss}

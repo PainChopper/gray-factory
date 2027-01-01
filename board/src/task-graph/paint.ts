@@ -14,7 +14,7 @@ import { drawIcon, glowOf, type Painter } from './sprites.ts';
 import { BG, STATE_LOOKS } from './stateShapes.ts';
 
 export const createPainter = (g: CanvasRenderingContext2D, dpr: number, createCanvas: () => HTMLCanvasElement): Painter =>
-  ({ g, dpr, createCanvas, color: 'state', field: null, sprites: new Map(), labels: new WeakMap() });
+  ({ g, dpr, createCanvas, color: 'state', field: null, sprites: new Map(), labels: new WeakMap(), dressing: null });
 
 /** The sizes of the names, for `placeLabels`. */
 export const labelSizes = (painter: Painter): SizeOfLabel => (n, short) => labelPicture(painter, n, short);
@@ -160,7 +160,10 @@ function drawNode(painter: Painter, graph: Graph, n: GraphNode, k: number, width
   const shade = n.vis * (.13 + .87 * n.lit), focused = n === graph.focus, figure = figureOf(n.kind, r, look, nearnessOf(y, height));
   if (n.kind === 'ticket') paintTicket(painter, n, x, y, r, shade, focused, graph.tint);
   else if (look) paintSnowman(painter, n, x, y, figure, look, shade, focused);
-  else paintTask(painter, n, x, y, r, shade, focused, graph.tint);
+  else {
+    paintTask(painter, n, x, y, r, shade, focused, graph.tint);
+    painter.dressing?.overCircle(painter.g, n, x, y, r, shade, graph.tint.role);
+  }
   if (n.kind === 'task' && graph.options.view === 'tiles' && (n.held || (n.pin && !n.trip))) {
     const at = pointNow(n, figure, r * .72, -r * .72);
     paintPin(painter.g, x + at.x, y + at.y, r, shade);
@@ -216,10 +219,13 @@ export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, 
     const { x, y } = seenAt(n, part);
     n.sx = x * cam.k + cam.x; n.sy = y * cam.k + cam.y;
   }
+  painter.dressing?.begin(graph);
   for (const field of fields) field.draw(painter, cam);
   if (look) drawShadows(painter, graph, cam.k, width, height, look);
   drawEdges(painter, graph, cam.k, width, height, look, Math.min(1, fields.reduce((s, { alpha }) => s + alpha, 0)));
   drawNodes(painter, graph, cam.k, width, height, look);
+  const names = painter.dressing?.names;
+  if (names) names.length = 0;
   for (const n of graph.nodes) {
     if (n.labelA < .02) continue;
     const picture = labelPicture(painter, n, n.side > 3);
@@ -227,6 +233,7 @@ export function drawGraph(painter: Painter, graph: Graph, { cam, width, height, 
     if (still) { x = Math.round(x * dpr) / dpr; y = Math.round(y * dpr) / dpr; }
     g.globalAlpha = n.labelA * n.vis;
     g.drawImage(picture.canvas, x, y, picture.w, picture.h);
+    names?.push([x, y, picture.w, picture.h]);
   }
 }
 

@@ -32,6 +32,26 @@ export function graphLookOf(setting: { choice: Choice; weather: Weather } | null
   return setting?.choice.state === 'on' && drawsSnowmen(setting.choice) ? setting.weather : null;
 }
 
+/** What the New Year look puts on the task graph, beside the hat, the sky and the figures that come with the weather. */
+export interface GraphDress {
+  weather: Weather;
+  /** Snow lies on the panels and on the columns and tiles. */
+  capped: boolean;
+  /** The largest circle wears a hat. */
+  hat: boolean;
+  /** Snow lies on the circles of tasks. */
+  snowBalls: boolean;
+}
+
+/** `null`: the graph is as it is without the look. `setting` is that of `graphLookOf`. */
+export function graphDressOf(setting: { choice: Choice; weather: Weather } | null): GraphDress | null {
+  if (setting?.choice.state !== 'on') return null;
+  const { choice, weather } = setting, all = decoratesAll(choice);
+  // Snowmen have hats of their own and no snow on them.
+  const circles = all && !drawsSnowmen(choice);
+  return { weather, capped: all && weather === 'snow', hat: circles, snowBalls: circles && weather === 'snow' };
+}
+
 /**
  * Reads what is kept: `2027.off`, where 2027 is the season, then `snow` or `warm` for a picked weather, then `all` or
  * `plain` for the decorations of the cards, then `snowmen` or `circles` for the graph. A choice of another season, or a spoilt one, is no choice: `null`.

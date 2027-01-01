@@ -53,9 +53,10 @@ function sprites() {
 /**
  * Falling flakes on a canvas behind the page: a snowfall at the start and each time the reader comes back to the tab.
  * With animations turned off in the system nothing falls. `hold(true)` leaves the flakes where they are and asks for no
- * frame until `hold(false)`; `stop` ends it all.
+ * frame until `hold(false)`; `stop` ends it all. `hidden` is asked for at every picture and tells which flakes are left
+ * out of it, by their place in the window and their radius.
  */
-export function startSnow(canvas: HTMLCanvasElement): { hold: (held: boolean) => void; stop: () => void } {
+export function startSnow(canvas: HTMLCanvasElement, hidden?: () => (x: number, y: number, r: number) => boolean): { hold: (held: boolean) => void; stop: () => void } {
   const g = canvas.getContext('2d');
   if (!g) return { hold: () => {}, stop: () => {} };
   const { star, dot } = sprites();
@@ -91,8 +92,10 @@ export function startSnow(canvas: HTMLCanvasElement): { hold: (held: boolean) =>
     const fade = Math.max(0, Math.min(1, (END - clock) / FADE));
     g.setTransform(scale, 0, 0, scale, 0, 0);
     g.clearRect(0, 0, width, height);
+    const isHidden = hidden?.();
     for (const f of flakes) {
       const x = f.x + Math.sin(f.p) * f.w;
+      if (isHidden?.(x, f.y, f.r)) continue;
       g.globalAlpha = f.a * fade;
       if (f.star) {
         g.save();

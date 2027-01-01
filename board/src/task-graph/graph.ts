@@ -7,6 +7,7 @@ import { distanceTo, figureOf, nearnessOf, type GraphLook } from './figure.ts';
 import { VIEW_TRIP_HEAT, type Field } from './field.ts';
 import { seenAt } from './flight.ts';
 import { createGraph, SLIDER_KEYS, dragTo, familyOf, foldIn, isHot, light, lightRole, otherEnd, placeNewcomers, sendOff, setOptions, settle, startLayout, tick, warm, type GraphNode, type GraphOptions, type ViewName } from './forces.ts';
+import type { Dressing } from './dressing.ts';
 import type { GraphData } from './graphData.ts';
 import { createGrid } from './grid.ts';
 import { changeOptions, flyBack, flyHome, homeOf, keepMoved, keepPlaces } from './home.ts';
@@ -62,6 +63,8 @@ export interface GraphView {
   setValues: (values: PanelValues) => void;
   /** Draws the tasks as circles or as snowmen. Moves nothing in the graph. */
   setLook: (look: GraphLook) => void;
+  /** Draws something over the picture, or nothing more. Moves nothing in the graph. */
+  setDressing: (dressing: Dressing | null) => void;
   /** Lights a task as the pointer on its circle does, but with no tooltip; nothing takes away only that light. */
   point: (taskId: number | null) => void;
   /** Takes away the light and the tooltip, whoever has put them there. */
@@ -684,6 +687,11 @@ export function createGraphView({ canvas, tip, data: first, memory, values, look
       for (const n of graph.nodes) { n.labelA = n.labelTo = n.side = 0; n.next = null; }
       placeTip();
       labelsDue = 0;
+      wake();
+    }),
+    setDressing: guard((next: Dressing | null) => {
+      if (next === painter.dressing) return;
+      painter.dressing = next;
       wake();
     }),
     point: guard((taskId: number | null) => {

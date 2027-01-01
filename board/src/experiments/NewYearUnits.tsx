@@ -27,7 +27,7 @@ export function NewYearUnits({ choice, change, taskGraph }: NewYearSetting & { t
         <input type="checkbox" disabled={!on} checked={decoratesAll(choice)} onChange={(event) => change({ all: event.target.checked })} />
         <span>
           <b>Decorate everything</b>
-          <span className="muted">The cards of tasks and tickets too.</span>
+          <span className="muted">The cards of tasks and tickets, and the task graph.</span>
         </span>
         <svg className="unit-example" viewBox="0 0 72 48" aria-hidden="true">
           <rect x="10" y="14" width="52" height="30" rx="6" fill="var(--card)" stroke="var(--s-done)" strokeWidth="2" />

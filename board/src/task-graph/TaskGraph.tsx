@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { BoardAddress } from '../boardAddress';
 import { StatePill } from '../components/StatePill';
 import type { BoardSnapshot } from '../model';
+import type { GraphDress } from '../new-year/choice';
+import { GraphNewYear } from '../new-year/GraphNewYear';
+import type { Dressing } from './dressing';
 import type { GraphMemory } from './memory';
 import type { GraphLook } from './figure';
 import { createGraphView, type GraphView } from './graph';
@@ -22,6 +25,8 @@ interface TaskGraphProps {
   panels: PanelMemory;
   /** What the tasks are drawn as. */
   look: GraphLook;
+  /** The New Year decorations of the window; `null`: none. */
+  dress: GraphDress | null;
   /** A double click or a double tap on a circle. */
   onOpen: (address: BoardAddress) => void;
 }
@@ -46,7 +51,7 @@ const COLORS: { color: ColorMode; label: string; title?: string }[] = [
 ];
 
 /** The graph of the tasks of the board, as the board is now. */
-export function TaskGraph({ board, memory, panels, look, onOpen }: TaskGraphProps) {
+export function TaskGraph({ board, memory, panels, look, dress, onOpen }: TaskGraphProps) {
   const { tasks, tickets, links, taskLinks } = board;
   const data = useMemo(() => graphData({ tasks, tickets, links, taskLinks }), [tasks, tickets, links, taskLinks]);
   // The graph is made once, of the first data; the later ones are given to `update`.
@@ -61,6 +66,8 @@ export function TaskGraph({ board, memory, panels, look, onOpen }: TaskGraphProp
   const [counts, setCounts] = useState<Counts | null>(null);
   const [tip, setTip] = useState<TipInfo | null>(null);
   const [values, setValues] = useState(panels.read);
+  /** What is drawn over the picture of the graph. */
+  const [dressing, setDressing] = useState<Dressing | null>(null);
   /** The reader has moved something in the tiles. */
   const [arranged, setArranged] = useState(false);
   const [rows, setRows] = useState<TaskRow[]>([]);
@@ -109,6 +116,10 @@ export function TaskGraph({ board, memory, panels, look, onOpen }: TaskGraphProp
   }, [look]);
 
   useEffect(() => {
+    viewRef.current?.setDressing(dressing);
+  }, [dressing]);
+
+  useEffect(() => {
     viewRef.current?.setRole(role);
   }, [role]);
 
@@ -132,6 +143,7 @@ export function TaskGraph({ board, memory, panels, look, onOpen }: TaskGraphProp
 
   return (
     <>
+      <GraphNewYear dress={dress} view={values.view} canvas={canvasRef} onDressing={setDressing} />
       <div className="graph-tools">
         <div className="graph-modes graph-views" role="group" aria-label="View">
           {VIEWS.map(({ view, label, title }) => (

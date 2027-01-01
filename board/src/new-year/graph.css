@@ -1,0 +1,34 @@
+/*
+ * The New Year look of the task graph window. Everything stands under the marker `.graph-ny` that the look puts into the
+ * window: without it the window is as it was. What is on the canvas is in `graphPaint.ts`.
+ */
+.graph-window:has(>.graph-ny) .graph-head h2{position:relative}
+.graph-window:has(>.graph-ny) .graph-head h2::before{content:'';position:absolute;left:-19px;top:-17px;width:30px;height:24px;background:url('./art/hat.svg?inline') center/contain no-repeat;transform:rotate(-15deg);filter:drop-shadow(0 2px 2px #0007);pointer-events:none}
+@media(max-width:760px){.graph-window:has(>.graph-ny) .graph-head h2::before{left:-9px;top:-10px;width:24px;height:20px}}
+
+/* The flakes fall behind the graph and the panels, the beach lies there: what stands beside the canvas has a ground. */
+.graph-ny-snow{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.graph-window:has(>.graph-ny) :is(.graph-modes .btn:not([aria-pressed=true],:hover),.graph-acts .btn:not(:hover)){background-color:#1a2024}
+.graph-window:has(>.graph-ny) .graph-head h2{background:#161a1d;border-radius:4px}
+/* the ground of the line of counts is as large as its words, not as its padding */
+.graph-window:has(>.graph-ny) .graph-count{background:#161a1dd9 content-box}
+.graph-window:has(>.graph-ny) .graph-roles{background:#161a1dd9;border-radius:8px}
+.graph-window:has(>.graph-ny) .graph-colors>span{background:#161a1dd9;border-radius:4px}
+
+/* snow on the panels; the list of panels cuts what stands out of it, so it reaches a little higher */
+.graph-window:has(>.graph-ny[data-capped]) .graph-panels{margin-top:-10px;padding-top:10px}
+.graph-window:has(>.graph-ny[data-capped]) .graph-panel summary{position:relative}
+.graph-window:has(>.graph-ny[data-capped]) .graph-panel summary::before{content:'';position:absolute;left:2px;right:2px;top:-10px;height:20px;background:url('./art/wide-1.svg?inline') 0 0/100% 100% no-repeat;pointer-events:none}
+.graph-window:has(>.graph-ny[data-capped]) .graph-tasks summary::before{background-image:url('./art/wide-2.svg?inline')}
+/* the open table rounds its own corners, so that the snow may stand out of the panel */
+.graph-window:has(>.graph-ny[data-capped]) .graph-tasks.unfolded{overflow:visible}
+.graph-window:has(>.graph-ny[data-capped]) .graph-tasks .graph-table{border-radius:0 0 var(--radius) var(--radius)}
+
+/* The warm New Year: an evening beach behind the window, and Santa in the free corner of the view `Graph`. The beach is that
+   of the board with its left palm small and far off: a large one would lie under the names. */
+.graph-window:has(>.graph-ny[data-weather=warm]){background:var(--bg) url('./art/beach-graph.svg?inline') 50% 100%/cover no-repeat}
+.graph-window:has(>.graph-ny[data-weather=warm][data-view=graph])::after{content:'';position:fixed;left:26px;bottom:32px;width:164px;height:200px;z-index:-1;pointer-events:none;background:url('./art/santa.svg?inline') center/contain no-repeat}
+@media(max-width:1535px){.graph-window:has(>.graph-ny[data-weather=warm][data-view=graph])::after{left:22px;width:107px;height:130px}}
+/* above the line of counts and the legend of the roles, which stand over the folded panels */
+@media(max-width:1190px){.graph-window:has(>.graph-ny[data-weather=warm][data-view=graph])::after{bottom:96px}}
+@media(max-width:600px){.graph-window:has(>.graph-ny[data-weather=warm][data-view=graph])::after{left:14px;width:90px;height:110px}}

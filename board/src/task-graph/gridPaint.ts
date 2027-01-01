@@ -32,6 +32,7 @@ function drawRegion(painter: Painter, grid: Grid, cam: Camera, r: GridRegion, s:
   let edge = grid.hot === r.state ? .4 : .2;
   if (isLifted) edge = .55;
   panel(g, cam, b, 11 * s, mix(color, isLifted ? '#232b30' : '#1b2125', .05), mix(color, '#2e373c', edge), isLifted ? 2 : 1);
+  painter.dressing?.overRegion(g, cam, r, s);
   const x = b.x * cam.k + cam.x, y = b.y * cam.k + cam.y, w = b.w / grid.z;
   const flat = smooth(80, 112, w), upright = 1 - smooth(50, 80, w), base = g.globalAlpha;
   g.font = `700 ${11.5 * s}px ${MONO}`;
@@ -64,5 +65,7 @@ export function drawGrid(painter: Painter, grid: Grid, cam: Camera) {
   // The dragged tile lies over the others.
   const isLifted = (r: GridRegion) => Number(grid.lift?.state === r.state);
   for (const r of [...grid.regions.values()].sort((a, b) => isLifted(a) - isLifted(b))) drawRegion(painter, grid, cam, r, s);
+  g.globalAlpha = grid.alpha;
+  painter.dressing?.overRegions(g, cam, grid);
   g.textAlign = 'left'; g.textBaseline = 'alphabetic';
 }

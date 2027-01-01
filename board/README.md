@@ -283,12 +283,29 @@ graph`, on by default too, is told in [Snowmen in the graph](#snowmen-in-the-gra
 
 While the graph is open, the snow of the board under it is not drawn.
 
+The window of the task graph is dressed too, and its boxes are the same two. No decoration moves a task, and none asks
+for a frame of the graph.
+
+| In the graph window | When |
+| --- | --- |
+| a hat on `Task graph`; snow falling behind the graph and the panels, or an evening beach | `New Year look` |
+| a snowman, or Santa, where a column of `Kanban` or a layer of `Tiles` has room; warm: Santa in the corner of `Graph` | `New Year look` |
+| snow on the panels and on the columns and tiles | `Decorate everything`, snow |
+| a hat on the largest circle; snow on the circles of tasks where it snows | `Decorate everything`, `Snowmen in the graph` unticked |
+
+`graphDressOf` in `choice.ts` decides this, `graphHost.ts` where the figure stands. `GraphNewYear.tsx` loads the rest
+only while the look is on: `graphPaint.ts` draws on the canvas through the `Dressing` of `task-graph/dressing.ts`,
+`graph.css` on the page around it. The falling snow is that of the board; no flake is drawn over a name.
+Nothing here draws on a snowman or on a sector: of the snowmen only `graphDressOf` asks, whether their box is ticked.
+
 The choice is kept in the cookie `gf-new-year` for 60 days: `<season>.<state>`, then `snow` or `warm` for a picked
 weather, then `all` or `plain` once `Decorate everything` has been switched, then `snowmen` or `circles` once `Snowmen in the graph`
 has been; nothing is written until the reader switches
 something. Outside the season and while the state is `closed`, the styles and the pictures of the look are not loaded. To
 remove the look, delete `src/new-year/` and `src/experiments/NewYearUnits.tsx`, their use in `App.tsx` and
-`VisualSettings.tsx`, and what this file says about them; the snowmen of the graph are `src/task-graph/snowman.ts` and
+`VisualSettings.tsx`, the `dress` of `GraphWindow.tsx` and `TaskGraph.tsx`, and what this file says about them;
+`task-graph/dressing.ts` and its use in `graph.ts`, `paint.ts`, `gridPaint.ts` and `sprites.ts` are then left with
+nothing that calls them and can go too. The snowmen of the graph are `src/task-graph/snowman.ts` and
 `run.ts`, and the figure of a snowman in `figure.ts`.
 
 ## Run and check

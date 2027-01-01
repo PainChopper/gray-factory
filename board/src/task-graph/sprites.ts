@@ -1,4 +1,5 @@
 // The ready pictures of the graph: what is drawn once on a canvas of its own and then copied.
+import type { Dressing } from './dressing.ts';
 import type { LabelSurface } from './labels.ts';
 import { clamp } from './numbers.ts';
 import { BG, STATE_LOOKS } from './stateShapes.ts';
@@ -8,6 +9,8 @@ export interface Painter extends LabelSurface {
   g: CanvasRenderingContext2D;
   /** Ready icons, glows and snowmen. */
   sprites: Map<string, HTMLCanvasElement>;
+  /** What is drawn over the picture; `null`: nothing. */
+  dressing: Dressing | null;
 }
 
 export function sprite(painter: Painter, key: string, size: number, paint: (t: CanvasRenderingContext2D) => void): HTMLCanvasElement {
