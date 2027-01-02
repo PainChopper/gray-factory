@@ -241,6 +241,9 @@ bells, socks, gifts and mandarins, and, where it snows, snow caps, icicles and f
 the snowman or Santa and the snow or the beach of the page stay. Outside the season the settings have neither of the two
 rows.
 
+On the board the snowman or Santa stands in an empty column of tasks, under the only task of a column where more than
+90px is left below its card, and near the left corner of the tree of a task, unless the tree is very low or narrow.
+
 While the graph is open, the snow of the board under it is not drawn.
 
 The window of the task graph is dressed too, and its boxes are the same two. No decoration moves a task, and none asks

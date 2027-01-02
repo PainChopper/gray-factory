@@ -76,11 +76,27 @@ html[data-ny-all] .node-card.foreign .n-top::before{content:none}
 html[data-ny] .role-box{position:relative}
 html[data-ny] .role-box::before{content:'';position:absolute;left:2px;right:2px;top:-10px;height:20px;background:var(--ny-wide-1) 0 0/100% 100% no-repeat;pointer-events:none}
 html[data-ny] .role-box:nth-child(2n)::before{background-image:var(--ny-wide-2)}
-/* the snowman waits in an empty column; the hills lie under the tree */
+/* the snowman waits in an empty column, under the only task of a column and in a corner of the tree; the hills lie under the tree */
 html[data-ny] .lane:not(.lane-compressed) .empty::after{content:'';display:block;width:120px;height:130px;margin:26px auto 0;background:var(--ny-snowman) center/contain no-repeat}
 html[data-ny] .tree-viewport{background:var(--ny-scene) 50% 100%/900px 120px repeat-x,radial-gradient(circle at 50% 0%,#1d2b33b0 0%,#161a1d70 60%)}
 
-/* The warm New Year. No snow at all: Santa under a palm in the empty column, an evening beach behind the page. */
+/*
+ * Under the only card of a column of tasks. The figure takes what is left under the card and has no height of its own,
+ * so neither the column scrolls nor the row grows for it; where less than 90px is left, its size comes to nothing.
+ */
+html[data-ny]{--ny-figure:var(--ny-snowman)}
+html[data-ny] #lanes .lane-body:has(>.card:only-child){grid-template-rows:auto minmax(0,1fr);row-gap:0}
+html[data-ny] #lanes .lane-body:has(>.card:only-child)::after{content:'';grid-column:1/-1;background:var(--ny-figure) 50% 20%/auto min(130px,100%,max(0px,(100% - 90px)*999)) no-repeat}
+
+/*
+ * In a corner of the tree: a part of its background, so the cards pass over it and it stays while the tree moves. Its
+ * size follows the size of the tree; on a narrow one it stands above the zoom buttons.
+ */
+html[data-ny] .tree-viewport{container-type:size}
+html[data-ny] .tree-viewport::before{content:'';position:absolute;left:12px;bottom:8px;width:120px;height:130px;pointer-events:none;background:var(--ny-figure) 50% 100%/contain no-repeat}
+
+/* The warm New Year. No snow at all: Santa under a palm in place of the snowman, an evening beach behind the page. */
+html[data-ny=warm]{--ny-figure:var(--ny-santa)}
 html[data-ny=warm] :is(.card .card-top,.node-card .n-top,.role-box,.ny-balloon)::before,html[data-ny=warm] .card .card-top::after{content:none!important}
 html[data-ny=warm] body{background:var(--bg) var(--ny-beach) 50% 100%/cover no-repeat fixed}
 /* iOS Safari does not keep `fixed`: on a touch screen the beach is a layer of its own behind the page. Not elsewhere:
@@ -93,5 +109,20 @@ html[data-ny=warm] h2.h,html[data-ny=warm] .under>.empty{background:none}
 html[data-ny=warm] .lane{background:#1a2024d8}
 html[data-ny=warm] .lane .empty,html[data-ny=warm] .lane-head{background:none}
 html[data-ny=warm] .lane:not(.lane-compressed) .empty::after{width:100%;max-width:220px;height:232px;margin-top:14px;background-image:var(--ny-santa)}
+/* both sides: a narrow column fits Santa by its width; 163.79px is his width at 200px of height */
+html[data-ny=warm] #lanes .lane-body:has(>.card:only-child)::after{background-size:min(163.79px,100%) min(200px,100%,max(0px,(100% - 90px)*999))}
 /* the tree stands on the beach */
 html[data-ny=warm] .tree-viewport{background:var(--ny-beach) 50% 100%/cover no-repeat}
+/*
+ * Santa stands right of the left palm of the beach. The picture covers the tree, so it is drawn at the larger of
+ * width/1600 and height/900, and the palm ends 480 of its points left of the middle.
+ */
+html[data-ny=warm] .tree-viewport::before{left:max(12px,min(20cqw,50cqw - 53.34cqh) + 6px);width:164px;height:200px}
+@container (max-width:900px) or (max-height:480px){
+html[data-ny] .tree-viewport::before{width:84px;height:91px}
+html[data-ny=warm] .tree-viewport::before{width:107px;height:130px}
+}
+@container (max-width:640px){html[data-ny] .tree-viewport::before{bottom:62px}}
+/* the zoom buttons take two lines there */
+@container (max-width:285px){html[data-ny] .tree-viewport::before{bottom:74px}}
+@container (max-width:200px) or (max-height:230px){html[data-ny] .tree-viewport::before{display:none}}
