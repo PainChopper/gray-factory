@@ -146,7 +146,7 @@ The page takes the color, title and state of the other end from `tasks`: all sev
 
 - `DOCS/task-content/board-variants/index.html` — variants A, B, C, four kinds of link, cards. The data in the mockup is made up.
 - `DOCS/task-content/board-variants/{a,a-empty,a-canc,a-open,b,c,kinds,cards}.png` — mockup pictures.
-- `DOCS/task-content/board-variants/now-*.png` — the current board; the screenshots show titles of tasks and tickets of project `cryptan-one`.
+- `DOCS/task-content/board-variants/now-*.png` — the current board; the screenshots show titles of tasks and tickets of project `orbit-one`.
 - `BUILD/T0159/{cdp,current,build,render}.mjs` — screenshot and mockup build scripts.
 
 ## JUDGMENT

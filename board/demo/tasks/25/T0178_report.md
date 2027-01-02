@@ -6,7 +6,7 @@ SourceTicket: `MAIL/CODER/IN/T0178_20261223-1158_CODER_image-links-release.md`
 
 ## Summary
 
-The three live boards run from build `dc7530e` on their previous ports with their databases: lab 5186 (PID 24664), LoadGen 5182 (PID 26160), cryptan-one 5180 (PID 37264).
+The three live boards run from build `dc7530e` on their previous ports with their databases: lab 5186 (PID 24664), LoadGen 5182 (PID 26160), orbit-one 5180 (PID 37264).
 Downtime 5.28 s, the release passed the first time, no rollback was needed.
 Tasks and tickets after the release matched the snapshots taken before it.
 Opening a picture by link was checked on a trial database; on the live boards there is nowhere to see the link: the snapshots contain no description with a path to a picture.

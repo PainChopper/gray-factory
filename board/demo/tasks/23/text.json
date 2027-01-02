@@ -32,7 +32,7 @@
     },
     "T0165": {
       "name": "upgrade-projects-0005",
-      "outcome": "The lab, LoadGen and cryptan-one were moved to schema 0005, the previous data matched the backups. Boards 5186, 5182, 5180 run from board-0005, the project settings point to server-0005. The Antigravity hook was replaced but not checked in operation."
+      "outcome": "The lab, LoadGen and orbit-one were moved to schema 0005, the previous data matched the backups. Boards 5186, 5182, 5180 run from board-0005, the project settings point to server-0005. The Antigravity hook was replaced but not checked in operation."
     }
   }
 }

@@ -73,7 +73,7 @@ A reproducible H.264 MP4 video of a live walkthrough of the board `http://127.0.
 
 - Main video: `runtime\DOCS\board\board-walkthrough.mp4` (`2212957` bytes, `1024×640`, H.264, `30 fps`, `29.87s`).
 - Copy in the session artifacts directory: `board-walkthrough.mp4` (`2212957` bytes).
-- Reproducible build command (PowerShell + `ffmpeg 9.0`, applicable to recording a similar video for another project, for example `cryptan-one`):
+- Reproducible build command (PowerShell + `ffmpeg 9.0`, applicable to recording a similar video for another project, for example `orbit-one`):
 
 ```powershell
 $srcDir = '<SCREENSHOTS_DIR>'
@@ -136,9 +136,9 @@ A note for reproduction: for `ffmpeg 9.0`, `-filter_complex` is used as a string
 ### IssuesAndRisks
 
 - The live walkthrough in the browser was performed by the browser agent before this ticket and was accepted per `Inputs` + the 18 captured frames; visual playback of the built `.mp4` in a media player was not opened here, reproducibility and stream integrity are confirmed by tools via `ffprobe` and the `libx264` encoding log.
-- When reusing the `ffmpeg` script for future recordings (for example, `cryptan-one`), take into account the removal of `-filter_complex_script` in `ffmpeg 9.0` and add conversion to a single size via `pad` if the screenshots turn out to have different resolutions.
+- When reusing the `ffmpeg` script for future recordings (for example, `orbit-one`), take into account the removal of `-filter_complex_script` in `ffmpeg 9.0` and add conversion to a single size via `pad` if the screenshots turn out to have different resolutions.
 
 ### FollowUp
 
 - Give the user the link to `DOCS/board/board-walkthrough.mp4` and the copy in the artifacts directory for viewing.
-- When shooting a video for `cryptan-one`, use the PowerShell + `ffmpeg` template given in `Delivered` with explicit frame durations and `xfade`.
+- When shooting a video for `orbit-one`, use the PowerShell + `ffmpeg` template given in `Delivered` with explicit frame durations and `xfade`.

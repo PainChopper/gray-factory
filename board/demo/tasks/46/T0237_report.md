@@ -4,18 +4,18 @@ Role: `ANALYST`
 Task: 
 SourceTicket: `MAIL/ANALYST/IN/T0237_20261228-0236_ANALYST_parallel-work-worktree.md`
 
-The report takes into account two additions of LEAD: about Cryptan One and LoadGen and about the owner's objections to merges.
+The report takes into account two additions of LEAD: about Orbit One and LoadGen and about the owner's objections to merges.
 
 ## Summary
 
 - **Recommendation:** keep the current order and add to it one permanent second folder for trials and variants. A worktree for every ticket is not needed.
 - **Criterion for the lead:** tickets go together when they have different files and neither changes what the other uses. Two assignees in one module work in turn.
 - **Merging:** the lead merges, one branch at a time. A conflict is resolved by the assignee of the second ticket, the result is checked by the build, all tests and `TESTER`. The owner gets only a question of taste, when two tickets want different things.
-- **The owner's objection about silent merges is confirmed.** Three of them were found in Cryptan One. One I reproduced: both branches build, Git merged them without a conflict, the result does not build.
+- **The owner's objection about silent merges is confirmed.** Three of them were found in Orbit One. One I reproduced: both branches build, Git merged them without a conflict, the result does not build.
 - **The most expensive is the third:** when two products were combined, one side was taken as a whole, and a part of the other disappeared together with its tests. The build did not notice it.
 - **Conflicts turned out to be the lesser trouble:** they are visible, and agents resolved them by tickets and reports.
-- **Worktrees have already been used.** On December 10 in Cryptan One nine tickets went through in separate worktrees in 33 minutes. Then the project moved away from this.
-- **By project:** in Cryptan One one second folder is enough, in LoadGen no worktree is needed, in `gray-factory-mcp` one folder for trials is useful.
+- **Worktrees have already been used.** On December 10 in Orbit One nine tickets went through in separate worktrees in 33 minutes. Then the project moved away from this.
+- **By project:** in Orbit One one second folder is enough, in LoadGen no worktree is needed, in `gray-factory-mcp` one folder for trials is useful.
 - **The case `T0232`/`T0235`/`T0236`:** on the clone the prototype lay on top of `T0236` without a conflict. There would have been no need to carry it over by hand if `T0232` had been saved by a commit.
 - **`isolation: worktree` of a subagent does not work now:** the session's main folder is not a repository. Checked by launching.
 - **Not checked:** how Claude Code itself applies `baseRef` and `symlinkDirectories`. Launching a nested Claude Code was forbidden by auto mode, the conclusion is made from the documentation.
@@ -47,7 +47,7 @@ The lead answers three questions before issuing a second ticket:
 2. Does one ticket change what the other uses: a constructor, a signature, the `/api/board` response, the database schema, an event number? If yes — in turn, even when the files are different.
 3. Do both need to build and test the same code in one folder? If yes — in turn or in the second folder.
 
-The second question is the main one. On December 10 the lead of Cryptan One forbade `T0400` to touch the storage class, because `T0398` was changing it. The files were split correctly, but the `T0400` test called the old constructor, and together the branches did not build.
+The second question is the main one. On December 10 the lead of Orbit One forbade `T0400` to touch the storage class, because `T0398` was changing it. The files were split correctly, but the `T0400` test called the old constructor, and together the branches did not build.
 
 The "frontend and backend" division suits us: only 8 commits of 74 changed the board and the server together. But it is of little use, because 39 commits of 74 are board only.
 
@@ -80,7 +80,7 @@ Conclusion: the main line of the board goes in turn under any way. Next to it on
 
 Reports and `state.db` lie outside the product, so under any way they stay shared.
 
-### 4. The Cryptan One experience
+### 4. The Orbit One experience
 
 **December 10: a worktree per ticket.** Nine tickets (`T0394`–`T0402`), up to four assignees at once.
 
@@ -108,7 +108,7 @@ A real example — `T0565` and `T0573`. Both branches took the same number for t
 
 Where this is not enough:
 
-- **No number in the commit.** In Cryptan One it is there only since December 16. In LoadGen — in one of 340. In `gray-factory-mcp` — in 38 of 74.
+- **No number in the commit.** In Orbit One it is there only since December 16. In LoadGen — in one of 340. In `gray-factory-mcp` — in 38 of 74.
 - **Two tickets want different things.** On the clone one asked to show "90m", the other "1h 30m". The tickets explain both sides but do not choose. This is a question for the owner, and it has to be asked with pictures.
 - **Neither ticket knew about the other.** In the case of `T0398` and `T0400` only the build found the connection.
 
@@ -173,7 +173,7 @@ Was it worth it: yes, but the gain is modest. The manual copying of `board/src` 
 
 ### 10. By project
 
-- **Cryptan One.** One second folder is useful, and it already exists. It is needed when a release is being checked or fixed while the next large work goes on alongside. Texts, research and code can be run together. Nine branches at once are worth repeating only for a one-off large cleanup with a full acceptance at the end.
+- **Orbit One.** One second folder is useful, and it already exists. It is needed when a release is being checked or fixed while the next large work goes on alongside. Texts, research and code can be run together. Nine branches at once are worth repeating only for a one-off large cleanup with a full acceptance at the end.
 - **LoadGen.** No worktree is needed. One branch, 340 commits, not a single merge, one commit after December 1. If the work returns, `loadgen`, `receiver` and `frontend` can be run together in one folder: 179 commits changed only one top folder.
 - **`gray-factory-mcp`.** One permanent folder for board trials is useful. Right now a trial edit of three files lies in the main folder and gets in the way of the next ticket.
 
@@ -241,7 +241,7 @@ I did not find the build version as a shared agreement in the code.
 
 ### ChecksRun
 
-- `git worktree list`, branches and `git status` of the product, Cryptan One and LoadGen before and after — coincide.
+- `git worktree list`, branches and `git status` of the product, Orbit One and LoadGen before and after — coincide.
 - `Agent` with `isolation: "worktree"` from the lab session — refusal, the text is given above.
 - `git patch-id` for ten carried-over commits — nine matched; `git range-diff` showed the conflict resolution in the tenth.
 - A repeat of the `T0400` merge on the clone gave the same tree as in history.
@@ -255,7 +255,7 @@ I did not find the build version as a shared agreement in the code.
 - [Overlaps of `T0200`–`T0236`](../../../RUNLOGS/T0237_ticket-overlap_log.txt)
 - State of the repositories: [before](../../../RUNLOGS/T0237_repos-before.txt), [after](../../../RUNLOGS/T0237_repos-after.txt)
 - Clones and worktrees: `BUILD/T0237/`, 797 MB. The experiment script is `BUILD/T0237/exp2.sh`.
-- Cryptan One tickets and reports: `D:/.DEV/cryptan-one-runtime/MAIL/`.
+- Orbit One tickets and reports: `D:/.DEV/orbit-one-runtime/MAIL/`.
 
 ## JUDGMENT
 

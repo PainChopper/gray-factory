@@ -117,7 +117,7 @@ In total 16 tools instead of 13. One common `update_task` is rejected: it change
 
 ### 5. Migration, old builds, rollback
 
-The order for each project: the lab, then LoadGen, then cryptan-one.
+The order for each project: the lab, then LoadGen, then orbit-one.
 
 1. Once: deploy `server-0005/`, `board-0005/` and the new Antigravity hook.
 2. Take a copy of the database with `VACUUM INTO`, check `integrity_check`.
@@ -208,7 +208,7 @@ Trial `python probe.py` (36 s) and `python probe2.py`. The databases were create
 
 ### IssuesAndRisks
 
-- Until a chat is reopened, its old server starts blocked tasks. At the time of the trial two old servers were running on the cryptan-one database, one on the lab database.
+- Until a chat is reopened, its old server starts blocked tasks. At the time of the trial two old servers were running on the orbit-one database, one on the lab database.
 - A chain of tasks may idle waiting for the owner's acceptance, because `IN_REVIEW` does not count as closing.
 - Two leads editing one description can overwrite each other's text. Both texts will remain in `calls/`. I do not propose protection: one chat runs a task.
 

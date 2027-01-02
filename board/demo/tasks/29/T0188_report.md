@@ -6,10 +6,10 @@ SourceTicket: `MAIL/CODER/IN/T0188_20261225-0738_CODER_arc-lane-release.md`
 
 ## Summary
 
-The three live boards run from `board-0005` with build `0207a2b` on their previous ports with their databases: lab 5186 (PID 51288), LoadGen 5182 (PID 27032), cryptan-one 5180 (PID 23912).
+The three live boards run from `board-0005` with build `0207a2b` on their previous ports with their databases: lab 5186 (PID 51288), LoadGen 5182 (PID 27032), orbit-one 5180 (PID 23912).
 The side arrows in tasks 25 (5180), 51 (5182) and 23 (5186) run next to their own cards, the vertical segments do not pass over cards, there are no console errors.
-The replacement passed the first time, no rollback was needed. cryptan-one returned from the temporary `T0187` build to the common folder.
-Downtime 17.25 s: LoadGen first responded 15.97 s after the start (at the previous release — 1.79 s), the lab — after 3.44 s, cryptan-one — after 1.87 s. Repeated requests answer in 0.1 s; the cause of the delay is not established.
+The replacement passed the first time, no rollback was needed. orbit-one returned from the temporary `T0187` build to the common folder.
+Downtime 17.25 s: LoadGen first responded 15.97 s after the start (at the previous release — 1.79 s), the lab — after 3.44 s, orbit-one — after 1.87 s. Repeated requests answer in 0.1 s; the cause of the delay is not established.
 The previous build is kept in `ARCHIVE/board-0005-b25f27d/`, the restore procedure is written in `DOCS/connections.md`.
 Tasks and tickets are in place; live tasks were not accepted or returned, there are no commits.
 To the owner: refresh the open board tabs.

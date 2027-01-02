@@ -8,7 +8,7 @@
     },
     "T0185": {
       "name": "client-indicator-release",
-      "outcome": "Build b25f27d is released to three live boards (5186, 5182, 5180), the previous one is in ARCHIVE/board-0005-840dee8. The first replacement failed on a busy e_sqlite3.dll and rolled itself back (7.54 s), the second one went through (3.44 s); the assignee repeated it on its own without waiting for LEAD's answer, as the ticket required. Esc with a tooltip was checked on the lab and cryptan-one boards, on LoadGen there are no client icons."
+      "outcome": "Build b25f27d is released to three live boards (5186, 5182, 5180), the previous one is in ARCHIVE/board-0005-840dee8. The first replacement failed on a busy e_sqlite3.dll and rolled itself back (7.54 s), the second one went through (3.44 s); the assignee repeated it on its own without waiting for LEAD's answer, as the ticket required. Esc with a tooltip was checked on the lab and orbit-one boards, on LoadGen there are no client icons."
     }
   }
 }

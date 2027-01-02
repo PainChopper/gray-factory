@@ -6,7 +6,7 @@ SourceTicket: `MAIL/CODER/IN/T0175_20261223-0438_CODER_board-acceptance-release.
 
 ## Summary
 
-The three live boards run from build `c248790` on their previous ports with their databases: lab 5186 (PID 51204), LoadGen 5182 (PID 32008), cryptan-one 5180 (PID 25352).
+The three live boards run from build `c248790` on their previous ports with their databases: lab 5186 (PID 51204), LoadGen 5182 (PID 32008), orbit-one 5180 (PID 25352).
 Downtime: two short windows, 4.7 s (the first attempt with an automatic restore of the previous board) and 5.1 s (the release).
 Deviation from step 3: the `board-0005` folder could not be renamed ("used by another process"), so the previous build was copied to `ARCHIVE/board-0005-0a30a7f/`, and the files were replaced inside the folder.
 Tasks and tickets after the release matched the snapshots taken before it.
@@ -30,7 +30,7 @@ none
 - The page was built and the board published from `c248790` (the working copy was clean before the build).
 - The publication was checked on port 5191 with a trial database in `BUILD/T0175/runtime/`: acceptance and return with a file passed.
 - `board-0005/` was replaced with the new build, the three boards were started hidden through `Win32_Process.Create` with their previous arguments; the previous build is kept in `ARCHIVE/board-0005-0a30a7f/`.
-- A `BOARD_URL` line was added to `AGENTS.md` of the lab, cryptan-one and LoadGen.
+- A `BOARD_URL` line was added to `AGENTS.md` of the lab, orbit-one and LoadGen.
 - `DOCS/connections.md`: the board build, the procedure for going back to `0a30a7f`, the `BOARD_URL` line in connecting a new project.
 
 ## FACTS
@@ -44,7 +44,7 @@ none
 ### Files
 
 - Replaced: the contents of `D:/.DEV/gray-factory-core/board-0005/`.
-- Changed, one new line each: `gray-factory-mcp/AGENTS.md`, `D:/.DEV/cryptan-one/AGENTS.md`, `D:/.DEV/ingestion-lab/ingestion-lab/AGENTS.md`.
+- Changed, one new line each: `gray-factory-mcp/AGENTS.md`, `D:/.DEV/orbit-one/AGENTS.md`, `D:/.DEV/ingestion-lab/ingestion-lab/AGENTS.md`.
 - Changed: `DOCS/connections.md`.
 - Created: `ARCHIVE/board-0005-0a30a7f/`, `BUILD/T0175/` (publication, trial database, scripts, `GET /api/board` snapshots before the replacement), `RUNLOGS/T0175_20261223-0445_CODER_*` (logs and a copy of `swap.ps1`, which performed the replacement).
 - Build results ignored by Git in `gray-factory-mcp/`: `wwwroot/`, `bin/`, `obj/`.

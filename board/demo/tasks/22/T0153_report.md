@@ -11,13 +11,13 @@ SourceTicket: `MAIL/ANALYST/IN/T0153_20261222-2148_ANALYST_badge-and-state-color
 - Recommendation for B: `B5`, "only the live one is lit". Weak side: `DONE` and `CANCELLED` differ mainly by strikethrough.
 - At Fit of task #13 the current number is not readable (about 1.4 px). A large number without "T0" (`421`) is readable already at Fit (about 10 px), the full `T0421` — about 7 px, confidently from a scale of 15%.
 - `T0152` is now building variant `A1`; its pale icon gives a contrast of 2.6:1.
-- There are no open tickets in cryptan-one, so some states and icons on the pictures are substituted and labeled.
+- There are no open tickets in orbit-one, so some states and icons on the pictures are substituted and labeled.
 - The owner's decision is needed: variant A, variant B, number with "T0" or without.
 
 ## FAILED
 
 - The first picture build stopped at cropping: `python -I` does not see Pillow. I ran the cropping with `-P`, the pictures were obtained.
-- In the first version of row `B0`, under `NEW` and `IN_PROGRESS` got other cryptan-one tickets with the same numbers (`T0500`, `T0152`). I fixed and rebuilt; the invented `NEW` example got the number `T0999`.
+- In the first version of row `B0`, under `NEW` and `IN_PROGRESS` got other orbit-one tickets with the same numbers (`T0500`, `T0152`). I fixed and rebuilt; the invented `NEW` example got the number `T0999`.
 
 ## BLOCKED
 
@@ -103,7 +103,7 @@ Small card: `<div class="mini B5 [open]" data-st="…">`, rules `.mini.B5[data-s
 
 ### ChecksRun
 
-- `GET http://127.0.0.1:5180/api/board` (`D:\.DEV\cryptan-one-runtime\state.db`): 561 tickets, 1395 links; #13 — 57 `DONE`, 2 `CANCELLED`; there are no open tickets.
+- `GET http://127.0.0.1:5180/api/board` (`D:\.DEV\orbit-one-runtime\state.db`): 561 tickets, 1395 links; #13 — 57 `DONE`, 2 `CANCELLED`; there are no open tickets.
 - I counted the report sections with my script by the rule from `T0152`: 548 reports found by names, `BLOCKED` filled in 45, `OUT_OF_SCOPE` in 125.
 - Tree layout — `ticketLayout.ts` from `e0e5736`: canvas 3343×4458, 59 nodes, 76 links.
 - Opened the board in my own tab at 1024×768, pressed Fit on #13: area 909×558, scale 11%. Closed the tab.

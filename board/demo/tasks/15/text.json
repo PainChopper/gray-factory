@@ -256,7 +256,7 @@
     },
     "T0064": {
       "name": "import-index",
-      "outcome": "A one-off server mode `--import-index` loads the old index into an empty database keeping the numbers; it accepts records without a task field and file names with a date without a time. The lab's index was loaded (64 tickets), a trial load of the cryptan-one index into a temporary database gave 526 tickets. Tests: hook 21, server 80, core 158. Not committed."
+      "outcome": "A one-off server mode `--import-index` loads the old index into an empty database keeping the numbers; it accepts records without a task field and file names with a date without a time. The lab's index was loaded (64 tickets), a trial load of the orbit-one index into a temporary database gave 526 tickets. Tests: hook 21, server 80, core 158. Not committed."
     },
     "T0135": {
       "name": "ticket-forest-review",

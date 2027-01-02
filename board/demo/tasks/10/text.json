@@ -24,7 +24,7 @@
     },
     "T0122": {
       "name": "switch-projects-boards",
-      "outcome": "cryptan-one and LoadGen: the server and the links to the rules point to gray-factory-core. Boards 5180 and 5182 were restarted from core, they answer 200. Backups in ARCHIVE/settings-20261216."
+      "outcome": "orbit-one and LoadGen: the server and the links to the rules point to gray-factory-core. Boards 5180 and 5182 were restarted from core, they answer 200. Backups in ARCHIVE/settings-20261216."
     },
     "T0123": {
       "name": "codex-hook-trust",

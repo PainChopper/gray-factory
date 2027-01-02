@@ -8,7 +8,7 @@ SourceTicket: `MAIL/ANALYST/IN/T0127_20261216-1700_ANALYST_old-folders-reference
 
 The old folders: `D:/.DEV/gray-factory` (A), `D:/.DEV/gray-factory-2` (B), `D:/.DEV/Gray Factory` (C). Nothing was changed or stopped.
 
-- The active project files (`AGENTS.md`, `.mcp.json`, `.codex/`, `.agents/`, `*.ps1`, `.sln*`, `.csproj`, `.props`, `.code-workspace`, `.git` metadata) in cryptan-one, LoadGen, `intermobility-*`, the lab and `gray-factory-core` do not refer to A, B or C. The hooks and settings `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/config/hooks.json` are clean.
+- The active project files (`AGENTS.md`, `.mcp.json`, `.codex/`, `.agents/`, `*.ps1`, `.sln*`, `.csproj`, `.props`, `.code-workspace`, `.git` metadata) in orbit-one, LoadGen, `intermobility-*`, the lab and `gray-factory-core` do not refer to A, B or C. The hooks and settings `~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.gemini/config/hooks.json` are clean.
 - Will break on a move: 2 groups.
   - The icon of the shortcut `Desktop/Gray Factory Board.lnk` is taken from B. The shortcut runs through the lab's `open-board.ps1`, it works. Only the icon will disappear.
   - The Claude app stores 61 Claude Code sessions with working folder A (23 not archived, 38 archived) and a list of A's worktrees (`git-worktrees.json`, 23 lines). Resuming these sessions after A is moved will not work (`HYPOTHESIS`: the app's behavior with a missing folder was not checked).
@@ -33,8 +33,8 @@ none
 ## CONCLUSIVE
 
 - The question "what on this computer refers to A, B, C from outside them". Answer: the list below in `Delivered`. Basis: search (`rg -P`, case-insensitive) for all three paths in the variants `/`, `\`, `\\`, `D---DEV-…`, `%3A`, `..\…`, plus inspection of shortcuts, processes, registry, scheduler, services, profiles. Full output in the log.
-- Active projects do not depend on A, B, C: a search over `D:/.DEV` outside A, B, C gave 204 files with matches in only 4 top-level folders (`cryptan-one-runtime` 57, `gray-factory-lab` 120, `gf-work` 14, `ingestion-lab` 13; see `Delivered`). Everywhere these are descriptions, old tickets, reports, logs and one-off scripts. The files of cryptan-one, LoadGen, `intermobility-*`, `gray-factory-core` gave no matches (except the `runtime` of the listed projects).
-- Matches with `gray-factory-core/gray-factory`, `gray-factory-lab/gray-factory` and the MCP server name are filtered out by a regular expression and did not get into the "what to fix" list. Example: cryptan-one's and LoadGen's `AGENTS.md` refer to `D:/.DEV/gray-factory-core/gray-factory/router.md` — correct.
+- Active projects do not depend on A, B, C: a search over `D:/.DEV` outside A, B, C gave 204 files with matches in only 4 top-level folders (`orbit-one-runtime` 57, `gray-factory-lab` 120, `gf-work` 14, `ingestion-lab` 13; see `Delivered`). Everywhere these are descriptions, old tickets, reports, logs and one-off scripts. The files of orbit-one, LoadGen, `intermobility-*`, `gray-factory-core` gave no matches (except the `runtime` of the listed projects).
+- Matches with `gray-factory-core/gray-factory`, `gray-factory-lab/gray-factory` and the MCP server name are filtered out by a regular expression and did not get into the "what to fix" list. Example: orbit-one's and LoadGen's `AGENTS.md` refer to `D:/.DEV/gray-factory-core/gray-factory/router.md` — correct.
 - What was known from the ticket is confirmed: the shortcut icon is taken from `gray-factory-2/board/GrayFactory.Board.exe`; the servers from B are held by Claude Code chats with working folder A.
 
 ## INCONCLUSIVE
@@ -88,14 +88,14 @@ Notation: A = `D:/.DEV/gray-factory`, B = `D:/.DEV/gray-factory-2`, C = `D:/.DEV
 | `runtime/DOCS/connections.md:12`, `DOCS/board/requirements.md:65`, `DOCS/board/task-view/variant-{1,2,3}-*.html` (lines 273, 280, 290) | Text and mockups, line 12 of `connections.md` itself calls A, B, C outdated | HISTORY |
 | `runtime/calls/20261216T183752Z_11812.jsonl:32` | The path of server B's exe in the journal | HISTORY |
 | Old tickets, reports, logs, plans, archives of the lab | `runtime/MAIL` 86 files (including `T0126`, `T0127` themselves), `RUNLOGS` 6, `ARCHIVE` 8, `BUILD` 9 (`npm-cache/_logs`), `PLANS` 1 | HISTORY |
-| `D:/.DEV/cryptan-one-runtime` | `MAIL` 56 files (ANALYST 7, CODER 29, REVIEWER 11, TESTER 9), `PLANS` 1; relative links to the old rules in several documents (links in the text will not open, they do not affect the project's work) | HISTORY |
+| `D:/.DEV/orbit-one-runtime` | `MAIL` 56 files (ANALYST 7, CODER 29, REVIEWER 11, TESTER 9), `PLANS` 1; relative links to the old rules in several documents (links in the text will not open, they do not affect the project's work) | HISTORY |
 | `D:/.DEV/gf-work` (14 files, 48 occurrences) | Documents and one-off scripts | HISTORY: on a repeat run the scripts will not find `rules/reviewer.md` in A (`HYPOTHESIS`), they are not part of the work |
 | `D:/.DEV/ingestion-lab/ingestion-lab-agents-runtime/AUDIT/*` (12 files from 2026-11-25..26) and `temp/gray-factory-review-2026-11-28/manifest.md:3` | Old audits of LoadGen (13 files) | HISTORY |
 
 #### 4. Checked and clean places (no references to A, B, C)
 
 - Hooks of the three clients, `~/.claude/settings.json`, `~/.gitconfig`, the PowerShell profile.
-- `.mcp.json`, `.codex/config.toml`, `open-board.ps1`, `.agents/plugins/gray-factory-lab/`; `cryptan-one/.mcp.json`, `cryptan-one/AGENTS.md`; `ingestion-lab/ingestion-lab/.mcp.json`, `AGENTS.md`; `gray-factory-lab/gray-factory-mcp/.mcp.json`, `AGENTS.md`; `gray-factory-core/gray-factory-mcp/AGENTS.md`. All `command` lead to `gray-factory-core/server-0003`.
+- `.mcp.json`, `.codex/config.toml`, `open-board.ps1`, `.agents/plugins/gray-factory-lab/`; `orbit-one/.mcp.json`, `orbit-one/AGENTS.md`; `ingestion-lab/ingestion-lab/.mcp.json`, `AGENTS.md`; `gray-factory-lab/gray-factory-mcp/.mcp.json`, `AGENTS.md`; `gray-factory-core/gray-factory-mcp/AGENTS.md`. All `command` lead to `gray-factory-core/server-0003`.
 - `intermobility-*` and the other folders of `D:/.DEV` (except the 4 in item 3): 0 occurrences.
 - Autostart, taskbar, Start menu, task scheduler, services, environment variables (`Path` contains only the new paths `gray-factory-lab/runtime/BUILD/...`), shell profiles.
 - The other desktop shortcuts do not refer to A, B, C.

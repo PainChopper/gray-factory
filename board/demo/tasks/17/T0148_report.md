@@ -26,7 +26,7 @@ none
 
 ## OUT_OF_SCOPE
 
-- cryptan-one stays on `server-0003` and `board/` with schema `0003`; its move is needed as a separate ticket in the same order.
+- orbit-one stays on `server-0003` and `board/` with schema `0003`; its move is needed as a separate ticket in the same order.
 - There are no `server-0003` processes on the LoadGen database now (checked by the process list), so all new chats of the project will get the new server.
 - I did not check the shortcuts and launch scripts of board 5182, if there are any (outside WriteAllowlist): those that point to `board/` will not work on a `0004` database.
 
@@ -34,7 +34,7 @@ none
 
 - Database copy, copy of `.mcp.json` and `DOCS/connections.md`, trial, one launch of the new server on the live database, replacement of board 5182, edit of the server path in `.mcp.json`, edit of `DOCS/connections.md`.
 - The command line of PID 32160 was checked before stopping (`gray-factory-core\board\GrayFactory.Board.exe`, LoadGen runtime, `--port 5182`), only it was stopped. The new board is launched through `Win32_Process.Create`, `ShowWindow = 0`, working folder `board-0004`.
-- `DOCS/connections.md`: LoadGen in the project table — `0004` (since 16.12, `T0148`), the LoadGen board from `board-0004`, a paragraph added about the copies and that only cryptan-one is held by `0003`.
+- `DOCS/connections.md`: LoadGen in the project table — `0004` (since 16.12, `T0148`), the LoadGen board from `board-0004`, a paragraph added about the copies and that only orbit-one is held by `0003`.
 
 ## FACTS
 
@@ -67,7 +67,7 @@ none
 
 ### FollowUp
 
-- LEAD: decide about moving cryptan-one (a separate ticket).
+- LEAD: decide about moving orbit-one (a separate ticket).
 - LEAD: open a new LoadGen chat and call `probe` and `list_tasks`, make sure the connection to `server-0004` works.
 
 **Return procedure.** All steps with the LoadGen clients closed.

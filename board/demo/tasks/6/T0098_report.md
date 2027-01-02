@@ -11,7 +11,7 @@ SourceTicket: `MAIL/ANALYST/IN/T0098_20261215-1558_ANALYST_ticket-creator-sessio
 - In **Claude Code** `CLAUDE_CODE_SESSION_ID` is in the server environment at startup (one process per CLI process), but it diverges from the real session after `--continue` / `/clear`, whereas the `PreToolUse` hook `GrayFactory.Mcp.Hook` gets the current `session_id` on every tool call (and is already mandatory for all mutating calls).
 - SHA-256 (lowercase hex, 64 characters) was introduced from the start (`P0`, `T0005`, `T0006`, `T0008`, `README.md`) so that raw chat/session identifiers are never stored in the database, returned in responses or written to logs.
 - **Option 1 is recommended:** two nullable columns in `Tickets` (`CreatedByClient` and `CreatedInSessionId` with a 64-character SHA-256), two matching fields in `TicketView`, a single way of passing them through hidden arguments from both `PreToolUse` hooks (the hook computes the SHA-256 itself and overwrites the fields, ruling out forgery by the model) with a fallback to `CLAUDE_CODE_SESSION_ID` from env, and end-to-end substitution of the effective `sessionHash` (and `client`) into `Tasks.ClaimedInSessionId`, `Journal.SessionId`, `CallJournal` and `probe`.
-- **Critical risk of DbUp migration `0002`:** `SqliteTrackingStore.Open()` checks `SchemaVersions` when any binary starts; as soon as the new server or board applies `0002`, any **new launch of an old** `GrayFactory.Mcp.Server.exe` or `GrayFactory.Board.exe` will crash with `DatabaseSchemaTooNewException` (exit code 2). Since `D:\.DEV\gray-factory-2\` is shared by `lab`, `cryptan-one` and `ingestion-lab`, `server/`, `hook/` and `board/` must be updated atomically in a window when all active sessions and boards are stopped (with a backup of `state.db` beforehand and with the uncommitted `T0097` in the board preserved).
+- **Critical risk of DbUp migration `0002`:** `SqliteTrackingStore.Open()` checks `SchemaVersions` when any binary starts; as soon as the new server or board applies `0002`, any **new launch of an old** `GrayFactory.Mcp.Server.exe` or `GrayFactory.Board.exe` will crash with `DatabaseSchemaTooNewException` (exit code 2). Since `D:\.DEV\gray-factory-2\` is shared by `lab`, `orbit-one` and `ingestion-lab`, `server/`, `hook/` and `board/` must be updated atomically in a window when all active sessions and boards are stopped (with a backup of `state.db` beforehand and with the uncommitted `T0097` in the board preserved).
 - The owner's decisions on 5 questions are needed (field format, end-to-end fix of `null` in `Tasks`/`Journal`/`CallJournal`, updating `GrayFactory.Mcp.Hook`, the constraint on `CreatedByClient`, the fate of `T0097` and `BoardTicket`) before a `CODER` ticket is issued.
 
 ## FAILED
@@ -46,7 +46,7 @@ none
 - **`UNCHECKED` — the actual `conversationId` payload in `agent-id-hook.mjs` for `call_mcp_tool` calls:** `agy-customizations/docs/hooks.md:166` documents `conversationId` as a common field of all hooks in all Antigravity interfaces (`antigravity/`, `antigravity-cli/`, `antigravity-ide/`), and the hook working is confirmed by `agentId` switching to `"main"` in `calls/20261215T032731Z_12192.jsonl:3`, but the `agent-id-hook.mjs` script itself currently does not read `conversationId` — a live `probe` test is needed after the hook is reworked.
 - **`UNCHECKED` — the value of `session_id` in the Claude Code `PreToolUse` hook after `--continue` and `/clear`:** `T0015` checked `CLAUDE_CODE_SESSION_ID` in the server env (a mismatch with `session_id` from `stream-json` on `--continue` was recorded), but the contents of the `session_id` field on the `stdin` of the `PreToolUse` hook in the `--continue` and `/clear` scenarios were not tested separately.
 - **`UNCHECKED` — `ClientInfo` of the Claude Desktop desktop application:** `P4.md:183` and `calls/20261215T001423Z_18748.jsonl` record that the desktop application worked with the same `GrayFactory.Mcp.Hook.exe`, but its `clientInfo.name` string was not recorded in the logs (`HYPOTHESIS`: through the hook both Claude interfaces are correctly marked as `claude-code`).
-- **`UNCHECKED` — the current contents of `state.db` in `lab`, `cryptan-one` and `ingestion-lab`:** per the ticket constraints, the `state.db` files were not opened.
+- **`UNCHECKED` — the current contents of `state.db` in `lab`, `orbit-one` and `ingestion-lab`:** per the ticket constraints, the `state.db` files were not opened.
 
 ## FACTS
 
@@ -154,27 +154,27 @@ Details of the recommended contract (Option 1):
 2. **Already running processes (before restart):**
    - `Deploy()` runs **only** at startup in `Open()`, not on every request. Since all `SELECT`/`INSERT`/`UPDATE` use an explicit column list (`TicketRow.Columns`, `SqliteTrackingTransaction.cs`), already running old `Server` and `Board` processes will keep working with the database after `0002` without crashing on the new nullable columns.
    - However, while the old processes are running, Windows **blocks overwriting** `D:\.DEV\gray-factory-2\server\*` and `board\*` during `dotnet publish` (`HANDOFF.md:84`).
-3. **Shared infrastructure for `lab`, `cryptan-one` and `ingestion-lab`:**
-   - All three projects use **the same** binaries in `D:\.DEV\gray-factory-2\`. You cannot update the schema only in `lab` and update `gray-factory-2/server/` partially: any new session start in `cryptan-one` will also automatically apply `0002` to `D:\.DEV\cryptan-one-runtime\state.db`, and any board start on `5180`/`5182` must already come from the updated `D:\.DEV\gray-factory-2\board\`.
+3. **Shared infrastructure for `lab`, `orbit-one` and `ingestion-lab`:**
+   - All three projects use **the same** binaries in `D:\.DEV\gray-factory-2\`. You cannot update the schema only in `lab` and update `gray-factory-2/server/` partially: any new session start in `orbit-one` will also automatically apply `0002` to `D:\.DEV\orbit-one-runtime\state.db`, and any board start on `5180`/`5182` must already come from the updated `D:\.DEV\gray-factory-2\board\`.
 4. **Risk of losing `T0097` in the board:**
    - The `gray-factory-lab/gray-factory-mcp/board/src/` working copy holds 5 uncommitted `T0097` files that are already published to `D:\.DEV\gray-factory-2\board\`. If `board/` is republished during rollout from the clone `D:\.DEV\gray-factory-2\gray-factory-mcp` (`3c829d9`), the `Full screen` button will disappear.
 5. **Risk of changing the behavior of `AgentIdHook` / `agent-id-hook.mjs` on the fly:**
    - If the hook is updated first, so that it starts sending `client` and `sessionId`, while the old `GrayFactory.Mcp.Server.exe` is not updated yet: the old server's `ToolCallFilter` checks only `agentId`, but the unknown properties `client` / `sessionId` in `CallToolRequestParams.Arguments` will end up in `loggedArguments` in `calls/*.jsonl`, and in the MCP SDK `AIFunctionMcpServerTool` ignores extra keys with no parameters in the delegate when binding parameters of C# methods (but such a mismatch is still worth avoiding, and the server and hooks should be updated in one window).
 
-#### 7. Safe rollout plan for `lab` and `cryptan-one`
+#### 7. Safe rollout plan for `lab` and `orbit-one`
 
 1. **Preparation (before the stop window):**
    - Get the owner's decisions on the open questions (including committing/preserving `T0097`).
    - Carry out the `CODER` tickets (implementation + automated tests, including the `0001 -> 0002` migration on a copy of a database with data) and `REVIEWER`.
    - Run a preliminary test in a sandbox/on a database copy (you can publish into a temporary directory `runtime/BUILD/<ticket>/` and run `ServerStartupTests` / a manual check on a copy of `state.db`, to confirm the migration and the reading of `conversationId`/`session_id` without risk to the live `state.db` files).
 2. **Deployment window (stopping the shared binaries of `D:\.DEV\gray-factory-2\`):**
-   - Close all open Claude Code sessions in `gray-factory-lab`, `D:\.DEV\gray-factory` and `cryptan-one`.
+   - Close all open Claude Code sessions in `gray-factory-lab`, `D:\.DEV\gray-factory` and `orbit-one`.
    - Disable/restart the `gray-factory` MCP server in the Antigravity IDE (free the long-lived `GrayFactory.Mcp.Server.exe` process, similar to `PID 12192`).
    - Stop both running `GrayFactory.Board.exe` processes (ports `5180` for `lab` and `5182` for `ingestion-lab`).
    - Make sure that the `GrayFactory.Mcp.Server`, `GrayFactory.Mcp.Hook`, `GrayFactory.Board` processes are not running.
 3. **Database backup (with the processes stopped):**
    - Copy `runtime\state.db` → `runtime\ARCHIVE\state-20261215-before-0002.db`.
-   - Copy `D:\.DEV\cryptan-one-runtime\state.db` → `D:\.DEV\cryptan-one-runtime\ARCHIVE\state-20261215-before-0002.db` (and, if needed, the `ingestion-lab` database, if board `5182` is going to be started).
+   - Copy `D:\.DEV\orbit-one-runtime\state.db` → `D:\.DEV\orbit-one-runtime\ARCHIVE\state-20261215-before-0002.db` (and, if needed, the `ingestion-lab` database, if board `5182` is going to be started).
 4. **Publication:**
    - Commit and push the changes (including the agreed status of `T0097`), run `git pull` in `D:\.DEV\gray-factory-2\gray-factory-mcp`.
    - Rebuild `board/` (`npm ci && npm run build`) and publish all three components with `dotnet publish -c Release --self-contained false`:
@@ -186,8 +186,8 @@ Details of the recommended contract (Option 1):
    - Start a session in `lab` (first in Antigravity or Claude Code): startup will automatically apply `0002` to `lab/runtime/state.db`.
    - Check `probe`, `list_tickets` (old tickets have `createdByClient: null, createdInSessionId: null`), create a check/working ticket and check `show_ticket` + `calls/*.jsonl` (for both clients — Antigravity and Claude Code).
    - Bring up board `5180` (`lab`) and `5182` (`ingestion-lab`) from the updated `D:\.DEV\gray-factory-2\board\`, check `/api/board` (200 OK).
-6. **Start and check in `cryptan-one`:**
-   - Open a new lead session in `cryptan-one` (it will automatically apply `0002` to `cryptan-one-runtime/state.db`), call `probe` and `list_tickets` (check that T0377, T0421, T0528, T0529 are intact).
+6. **Start and check in `orbit-one`:**
+   - Open a new lead session in `orbit-one` (it will automatically apply `0002` to `orbit-one-runtime/state.db`), call `probe` and `list_tickets` (check that T0377, T0421, T0528, T0529 are intact).
 7. **Rollback plan (in case of failure):**
    - If a problem is found right after the update: stop all running `Server` and `Board`, roll back `gray-factory-2/server`, `hook`, `board` and `agent-id-hook.mjs` to the previous revision, restore `state.db` from `ARCHIVE/state-20261215-before-0002.db` (deleting `-wal` and `-shm`).
    - If records made after `0002` already need to be kept, the schema can be rolled back through `ALTER TABLE Tickets DROP COLUMN ...` (supported by the SQLite version built into `Microsoft.Data.Sqlite` 11.0.1) and deleting the `0002_...` record from `SchemaVersions`, but the regular backup is more reliable.
@@ -237,7 +237,7 @@ Details of the recommended contract (Option 1):
 
 ### IssuesAndRisks
 
-- **Risk of a crash with an out-of-sync update (`DatabaseSchemaTooNewException`):** on a new launch the old binaries in `D:\.DEV\gray-factory-2\` will not open a migrated `state.db` in `lab` or `cryptan-one`; all sessions and boards must be stopped before publication.
+- **Risk of a crash with an out-of-sync update (`DatabaseSchemaTooNewException`):** on a new launch the old binaries in `D:\.DEV\gray-factory-2\` will not open a migrated `state.db` in `lab` or `orbit-one`; all sessions and boards must be stopped before publication.
 - **Risk of losing `T0097` on boards `5180`/`5182`:** rebuilding `GrayFactory.Board` from `D:\.DEV\gray-factory-2\gray-factory-mcp` without committing `T0097` first will overwrite the published build that has the `Full screen` button with the old version of the frontend.
 - **Risk of the old hook and the new server getting out of sync:** if `GrayFactory.Mcp.Hook` in `C:\Users\<user>\.claude\settings.json` or `agent-id-hook.mjs` stay on the old version, new tickets from Antigravity will keep being created with `NULL` in session/client (and for Claude Code the fallback to `CLAUDE_CODE_SESSION_ID` will save only `CreatedInSessionId`, but not `CreatedByClient`).
 - **Notice anti-pattern in Antigravity:** because of `docs/hooks.md:245-248` the model in Antigravity will see that the hook overwrote the keys `agentId, client, sessionId`, but thanks to SHA-256 hashing in the hook itself the raw `conversationId` will not get into the arguments or the trajectory; a live `TESTER` check must make sure the model is not confused by the mention of the new hidden keys in the notice.

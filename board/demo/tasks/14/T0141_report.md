@@ -31,7 +31,7 @@ none
 
 ## OUT_OF_SCOPE
 
-- Board 5182 (LoadGen) and the client projects cryptan-one and LoadGen stay on `server-0003`/`board`, their databases on schema `0003`. They have to be moved by a separate ticket in the same order: copy, trial, migration, board, connections.
+- Board 5182 (LoadGen) and the client projects orbit-one and LoadGen stay on `server-0003`/`board`, their databases on schema `0003`. They have to be moved by a separate ticket in the same order: copy, trial, migration, board, connections.
 - I did not check the `Gray Factory Board.lnk` shortcut on the desktop (outside WriteAllowlist). If it runs the exe directly rather than `open-board.ps1`, it still points to `board/`, and the old board will not start on a `0004` database.
 - The already open lab chats hold `server-0003` processes (4 of them). They will pick up the new server only after a chat restart.
 
@@ -90,7 +90,7 @@ none
 ### FollowUp
 
 - LEAD: after restarting the lab chat, call `list_tasks` and `list_tickets`, check the task "Tickets before the migration" (No. 15, `DONE`) and that `get_or_create_ticket` without `taskId` gives `INVALID_ARGUMENT` with a reason.
-- LEAD: decide about cryptan-one and LoadGen (by a separate ticket) and about the desktop shortcut.
+- LEAD: decide about orbit-one and LoadGen (by a separate ticket) and about the desktop shortcut.
 
 **The order of going back.** Do all steps with the lab clients closed: otherwise the processes hold `state.db`, `-wal` and `-shm`.
 

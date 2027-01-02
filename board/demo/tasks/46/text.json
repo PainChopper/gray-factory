@@ -4,7 +4,7 @@
   "tickets": {
     "T0237": {
       "name": "parallel-work-worktree",
-      "outcome": "Recommended: keep the order, add one second folder for trials; a worktree per ticket is not needed. Two in one module work in turn, the lead merges one branch at a time. In Cryptan One three silent merges were found, one was repeated on a clone. Four decisions from the owner are needed."
+      "outcome": "Recommended: keep the order, add one second folder for trials; a worktree per ticket is not needed. Two in one module work in turn, the lead merges one branch at a time. In Orbit One three silent merges were found, one was repeated on a clone. Four decisions from the owner are needed."
     }
   }
 }

@@ -6,9 +6,9 @@ SourceTicket: `MAIL/CODER/IN/T0202_20261227-0636_CODER_ticket-tree-release.md`
 
 ## Summary
 
-The three live boards run from `board-0005` with build `0759cc3` on the previous ports with their own databases: lab 5186 (PID 45784), LoadGen 5182 (PID 53052), cryptan-one 5180 (PID 60132).
+The three live boards run from `board-0005` with build `0759cc3` on the previous ports with their own databases: lab 5186 (PID 45784), LoadGen 5182 (PID 53052), orbit-one 5180 (PID 60132).
 Checks in the ticket tree on the live boards passed, no console errors.
-The replacement passed on the first try, no rollback was needed. Downtime 6,9 s; first response: lab 2,71 s, LoadGen 4,95 s, cryptan-one 5,21 s.
+The replacement passed on the first try, no rollback was needed. Downtime 6,9 s; first response: lab 2,71 s, LoadGen 4,95 s, orbit-one 5,21 s.
 The previous build is saved in `ARCHIVE/board-0005-86cbc36/`, the return procedure is written in `DOCS/connections.md`.
 Databases were not opened directly, tasks and tickets did not change, other people's processes were not stopped, no commits.
 For the owner: refresh the open board tabs.

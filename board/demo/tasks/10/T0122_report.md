@@ -1,24 +1,24 @@
-# Report T0122 — cryptan-one, LoadGen and the boards moved to gray-factory-core
+# Report T0122 — orbit-one, LoadGen and the boards moved to gray-factory-core
 
 Role: CODER. Task: 10. Status: done, all Checks passed.
 
 ## What was done
 
-1. There are no `GrayFactory.Mcp.Server.exe` processes with the runtime of cryptan-one and LoadGen (all running servers look at the lab's runtime), so both projects are switched.
+1. There are no `GrayFactory.Mcp.Server.exe` processes with the runtime of orbit-one and LoadGen (all running servers look at the lab's runtime), so both projects are switched.
 2. Backups in `runtime/ARCHIVE/settings-20261216/`:
-   - `T0122_cryptan-one_mcp.json.bak` and `T0122_cryptan-one_AGENTS.md.bak`
+   - `T0122_orbit-one_mcp.json.bak` and `T0122_orbit-one_AGENTS.md.bak`
    - `T0122_LoadGen_mcp.json.bak` and `T0122_LoadGen_AGENTS.md.bak`
    - `T0122_lab_open-board.ps1.bak`
 3. Path edits (encoding and line endings preserved, only the path substring changed):
 
 ```diff
-# D:/.DEV/cryptan-one/.mcp.json
+# D:/.DEV/orbit-one/.mcp.json
 -      "command": "D:/.DEV/gray-factory-2/server-0003/GrayFactory.Mcp.Server.exe",
 +      "command": "D:/.DEV/gray-factory-core/server-0003/GrayFactory.Mcp.Server.exe",
 # D:/.DEV/ingestion-lab/ingestion-lab/.mcp.json  (the same)
 -      "command": "D:/.DEV/gray-factory-2/server-0003/GrayFactory.Mcp.Server.exe",
 +      "command": "D:/.DEV/gray-factory-core/server-0003/GrayFactory.Mcp.Server.exe",
-# D:/.DEV/cryptan-one/AGENTS.md
+# D:/.DEV/orbit-one/AGENTS.md
 -...read the file `../gray-factory/router.md` ...
 +...read the file `D:/.DEV/gray-factory-core/gray-factory/router.md` ...
 -...reads `../gray-factory/rules/csharp-coding.md`.
@@ -50,7 +50,7 @@ Role: CODER. Task: 10. Status: done, all Checks passed.
 
 - I did not check or change the shortcut `Gray Factory Board.lnk`: it is outside the WriteAllowlist for edits, and `open-board.ps1` already points to core. If the shortcut launches the exe directly from gray-factory-2, it needs to be fixed separately.
 - I did not touch the lab servers (`GrayFactory.Mcp.Server.exe` from gray-factory-2, 5 processes): outside Scope.
-- I did not open or copy `state.db`. No commits. Already open cryptan-one and LoadGen chats will pick up the new path only after a restart.
+- I did not open or copy `state.db`. No commits. Already open orbit-one and LoadGen chats will pick up the new path only after a restart.
 
 ## How to return
 

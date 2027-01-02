@@ -50,7 +50,7 @@ none
   - **Conclusion:** at the base stage an improved barycentric centering with strengthened alignment of `dummy` corridors and tree anchoring is enough; if in real tasks of 30–60+ tickets a dense interweaving accumulates, one should not write one's own BK but switch the engine behind the `layoutTicketGraph` interface to `@dagrejs/dagre` (as already approved in `DOCS/board/requirements.md`).
 
 - **Question 4 (Preserving the mental map on the auto-update every 5 s):**
-  The examination of formalisms and techniques is given in `FACTS / Delivered` (§ 4). Since Gray Factory tickets have natural monotonic `Txxxx` numbering and overwhelmingly grow down/right (`100%` in the lab and `97.9%` in `cryptan-one` per `T0082`), stability on the 5-second poll is solved without the heavy *DynaDAG*:
+  The examination of formalisms and techniques is given in `FACTS / Delivered` (§ 4). Since Gray Factory tickets have natural monotonic `Txxxx` numbering and overwhelmingly grow down/right (`100%` in the lab and `97.9%` in `orbit-one` per `T0082`), stability on the 5-second poll is solved without the heavy *DynaDAG*:
   1. **A structural cache key** (do not recompute coordinates when only the status, age or outcome of a ticket changes);
   2. **Chronological `modelOrder` (`num`) + `primaryParent` priority** as a hard tie-breaking rule (in the spirit of ELK `modelOrder`);
   3. **Anchor stabilization by the previous snapshot (`prevOrder` / `semiInteractive`)**: existing nodes in a layer are initialized in the order of the previous frame, and new `Txxxx` tickets are inserted by their barycenter/number and with restrictions on rearranging old siblings (*Orthogonal Ordering* per Misue et al. 1995 is preserved);
@@ -218,7 +218,7 @@ If one still writes Brandes–Köpf oneself by the 2001/2002 paper, the develope
 
 #### 4. Preserving the "mental map" on the 5-second auto-update
 
-By the `T0082` measurements, the live task statement graph is strictly monotonic in the lab (`177/177` edges `dst < src`) and `97.9%` monotonic in `cryptan-one` (`1251/1278` edges; `27` forward links — paired batches with an interval of 0–30 minutes). This means that in real work new `Txxxx` board cards almost always **grow at the bottom or right of the graph's tail**, and already existing edges are rarely rebuilt. From the works on *Incremental Hierarchical Graph Drawing* (Misue et al. 1995; North 1996 / North–Woodhull 2001 *DynaDAG*; Branke 2001; Görg et al. 2004; ELK `modelOrder` / `semiInteractive`) 4 techniques work for `ticketLayout.ts` without overcomplication:
+By the `T0082` measurements, the live task statement graph is strictly monotonic in the lab (`177/177` edges `dst < src`) and `97.9%` monotonic in `orbit-one` (`1251/1278` edges; `27` forward links — paired batches with an interval of 0–30 minutes). This means that in real work new `Txxxx` board cards almost always **grow at the bottom or right of the graph's tail**, and already existing edges are rarely rebuilt. From the works on *Incremental Hierarchical Graph Drawing* (Misue et al. 1995; North 1996 / North–Woodhull 2001 *DynaDAG*; Branke 2001; Görg et al. 2004; ELK `modelOrder` / `semiInteractive`) 4 techniques work for `ticketLayout.ts` without overcomplication:
 
 1. **Separation of topology and metadata (structural cache):**
    - The layout hash/key is built only from `(sorted nodeIds, rounded node heights, forward/back edges, user-collapsed branch keys)`.
@@ -250,7 +250,7 @@ Since the `board/src/` code is closed for reading for the duration of `T0085`, t
   2. At the crossing minimization step the edges of the spanning tree are given a high weight (`w_tree = 3..4`, `w_cross = 1`), and nodes *outside* local interweaving clusters are not allowed to jump over other subtrees — the upper part of the tree stays a symmetric downward skeleton.
   3. **Detector of local interweaving:** on the reduced graph all participants of cycles (`backEdges`) and nodes with `2+` direct parents are marked if the spread of their links fits in a local window ($\Delta \text{rank} \le 2$, so that a single long skip arc from above does not "infect" the whole graph). Connected components of such nodes (together with their immediate parents 1 step up) form **interweaving clusters** (bounding box with a padding of `14 px`).
   4. Inside an interweaving cluster full local barycenter + `adjacent transpose` is allowed (so that the local tangle at the bottom is as legible as possible), and around the bounding box a calm dashed warning backing is drawn (`⚠ Local interweaving · N tickets`) — a native visual trigger for the owner.
-- **When it is really needed:** as soon as tasks of 15–40+ tickets appear with merge diamonds and batch cycles closer to the finish (an analogue of Scenario 3 from `T0083` or fix chains of `cryptan-one`), and pure Sugiyama starts "jerking" the upper branches or masking the tangled zone.
+- **When it is really needed:** as soon as tasks of 15–40+ tickets appear with merge diamonds and batch cycles closer to the finish (an analogue of Scenario 3 from `T0083` or fix chains of `orbit-one`), and pure Sugiyama starts "jerking" the upper branches or masking the tangled zone.
 
 ##### Priority 3. Fixing verticality of `dummy` corridors + per-branch Y compaction (ideas of BK and van der Ploeg in mini format)
 - **Volume (`HYPOTHESIS`):** ~20–35 lines of TS. **Risk:** low.
@@ -289,7 +289,7 @@ Since the `board/src/` code is closed for reading for the duration of `T0085`, t
 ### EvidenceAndArtifacts
 
 - Internal project materials (within the `ReadAllowlist`):
-  - `MAIL/ANALYST/OUT/T0082_20261215-0034_ANALYST_board-task-links_report.md` — measurements of the real graphs of the lab and `cryptan-one` (`46.9%–49.5%` transitive arcs, `19.5%–26.4%` nodes with `2+` parents after reduction, monotonicity of `Txxxx`).
+  - `MAIL/ANALYST/OUT/T0082_20261215-0034_ANALYST_board-task-links_report.md` — measurements of the real graphs of the lab and `orbit-one` (`46.9%–49.5%` transitive arcs, `19.5%–26.4%` nodes with `2+` parents after reduction, monotonicity of `Txxxx`).
   - `MAIL/ANALYST/OUT/T0083_20261215-0052_ANALYST_board-layout-algorithms_report.md` — the accepted base architecture of `ticketLayout.ts` and measurements of 4 algorithms on 3 scenarios.
   - `DOCS/board/requirements.md` (lines 90–99) — the owner's approved decisions of 15.12 on the tree view, color icons, fan packing and the `layoutTicketGraph` interface.
   - `DOCS/board/layout-compare/index.html` (lines 962–1799) — the original JS implementation of the base layout of the `T0083` prototype (`classifyEdgesAndRanks`, `layoutStrictTree`, `computeSugiyamaGrid`, `layoutSugiyama`, `layoutOrthogonalELK`, `layoutCustomFolded`).

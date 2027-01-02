@@ -16,7 +16,7 @@
     },
     "T0141": {
       "name": "lab-upgrade-0004",
-      "outcome": "The lab was moved to server-0004, board-0004 and schema 0004 (code 8d008cc). The trial on a copy and the cross-check of the live database agreed: 141 tickets in place, 65 without a task moved to #15 \"Tickets before the migration\". Copy: ARCHIVE/state-20261216-before-0004.db. LoadGen and cryptan-one are on 0003."
+      "outcome": "The lab was moved to server-0004, board-0004 and schema 0004 (code 8d008cc). The trial on a copy and the cross-check of the live database agreed: 141 tickets in place, 65 without a task moved to #15 \"Tickets before the migration\". Copy: ARCHIVE/state-20261216-before-0004.db. LoadGen and orbit-one are on 0003."
     }
   }
 }

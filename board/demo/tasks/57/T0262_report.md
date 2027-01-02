@@ -6,9 +6,9 @@ SourceTicket: `MAIL/CODER/IN/T0262_20261228-0919_CODER_board-release-scroll-up.m
 
 ## Summary
 
-The three live boards run from `board-0005` with build `f85627c` on their former ports: lab 5186 (PID 24308), LoadGen 5182 (PID 25484), cryptan-one 5180 (PID 12136).
+The three live boards run from `board-0005` with build `f85627c` on their former ports: lab 5186 (PID 24308), LoadGen 5182 (PID 25484), orbit-one 5180 (PID 12136).
 The replacement went through the first time, no rollback was needed. Downtime 4.27 s.
-First response after start: lab 1.52 s, LoadGen 1.85 s, cryptan-one 2.16 s.
+First response after start: lab 1.52 s, LoadGen 1.85 s, orbit-one 2.16 s.
 On all three boards "up" leads to `scrollY` 0, there are no errors in the console.
 Tasks and tickets before and after matched; the former build is kept in `ARCHIVE/board-0005-1b5b70d/`, the return procedure is recorded.
 The scrollbar in the check was replaced by a `scrollTo` call; nobody dragged the bar with a mouse.
@@ -58,7 +58,7 @@ none
 - `HEAD` = `f85627c`, `git status --short` empty before and after. `npm ls`, `npm run build`, `dotnet publish -c Release`: code 0, a Vite warning about a bundle larger than 500 kB — [log](../../../RUNLOGS/T0262_build_log.txt).
 - `swap3.ps1 -CheckOnly`: PIDs, command lines, ports and equality of `board-0005` with `BUILD/T0259/publish/` — matched ([log](../../../RUNLOGS/T0262_checkonly_log.txt)).
 - Replacement: stop from 09:21:55, last response 09:21:59 — [log](../../../RUNLOGS/T0262_swap_log.txt).
-- `verify.py` (only `GET`): each board on its own database; tasks/tickets: lab 57/263, LoadGen 69/831, cryptan-one 40/705, records do not differ; `index.html` and `assets/` equal to the new build; `frame-ancestors 'none'` is sent; 0 failures ([log](../../../RUNLOGS/T0262_verify_log.txt)).
+- `verify.py` (only `GET`): each board on its own database; tasks/tickets: lab 57/263, LoadGen 69/831, orbit-one 40/705, records do not differ; `index.html` and `assets/` equal to the new build; `frame-ancestors 'none'` is sent; 0 failures ([log](../../../RUNLOGS/T0262_verify_log.txt)).
 - Headless Edge: [5186](../../../RUNLOGS/T0262_edge_5186_log.txt), [5182](../../../RUNLOGS/T0262_edge_5182_log.txt), [5180](../../../RUNLOGS/T0262_edge_5180_log.txt); on the boards only a task card and the scroll buttons were pressed.
 - Three `GrayFactory.Mcp.Server.exe` processes (13452, 17404, 63368) before and after — the same ([log](../../../RUNLOGS/T0262_servers_log.txt)).
 

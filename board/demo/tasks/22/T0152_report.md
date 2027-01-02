@@ -7,10 +7,10 @@ SourceTicket: `MAIL/CODER/IN/T0152_20261222-2143_CODER_board-report-badges-and-f
 ## Summary
 
 Items 1–4 and 6–8 are implemented. The Release build is without warnings, .NET and page tests passed.
-On cryptan-one: the `BLOCKED` icon on 45 tickets, `OUT_OF_SCOPE` on 125 (both on 9); 28 forward links out of 1395, 0 mutual dependencies.
+On orbit-one: the `BLOCKED` icon on 45 tickets, `OUT_OF_SCOPE` on 125 (both on 9); 28 forward links out of 1395, 0 mutual dependencies.
 The board with the fixes runs on `127.0.0.1:5190`, PID 29692. The board on 5180 (PID 50604) is not touched.
-Limitation: icons in open tickets by role were not checked on live data, because there are no open tickets in cryptan-one now.
-Limitation: the red mutual dependency is checked only by tests, there are no such links in cryptan-one.
+Limitation: icons in open tickets by role were not checked on live data, because there are no open tickets in orbit-one now.
+Limitation: the red mutual dependency is checked only by tests, there are no such links in orbit-one.
 A noticeable view change: in the task kanban at 1024 pixels the role badge of any role wraps to the second line of the card.
 A noticeable view change: on a tree card with three rows of chips (`T0558`) the outcome text is hidden entirely.
 Outside the task: for `T0002` the board takes the `replay-B` file as the report, not the report with a date.
@@ -44,7 +44,7 @@ none
 ### Delivered
 
 - Changes in the `gray-factory-mcp` working copy, without commit.
-- Host build for acceptance: `BUILD/T0152/board/`, launched with `--runtime-root D:/.DEV/cryptan-one-runtime --port 5190`, PID 29692.
+- Host build for acceptance: `BUILD/T0152/board/`, launched with `--runtime-root D:/.DEV/orbit-one-runtime --port 5190`, PID 29692.
 - Screenshots 1024×768: tree #13 (tree-13-initial.png), labels #13 (tree-13-labels-1.png), label #13, second (tree-13-labels-2.png), #13 at T0451 (tree-13-T0451-forward.png), #13 at T0464 (tree-13-T0464-forward.png), tree #22 (tree-22-initial.png), T0554 (tree-22-T0554.png), T0555 (tree-22-T0555.png), T0558 (tree-22-T0558.png), kanban #13 (kanban-13.png), window: task statement (report-window-T0451-ticket.png), window: report (report-window-T0451-report.png).
 
 ### Files
@@ -70,7 +70,7 @@ none
 
 ### IssuesAndRisks
 
-- A negative answer is recognized only in the forms from the assignment: an answer like "Blockers: none" will give an icon. In the current cryptan-one reports none such were found by a selective phrase search.
+- A negative answer is recognized only in the forms from the assignment: an answer like "Blockers: none" will give an icon. In the current orbit-one reports none such were found by a selective phrase search.
 - The arc lanes became wider (96 pixels per lane), because of this a canvas with several crossing arcs is wider and `Fit` smaller. Item 5 did not change.
 
 ### FollowUp

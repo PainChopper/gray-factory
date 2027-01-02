@@ -6,9 +6,9 @@ SourceTicket: `MAIL/CODER/IN/T0205_20261227-0708_CODER_tree-links-release.md`
 
 ## Summary
 
-The three live boards run from `board-0005` with build `5b38f81` on the previous ports with their own databases: lab 5186 (PID 49036), LoadGen 5182 (PID 31576), cryptan-one 5180 (PID 23840).
+The three live boards run from `board-0005` with build `5b38f81` on the previous ports with their own databases: lab 5186 (PID 49036), LoadGen 5182 (PID 31576), orbit-one 5180 (PID 23840).
 Checks of both changes on the live boards passed, no console errors.
-The replacement passed on the first try, no rollback was needed. Downtime 3,6 s; first response: lab 1,29 s, LoadGen 1,54 s, cryptan-one 1,77 s.
+The replacement passed on the first try, no rollback was needed. Downtime 3,6 s; first response: lab 1,29 s, LoadGen 1,54 s, orbit-one 1,77 s.
 The previous build is saved in `ARCHIVE/board-0005-0759cc3/`, the return procedure is written in `DOCS/connections.md`.
 Databases were not opened directly, tasks and tickets did not change, other people's processes were not stopped, no commits.
 For the owner: refresh the open board tabs.

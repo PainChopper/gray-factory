@@ -123,7 +123,7 @@ none
 ### IssuesAndRisks
 
 - With only unit tests run and no live connection to Antigravity and Codex (there is no hook for `codex` in the repository yet), work with real IDE clients remains a matter for an integration check after deployment.
-- After `0003` is rolled out, existing tasks and `Journal` rows in the live `state.db` files (`lab`, `cryptan-one`, `ingestion-lab`) will legitimately have `NULL` in the new fields until the first new action; `BoardTask` and `BoardTicket` serialize them as `null`.
+- After `0003` is rolled out, existing tasks and `Journal` rows in the live `state.db` files (`lab`, `orbit-one`, `ingestion-lab`) will legitimately have `NULL` in the new fields until the first new action; `BoardTask` and `BoardTicket` serialize them as `null`.
 
 ### FollowUp
 

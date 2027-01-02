@@ -6,7 +6,7 @@ SourceTicket: `MAIL/CODER/IN/T0181_20261223-1513_CODER_back-to-cards-release.md`
 
 ## Summary
 
-The three live boards run from build `39e94b2` on their previous ports with their databases: lab 5186 (PID 53816), LoadGen 5182 (PID 59224), cryptan-one 5180 (PID 57752).
+The three live boards run from build `39e94b2` on their previous ports with their databases: lab 5186 (PID 53816), LoadGen 5182 (PID 59224), orbit-one 5180 (PID 57752).
 On all three in headless Edge the `↑ Back to cards?` button fades in at the top edge and returns the page to the place before the click.
 Downtime was 27.12 s from the first stop to the last response, which is more than the expected "few seconds" (the previous release was 5.28 s); the cause is not established.
 Tasks and tickets after the release matched the snapshots taken before it, no rollback was needed.
@@ -15,7 +15,7 @@ The previous build is kept in `ARCHIVE/board-0005-dc7530e/`, the restore procedu
 
 ## FAILED
 
-- Board replacement: downtime 27.12 s instead of a few seconds. The processes of the new boards were created at 15:15:51, 1.5 s after the start of the stop; the script got the first response from the lab at 15:15:55.9, from LoadGen at 15:16:08.4, from cryptan-one at 15:16:16.7. The wait in the script is sequential, so for LoadGen and cryptan-one these are upper bounds. A repeated `GET /api/board` answers in 0.03–0.12 s. Why the first responses took long is not established.
+- Board replacement: downtime 27.12 s instead of a few seconds. The processes of the new boards were created at 15:15:51, 1.5 s after the start of the stop; the script got the first response from the lab at 15:15:55.9, from LoadGen at 15:16:08.4, from orbit-one at 15:16:16.7. The wait in the script is sequential, so for LoadGen and orbit-one these are upper bounds. A repeated `GET /api/board` answers in 0.03–0.12 s. Why the first responses took long is not established.
 - Check in Edge over three addresses in one window: failures at first. On 5182 the page did not get to the previous place (stops at 811, 207, 802, 813 instead of 60), on 5180 or 5186 the cards did not appear. Separately 5182 and 5180 passed. Diagnostics: the page has `visibilityState` = `hidden` and 0 `requestAnimationFrame` frames per second; in this state the board does not request data, and smooth scrolling does not go. With `Page.bringToFront` two runs over the three boards in different order passed without failures. Why headless Edge moved the page to `hidden` is not established.
 
 ## BLOCKED

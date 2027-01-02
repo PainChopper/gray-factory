@@ -34,7 +34,7 @@
       "taskId": 29,
       "role": "CODER",
       "state": "DONE",
-      "ticketPath": "MAIL/CODER/IN/T0187_20261225-0731_CODER_arc-lane-cryptan-trial.md",
+      "ticketPath": "MAIL/CODER/IN/T0187_20261225-0731_CODER_arc-lane-orbit-trial.md",
       "createdAt": "2026-12-25T10:31:46.2427628+00:00",
       "updatedAt": "2026-12-25T10:34:47.7103673+00:00",
       "createdByClient": "claude-code",
@@ -43,7 +43,7 @@
       "lastMovedInSessionId": "1534d0c7",
       "hasBlocked": false,
       "hasOutOfScope": true,
-      "reportPath": "MAIL/CODER/OUT/T0187_20261225-0735_CODER_arc-lane-cryptan-trial_report.md"
+      "reportPath": "MAIL/CODER/OUT/T0187_20261225-0735_CODER_arc-lane-orbit-trial_report.md"
     },
     {
       "ticketId": "T0188",

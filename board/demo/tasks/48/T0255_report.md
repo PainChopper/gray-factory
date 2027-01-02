@@ -6,9 +6,9 @@ SourceTicket: `MAIL/CODER/IN/T0255_20261228-0744_CODER_board-release-1228.md`
 
 ## Summary
 
-The three live boards run from `board-0005` with build `8818105` on their former ports with their own databases: lab 5186 (PID 4156), LoadGen 5182 (PID 28476), cryptan-one 5180 (PID 62700).
+The three live boards run from `board-0005` with build `8818105` on their former ports with their own databases: lab 5186 (PID 4156), LoadGen 5182 (PID 28476), orbit-one 5180 (PID 62700).
 The replacement went through the first time, no rollback was needed.
-Downtime 16.17 s (the previous release — 3.6 s). First response after start: lab 1.68 s, cryptan-one 11.91 s, LoadGen 14.32 s; repeated requests — 0.02–0.08 s.
+Downtime 16.17 s (the previous release — 3.6 s). First response after start: lab 1.68 s, orbit-one 11.91 s, LoadGen 14.32 s; repeated requests — 0.02–0.08 s.
 The checks on the live boards passed: the protective headers are sent, there are no errors or warnings in the console, tasks and tickets are the same before and after.
 The former build is kept in `ARCHIVE/board-0005-5b38f81/`, the return procedure is recorded in `DOCS/connections.md`.
 The databases were not opened directly, foreign processes were not stopped, there are no commits or push.
@@ -25,7 +25,7 @@ none
 
 ## OUT_OF_SCOPE
 
-- The first response of `GET /api/board` after starting the new build: 11.9 s on cryptan-one and 14.3 s on LoadGen against 1.5–1.8 s in `T0205`. This lengthens the downtime at every restart. `HYPOTHESIS`: cold reading of the `MAIL/` files when building the indexes of links and report sections; not checked. It is worth measuring a repeated restart as a separate assignment.
+- The first response of `GET /api/board` after starting the new build: 11.9 s on orbit-one and 14.3 s on LoadGen against 1.5–1.8 s in `T0205`. This lengthens the downtime at every restart. `HYPOTHESIS`: cold reading of the `MAIL/` files when building the indexes of links and report sections; not checked. It is worth measuring a repeated restart as a separate assignment.
 
 ## IMPLEMENTED
 

@@ -18,7 +18,7 @@
       "taskId": 19,
       "role": "CODER",
       "state": "DONE",
-      "ticketPath": "MAIL/CODER/IN/T0149_20261216-1943_CODER_cryptan-upgrade-0004.md",
+      "ticketPath": "MAIL/CODER/IN/T0149_20261216-1943_CODER_orbit-upgrade-0004.md",
       "createdAt": "2026-12-16T22:43:13.7529187+00:00",
       "updatedAt": "2026-12-16T22:47:04.3644867+00:00",
       "createdByClient": "claude-code",
@@ -27,7 +27,7 @@
       "lastMovedInSessionId": "984f18cd",
       "hasBlocked": false,
       "hasOutOfScope": true,
-      "reportPath": "MAIL/CODER/OUT/T0149_20261216-1943_CODER_cryptan-upgrade-0004_report.md"
+      "reportPath": "MAIL/CODER/OUT/T0149_20261216-1943_CODER_orbit-upgrade-0004_report.md"
     }
   ],
   "links": [

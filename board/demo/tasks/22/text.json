@@ -20,7 +20,7 @@
     },
     "T0156": {
       "name": "publish-board-badges",
-      "outcome": "Build eb39d2e is installed in gray-factory-core/board-0004, the board on 5180 was restarted hidden (PID 26756) with the cryptan-one database. The previous build is in ARCHIVE/board-0004-e0e5736. Test instances 5186 and 5190 were stopped."
+      "outcome": "Build eb39d2e is installed in gray-factory-core/board-0004, the board on 5180 was restarted hidden (PID 26756) with the orbit-one database. The previous build is in ARCHIVE/board-0004-e0e5736. Test instances 5186 and 5190 were stopped."
     },
     "T0157": {
       "name": "legend-tree-line-color",

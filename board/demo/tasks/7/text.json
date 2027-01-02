@@ -8,7 +8,7 @@
     },
     "T0111": {
       "name": "obsidian-three-projects-demo",
-      "outcome": "Scanned 3,139 Markdown files across gray-factory-lab, cryptan-one, and ingestion-lab read-only (no state.db opened), discovered 8 cross-project links and 100% Txxxx ID collisions, built and validated a ready-to-open Obsidian demo vault (69 notes, 726 wikilinks, 0 broken links, graph.json, 42-node Canvas, 3-view Bases), and assessed conversion, sync, and projection rules."
+      "outcome": "Scanned 3,139 Markdown files across gray-factory-lab, orbit-one, and ingestion-lab read-only (no state.db opened), discovered 8 cross-project links and 100% Txxxx ID collisions, built and validated a ready-to-open Obsidian demo vault (69 notes, 726 wikilinks, 0 broken links, graph.json, 42-node Canvas, 3-view Bases), and assessed conversion, sync, and projection rules."
     },
     "T0113": {
       "name": "tracking-project-layout",

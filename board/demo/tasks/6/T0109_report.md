@@ -96,7 +96,7 @@ none
 - `python runtime\BUILD\T0109\apply_backfill.py --apply` on the live `state.db` — `COMMITTED successfully: Journal=154, Tasks=7, Tickets=44`, `PRAGMA integrity_check: ok`.
 - A repeat dry-run `python runtime\BUILD\T0109\apply_backfill.py` on the live `state.db` — `Planned updates (apply=False): Journal=0, Tasks=0, Tickets=0`.
 - `python runtime\BUILD\T0109\verify_diff.py --check-board` — `Diff invariants verified OK!` confirmed (matching row counts, `SchemaVersions`, all non-client fields, no overwriting of previously filled fields, 64-hex hash format, `NULL` kept for `T0001`–`T0064`), `PRAGMA integrity_check: ok`, `GET http://127.0.0.1:5180/api/board` → `HTTP 200` (`ContentLength=123731`).
-- `git -C gray-factory-mcp status --short` — the `gray-factory-mcp` code was not changed; the databases of other projects (`cryptan-one`, `ingestion-lab`) were not opened or changed; the running processes (`5180`, `5182`, `server-0003` PID `1396`) were not stopped.
+- `git -C gray-factory-mcp status --short` — the `gray-factory-mcp` code was not changed; the databases of other projects (`orbit-one`, `ingestion-lab`) were not opened or changed; the running processes (`5180`, `5182`, `server-0003` PID `1396`) were not stopped.
 
 ## JUDGMENT
 

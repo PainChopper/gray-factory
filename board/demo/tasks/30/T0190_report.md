@@ -6,9 +6,9 @@ SourceTicket: `MAIL/CODER/IN/T0190_20261225-0813_CODER_blocked-mark-release.md`
 
 ## Summary
 
-The three live boards run from `board-0005` with build `3cd44b5` on their previous ports with their databases: lab 5186 (PID 28576), LoadGen 5182 (PID 15996), cryptan-one 5180 (PID 29876).
-The replacement passed the first time, no rollback was needed. Downtime 4.3 s; first response: lab 1.57 s, LoadGen 1.86 s, cryptan-one 2.14 s.
-On cryptan-one in tasks 25 and 28 the `BLOCKED` marks on closed tickets are gray, there is no number on the task cards.
+The three live boards run from `board-0005` with build `3cd44b5` on their previous ports with their databases: lab 5186 (PID 28576), LoadGen 5182 (PID 15996), orbit-one 5180 (PID 29876).
+The replacement passed the first time, no rollback was needed. Downtime 4.3 s; first response: lab 1.57 s, LoadGen 1.86 s, orbit-one 2.14 s.
+On orbit-one in tasks 25 and 28 the `BLOCKED` marks on closed tickets are gray, there is no number on the task cards.
 At the time of the check there were no open tickets with the `BLOCKED` mark on any board, so the bright mark was not checked on live data.
 The previous build is kept in `ARCHIVE/board-0005-0207a2b/`, the restore procedure is written in `DOCS/connections.md`.
 Tasks and tickets are in place; live tasks were not accepted or returned, there are no commits.

@@ -6,10 +6,10 @@ SourceTicket: `MAIL/CODER/IN/T0194_20261227-0347_CODER_blocked-mark-open-only-re
 
 ## Summary
 
-The three live boards run from `board-0005` with build `86cbc36` on their previous ports with their databases: lab 5186 (PID 4820), LoadGen 5182 (PID 11184), cryptan-one 5180 (PID 51476).
+The three live boards run from `board-0005` with build `86cbc36` on their previous ports with their databases: lab 5186 (PID 4820), LoadGen 5182 (PID 11184), orbit-one 5180 (PID 51476).
 The checked closed tickets with a `BLOCKED` section have neither icon nor corner; the `OUT_OF_SCOPE` icons are in place.
 The replacement passed the first time, no rollback was needed.
-Downtime 18.3 s against 4.3 s last time; first response: lab 4.95 s, cryptan-one 14.69 s, LoadGen 16.19 s. The cause is not established.
+Downtime 18.3 s against 4.3 s last time; first response: lab 4.95 s, orbit-one 14.69 s, LoadGen 16.19 s. The cause is not established.
 There were no open tickets with `BLOCKED` on any board, so the bright icon was not checked on live data.
 The previous build is kept in `ARCHIVE/board-0005-3cd44b5/`, the restore procedure is written in `DOCS/connections.md`.
 Databases were not opened directly, tasks and tickets did not change, foreign processes were not stopped, there are no commits.

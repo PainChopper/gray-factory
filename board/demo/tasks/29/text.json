@@ -1,14 +1,14 @@
 {
   "title": "Board: a forward link arrow flies off to the right edge of the tree",
-  "description": "The owner's note on 25.12.2026: \"What's this arrow lunging to the left?\", \"Caught one more bug. Make a task for it and fix it.\" Passed on by the Cryptan One lead, the owner confirmed the fix in the lab chat.\nWhere: the Cryptan One board, task 25, Tree view. The arrow from T0615 to T0614 goes off to the right through empty space and goes around T0620, T0621, T0622, which are not connected with it.\nDone when the arrow runs next to its own cards, separate trees on the right do not affect it, and neither it nor its label lies on cards or other arrows.\nDo not touch: live boards and their databases. Commit, push and release — on a separate command from the owner.",
+  "description": "The owner's note on 25.12.2026: \"What's this arrow lunging to the left?\", \"Caught one more bug. Make a task for it and fix it.\" Passed on by the Orbit One lead, the owner confirmed the fix in the lab chat.\nWhere: the Orbit One board, task 25, Tree view. The arrow from T0615 to T0614 goes off to the right through empty space and goes around T0620, T0621, T0622, which are not connected with it.\nDone when the arrow runs next to its own cards, separate trees on the right do not affect it, and neither it nor its label lies on cards or other arrows.\nDo not touch: live boards and their databases. Commit, push and release — on a separate command from the owner.",
   "tickets": {
     "T0186": {
       "name": "arc-lane-near-cards",
-      "outcome": "A side arrow takes the nearest free spot to the right of its cards: in #25 of cryptan-one the T0615→T0614 lane moved from x=1733 to 520. Across 40 arrows of three boards there are no crossings with cards or other arrows, the cards did not move. Tests 68/68, test instance 5188."
+      "outcome": "A side arrow takes the nearest free spot to the right of its cards: in #25 of orbit-one the T0615→T0614 lane moved from x=1733 to 520. Across 40 arrows of three boards there are no crossings with cards or other arrows, the cards did not move. Tests 68/68, test instance 5188."
     },
     "T0187": {
-      "name": "arc-lane-cryptan-trial",
-      "outcome": "The cryptan-one board (5180) was moved to a separate build with the T0186 fix from BUILD/T0187/publish, PID 21380, downtime 1.65 s. In #25 the T0615→T0614 arrow runs next to its cards. Boards 5182 and 5186 and the board-0005 folder were not affected, no commit."
+      "name": "arc-lane-orbit-trial",
+      "outcome": "The orbit-one board (5180) was moved to a separate build with the T0186 fix from BUILD/T0187/publish, PID 21380, downtime 1.65 s. In #25 the T0615→T0614 arrow runs next to its cards. Boards 5182 and 5186 and the board-0005 folder were not affected, no commit."
     },
     "T0188": {
       "name": "arc-lane-release",

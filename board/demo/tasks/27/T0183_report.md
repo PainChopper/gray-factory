@@ -6,7 +6,7 @@ SourceTicket: `MAIL/CODER/IN/T0183_20261224-0219_CODER_fill-panel-height-release
 
 ## Summary
 
-The three live boards run from build `840dee8` on their previous ports with their databases: lab 5186 (PID 51516), LoadGen 5182 (PID 2020), cryptan-one 5180 (PID 30824).
+The three live boards run from build `840dee8` on their previous ports with their databases: lab 5186 (PID 51516), LoadGen 5182 (PID 2020), orbit-one 5180 (PID 30824).
 On all three in headless Edge 1887×1290 the tree and `Kanban` columns reach the bottom padding of the panel, there is no resize corner, the `↑ Back to cards?` button returns to the place.
 Tasks and tickets matched the snapshots before the release, no rollback was needed, there are no commits.
 Downtime was 16.1 s instead of a few seconds: the first responses of the new boards again took long, the cause is not established.
@@ -15,7 +15,7 @@ The previous build is kept in `ARCHIVE/board-0005-39e94b2/`, the restore procedu
 
 ## FAILED
 
-- Board replacement: downtime 16.1 s from the first stop to the last response. First response after the processes started: lab 4.49 s, cryptan-one 10.34 s, LoadGen 13.95 s. The boards were polled simultaneously, so this is the time of each of them. Later `GET /api/board` answered in fractions of a second. Why the first responses are long is not established.
+- Board replacement: downtime 16.1 s from the first stop to the last response. First response after the processes started: lab 4.49 s, orbit-one 10.34 s, LoadGen 13.95 s. The boards were polled simultaneously, so this is the time of each of them. Later `GET /api/board` answered in fractions of a second. Why the first responses are long is not established.
 - The ticket forbade changing the directory with the `cd` command, and I used it at the start of several `Bash` commands when reading the rules, ticket and materials. Files were not changed by these commands, it did not affect the result.
 
 ## BLOCKED
